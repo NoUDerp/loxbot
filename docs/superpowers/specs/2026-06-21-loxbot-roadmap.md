@@ -1,0 +1,104 @@
+# loxbot — Vision & Phase Roadmap
+
+**Date:** 2026-06-21
+**Status:** Living document. Captures the full product vision and the planned
+phases so nothing is lost between work sessions. Each phase gets its own detailed
+design spec + implementation plan when it is started.
+
+Phase 1 (Living World Core) has a full spec:
+[2026-06-21-living-world-core-design.md](./2026-06-21-living-world-core-design.md).
+This document is the umbrella vision and the high-level plan for Phases 2–4.
+
+## The vision
+
+A Discord server run by the bot as a **living science-fiction world**. Players
+inhabit characters (many species — aliens, anthropomorphic engineered beings,
+humans) and explore planets and specific places. The world is **hidden unless
+players are present**: you only see the location you currently occupy. Movement,
+discovery, weather, items, law, and conflict are all mediated by the bot through
+native Discord features (channels, roles, permissions, components, DMs).
+
+### Design philosophy: journey vs. prize
+
+Both matter, and they reinforce each other. The **journey** is the experience —
+growth, knowledge, the story of *how*. The **prize** only has meaning if it is
+rare, has history, is powerful, or can be shown off, traded, or stolen. The
+foundational move that makes both real: **items of collection that are
+transferable, sellable, and stealable.** That turns a predictable journey into a
+meaningful, contested one. The recurring, non-interfering challenges that generate
+journeys are **monster slaying** and **ruins pillaging** — each dangerous and
+rewarding in its own way.
+
+### Server channel budget
+
+Keep non-roleplay channels minimal: **2 staff channels + 1 welcome channel**.
+Everything else is world locations, so we maximize channels available for play.
+
+## Phase 1 — Living World Core (specced separately)
+
+Persistence (SQLite), category-based location auto-detection, character
+registration (name + species), `/move` with simulated travel time via per-player
+channel visibility, GM toolkit, and crash-resilient transit reconciliation.
+
+## Phase 2 — Atmosphere & Map
+
+Makes the world feel alive and navigable.
+
+- **Weather / conditions per location.** Each location (or planet) has a condition
+  that changes on an interval (the inspiration: a weather indicator that updated
+  every ~15 minutes and encouraged environmental storytelling). Delivered as a
+  **bot-posted report** (message or pinned embed) — NOT channel-name emoji, which
+  rate-limit and render poorly on desktop. Optionally a `/weather` command and a
+  refreshed status line.
+- **Special / adjustable properties of places.** GM-tunable location properties
+  (on the fly via commands or a GM channel) that later gate or modify gameplay.
+- **Map via DM.** Players DM the bot (or use a command) to get a private map:
+  current location, the closest/reachable routes, and character status updates.
+  Answers "if I can only see one channel, how do I know where to go next."
+- **Off-world / long-distance travel as a shared transit channel.** A dedicated
+  channel represents a vehicle (shuttle/plane). Multiple players must reach the
+  transit location to board; the trip takes a set time (long enough to roleplay en
+  route); on arrival everyone is moved to the destination. One channel can serve
+  many routes by alternating schedules. This keeps the `/move` list short by
+  separating off-world travel from local movement. Honors the no-frequent-rename
+  constraint (status posted as messages, not name changes).
+- **Multiple / configurable starting locations**, including the "prison world"
+  idea — a contained starting area a character roams until their charge is cleared.
+  Start the world small.
+
+## Phase 3 — Economy & Items
+
+Makes journeys matter by making prizes real.
+
+- **Item definitions** with rarity/history/value; an **item + crafting list**.
+- **Player inventory.**
+- **Transfer, sell, and steal** items between players — the core that gives the
+  world stakes and a real economy.
+- **Crafting from materials**: explore to find materials → craft or build with
+  them → buy/sell materials. This is the "reason to explore."
+- Ties back into travel: e.g. vehicle travel method gated behind owning a vehicle.
+
+## Phase 4 — Conflict & Law
+
+- **Encounters:** monster slaying and ruins pillaging as the repeatable,
+  non-interfering challenges that generate journeys and distribute valuable items.
+- **Law & policing system.** Easy-to-quantify crimes (theft, assault) and softer
+  ones (trespassing). A player can **flag** another, applying a temporary "wanted"
+  role (e.g. ~1 hour). The role is **subtle** — visible only when you inspect a
+  player (like how an admin role isn't obvious until you click their name).
+  **Policing characters** check players' status to enforce. This creates emergent
+  interpersonal conflict and roleplay.
+
+## Cross-cutting principles (all phases)
+
+- **Player interaction first.** Mechanics exist to create reasons for players to
+  talk, tell stories, and contend with each other.
+- **Use native Discord features** (roles as character properties/powers,
+  permissions for visibility, components for interaction, DMs for the map) rather
+  than fighting them.
+- **Respect Discord limits** — no state encoded in frequent channel renames or
+  channel create/delete churn; prefer permission overwrites and bot messages.
+- **Reliability & backup** — single-file SQLite, easy to copy/back up; the bot is
+  crash-resilient with clean error reporting to a GM channel.
+- **GM-adjustable on the fly** — world properties, routes, weather, and player
+  management are tunable via commands or a GM channel without redeploying.
