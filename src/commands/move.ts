@@ -69,16 +69,20 @@ const move: Command = {
     });
 
     collector.on('end', async (_collected, reason) => {
-      if (reason !== 'ready' || !destId || !method) {
-        await interaction.editReply({ content: 'Move cancelled (timed out).', components: [] });
-        return;
+      try {
+        if (reason !== 'ready' || !destId || !method) {
+          await interaction.editReply({ content: 'Move cancelled (timed out).', components: [] });
+          return;
+        }
+        const deps = buildMovementDeps(interaction.client, db);
+        const result = await beginTransit(deps, interaction.user.id, destId, method);
+        await interaction.editReply({
+          content: result.ok ? 'You set off on your journey…' : `Cannot move: ${result.reason}`,
+          components: [],
+        });
+      } catch {
+        await interaction.editReply({ content: 'Something went wrong starting your journey.', components: [] }).catch(() => {});
       }
-      const deps = buildMovementDeps(interaction.client, db);
-      const result = await beginTransit(deps, interaction.user.id, destId, method);
-      await interaction.editReply({
-        content: result.ok ? 'You set off on your journey…' : `Cannot move: ${result.reason}`,
-        components: [],
-      });
     });
   },
 };

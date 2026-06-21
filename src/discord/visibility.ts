@@ -38,7 +38,9 @@ export function makeVisibilityFns(client: Client): {
     },
     async revokeView(userId, channelId) {
       const channel = await resolve(channelId);
-      await channel?.permissionOverwrites.delete(userId).catch(() => {});
+      await channel?.permissionOverwrites.delete(userId).catch((err) => {
+        console.warn(`revokeView failed for user ${userId} on channel ${channelId}:`, err);
+      });
     },
   };
 }

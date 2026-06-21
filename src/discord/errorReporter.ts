@@ -8,6 +8,7 @@ export function formatErrorEmbed(context: string, error: unknown): EmbedBuilder 
   return new EmbedBuilder()
     .setTitle(`⚠️ Error: ${context}`.slice(0, 256))
     .setColor(0xff5555)
+    // 3800 leaves headroom under Discord's 4096 embed-description limit for the ``` code fence
     .setDescription(`\`\`\`\n${(stack || message).slice(0, 3800)}\n\`\`\``);
 }
 

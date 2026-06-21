@@ -41,7 +41,6 @@ const gm: Command = {
   data: new SlashCommandBuilder()
     .setName('gm')
     .setDescription('Game-master tools')
-    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .addSubcommandGroup((g) =>
       g
         .setName('world')
