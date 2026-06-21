@@ -32,5 +32,6 @@ describe('runBackup', () => {
     const dir = mkdtempSync(join(tmpdir(), 'loxbackup-'));
     const path = runBackup(db, dir, 1700000000000);
     expect(existsSync(path)).toBe(true);
+    expect(path).toMatch(/world-\d+\.db$/);
   });
 });

@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { mkdirSync } from 'node:fs';
 import {
   type GuildMember,
   PermissionFlagsBits,
@@ -30,6 +31,7 @@ export function isGm(member: GuildMember, db: Db): boolean {
 }
 
 export function runBackup(db: Db, dir: string, now: number): string {
+  mkdirSync(dir, { recursive: true });
   const path = join(dir, `world-${now}.db`);
   db.prepare('VACUUM INTO ?').run(path);
   return path;
@@ -141,7 +143,7 @@ const gm: Command = {
       const name = interaction.options.getString('name', true);
       if (sub === 'add') addSpecies(db, name);
       else removeSpecies(db, name);
-    } else if (group === 'travel') {
+    } else if (group === 'travel' && sub === 'set-duration') {
       setTravelDuration(db, interaction.options.getString('method', true) as TravelMethod, interaction.options.getInteger('seconds', true));
     } else if (sub === 'restore') {
       restoreLocation(db, interaction.options.getChannel('location', true).id);
@@ -153,13 +155,14 @@ const gm: Command = {
         message = 'That user has no active character.';
       } else {
         const deps = buildMovementDeps(interaction.client, db);
+        const oldLocation = player.current_location_id;
         deps.cancel(target.id);
-        deleteTransit(db, target.id);
-        if (player.current_location_id) {
-          await deps.revokeView(target.id, player.current_location_id);
-        }
+        db.transaction(() => {
+          deleteTransit(db, target.id);
+          setPlayerLocation(db, target.id, destId);
+        })();
+        if (oldLocation) await deps.revokeView(target.id, oldLocation);
         await deps.grantView(target.id, destId);
-        setPlayerLocation(db, target.id, destId);
         message = `Moved ${player.character_name} to <#${destId}>.`;
       }
     } else if (sub === 'backup') {
