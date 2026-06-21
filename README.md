@@ -129,6 +129,18 @@ phases.
 - A pinned weather embed in each location updates in place; transient announcements
   post when the weather shifts and auto-delete after the TTL.
 
+### Map (Phase 2B)
+
+`/map` shows your private, fog-of-war map by DM (or ephemerally if your DMs are
+closed). You only know locations you've **discovered**: arriving anywhere reveals
+that location and its immediate neighbors, permanently. The map is grouped by planet,
+marks where you are, and shows weather-adjusted travel times for places you can reach
+right now (or "blocked by weather").
+
+Weather affects how clearly you can read a place: a location whose current weather has
+a low `discovery_modifier` shows as "conditions unknown" until conditions improve. GMs
+tune the cutoff with `/gm map detail-threshold value:<0..1>` (default 0.5).
+
 ### Data & reliability
 - All state is in a single SQLite file (`DATABASE_PATH`, default `data/world.db`).
   Back up with `/gm backup` or by copying the file.

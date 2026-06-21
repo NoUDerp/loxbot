@@ -7,6 +7,7 @@ import {
   listTransits,
 } from '../db/repositories/transits.js';
 import type { MovementDeps } from '../types.js';
+import { recordDiscovery } from './discovery.js';
 import { computeDuration, getReachable } from './graph.js';
 
 export async function beginTransit(
@@ -71,6 +72,7 @@ export async function completeTransit(
     setPlayerLocation(db, userId, transit.to_id);
     deleteTransit(db, userId);
   })();
+  recordDiscovery(db, userId, transit.to_id, deps.now());
   await deps.grantView(userId, transit.to_id);
   await deps.announce(transit.to_id, `*${who} arrives.*`);
 }

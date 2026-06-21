@@ -31,6 +31,7 @@ import { addSpecies, removeSpecies } from '../db/repositories/species.js';
 import { deleteTransit } from '../db/repositories/transits.js';
 import { buildMovementDeps } from '../discord/movementDeps.js';
 import { buildWeatherDeps } from '../discord/weatherDeps.js';
+import { recordDiscovery } from '../world/discovery.js';
 import type { Command, Db } from '../types.js';
 
 export function isGm(member: GuildMember, db: Db): boolean {
@@ -186,6 +187,10 @@ const gm: Command = {
           .addIntegerOption((o) => o.setName('seconds').setDescription('Seconds').setRequired(true)))
         .addSubcommand((s) => s.setName('announce-ttl').setDescription('Set how long weather announcements stay before auto-delete (seconds)')
           .addIntegerOption((o) => o.setName('seconds').setDescription('Seconds').setRequired(true))))
+    .addSubcommandGroup((g) =>
+      g.setName('map').setDescription('Map settings')
+        .addSubcommand((s) => s.setName('detail-threshold').setDescription('Set the weather detail threshold (0..1)')
+          .addNumberOption((o) => o.setName('value').setDescription('0..1').setRequired(true))))
     .addSubcommand((s) =>
       s.setName('restore').setDescription('Restore a retired location')
         .addChannelOption((o) => o.setName('location').setDescription('Channel').setRequired(true)))
@@ -311,8 +316,13 @@ const gm: Command = {
         })();
         if (oldLocation) await deps.revokeView(target.id, oldLocation);
         await deps.grantView(target.id, destId);
+        recordDiscovery(db, target.id, destId, Date.now());
         message = `Moved ${player.character_name} to <#${destId}>.`;
       }
+    } else if (group === 'map') {
+      const value = interaction.options.getNumber('value', true);
+      setConfig(db, 'map_detail_threshold', String(value));
+      message = `Map detail threshold set to ${value}.`;
     } else if (sub === 'backup') {
       message = `Backup written: ${runBackup(db, 'data/backups', Date.now())}`;
     }

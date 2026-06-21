@@ -5,6 +5,7 @@ import { getSpawnLocationId } from '../db/repositories/config.js';
 import { createPlayer, getPlayer } from '../db/repositories/players.js';
 import { speciesExists } from '../db/repositories/species.js';
 import { makeVisibilityFns } from '../discord/visibility.js';
+import { recordDiscovery } from '../world/discovery.js';
 import type { Command, Db } from '../types.js';
 
 export function registerCharacter(
@@ -62,6 +63,7 @@ const register: Command = {
     }
     const { grantView } = makeVisibilityFns(interaction.client);
     await grantView(interaction.user.id, result.spawnId!);
+    recordDiscovery(getDb(), interaction.user.id, result.spawnId!, Date.now());
     await interaction.reply({ content: result.message, ephemeral: true });
   },
 };
