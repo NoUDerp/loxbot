@@ -44,3 +44,12 @@ export interface PlayerRow {
   state: 'active' | 'retired';
   created_at: number;
 }
+
+export interface TransitRow {
+  user_id: string;
+  from_id: string | null;
+  to_id: string;
+  method: string;
+  depart_at: number;
+  arrive_at: number;
+}
