@@ -42,29 +42,30 @@ channel visibility, GM toolkit, and crash-resilient transit reconciliation.
 
 ## Phase 2 — Atmosphere & Map
 
-Makes the world feel alive and navigable.
+Makes the world feel alive and navigable. Decomposed into independent slices, each
+its own spec → plan → build:
 
-- **Weather / conditions per location.** Each location (or planet) has a condition
-  that changes on an interval (the inspiration: a weather indicator that updated
-  every ~15 minutes and encouraged environmental storytelling). Delivered as a
-  **bot-posted report** (message or pinned embed) — NOT channel-name emoji, which
-  rate-limit and render poorly on desktop. Optionally a `/weather` command and a
-  refreshed status line.
-- **Special / adjustable properties of places.** GM-tunable location properties
-  (on the fly via commands or a GM channel) that later gate or modify gameplay.
-- **Map via DM.** Players DM the bot (or use a command) to get a private map:
-  current location, the closest/reachable routes, and character status updates.
-  Answers "if I can only see one channel, how do I know where to go next."
-- **Off-world / long-distance travel as a shared transit channel.** A dedicated
-  channel represents a vehicle (shuttle/plane). Multiple players must reach the
-  transit location to board; the trip takes a set time (long enough to roleplay en
-  route); on arrival everyone is moved to the destination. One channel can serve
-  many routes by alternating schedules. This keeps the `/move` list short by
-  separating off-world travel from local movement. Honors the no-frequent-rename
-  constraint (status posted as messages, not name changes).
-- **Multiple / configurable starting locations**, including the "prison world"
-  idea — a contained starting area a character roams until their charge is cleared.
-  Start the world small.
+- **2A — Weather System** *(specced: [2026-06-21-weather-system-design.md](./2026-06-21-weather-system-design.md))*.
+  Per-location, biome-driven weather via a weighted Markov model on a GM-tunable
+  interval; locale-appropriate ("dangerous planets" = harsher biomes); restart-safe.
+  Bot-reported via an **edited pinned embed** + transient auto-deleted in-channel
+  announcements + `/weather` — NOT channel-name emoji (rate-limit/desktop issues).
+  **Affects gameplay:** travel is wired now (worst-of origin/destination multiplier;
+  storms can block routes); each condition also carries `combat_modifier` /
+  `loot_modifier` fields stored now and **consumed by Phases 4/3** when those land.
+  GM-only terraforming (change a location/planet biome) and catalog management.
+  Adjustable place properties are realized here as biome + per-condition modifiers.
+- **2B — Map (multi-hop).** Players use `/map` (DM) to see a broader multi-hop view:
+  current location, reachable routes (with weather-adjusted travel times), and
+  character status. Separate spec after 2A.
+- **2C — Off-world / long-distance transit (shared channel).** A dedicated channel
+  represents a vehicle (shuttle/plane). Multiple players must reach the transit
+  location to board; the trip takes a set time (roleplay en route); on arrival
+  everyone is moved. One channel serves many routes via alternating schedules. Keeps
+  the `/move` list short. Status posted as messages, not channel renames. Own spec.
+- **2D — Starting locations & prison world.** Multiple configurable spawn points and
+  a contained "prison world" start a character roams until their charge clears. Small
+  extension of Phase 1 spawn config. Own (small) spec.
 
 ## Phase 3 — Economy & Items
 
