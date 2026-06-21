@@ -16,3 +16,6 @@ export interface Command {
 export interface BotClient extends Client {
   commands: Collection<string, Command>;
 }
+
+import type DatabaseConstructor from 'better-sqlite3';
+export type Db = DatabaseConstructor.Database;
