@@ -6,6 +6,20 @@ const interactionCreate: BotEvent = {
   name: Events.InteractionCreate,
   async execute(...args: unknown[]) {
     const interaction = args[0] as Interaction;
+    if (interaction.isAutocomplete()) {
+      if (interaction.commandName === 'register') {
+        const { getDb } = await import('../db/connection.js');
+        const { listSpecies } = await import('../db/repositories/species.js');
+        const focused = interaction.options.getFocused().toLowerCase();
+        const choices = listSpecies(getDb())
+          .filter((s) => s.includes(focused))
+          .slice(0, 25)
+          .map((s) => ({ name: s, value: s }));
+        await interaction.respond(choices);
+      }
+      return;
+    }
+
     if (!interaction.isChatInputCommand()) return;
 
     const client = interaction.client as BotClient;

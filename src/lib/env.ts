@@ -17,4 +17,5 @@ export const env = {
   CLIENT_ID: required('CLIENT_ID'),
   /** Optional: register commands to one guild for instant dev iteration. */
   GUILD_ID: process.env.GUILD_ID ?? undefined,
+  DATABASE_PATH: process.env.DATABASE_PATH ?? 'data/world.db',
 };
