@@ -1,0 +1,49 @@
+import Database from 'better-sqlite3';
+import { describe, expect, it } from 'vitest';
+import { applySchema } from '../db/schema.js';
+import { addSpecies } from '../db/repositories/species.js';
+import { setSpawnLocationId } from '../db/repositories/config.js';
+import { upsertLocation } from '../db/repositories/locations.js';
+import { getPlayer } from '../db/repositories/players.js';
+import { registerCharacter } from './register.js';
+
+function world() {
+  const db = new Database(':memory:');
+  applySchema(db);
+  addSpecies(db, 'vulpine');
+  upsertLocation(db, { id: 'spawn', planet: 'abrogate', place: 'cell', name: 'abrogate-cell', now: 1 });
+  setSpawnLocationId(db, 'spawn');
+  return db;
+}
+
+describe('registerCharacter', () => {
+  it('creates a player at spawn', () => {
+    const db = world();
+    const res = registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: 1 });
+    expect(res).toMatchObject({ ok: true, spawnId: 'spawn' });
+    expect(getPlayer(db, 'u1')?.current_location_id).toBe('spawn');
+  });
+
+  it('rejects an unknown species', () => {
+    const db = world();
+    const res = registerCharacter(db, { userId: 'u1', name: 'X', species: 'martian', now: 1 });
+    expect(res.ok).toBe(false);
+    expect(getPlayer(db, 'u1')).toBeUndefined();
+  });
+
+  it('rejects when already registered', () => {
+    const db = world();
+    registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: 1 });
+    const res = registerCharacter(db, { userId: 'u1', name: 'Loxen2', species: 'vulpine', now: 2 });
+    expect(res.ok).toBe(false);
+  });
+
+  it('rejects when spawn is not configured', () => {
+    const db = new Database(':memory:');
+    applySchema(db);
+    addSpecies(db, 'vulpine');
+    const res = registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: 1 });
+    expect(res.ok).toBe(false);
+    expect(res.message).toMatch(/spawn/i);
+  });
+});
