@@ -96,3 +96,25 @@ export interface WeatherDeps {
   rng(): number;
   onChange(locationId: string, prev: string | null, next: string): Promise<void>;
 }
+
+export interface MapEntry {
+  id: string;
+  place: string;
+  name: string;
+  isCurrent: boolean;
+  detail: 'clear' | 'murky';
+  weather: { name: string; emoji: string } | null;
+  travel: { method: string; seconds: number }[] | 'blocked' | null;
+}
+export interface MapPlanet {
+  planet: string;
+  entries: MapEntry[];
+}
+export interface MapModel {
+  characterName: string;
+  species: string;
+  currentLocationName: string | null;
+  inTransitToName: string | null;
+  arrivingInSeconds: number | null;
+  planets: MapPlanet[];
+}
