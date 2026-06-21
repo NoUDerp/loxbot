@@ -35,3 +35,12 @@ export interface RouteRow {
   state: 'open' | 'cut';
   duration_override: number | null;
 }
+
+export interface PlayerRow {
+  user_id: string;
+  character_name: string;
+  species: string;
+  current_location_id: string | null;
+  state: 'active' | 'retired';
+  created_at: number;
+}
