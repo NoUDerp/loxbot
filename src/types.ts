@@ -67,3 +67,14 @@ export interface MovementDeps {
 }
 
 export type TravelMethodTuple = readonly ['walk', 'bike', 'vehicle'];
+
+export interface WeatherConditionRow {
+  name: string;
+  emoji: string;
+  travel_multiplier: number;
+  blocks_travel: 0 | 1;
+  combat_modifier: number;
+  loot_modifier: number;
+  discovery_modifier: number;
+  description: string;
+}
