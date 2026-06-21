@@ -5,6 +5,7 @@ import {
   addWorldCategory,
   getTravelDurations,
   getWorldCategoryIds,
+  removeWorldCategory,
   setSpawnLocationId,
   getSpawnLocationId,
   setTravelDuration,
@@ -37,5 +38,13 @@ describe('config repo', () => {
     expect(getTravelDurations(db)).toEqual({ walk: 60, bike: 30, vehicle: 10 });
     setTravelDuration(db, 'walk', 90);
     expect(getTravelDurations(db).walk).toBe(90);
+  });
+
+  it('removes a world category', () => {
+    const db = freshDb();
+    addWorldCategory(db, 'cat1');
+    addWorldCategory(db, 'cat2');
+    removeWorldCategory(db, 'cat1');
+    expect(getWorldCategoryIds(db)).toEqual(['cat2']);
   });
 });

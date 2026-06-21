@@ -12,10 +12,10 @@ function freshDb() {
 describe('species repo', () => {
   it('adds, lists, checks, and removes species', () => {
     const db = freshDb();
-    addSpecies(db, 'human');
     addSpecies(db, 'vulpine');
+    addSpecies(db, 'human');
     addSpecies(db, 'human'); // idempotent
-    expect(listSpecies(db).sort()).toEqual(['human', 'vulpine']);
+    expect(listSpecies(db)).toEqual(['human', 'vulpine']);
     expect(speciesExists(db, 'human')).toBe(true);
     expect(speciesExists(db, 'martian')).toBe(false);
     removeSpecies(db, 'human');

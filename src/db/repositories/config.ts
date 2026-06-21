@@ -40,8 +40,9 @@ export function addWorldCategory(db: Db, id: string): void {
 }
 
 export function removeWorldCategory(db: Db, id: string): void {
-  const next = getWorldCategoryIds(db).filter((c) => c !== id);
-  setConfig(db, 'world_category_ids', JSON.stringify(next));
+  const current = getWorldCategoryIds(db);
+  if (!current.includes(id)) return;
+  setConfig(db, 'world_category_ids', JSON.stringify(current.filter((c) => c !== id)));
 }
 
 export function getTravelDurations(db: Db): TravelDurations {
