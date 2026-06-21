@@ -23,7 +23,7 @@ describe('weatherConditions repo', () => {
     const db = freshDb();
     upsertCondition(db, storm);
     upsertCondition(db, { ...storm, travel_multiplier: 3.0, blocks_travel: 1 });
-    expect(getCondition(db, 'storm')).toMatchObject({ travel_multiplier: 3.0, blocks_travel: 1 });
+    expect(getCondition(db, 'storm')).toMatchObject({ travel_multiplier: 3.0, blocks_travel: 1, discovery_modifier: 0.7 });
     expect(listConditions(db)).toHaveLength(1);
   });
   it('removes a condition', () => {
