@@ -16,7 +16,14 @@ import {
   setTravelDuration,
   type TravelMethod,
 } from '../db/repositories/config.js';
-import { restoreLocation } from '../db/repositories/locations.js';
+import {
+  removeBiome, setBiomeCondition, setTransition, upsertBiome,
+} from '../db/repositories/biomes.js';
+import { removeCondition, upsertCondition } from '../db/repositories/weatherConditions.js';
+import { setPlanetClimate } from '../db/repositories/planetClimates.js';
+import { setLocationWeather } from '../db/repositories/locationWeather.js';
+import { setLocationBiome, listActiveLocationsByPlanet, restoreLocation } from '../db/repositories/locations.js';
+import { initialCondition } from '../world/weather.js';
 import { getPlayer, setPlayerLocation } from '../db/repositories/players.js';
 import { setRouteDuration, setRouteState } from '../db/repositories/routes.js';
 import { addSpecies, removeSpecies } from '../db/repositories/species.js';
@@ -35,6 +42,30 @@ export function runBackup(db: Db, dir: string, now: number): string {
   const path = join(dir, `world-${now}.db`);
   db.prepare('VACUUM INTO ?').run(path);
   return path;
+}
+
+export function seedDefaultWeather(db: Db): void {
+  const conditions = [
+    { name: 'clear', emoji: '☀️', travel_multiplier: 1.0, blocks_travel: 0 as const, combat_modifier: 1.0, loot_modifier: 1.0, discovery_modifier: 1.0, description: 'Clear skies.' },
+    { name: 'rain', emoji: '🌧️', travel_multiplier: 1.3, blocks_travel: 0 as const, combat_modifier: 1.0, loot_modifier: 1.0, discovery_modifier: 0.9, description: 'Steady rain.' },
+    { name: 'storm', emoji: '⛈️', travel_multiplier: 2.0, blocks_travel: 0 as const, combat_modifier: 1.2, loot_modifier: 0.9, discovery_modifier: 0.6, description: 'A dangerous storm.' },
+    { name: 'blizzard', emoji: '❄️', travel_multiplier: 1.0, blocks_travel: 1 as const, combat_modifier: 1.3, loot_modifier: 0.8, discovery_modifier: 0.4, description: 'Whiteout — no travel.' },
+  ];
+  for (const c of conditions) upsertCondition(db, c);
+  upsertBiome(db, 'temperate', 'Mild and variable.');
+  setBiomeCondition(db, 'temperate', 'clear', 5);
+  setBiomeCondition(db, 'temperate', 'rain', 3);
+  setBiomeCondition(db, 'temperate', 'storm', 1);
+  setTransition(db, 'temperate', 'clear', 'clear', 4);
+  setTransition(db, 'temperate', 'clear', 'rain', 2);
+  setTransition(db, 'temperate', 'rain', 'storm', 2);
+  setTransition(db, 'temperate', 'rain', 'clear', 2);
+  setTransition(db, 'temperate', 'storm', 'rain', 3);
+  upsertBiome(db, 'arctic', 'Frozen and harsh.');
+  setBiomeCondition(db, 'arctic', 'clear', 3);
+  setBiomeCondition(db, 'arctic', 'blizzard', 2);
+  setTransition(db, 'arctic', 'clear', 'blizzard', 2);
+  setTransition(db, 'arctic', 'blizzard', 'clear', 1);
 }
 
 const gm: Command = {
@@ -105,6 +136,50 @@ const gm: Command = {
               .addChoices({ name: 'walk', value: 'walk' }, { name: 'bike', value: 'bike' }, { name: 'vehicle', value: 'vehicle' }))
             .addIntegerOption((o) => o.setName('seconds').setDescription('Seconds').setRequired(true))),
     )
+    .addSubcommandGroup((g) =>
+      g.setName('condition').setDescription('Weather condition catalog')
+        .addSubcommand((s) => s.setName('add').setDescription('Add/update a condition')
+          .addStringOption((o) => o.setName('name').setDescription('Name').setRequired(true))
+          .addStringOption((o) => o.setName('emoji').setDescription('Emoji'))
+          .addNumberOption((o) => o.setName('travel-multiplier').setDescription('Travel time multiplier (default 1)'))
+          .addBooleanOption((o) => o.setName('blocks-travel').setDescription('Blocks travel?'))
+          .addNumberOption((o) => o.setName('combat-modifier').setDescription('Combat modifier (stored)'))
+          .addNumberOption((o) => o.setName('loot-modifier').setDescription('Loot modifier (stored)'))
+          .addNumberOption((o) => o.setName('discovery-modifier').setDescription('Discovery/map modifier (stored)'))
+          .addStringOption((o) => o.setName('description').setDescription('Description')))
+        .addSubcommand((s) => s.setName('remove').setDescription('Remove a condition')
+          .addStringOption((o) => o.setName('name').setDescription('Name').setRequired(true))))
+    .addSubcommandGroup((g) =>
+      g.setName('biome').setDescription('Biome catalog')
+        .addSubcommand((s) => s.setName('add').setDescription('Add/update a biome')
+          .addStringOption((o) => o.setName('name').setDescription('Name').setRequired(true))
+          .addStringOption((o) => o.setName('description').setDescription('Description')))
+        .addSubcommand((s) => s.setName('remove').setDescription('Remove a biome')
+          .addStringOption((o) => o.setName('name').setDescription('Name').setRequired(true)))
+        .addSubcommand((s) => s.setName('condition').setDescription('Set a biome condition weight')
+          .addStringOption((o) => o.setName('biome').setDescription('Biome').setRequired(true))
+          .addStringOption((o) => o.setName('condition').setDescription('Condition').setRequired(true))
+          .addIntegerOption((o) => o.setName('weight').setDescription('Base weight').setRequired(true)))
+        .addSubcommand((s) => s.setName('transition').setDescription('Set a transition weight')
+          .addStringOption((o) => o.setName('biome').setDescription('Biome').setRequired(true))
+          .addStringOption((o) => o.setName('from').setDescription('From condition').setRequired(true))
+          .addStringOption((o) => o.setName('to').setDescription('To condition').setRequired(true))
+          .addIntegerOption((o) => o.setName('weight').setDescription('Weight').setRequired(true))))
+    .addSubcommandGroup((g) =>
+      g.setName('weather').setDescription('Weather control')
+        .addSubcommand((s) => s.setName('terraform').setDescription("Change a location's biome")
+          .addChannelOption((o) => o.setName('location').setDescription('Location').setRequired(true))
+          .addStringOption((o) => o.setName('biome').setDescription('Biome').setRequired(true)))
+        .addSubcommand((s) => s.setName('terraform-planet').setDescription("Change a planet's locations' biome")
+          .addStringOption((o) => o.setName('planet').setDescription('Planet').setRequired(true))
+          .addStringOption((o) => o.setName('biome').setDescription('Biome').setRequired(true)))
+        .addSubcommand((s) => s.setName('set').setDescription('Force a location condition now')
+          .addChannelOption((o) => o.setName('location').setDescription('Location').setRequired(true))
+          .addStringOption((o) => o.setName('condition').setDescription('Condition').setRequired(true)))
+        .addSubcommand((s) => s.setName('climate').setDescription('Set a planet default biome')
+          .addStringOption((o) => o.setName('planet').setDescription('Planet').setRequired(true))
+          .addStringOption((o) => o.setName('biome').setDescription('Biome').setRequired(true)))
+        .addSubcommand((s) => s.setName('seed-defaults').setDescription('Seed a starter weather catalog')))
     .addSubcommand((s) =>
       s.setName('restore').setDescription('Restore a retired location')
         .addChannelOption((o) => o.setName('location').setDescription('Channel').setRequired(true)))
@@ -144,6 +219,48 @@ const gm: Command = {
       else removeSpecies(db, name);
     } else if (group === 'travel' && sub === 'set-duration') {
       setTravelDuration(db, interaction.options.getString('method', true) as TravelMethod, interaction.options.getInteger('seconds', true));
+    } else if (group === 'condition') {
+      if (sub === 'add') {
+        upsertCondition(db, {
+          name: interaction.options.getString('name', true),
+          emoji: interaction.options.getString('emoji') ?? '',
+          travel_multiplier: interaction.options.getNumber('travel-multiplier') ?? 1.0,
+          blocks_travel: interaction.options.getBoolean('blocks-travel') ? 1 : 0,
+          combat_modifier: interaction.options.getNumber('combat-modifier') ?? 1.0,
+          loot_modifier: interaction.options.getNumber('loot-modifier') ?? 1.0,
+          discovery_modifier: interaction.options.getNumber('discovery-modifier') ?? 1.0,
+          description: interaction.options.getString('description') ?? '',
+        });
+      } else {
+        removeCondition(db, interaction.options.getString('name', true));
+      }
+    } else if (group === 'biome') {
+      if (sub === 'add') upsertBiome(db, interaction.options.getString('name', true), interaction.options.getString('description') ?? '');
+      else if (sub === 'remove') removeBiome(db, interaction.options.getString('name', true));
+      else if (sub === 'condition') setBiomeCondition(db, interaction.options.getString('biome', true), interaction.options.getString('condition', true), interaction.options.getInteger('weight', true));
+      else setTransition(db, interaction.options.getString('biome', true), interaction.options.getString('from', true), interaction.options.getString('to', true), interaction.options.getInteger('weight', true));
+    } else if (group === 'weather') {
+      if (sub === 'terraform') {
+        const id = interaction.options.getChannel('location', true).id;
+        const biome = interaction.options.getString('biome', true);
+        setLocationBiome(db, id, biome);
+        const cond = initialCondition(db, biome, Math.random);
+        if (cond) setLocationWeather(db, id, cond, Date.now());
+      } else if (sub === 'terraform-planet') {
+        const planet = interaction.options.getString('planet', true);
+        const biome = interaction.options.getString('biome', true);
+        for (const loc of listActiveLocationsByPlanet(db, planet)) {
+          setLocationBiome(db, loc.id, biome);
+          const cond = initialCondition(db, biome, Math.random);
+          if (cond) setLocationWeather(db, loc.id, cond, Date.now());
+        }
+      } else if (sub === 'set') {
+        setLocationWeather(db, interaction.options.getChannel('location', true).id, interaction.options.getString('condition', true), Date.now());
+      } else if (sub === 'climate') {
+        setPlanetClimate(db, interaction.options.getString('planet', true), interaction.options.getString('biome', true));
+      } else {
+        seedDefaultWeather(db);
+      }
     } else if (sub === 'restore') {
       restoreLocation(db, interaction.options.getChannel('location', true).id);
     } else if (sub === 'move') {
