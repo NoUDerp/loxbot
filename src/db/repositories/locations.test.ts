@@ -38,7 +38,15 @@ describe('locations repo', () => {
 
   it('rename updates planet/place/name', () => {
     const db = seed();
-    renameLocation(db, '1', { planet: 'abrogate', place: 'pub', name: 'abrogate-pub' });
-    expect(getLocation(db, '1')).toMatchObject({ place: 'pub', name: 'abrogate-pub' });
+    renameLocation(db, '1', { planet: 'kepler', place: 'pub', name: 'kepler-pub' });
+    expect(getLocation(db, '1')).toMatchObject({ planet: 'kepler', place: 'pub', name: 'kepler-pub' });
+  });
+
+  it('upsertLocation reactivates a retired location', () => {
+    const db = seed();
+    retireLocation(db, '2');
+    upsertLocation(db, { id: '2', planet: 'abrogate', place: 'mine', name: 'abrogate-mine', now: 100 });
+    expect(getLocation(db, '2')?.state).toBe('active');
+    expect(listActiveLocations(db).map((l) => l.id).sort()).toEqual(['1', '2', '3']);
   });
 });
