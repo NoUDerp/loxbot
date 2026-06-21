@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS locations (
   place TEXT NOT NULL,
   name TEXT NOT NULL,
   state TEXT NOT NULL DEFAULT 'active',
+  biome TEXT,
   created_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS routes (
