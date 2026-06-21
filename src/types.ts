@@ -19,3 +19,12 @@ export interface BotClient extends Client {
 }
 
 export type Db = DatabaseConstructor.Database;
+
+export interface LocationRow {
+  id: string;
+  planet: string;
+  place: string;
+  name: string;
+  state: 'active' | 'retired';
+  created_at: number;
+}
