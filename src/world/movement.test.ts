@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { upsertLocation } from '../db/repositories/locations.js';
 import { createPlayer, getPlayer } from '../db/repositories/players.js';
@@ -50,6 +50,7 @@ describe('beginTransit', () => {
     expect(getTransit(deps.db, 'u1')?.to_id).toBe('2');
     expect(deps.calls).toContain('revoke:u1:1');
     expect(deps.calls).toContain('dm:u1');
+    expect(deps.calls.indexOf('revoke:u1:1')).toBeLessThan(deps.calls.indexOf('dm:u1'));
     expect(deps.schedule).toHaveBeenCalledWith('u1', 60 * 1000, expect.any(Function));
   });
 });
@@ -75,5 +76,9 @@ describe('reconcile', () => {
     await reconcile(deps);
     expect(getPlayer(deps.db, 'u1')?.current_location_id).toBe('2'); // arrived
     expect(deps.schedule).toHaveBeenCalledWith('u2', 4000, expect.any(Function)); // 9000-5000
+    const u2Call = vi.mocked(deps.schedule).mock.calls.find((c) => c[0] === 'u2');
+    expect(u2Call).toBeDefined();
+    await u2Call![2]();
+    expect(getPlayer(deps.db, 'u2')?.current_location_id).toBe('2');
   });
 });

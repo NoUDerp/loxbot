@@ -37,20 +37,22 @@ export async function beginTransit(
   const arriveAt = departAt + seconds * 1000;
 
   await deps.revokeView(userId, fromId);
-  setPlayerLocation(db, userId, null);
-  createTransit(db, {
-    user_id: userId,
-    from_id: fromId,
-    to_id: toId,
-    method,
-    depart_at: departAt,
-    arrive_at: arriveAt,
-  });
+  db.transaction(() => {
+    setPlayerLocation(db, userId, null);
+    createTransit(db, {
+      user_id: userId,
+      from_id: fromId,
+      to_id: toId,
+      method,
+      depart_at: departAt,
+      arrive_at: arriveAt,
+    });
+  })();
   await deps.dmUser(
     userId,
     `Traveling by ${method}. You will arrive in ${seconds}s.`,
   );
-  deps.schedule(userId, arriveAt - departAt, () => {
+  deps.schedule(userId, seconds * 1000, () => {
     void completeTransit(deps, userId);
   });
   return { ok: true, arriveAt };
@@ -63,11 +65,13 @@ export async function completeTransit(
   const { db } = deps;
   const transit = getTransit(db, userId);
   if (!transit) return;
-  await deps.grantView(userId, transit.to_id);
-  setPlayerLocation(db, userId, transit.to_id);
-  deleteTransit(db, userId);
   const player = getPlayer(db, userId);
   const who = player?.character_name ?? 'Someone';
+  db.transaction(() => {
+    setPlayerLocation(db, userId, transit.to_id);
+    deleteTransit(db, userId);
+  })();
+  await deps.grantView(userId, transit.to_id);
   await deps.announce(transit.to_id, `*${who} arrives.*`);
 }
 
