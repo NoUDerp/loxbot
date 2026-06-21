@@ -120,8 +120,9 @@ phases.
 - `/gm weather terraform location:<channel> biome:<biome>` — set/change one location's
   biome; `/gm weather terraform-planet` for a whole planet.
 - `/gm condition add ...`, `/gm biome add|condition|transition ...` — author your own.
-- Tuning lives in config: `weather_interval_seconds` (default 900),
-  `weather_announcement_ttl_seconds` (default 600).
+- `/gm weather interval seconds:<n>` (applies on next restart) and
+  `/gm weather announce-ttl seconds:<n>` tune the cadence and announcement lifetime
+  (config keys `weather_interval_seconds` default 900, `weather_announcement_ttl_seconds` default 600).
 
 **Players**
 - `/weather` — current conditions and travel effect where you stand.

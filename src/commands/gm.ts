@@ -10,6 +10,7 @@ import {
   addWorldCategory,
   getGmRoleId,
   removeWorldCategory,
+  setConfig,
   setErrorChannelId,
   setGmRoleId,
   setSpawnLocationId,
@@ -21,7 +22,7 @@ import {
 } from '../db/repositories/biomes.js';
 import { removeCondition, upsertCondition } from '../db/repositories/weatherConditions.js';
 import { setPlanetClimate } from '../db/repositories/planetClimates.js';
-import { setLocationWeather } from '../db/repositories/locationWeather.js';
+import { getLocationWeather, setLocationWeather } from '../db/repositories/locationWeather.js';
 import { setLocationBiome, listActiveLocationsByPlanet, restoreLocation } from '../db/repositories/locations.js';
 import { initialCondition } from '../world/weather.js';
 import { getPlayer, setPlayerLocation } from '../db/repositories/players.js';
@@ -29,6 +30,7 @@ import { setRouteDuration, setRouteState } from '../db/repositories/routes.js';
 import { addSpecies, removeSpecies } from '../db/repositories/species.js';
 import { deleteTransit } from '../db/repositories/transits.js';
 import { buildMovementDeps } from '../discord/movementDeps.js';
+import { buildWeatherDeps } from '../discord/weatherDeps.js';
 import type { Command, Db } from '../types.js';
 
 export function isGm(member: GuildMember, db: Db): boolean {
@@ -179,7 +181,11 @@ const gm: Command = {
         .addSubcommand((s) => s.setName('climate').setDescription('Set a planet default biome')
           .addStringOption((o) => o.setName('planet').setDescription('Planet').setRequired(true))
           .addStringOption((o) => o.setName('biome').setDescription('Biome').setRequired(true)))
-        .addSubcommand((s) => s.setName('seed-defaults').setDescription('Seed a starter weather catalog')))
+        .addSubcommand((s) => s.setName('seed-defaults').setDescription('Seed a starter weather catalog'))
+        .addSubcommand((s) => s.setName('interval').setDescription('Set the weather tick interval (seconds; applies on restart)')
+          .addIntegerOption((o) => o.setName('seconds').setDescription('Seconds').setRequired(true)))
+        .addSubcommand((s) => s.setName('announce-ttl').setDescription('Set how long weather announcements stay before auto-delete (seconds)')
+          .addIntegerOption((o) => o.setName('seconds').setDescription('Seconds').setRequired(true))))
     .addSubcommand((s) =>
       s.setName('restore').setDescription('Restore a retired location')
         .addChannelOption((o) => o.setName('location').setDescription('Channel').setRequired(true)))
@@ -240,26 +246,52 @@ const gm: Command = {
       else if (sub === 'condition') setBiomeCondition(db, interaction.options.getString('biome', true), interaction.options.getString('condition', true), interaction.options.getInteger('weight', true));
       else setTransition(db, interaction.options.getString('biome', true), interaction.options.getString('from', true), interaction.options.getString('to', true), interaction.options.getInteger('weight', true));
     } else if (group === 'weather') {
+      const deps = buildWeatherDeps(interaction.client, db);
       if (sub === 'terraform') {
         const id = interaction.options.getChannel('location', true).id;
         const biome = interaction.options.getString('biome', true);
         setLocationBiome(db, id, biome);
         const cond = initialCondition(db, biome, Math.random);
-        if (cond) setLocationWeather(db, id, cond, Date.now());
+        if (cond) {
+          const prev = getLocationWeather(db, id)?.condition ?? null;
+          setLocationWeather(db, id, cond, Date.now());
+          await deps.onChange(id, prev, cond);
+        }
+        message = `Terraformed <#${id}> to biome **${biome}**.`;
       } else if (sub === 'terraform-planet') {
         const planet = interaction.options.getString('planet', true);
         const biome = interaction.options.getString('biome', true);
+        let count = 0;
         for (const loc of listActiveLocationsByPlanet(db, planet)) {
           setLocationBiome(db, loc.id, biome);
           const cond = initialCondition(db, biome, Math.random);
-          if (cond) setLocationWeather(db, loc.id, cond, Date.now());
+          if (cond) {
+            const prev = getLocationWeather(db, loc.id)?.condition ?? null;
+            setLocationWeather(db, loc.id, cond, Date.now());
+            await deps.onChange(loc.id, prev, cond);
+          }
+          count++;
         }
+        message = `Terraformed ${count} location(s) on **${planet}** to **${biome}**.`;
       } else if (sub === 'set') {
-        setLocationWeather(db, interaction.options.getChannel('location', true).id, interaction.options.getString('condition', true), Date.now());
+        const id = interaction.options.getChannel('location', true).id;
+        const condition = interaction.options.getString('condition', true);
+        const prev = getLocationWeather(db, id)?.condition ?? null;
+        setLocationWeather(db, id, condition, Date.now());
+        await deps.onChange(id, prev, condition);
+        message = `Weather at <#${id}> set to **${condition}**.`;
       } else if (sub === 'climate') {
         setPlanetClimate(db, interaction.options.getString('planet', true), interaction.options.getString('biome', true));
+        message = 'Planet climate set.';
+      } else if (sub === 'interval') {
+        setConfig(db, 'weather_interval_seconds', String(interaction.options.getInteger('seconds', true)));
+        message = 'Weather interval updated (applies on next bot restart).';
+      } else if (sub === 'announce-ttl') {
+        setConfig(db, 'weather_announcement_ttl_seconds', String(interaction.options.getInteger('seconds', true)));
+        message = 'Weather announcement TTL updated.';
       } else {
         seedDefaultWeather(db);
+        message = 'Seeded default weather catalog.';
       }
     } else if (sub === 'restore') {
       restoreLocation(db, interaction.options.getChannel('location', true).id);
