@@ -43,4 +43,15 @@ describe('players repo', () => {
     retirePlayer(db, 'u2');
     expect(listActivePlayersAt(db, 'loc1').map((p) => p.user_id)).toEqual(['u1']);
   });
+
+  it('reactivates a retired player on re-create', () => {
+    const db = freshDb();
+    createPlayer(db, { userId: 'u1', characterName: 'Loxen', species: 'vulpine', locationId: 'loc1', now: 1 });
+    retirePlayer(db, 'u1');
+    expect(getPlayer(db, 'u1')?.state).toBe('retired');
+    createPlayer(db, { userId: 'u1', characterName: 'Loxen', species: 'vulpine', locationId: 'loc2', now: 2 });
+    const player = getPlayer(db, 'u1');
+    expect(player?.state).toBe('active');
+    expect(player?.current_location_id).toBe('loc2');
+  });
 });
