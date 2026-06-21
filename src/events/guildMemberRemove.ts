@@ -12,7 +12,11 @@ const guildMemberRemove: BotEvent = {
     const db = getDb();
     if (!getPlayer(db, member.id)) return;
     if (getTransit(db, member.id)) {
-      buildMovementDeps(member.client, db).cancel(member.id);
+      try {
+        buildMovementDeps(member.client, db).cancel(member.id);
+      } catch {
+        // best-effort timer cancel; DB cleanup must still proceed
+      }
       deleteTransit(db, member.id);
     }
     retirePlayer(db, member.id);

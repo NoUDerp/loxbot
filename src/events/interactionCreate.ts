@@ -1,6 +1,8 @@
 import { Events, type Interaction } from 'discord.js';
 import type { BotEvent } from '../lib/loadEvents.js';
 import type { BotClient } from '../types.js';
+import { getDb } from '../db/connection.js';
+import { listSpecies } from '../db/repositories/species.js';
 
 const interactionCreate: BotEvent = {
   name: Events.InteractionCreate,
@@ -8,9 +10,7 @@ const interactionCreate: BotEvent = {
     const interaction = args[0] as Interaction;
     if (interaction.isAutocomplete()) {
       if (interaction.commandName === 'register') {
-        const { getDb } = await import('../db/connection.js');
-        const { listSpecies } = await import('../db/repositories/species.js');
-        const focused = interaction.options.getFocused().toLowerCase();
+        const focused = String(interaction.options.getFocused()).toLowerCase();
         const choices = listSpecies(getDb())
           .filter((s) => s.includes(focused))
           .slice(0, 25)
