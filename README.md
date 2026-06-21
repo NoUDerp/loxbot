@@ -104,6 +104,30 @@ created inside them, hides them, and tracks players moving between them.
 `/gm route cut|open|duration`, `/gm travel set-duration`, `/gm species add|remove`,
 `/gm restore`, `/gm backup`.
 
+### Weather (Phase 2A)
+
+Locations can have a **biome**; biome'd locations get live weather that changes on
+an interval (default 15 min) via a per-biome Markov model — locale-appropriate
+(deserts get sandstorms, not snow). Weather affects travel: the **worst of your
+origin and destination** conditions applies (storms slow you; some conditions block
+travel entirely). Each condition also carries combat/loot modifiers used by later
+phases.
+
+**GM setup**
+- `/gm weather seed-defaults` — create a starter catalog (temperate + arctic biomes).
+- `/gm weather climate planet:<name> biome:<biome>` — default biome for that planet's
+  locations as they're created.
+- `/gm weather terraform location:<channel> biome:<biome>` — set/change one location's
+  biome; `/gm weather terraform-planet` for a whole planet.
+- `/gm condition add ...`, `/gm biome add|condition|transition ...` — author your own.
+- Tuning lives in config: `weather_interval_seconds` (default 900),
+  `weather_announcement_ttl_seconds` (default 600).
+
+**Players**
+- `/weather` — current conditions and travel effect where you stand.
+- A pinned weather embed in each location updates in place; transient announcements
+  post when the weather shifts and auto-delete after the TTL.
+
 ### Data & reliability
 - All state is in a single SQLite file (`DATABASE_PATH`, default `data/world.db`).
   Back up with `/gm backup` or by copying the file.
