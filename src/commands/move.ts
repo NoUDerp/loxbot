@@ -1,0 +1,86 @@
+import {
+  ActionRowBuilder,
+  ComponentType,
+  SlashCommandBuilder,
+  StringSelectMenuBuilder,
+} from 'discord.js';
+import { getDb } from '../db/connection.js';
+import { getPlayer } from '../db/repositories/players.js';
+import { buildMovementDeps } from '../discord/movementDeps.js';
+import { getReachable } from '../world/graph.js';
+import { beginTransit } from '../world/movement.js';
+import type { Command, TravelMethodTuple } from '../types.js';
+
+const METHODS: TravelMethodTuple = ['walk', 'bike', 'vehicle'];
+
+const move: Command = {
+  data: new SlashCommandBuilder()
+    .setName('move')
+    .setDescription('Travel to a connected location.'),
+  async execute(interaction) {
+    const db = getDb();
+    const player = getPlayer(db, interaction.user.id);
+    if (!player || player.state !== 'active' || !player.current_location_id) {
+      await interaction.reply({
+        content: 'You must /register and be at a location to move.',
+        ephemeral: true,
+      });
+      return;
+    }
+    const reachable = getReachable(db, player.current_location_id);
+    if (reachable.length === 0) {
+      await interaction.reply({ content: 'There is nowhere to go from here.', ephemeral: true });
+      return;
+    }
+
+    const destSelect = new StringSelectMenuBuilder()
+      .setCustomId('move:dest')
+      .setPlaceholder('Where to?')
+      .addOptions(reachable.map((l) => ({ label: l.name, value: l.id })));
+    const methodSelect = new StringSelectMenuBuilder()
+      .setCustomId('move:method')
+      .setPlaceholder('How?')
+      .addOptions(METHODS.map((m) => ({ label: m, value: m })));
+
+    await interaction.reply({
+      content: 'Choose a destination and a travel method:',
+      ephemeral: true,
+      components: [
+        new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(destSelect),
+        new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(methodSelect),
+      ],
+    });
+
+    const reply = await interaction.fetchReply();
+    let destId: string | undefined;
+    let method: (typeof METHODS)[number] | undefined;
+
+    const collector = reply.createMessageComponentCollector({
+      componentType: ComponentType.StringSelect,
+      time: 60_000,
+      filter: (i) => i.user.id === interaction.user.id,
+    });
+
+    collector.on('collect', async (i) => {
+      if (i.customId === 'move:dest') destId = i.values[0];
+      if (i.customId === 'move:method') method = i.values[0] as typeof method;
+      await i.deferUpdate();
+      if (destId && method) collector.stop('ready');
+    });
+
+    collector.on('end', async (_collected, reason) => {
+      if (reason !== 'ready' || !destId || !method) {
+        await interaction.editReply({ content: 'Move cancelled (timed out).', components: [] });
+        return;
+      }
+      const deps = buildMovementDeps(interaction.client, db);
+      const result = await beginTransit(deps, interaction.user.id, destId, method);
+      await interaction.editReply({
+        content: result.ok ? 'You set off on your journey…' : `Cannot move: ${result.reason}`,
+        components: [],
+      });
+    });
+  },
+};
+
+export default move;

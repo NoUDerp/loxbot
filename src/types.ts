@@ -64,3 +64,5 @@ export interface MovementDeps {
   schedule(userId: string, delayMs: number, run: () => void): void;
   cancel(userId: string): void;
 }
+
+export type TravelMethodTuple = readonly ['walk', 'bike', 'vehicle'];
