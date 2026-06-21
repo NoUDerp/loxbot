@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { applySchema } from '../schema.js';
 import {
-  getBiome, listBiomeConditions, listTransitionsFrom, removeBiomeCondition,
+  getBiome, listBiomes, listBiomeConditions, listTransitionsFrom, removeBiome, removeBiomeCondition,
   setBiomeCondition, setTransition, upsertBiome,
 } from './biomes.js';
 
@@ -45,5 +45,19 @@ describe('biomes repo', () => {
       { biome: 'desert', from_condition: 'clear', to_condition: 'clear', weight: 5 },
       { biome: 'desert', from_condition: 'clear', to_condition: 'sandstorm', weight: 9 },
     ]);
+  });
+
+  it('lists biomes sorted by name', () => {
+    const db = freshDb();
+    upsertBiome(db, 'tundra', 'Cold');
+    upsertBiome(db, 'desert', 'Hot');
+    expect(listBiomes(db).map((b) => b.name)).toEqual(['desert', 'tundra']);
+  });
+
+  it('removes a biome', () => {
+    const db = freshDb();
+    upsertBiome(db, 'desert', 'Hot');
+    removeBiome(db, 'desert');
+    expect(getBiome(db, 'desert')).toBeUndefined();
   });
 });
