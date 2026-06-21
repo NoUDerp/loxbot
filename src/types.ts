@@ -27,6 +27,7 @@ export interface LocationRow {
   place: string;
   name: string;
   state: 'active' | 'retired';
+  biome: string | null;
   created_at: number;
 }
 

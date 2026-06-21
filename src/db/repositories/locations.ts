@@ -48,3 +48,13 @@ export function renameLocation(
     'UPDATE locations SET planet = @planet, place = @place, name = @name WHERE id = @id',
   ).run({ id, ...fields });
 }
+
+export function setLocationBiome(db: Db, id: string, biome: string | null): void {
+  db.prepare('UPDATE locations SET biome = ? WHERE id = ?').run(biome, id);
+}
+
+export function listActiveLocationsWithBiome(db: Db): LocationRow[] {
+  return db
+    .prepare("SELECT * FROM locations WHERE state = 'active' AND biome IS NOT NULL")
+    .all() as LocationRow[];
+}
