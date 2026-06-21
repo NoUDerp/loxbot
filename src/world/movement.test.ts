@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import { describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { upsertLocation } from '../db/repositories/locations.js';
-import { createPlayer, getPlayer } from '../db/repositories/players.js';
+import { createPlayer, getPlayer, setPlayerLocation } from '../db/repositories/players.js';
 import { createTransit, getTransit } from '../db/repositories/transits.js';
 import type { MovementDeps } from '../types.js';
 import { beginTransit, completeTransit, reconcile } from './movement.js';
@@ -58,12 +58,12 @@ describe('beginTransit', () => {
 describe('completeTransit', () => {
   it('grants the destination view, sets location, clears transit, announces', async () => {
     const deps = makeDeps(1000);
-    await beginTransit(deps, 'u1', '2', 'walk');
+    setPlayerLocation(deps.db, 'u1', null);
+    createTransit(deps.db, { user_id: 'u1', from_id: '1', to_id: '2', method: 'walk', depart_at: 0, arrive_at: 1000 });
     await completeTransit(deps, 'u1');
     expect(getPlayer(deps.db, 'u1')?.current_location_id).toBe('2');
     expect(getTransit(deps.db, 'u1')).toBeUndefined();
-    expect(deps.calls).toContain('grant:u1:2');
-    expect(deps.calls).toContain('announce:2');
+    expect(deps.calls).toEqual(['grant:u1:2', 'announce:2']);
   });
 });
 
@@ -71,6 +71,7 @@ describe('reconcile', () => {
   it('completes arrived trips and reschedules pending ones', async () => {
     const deps = makeDeps(5000);
     createTransit(deps.db, { user_id: 'u1', from_id: '1', to_id: '2', method: 'walk', depart_at: 0, arrive_at: 4000 });
+    setPlayerLocation(deps.db, 'u1', null);
     createPlayer(deps.db, { userId: 'u2', characterName: 'B', species: 's', locationId: null, now: 1 });
     createTransit(deps.db, { user_id: 'u2', from_id: '1', to_id: '2', method: 'walk', depart_at: 0, arrive_at: 9000 });
     await reconcile(deps);
