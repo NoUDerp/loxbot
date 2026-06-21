@@ -53,3 +53,14 @@ export interface TransitRow {
   depart_at: number;
   arrive_at: number;
 }
+
+export interface MovementDeps {
+  db: Db;
+  now(): number;
+  grantView(userId: string, channelId: string): Promise<void>;
+  revokeView(userId: string, channelId: string): Promise<void>;
+  dmUser(userId: string, message: string): Promise<void>;
+  announce(channelId: string, message: string): Promise<void>;
+  schedule(userId: string, delayMs: number, run: () => void): void;
+  cancel(userId: string): void;
+}

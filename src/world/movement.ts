@@ -1,0 +1,86 @@
+import type { TravelMethod } from '../db/repositories/config.js';
+import { getPlayer, setPlayerLocation } from '../db/repositories/players.js';
+import {
+  createTransit,
+  deleteTransit,
+  getTransit,
+  listTransits,
+} from '../db/repositories/transits.js';
+import type { MovementDeps } from '../types.js';
+import { computeDuration, getReachable } from './graph.js';
+
+export async function beginTransit(
+  deps: MovementDeps,
+  userId: string,
+  toId: string,
+  method: TravelMethod,
+): Promise<{ ok: boolean; reason?: string; arriveAt?: number }> {
+  const { db } = deps;
+  const player = getPlayer(db, userId);
+  if (!player || player.state !== 'active') {
+    return { ok: false, reason: 'You have not registered a character yet.' };
+  }
+  if (getTransit(db, userId)) {
+    return { ok: false, reason: 'You are already traveling.' };
+  }
+  const fromId = player.current_location_id;
+  if (!fromId) {
+    return { ok: false, reason: 'You are between locations.' };
+  }
+  const reachable = getReachable(db, fromId).map((l) => l.id);
+  if (!reachable.includes(toId)) {
+    return { ok: false, reason: 'You cannot reach that place from here.' };
+  }
+
+  const seconds = computeDuration(db, fromId, toId, method);
+  const departAt = deps.now();
+  const arriveAt = departAt + seconds * 1000;
+
+  await deps.revokeView(userId, fromId);
+  setPlayerLocation(db, userId, null);
+  createTransit(db, {
+    user_id: userId,
+    from_id: fromId,
+    to_id: toId,
+    method,
+    depart_at: departAt,
+    arrive_at: arriveAt,
+  });
+  await deps.dmUser(
+    userId,
+    `Traveling by ${method}. You will arrive in ${seconds}s.`,
+  );
+  deps.schedule(userId, arriveAt - departAt, () => {
+    void completeTransit(deps, userId);
+  });
+  return { ok: true, arriveAt };
+}
+
+export async function completeTransit(
+  deps: MovementDeps,
+  userId: string,
+): Promise<void> {
+  const { db } = deps;
+  const transit = getTransit(db, userId);
+  if (!transit) return;
+  await deps.grantView(userId, transit.to_id);
+  setPlayerLocation(db, userId, transit.to_id);
+  deleteTransit(db, userId);
+  const player = getPlayer(db, userId);
+  const who = player?.character_name ?? 'Someone';
+  await deps.announce(transit.to_id, `*${who} arrives.*`);
+}
+
+/** Rebuild timers from the DB after a restart. */
+export async function reconcile(deps: MovementDeps): Promise<void> {
+  const now = deps.now();
+  for (const transit of listTransits(deps.db)) {
+    if (transit.arrive_at <= now) {
+      await completeTransit(deps, transit.user_id);
+    } else {
+      deps.schedule(transit.user_id, transit.arrive_at - now, () => {
+        void completeTransit(deps, transit.user_id);
+      });
+    }
+  }
+}
