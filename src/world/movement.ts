@@ -72,7 +72,11 @@ export async function completeTransit(
     setPlayerLocation(db, userId, transit.to_id);
     deleteTransit(db, userId);
   })();
-  recordDiscovery(db, userId, transit.to_id, deps.now());
+  try {
+    recordDiscovery(db, userId, transit.to_id, deps.now());
+  } catch (error) {
+    console.error('recordDiscovery (arrival) failed:', error);
+  }
   await deps.grantView(userId, transit.to_id);
   await deps.announce(transit.to_id, `*${who} arrives.*`);
 }

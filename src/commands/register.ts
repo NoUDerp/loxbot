@@ -63,7 +63,11 @@ const register: Command = {
     }
     const { grantView } = makeVisibilityFns(interaction.client);
     await grantView(interaction.user.id, result.spawnId!);
-    recordDiscovery(getDb(), interaction.user.id, result.spawnId!, Date.now());
+    try {
+      recordDiscovery(db, interaction.user.id, result.spawnId!, Date.now());
+    } catch (error) {
+      console.error('recordDiscovery (register) failed:', error);
+    }
     await interaction.reply({ content: result.message, ephemeral: true });
   },
 };

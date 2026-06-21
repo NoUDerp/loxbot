@@ -316,7 +316,11 @@ const gm: Command = {
         })();
         if (oldLocation) await deps.revokeView(target.id, oldLocation);
         await deps.grantView(target.id, destId);
-        recordDiscovery(db, target.id, destId, Date.now());
+        try {
+          recordDiscovery(db, target.id, destId, Date.now());
+        } catch (error) {
+          console.error('recordDiscovery (gm move) failed:', error);
+        }
         message = `Moved ${player.character_name} to <#${destId}>.`;
       }
     } else if (group === 'map') {
