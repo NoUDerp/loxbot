@@ -12,8 +12,9 @@ Every world location has a **biome**, and weather flows realistically within tha
 biome via a weighted Markov model, changing on a GM-tunable interval. Weather is
 locale-appropriate (a desert never snows), persisted, restart-safe, and **affects
 travel now** (slows or blocks movement). Each weather condition also carries
-`combat_modifier` and `loot_modifier` fields that are stored now and **consumed by
-later phases** (Phase 3 economy/loot, Phase 4 combat) — designed-for, not wired.
+`combat_modifier`, `loot_modifier`, and `discovery_modifier` fields that are stored
+now and **consumed by later phases** (Phase 4 combat, Phase 3 economy/loot, and
+Phase 2B Map for how easily a location is discovered/mapped) — designed-for, not wired.
 Weather is shown via a per-location pinned embed (edited in place), transient
 in-channel announcements (auto-deleted), and a `/weather` command. GMs shape the
 world's climate and terraform locations.
@@ -25,15 +26,15 @@ world's climate and terraform locations.
 - Weather advances automatically on an interval and survives restarts.
 - Travel is affected: the **worst of origin and destination** weather governs a move
   (slowest multiplier applies; either endpoint blocking blocks the move).
-- Each condition carries combat/loot modifiers as data for future phases.
+- Each condition carries combat/loot/discovery modifiers as data for future phases.
 - GMs manage the biome/condition catalog, set planet climates, and terraform.
 - Players see current weather passively (pinned embed + transient announcement) and
   on demand (`/weather`).
 
 ## Non-goals (this slice)
 
-The multi-hop `/map` (Phase 2B). Wiring combat or loot effects (Phases 4 / 3 —
-their modifiers are stored only). Player- or item-driven terraforming. Forecasts,
+The multi-hop `/map` (Phase 2B). Wiring combat, loot, or discovery effects (Phases 4
+/ 3 / 2B — their modifiers are stored only). Player- or item-driven terraforming. Forecasts,
 seasons, or pressure-front simulation beyond the Markov model.
 
 ## Architecture
@@ -76,6 +77,7 @@ weather_conditions(
   blocks_travel INTEGER NOT NULL DEFAULT 0,      -- 0/1
   combat_modifier REAL NOT NULL DEFAULT 1.0,     -- stored; consumed by Phase 4
   loot_modifier REAL NOT NULL DEFAULT 1.0,       -- stored; consumed by Phase 3
+  discovery_modifier REAL NOT NULL DEFAULT 1.0,  -- stored; consumed by Phase 2B Map
   description TEXT NOT NULL DEFAULT ''
 )
 
@@ -150,12 +152,12 @@ null if no biome/weather). The graph consumes it:
   `max(originMultiplier, destMultiplier)` — the **worst of origin and destination**.
   A location with no weather contributes multiplier `1.0` and never blocks.
 
-Combat/loot modifiers are read by Phases 4/3 later; not referenced here.
+Combat/loot/discovery modifiers are read by Phases 4 / 3 / 2B later; not referenced here.
 
 ## Terraforming & GM tools (GM-only this phase)
 
 - Catalog: `/gm condition add|remove` (name, emoji, travel-multiplier, blocks-travel,
-  combat-modifier, loot-modifier, description); `/gm biome add|remove`;
+  combat-modifier, loot-modifier, discovery-modifier, description); `/gm biome add|remove`;
   `/gm biome condition <biome> <condition> <base-weight>`;
   `/gm biome transition <biome> <from> <to> <weight>`.
 - Climate: `/gm planet climate <planet> <biome>` (default biome applied to that
@@ -210,6 +212,6 @@ Combat/loot modifiers are read by Phases 4/3 later; not referenced here.
 - Model: **per-biome weighted Markov** transitions with base-weight fallback.
 - Travel effect: **worst of origin and destination** (max multiplier; either blocking
   blocks the move).
-- Combat/loot: **modifier fields stored now, wired by Phases 3/4**.
+- Combat/loot/discovery: **modifier fields stored now, wired by Phases 4 / 3 / 2B**.
 - Terraforming: **GM-only** this phase.
 - Delivery: **edited pinned embed + transient auto-deleted announcement + `/weather`**.
