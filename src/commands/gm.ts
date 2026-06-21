@@ -325,8 +325,12 @@ const gm: Command = {
       }
     } else if (group === 'map') {
       const value = interaction.options.getNumber('value', true);
-      setConfig(db, 'map_detail_threshold', String(value));
-      message = `Map detail threshold set to ${value}.`;
+      if (value < 0 || value > 1) {
+        message = 'Detail threshold must be between 0 and 1.';
+      } else {
+        setConfig(db, 'map_detail_threshold', String(value));
+        message = `Map detail threshold set to ${value}.`;
+      }
     } else if (sub === 'backup') {
       message = `Backup written: ${runBackup(db, 'data/backups', Date.now())}`;
     }

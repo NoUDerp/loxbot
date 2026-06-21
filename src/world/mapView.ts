@@ -15,7 +15,8 @@ export function buildMapModel(db: Db, userId: string, now: number): MapModel | n
   const player = getPlayer(db, userId);
   if (!player || player.state !== 'active') return null;
 
-  const threshold = Number(getConfig(db, 'map_detail_threshold') ?? DEFAULT_THRESHOLD);
+  const rawThreshold = Number(getConfig(db, 'map_detail_threshold') ?? DEFAULT_THRESHOLD);
+  const threshold = Number.isFinite(rawThreshold) ? rawThreshold : DEFAULT_THRESHOLD;
   const current = player.current_location_id;
   const neighborIds = new Set(current ? getNeighbors(db, current).map((l) => l.id) : []);
 
