@@ -39,9 +39,50 @@ CREATE TABLE IF NOT EXISTS transits (
   depart_at INTEGER NOT NULL,
   arrive_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS weather_conditions (
+  name TEXT PRIMARY KEY,
+  emoji TEXT NOT NULL DEFAULT '',
+  travel_multiplier REAL NOT NULL DEFAULT 1.0,
+  blocks_travel INTEGER NOT NULL DEFAULT 0,
+  combat_modifier REAL NOT NULL DEFAULT 1.0,
+  loot_modifier REAL NOT NULL DEFAULT 1.0,
+  discovery_modifier REAL NOT NULL DEFAULT 1.0,
+  description TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS biomes (
+  name TEXT PRIMARY KEY,
+  description TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS biome_conditions (
+  biome TEXT NOT NULL,
+  condition TEXT NOT NULL,
+  base_weight INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY (biome, condition)
+);
+CREATE TABLE IF NOT EXISTS weather_transitions (
+  biome TEXT NOT NULL,
+  from_condition TEXT NOT NULL,
+  to_condition TEXT NOT NULL,
+  weight INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY (biome, from_condition, to_condition)
+);
+CREATE TABLE IF NOT EXISTS planet_climates (
+  planet TEXT PRIMARY KEY,
+  default_biome TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS location_weather (
+  location_id TEXT PRIMARY KEY,
+  condition TEXT NOT NULL,
+  since INTEGER NOT NULL,
+  pinned_message_id TEXT
+);
 `;
 
 /** Create all tables if they do not exist. Safe to call repeatedly. */
 export function applySchema(db: Db): void {
   db.exec(SCHEMA);
+  // Additive migration: add locations.biome if an older DB predates it.
+  const hasBiome = (db.prepare('PRAGMA table_info(locations)').all() as { name: string }[])
+    .some((c) => c.name === 'biome');
+  if (!hasBiome) db.exec('ALTER TABLE locations ADD COLUMN biome TEXT');
 }
