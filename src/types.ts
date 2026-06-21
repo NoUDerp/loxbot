@@ -89,3 +89,10 @@ export interface LocationWeatherRow {
   since: number;
   pinned_message_id: string | null;
 }
+
+export interface WeatherDeps {
+  db: Db;
+  now(): number;
+  rng(): number;
+  onChange(locationId: string, prev: string | null, next: string): Promise<void>;
+}
