@@ -75,6 +75,7 @@ players(
   character_name TEXT NOT NULL,
   species TEXT NOT NULL REFERENCES species(name),
   current_location_id TEXT REFERENCES locations(id),  -- null while in transit
+  state TEXT NOT NULL DEFAULT 'active',  -- 'active' | 'retired' (left the server)
   created_at INTEGER NOT NULL
 )
 
@@ -83,16 +84,17 @@ locations(
   planet TEXT NOT NULL,            -- parsed from channel name "planet-place"
   place TEXT NOT NULL,
   name TEXT NOT NULL,              -- display name (channel name)
+  state TEXT NOT NULL DEFAULT 'active',  -- 'active' | 'retired'
   created_at INTEGER NOT NULL
 )
 
 routes(
-  from_id TEXT NOT NULL REFERENCES locations(id),
-  to_id   TEXT NOT NULL REFERENCES locations(id),
+  a_id TEXT NOT NULL REFERENCES locations(id),  -- canonical: a_id < b_id (string compare)
+  b_id TEXT NOT NULL REFERENCES locations(id),
   -- override of the same-planet default:
   state TEXT NOT NULL,            -- 'open' | 'cut'
   duration_override INTEGER,      -- seconds, nullable
-  PRIMARY KEY (from_id, to_id)
+  PRIMARY KEY (a_id, b_id)
 )
 
 transits(
@@ -105,11 +107,18 @@ transits(
 )
 ```
 
-**Adjacency rule:** two locations are connected if they share a `planet` AND no
-`routes` row marks that pair `cut`. A `routes` row with `state='open'` adds a
+**Adjacency rule:** two `active` locations are connected if they share a `planet`
+AND no `routes` row marks that pair `cut`. A `routes` row with `state='open'` adds a
 connection between locations that would not otherwise be linked (e.g. cross-planet
 or a special shortcut). `duration_override` (when set) replaces the method's base
-duration for that route.
+duration for that route. `retired` locations are never connected and never appear in
+a `/move` list.
+
+**Route directionality:** Phase 1 routes are **bidirectional**. Each route is stored
+once with its endpoints in canonical order (`a_id < b_id` by string compare), so a
+single `cut`/`open`/`duration_override` row governs both directions. The reachable
+query for a location checks routes where it is either `a_id` or `b_id`. (One-way
+routes are a deliberate later-phase extension.)
 
 ## Key flows
 
@@ -130,7 +139,17 @@ duration for that route.
 ### Registration
 `/register name:<text> species:<choice>` → validate species exists, create the
 player, grant view of the spawn location, set `current_location_id = spawn`, post
-an arrival line in spawn.
+an arrival line in spawn. If no spawn location is configured (or it has been
+retired), `/register` fails with an ephemeral message telling the player a GM must
+set one, and posts a notice to the GM error channel; no partial player record is
+created.
+
+### Channel visibility & GM access
+A world channel denies `VIEW_CHANNEL` to `@everyone` by default; the bot grants a
+per-user `VIEW_CHANNEL` overwrite to a player while they occupy that location. The
+configured **GM role** is granted `VIEW_CHANNEL` on every world channel (on
+creation and on `/gm` reconcile) so GMs always see the whole world regardless of
+where players are.
 
 ### Movement (transit state machine)
 1. `/move`: build the reachable set from the player's `current_location_id` via the
@@ -142,6 +161,13 @@ an arrival line in spawn.
    timer for `arrive_at`.
 4. On arrival: grant view of `to`, set `current_location_id = to`, delete the
    `transits` row, post a flavor arrival line in `to`.
+
+### Member departure
+`guildMemberRemove`: when a registered player leaves the server, cancel any pending
+transit timer, delete their `transits` row, and mark the player record retired
+(retain the row so re-joining can restore their character; a future `/gm purge`
+can hard-delete). Their per-user channel overwrites are dropped with the member by
+Discord automatically.
 
 ### Restart reconciliation
 On `ready`, scan `transits`: for rows whose `arrive_at` is in the past, complete the
