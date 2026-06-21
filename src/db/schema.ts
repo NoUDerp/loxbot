@@ -77,6 +77,12 @@ CREATE TABLE IF NOT EXISTS location_weather (
   since INTEGER NOT NULL,
   pinned_message_id TEXT
 );
+CREATE TABLE IF NOT EXISTS player_discoveries (
+  user_id TEXT NOT NULL,
+  location_id TEXT NOT NULL,
+  discovered_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, location_id)
+);
 `;
 
 /** Create all tables if they do not exist. Safe to call repeatedly. */
