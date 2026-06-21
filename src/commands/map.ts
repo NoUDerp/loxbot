@@ -21,7 +21,7 @@ const map: Command = {
     }
     const model = buildMapModel(db, userId, Date.now());
     if (!model) {
-      await interaction.reply({ content: 'You need to /register a character first.', ephemeral: true });
+      await interaction.reply({ content: 'Your map could not be built right now. Please try again, or contact an admin if this persists.', ephemeral: true });
       return;
     }
     const text = renderMapText(model);
