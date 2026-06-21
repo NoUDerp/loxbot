@@ -1,22 +1,22 @@
 import {
   type Client,
-  type GuildBasedChannel,
+  type GuildChannel,
   PermissionFlagsBits,
 } from 'discord.js';
 
-function asGuildChannel(channel: unknown): GuildBasedChannel | null {
-  const c = channel as GuildBasedChannel | null;
+function asGuildChannel(channel: unknown): GuildChannel | null {
+  const c = channel as GuildChannel | null;
   return c && 'permissionOverwrites' in c ? c : null;
 }
 
-export async function hideChannel(channel: GuildBasedChannel): Promise<void> {
+export async function hideChannel(channel: GuildChannel): Promise<void> {
   await channel.permissionOverwrites.edit(channel.guild.roles.everyone, {
     ViewChannel: false,
   });
 }
 
 export async function grantRoleView(
-  channel: GuildBasedChannel,
+  channel: GuildChannel,
   roleId: string,
 ): Promise<void> {
   await channel.permissionOverwrites.edit(roleId, { ViewChannel: true });
@@ -27,7 +27,7 @@ export function makeVisibilityFns(client: Client): {
   grantView: (userId: string, channelId: string) => Promise<void>;
   revokeView: (userId: string, channelId: string) => Promise<void>;
 } {
-  async function resolve(channelId: string): Promise<GuildBasedChannel | null> {
+  async function resolve(channelId: string): Promise<GuildChannel | null> {
     const channel = await client.channels.fetch(channelId).catch(() => null);
     return asGuildChannel(channel);
   }
