@@ -78,3 +78,6 @@ export interface WeatherConditionRow {
   discovery_modifier: number;
   description: string;
 }
+
+export interface BiomeConditionRow { biome: string; condition: string; base_weight: number; }
+export interface TransitionRow { biome: string; from_condition: string; to_condition: string; weight: number; }
