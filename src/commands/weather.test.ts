@@ -24,7 +24,7 @@ describe('weatherSummary', () => {
     const res = weatherSummary(db, 'u1');
     expect(res.ok).toBe(true);
     expect(res.message).toMatch(/storm/i);
-    expect(res.message).toMatch(/2/); // multiplier mentioned
+    expect(res.message).toMatch(/×2/); // multiplier mentioned
   });
   it('handles a player with no character', () => {
     const db = world();
