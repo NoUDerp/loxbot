@@ -56,12 +56,12 @@ const register: Command = {
       species,
       now: Date.now(),
     });
-    if (!result.ok || !result.spawnId) {
+    if (!result.ok) {
       await interaction.reply({ content: result.message, ephemeral: true });
       return;
     }
     const { grantView } = makeVisibilityFns(interaction.client);
-    await grantView(interaction.user.id, result.spawnId);
+    await grantView(interaction.user.id, result.spawnId!);
     await interaction.reply({ content: result.message, ephemeral: true });
   },
 };

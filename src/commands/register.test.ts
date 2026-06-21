@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { addSpecies } from '../db/repositories/species.js';
 import { setSpawnLocationId } from '../db/repositories/config.js';
-import { upsertLocation } from '../db/repositories/locations.js';
+import { upsertLocation, retireLocation } from '../db/repositories/locations.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { registerCharacter } from './register.js';
 
@@ -36,6 +36,7 @@ describe('registerCharacter', () => {
     registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: 1 });
     const res = registerCharacter(db, { userId: 'u1', name: 'Loxen2', species: 'vulpine', now: 2 });
     expect(res.ok).toBe(false);
+    expect(res.message).toMatch(/already/i);
   });
 
   it('rejects when spawn is not configured', () => {
@@ -45,5 +46,14 @@ describe('registerCharacter', () => {
     const res = registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: 1 });
     expect(res.ok).toBe(false);
     expect(res.message).toMatch(/spawn/i);
+  });
+
+  it('rejects when the spawn location is retired', () => {
+    const db = world();
+    retireLocation(db, 'spawn');
+    const res = registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: 1 });
+    expect(res.ok).toBe(false);
+    expect(res.message).toMatch(/spawn/i);
+    expect(getPlayer(db, 'u1')).toBeUndefined();
   });
 });
