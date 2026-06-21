@@ -28,3 +28,10 @@ export interface LocationRow {
   state: 'active' | 'retired';
   created_at: number;
 }
+
+export interface RouteRow {
+  a_id: string;
+  b_id: string;
+  state: 'open' | 'cut';
+  duration_override: number | null;
+}
