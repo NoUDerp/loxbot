@@ -50,6 +50,16 @@ describe('syncChannelDeleted', () => {
     expect(res.evacuated).toEqual(['u1']);
     expect(getPlayer(d, 'u1')?.current_location_id).toBe('spawn');
   });
+
+  it('retires the location and moves players to null when no spawn is configured', () => {
+    const d = db();
+    upsertLocation(d, { id: 'c1', planet: 'abrogate', place: 'mine', name: 'abrogate-mine', now: 1 });
+    createPlayer(d, { userId: 'u1', characterName: 'A', species: 's', locationId: 'c1', now: 1 });
+    const res = syncChannelDeleted(d, 'c1');
+    expect(getLocation(d, 'c1')?.state).toBe('retired');
+    expect(res.evacuated).toEqual(['u1']);
+    expect(getPlayer(d, 'u1')?.current_location_id).toBeNull();
+  });
 });
 
 describe('syncChannelRenamed', () => {

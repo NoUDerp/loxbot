@@ -47,11 +47,12 @@ export function syncChannelDeleted(db: Db, id: string): { evacuated: string[] } 
   const existing = getLocation(db, id);
   if (!existing) return { evacuated: [] };
   const spawn = getSpawnLocationId(db);
-  const evacuated: string[] = [];
-  for (const player of listActivePlayersAt(db, id)) {
-    setPlayerLocation(db, player.user_id, spawn ?? null);
-    evacuated.push(player.user_id);
-  }
-  retireLocation(db, id);
-  return { evacuated };
+  const players = listActivePlayersAt(db, id);
+  db.transaction(() => {
+    for (const player of players) {
+      setPlayerLocation(db, player.user_id, spawn ?? null);
+    }
+    retireLocation(db, id);
+  })();
+  return { evacuated: players.map((p) => p.user_id) };
 }
