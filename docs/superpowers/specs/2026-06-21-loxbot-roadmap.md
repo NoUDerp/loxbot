@@ -55,9 +55,13 @@ its own spec → plan → build:
   `loot_modifier` fields stored now and **consumed by Phases 4/3** when those land.
   GM-only terraforming (change a location/planet biome) and catalog management.
   Adjustable place properties are realized here as biome + per-condition modifiers.
-- **2B — Map (multi-hop).** Players use `/map` (DM) to see a broader multi-hop view:
-  current location, reachable routes (with weather-adjusted travel times), and
-  character status. Separate spec after 2A.
+- **2B — Map** *(specced: [2026-06-21-map-system-design.md](./2026-06-21-map-system-design.md))*.
+  Private fog-of-war `/map` (DM, ephemeral fallback): players know only locations
+  they've discovered; arriving reveals a location + its topological neighbors
+  (permanent, deterministic). Grouped by planet, weather-adjusted travel times for
+  immediate neighbors. **Consumes the Phase 2A `discovery_modifier` hook**: each
+  location's detail (weather + travel times) is gated by its own weather —
+  storm-bound places read "conditions unknown". Two detail tiers (clear/murky).
 - **2C — Off-world / long-distance transit (shared channel).** A dedicated channel
   represents a vehicle (shuttle/plane). Multiple players must reach the transit
   location to board; the trip takes a set time (roleplay en route); on arrival
