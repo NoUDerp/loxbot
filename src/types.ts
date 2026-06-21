@@ -81,3 +81,10 @@ export interface WeatherConditionRow {
 
 export interface BiomeConditionRow { biome: string; condition: string; base_weight: number; }
 export interface TransitionRow { biome: string; from_condition: string; to_condition: string; weight: number; }
+
+export interface LocationWeatherRow {
+  location_id: string;
+  condition: string;
+  since: number;
+  pinned_message_id: string | null;
+}
