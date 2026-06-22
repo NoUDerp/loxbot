@@ -1,17 +1,17 @@
 import { SlashCommandBuilder } from 'discord.js';
 import { getDb } from '../db/connection.js';
-import { getLocation } from '../db/repositories/locations.js';
-import { getSpawnLocationId } from '../db/repositories/config.js';
 import { createPlayer, getPlayer } from '../db/repositories/players.js';
 import { speciesExists } from '../db/repositories/species.js';
 import { makeVisibilityFns } from '../discord/visibility.js';
 import { recordDiscovery } from '../world/discovery.js';
+import { startingPlacement } from '../world/prison.js';
 import type { Command, Db } from '../types.js';
 
 export function registerCharacter(
   db: Db,
   input: { userId: string; name: string; species: string; now: number },
-): { ok: boolean; message: string; spawnId?: string } {
+  rng: () => number,
+): { ok: boolean; message: string; spawnId?: string; imprisoned?: boolean } {
   const existing = getPlayer(db, input.userId);
   if (existing && existing.state === 'active') {
     return { ok: false, message: 'You already have a character.' };
@@ -19,52 +19,43 @@ export function registerCharacter(
   if (!speciesExists(db, input.species)) {
     return { ok: false, message: `Unknown species "${input.species}".` };
   }
-  const spawnId = getSpawnLocationId(db);
-  if (!spawnId || getLocation(db, spawnId)?.state !== 'active') {
-    return { ok: false, message: 'No spawn location is configured. Ask a GM to set one.' };
+  const placement = startingPlacement(db, rng);
+  if (!placement) {
+    return { ok: false, message: 'No starting location is configured. Ask a GM to set one.' };
   }
   createPlayer(db, {
     userId: input.userId,
     characterName: input.name,
     species: input.species,
-    locationId: spawnId,
+    locationId: placement.locationId,
+    imprisoned: placement.imprisoned,
     now: input.now,
   });
-  return { ok: true, message: `Welcome, ${input.name}.`, spawnId };
+  const message = placement.imprisoned
+    ? `Welcome, ${input.name}. You come to in a holding cell.`
+    : `Welcome, ${input.name}.`;
+  return { ok: true, message, spawnId: placement.locationId, imprisoned: placement.imprisoned };
 }
 
 const register: Command = {
   data: new SlashCommandBuilder()
     .setName('register')
     .setDescription('Create your character and enter the world.')
-    .addStringOption((o) =>
-      o.setName('name').setDescription('Your character name').setRequired(true),
-    )
-    .addStringOption((o) =>
-      o
-        .setName('species')
-        .setDescription('Your species')
-        .setRequired(true)
-        .setAutocomplete(true),
-    ),
+    .addStringOption((o) => o.setName('name').setDescription('Your character name').setRequired(true))
+    .addStringOption((o) => o.setName('species').setDescription('Your species').setRequired(true).setAutocomplete(true)),
   async execute(interaction) {
     const db = getDb();
     const name = interaction.options.getString('name', true);
     const species = interaction.options.getString('species', true);
-    const result = registerCharacter(db, {
-      userId: interaction.user.id,
-      name,
-      species,
-      now: Date.now(),
-    });
-    if (!result.ok) {
+    const result = registerCharacter(db, { userId: interaction.user.id, name, species, now: Date.now() }, Math.random);
+    if (!result.ok || !result.spawnId) {
       await interaction.reply({ content: result.message, ephemeral: true });
       return;
     }
     const { grantView } = makeVisibilityFns(interaction.client);
-    await grantView(interaction.user.id, result.spawnId!);
+    await grantView(interaction.user.id, result.spawnId);
     try {
-      recordDiscovery(db, interaction.user.id, result.spawnId!, Date.now());
+      recordDiscovery(db, interaction.user.id, result.spawnId, Date.now());
     } catch (error) {
       console.error('recordDiscovery (register) failed:', error);
     }
@@ -72,5 +63,4 @@ const register: Command = {
   },
 };
 
-// Species autocomplete is served by the interactionCreate handler (Task 16).
 export default register;

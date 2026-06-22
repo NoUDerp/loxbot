@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { addSpecies } from '../db/repositories/species.js';
-import { setSpawnLocationId } from '../db/repositories/config.js';
+import { setSpawnLocationId, setPrisonPlanet, addPrisonCell } from '../db/repositories/config.js';
 import { upsertLocation, retireLocation } from '../db/repositories/locations.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { registerCharacter } from './register.js';
@@ -19,22 +19,22 @@ function world() {
 describe('registerCharacter', () => {
   it('creates a player at spawn', () => {
     const db = world();
-    const res = registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: 1 });
+    const res = registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: 1 }, () => 0);
     expect(res).toMatchObject({ ok: true, spawnId: 'spawn' });
     expect(getPlayer(db, 'u1')?.current_location_id).toBe('spawn');
   });
 
   it('rejects an unknown species', () => {
     const db = world();
-    const res = registerCharacter(db, { userId: 'u1', name: 'X', species: 'martian', now: 1 });
+    const res = registerCharacter(db, { userId: 'u1', name: 'X', species: 'martian', now: 1 }, () => 0);
     expect(res.ok).toBe(false);
     expect(getPlayer(db, 'u1')).toBeUndefined();
   });
 
   it('rejects when already registered', () => {
     const db = world();
-    registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: 1 });
-    const res = registerCharacter(db, { userId: 'u1', name: 'Loxen2', species: 'vulpine', now: 2 });
+    registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: 1 }, () => 0);
+    const res = registerCharacter(db, { userId: 'u1', name: 'Loxen2', species: 'vulpine', now: 2 }, () => 0);
     expect(res.ok).toBe(false);
     expect(res.message).toMatch(/already/i);
   });
@@ -43,17 +43,29 @@ describe('registerCharacter', () => {
     const db = new Database(':memory:');
     applySchema(db);
     addSpecies(db, 'vulpine');
-    const res = registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: 1 });
+    const res = registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: 1 }, () => 0);
     expect(res.ok).toBe(false);
-    expect(res.message).toMatch(/spawn/i);
+    expect(res.message).toMatch(/configured/i);
   });
 
   it('rejects when the spawn location is retired', () => {
     const db = world();
     retireLocation(db, 'spawn');
-    const res = registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: 1 });
+    const res = registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: 1 }, () => 0);
     expect(res.ok).toBe(false);
-    expect(res.message).toMatch(/spawn/i);
+    expect(res.message).toMatch(/configured/i);
     expect(getPlayer(db, 'u1')).toBeUndefined();
+  });
+
+  it('spawns a new character imprisoned at a prison cell', () => {
+    const db = new Database(':memory:');
+    applySchema(db);
+    addSpecies(db, 'vulpine');
+    upsertLocation(db, { id: 'cell', planet: 'penal', place: 'cell', name: 'penal-cell', now: 1 });
+    setPrisonPlanet(db, 'penal');
+    addPrisonCell(db, 'cell');
+    const res = registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: 1 }, () => 0);
+    expect(res).toMatchObject({ ok: true, spawnId: 'cell', imprisoned: true });
+    expect(getPlayer(db, 'u1')).toMatchObject({ current_location_id: 'cell', imprisoned: 1 });
   });
 });
