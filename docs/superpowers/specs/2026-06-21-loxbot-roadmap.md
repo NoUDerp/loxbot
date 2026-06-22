@@ -62,11 +62,13 @@ its own spec → plan → build:
   immediate neighbors. **Consumes the Phase 2A `discovery_modifier` hook**: each
   location's detail (weather + travel times) is gated by its own weather —
   storm-bound places read "conditions unknown". Two detail tiers (clear/murky).
-- **2C — Off-world / long-distance transit (shared channel).** A dedicated channel
-  represents a vehicle (shuttle/plane). Multiple players must reach the transit
-  location to board; the trip takes a set time (roleplay en route); on arrival
-  everyone is moved. One channel serves many routes via alternating schedules. Keeps
-  the `/move` list short. Status posted as messages, not channel renames. Own spec.
+- **2C — Off-world / long-distance transit** *(specced: [2026-06-22-transit-system-design.md](./2026-06-22-transit-system-design.md))*.
+  Scheduled group flights on a per-route **vehicle channel**: `/move` to a hub →
+  `/board` during the boarding window → sealed into the vehicle channel for the
+  flight (roleplay en route) → moved to the destination on arrival. Perpetual
+  timetable, silent when empty; restart-safe; status posted as messages (no renames);
+  off-world routes stay out of the local `/move` list. The departure model carries a
+  `kind` seam so a Phase 3 **charter** departure plugs into the same machinery.
 - **2D — Starting locations & prison world.** Multiple configurable spawn points and
   a contained "prison world" start a character roams until their charge clears. Small
   extension of Phase 1 spawn config. Own (small) spec.
@@ -82,6 +84,12 @@ Makes journeys matter by making prizes real.
 - **Crafting from materials**: explore to find materials → craft or build with
   them → buy/sell materials. This is the "reason to explore."
 - Ties back into travel: e.g. vehicle travel method gated behind owning a vehicle.
+- **Starships & fuel → charter transit** (extends 2C). Players acquire their own
+  starship (an owned item) and **fuel** (a mineable/tradeable resource); owning a
+  fueled ship lets them depart **on demand** rather than waiting for the scheduled
+  shuttle. Implemented as a `charter` departure (the `kind` seam built in 2C):
+  validate ship ownership + consume fuel, then reuse 2C's flight/boarding/arrival
+  machinery. Depends on this phase's items/inventory + mining.
 
 ## Phase 4 — Conflict & Law
 
