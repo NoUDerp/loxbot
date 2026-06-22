@@ -162,7 +162,8 @@ export interface ItemDefRow {
 }
 export interface StackRow { holder_type: string; holder_id: string; item_id: string; quantity: number; }
 export interface InstanceRow { instance_id: number; item_id: string; holder_type: string; holder_id: string; history: string; }
-export interface Holder { type: 'player' | 'location'; id: string; }
+export interface Holder { type: 'player' | 'location' | 'corpse'; id: string; }
+export interface CorpseRow { id: number; location_id: string; owner_id: string; died_at: number; }
 
 export interface BiomeResourceRow {
   biome: string;

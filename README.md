@@ -255,6 +255,17 @@ only flying your own ship costs fuel.
 route:<hub:dest> fuel:<n>`. Ships and fuel are ordinary items — sell them in shops, craft
 them, or trade them.
 
+### Death & Corpses (Phase 4A-1)
+
+When a character dies, everything they were carrying is left on their **corpse** where they
+fell, and they respawn empty at the medbay (a GM-set respawn point). Anyone who reaches the
+corpse can `/loot` it — so trek back for your own gear before a rival strips it. (Encounters
+in a later slice are what actually kill you; for now a GM can.)
+
+**GM setup:** `/gm config respawn location:<chan>` sets where the dead reappear (falls back to
+the spawn location); `/gm kill player:<user>` kills a player (useful for testing). Corpses
+persist until looted empty.
+
 ### Data & reliability
 - All state is in a single SQLite file (`DATABASE_PATH`, default `data/world.db`).
   Back up with `/gm backup` or by copying the file.

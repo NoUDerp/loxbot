@@ -24,6 +24,7 @@ import {
   setSpawnLocationId,
   setStealChance,
   setStealCooldownSeconds,
+  setRespawnLocationId,
   setShopBuyMarkup,
   setShopSellPayout,
   setTravelDuration,
@@ -31,6 +32,7 @@ import {
 } from '../db/repositories/config.js';
 import { getShopItem, listShopItems, removeShopItem, upsertShopItem } from '../db/repositories/shopItems.js';
 import { releasePlayer } from '../world/prison.js';
+import { killPlayer } from '../world/death.js';
 import {
   removeBiome, setBiomeCondition, setTransition, upsertBiome,
 } from '../db/repositories/biomes.js';
@@ -129,7 +131,9 @@ const gm: Command = {
             .addChannelOption((o) => o.setName('channel').setDescription('Channel').setRequired(true)))
         .addSubcommand((s) =>
           s.setName('gm-role').setDescription('Set the GM role (in addition to admins)')
-            .addRoleOption((o) => o.setName('role').setDescription('GM role').setRequired(true))),
+            .addRoleOption((o) => o.setName('role').setDescription('GM role').setRequired(true)))
+        .addSubcommand((s) => s.setName('respawn').setDescription('Set the death respawn location')
+          .addChannelOption((o) => o.setName('location').setDescription('Respawn location').setRequired(true))),
     )
     .addSubcommandGroup((g) =>
       g
@@ -354,6 +358,8 @@ const gm: Command = {
         .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true))
         .addChannelOption((o) => o.setName('location').setDescription('Destination').setRequired(true)))
     .addSubcommand((s) => s.setName('backup').setDescription('Write a database backup file'))
+    .addSubcommand((s) => s.setName('kill').setDescription('Kill a player (drops their inventory as a corpse)')
+      .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true)))
     .addSubcommand((s) => s.setName('grant').setDescription('Grant (or deduct) credits')
       .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true))
       .addIntegerOption((o) => o.setName('amount').setDescription('Credits (may be negative)').setRequired(true))),
@@ -375,6 +381,7 @@ const gm: Command = {
     } else if (group === 'config') {
       if (sub === 'spawn') setSpawnLocationId(db, interaction.options.getChannel('location', true).id);
       else if (sub === 'error-channel') setErrorChannelId(db, interaction.options.getChannel('channel', true).id);
+      else if (sub === 'respawn') setRespawnLocationId(db, interaction.options.getChannel('location', true).id);
       else setGmRoleId(db, interaction.options.getRole('role', true).id);
     } else if (group === 'route') {
       const a = interaction.options.getChannel('a', true).id;
@@ -722,6 +729,17 @@ const gm: Command = {
         const routeId = interaction.options.getString('route', true);
         if (!getRoute(db, routeId)) message = `No such route "${routeId}".`;
         else { setRouteCharterFuelCost(db, routeId, interaction.options.getInteger('fuel', true)); message = 'Charter cost set.'; }
+      }
+    } else if (sub === 'kill') {
+      const target = interaction.options.getUser('player', true);
+      const result = killPlayer(db, target.id, Date.now());
+      if (!result.ok) {
+        message = `Cannot kill: ${result.reason}`;
+      } else {
+        const deps = buildMovementDeps(interaction.client, db);
+        if (result.fromLocationId) await deps.revokeView(target.id, result.fromLocationId);
+        if (result.respawnLocationId) await deps.grantView(target.id, result.respawnLocationId);
+        message = `${target} has died. Their corpse lies where they fell.`;
       }
     } else if (sub === 'grant') {
       addBalance(db, interaction.options.getUser('player', true).id, interaction.options.getInteger('amount', true));
