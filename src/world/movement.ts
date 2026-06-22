@@ -10,6 +10,29 @@ import type { MovementDeps } from '../types.js';
 import { recordDiscovery } from './discovery.js';
 import { computeDuration, getReachable } from './graph.js';
 
+export async function startTransit(
+  deps: MovementDeps,
+  userId: string,
+  fromId: string | null,
+  toId: string,
+  method: string,
+  durationMs: number,
+): Promise<number> {
+  const { db } = deps;
+  const departAt = deps.now();
+  const arriveAt = departAt + durationMs;
+  if (fromId) await deps.revokeView(userId, fromId);
+  db.transaction(() => {
+    setPlayerLocation(db, userId, null);
+    createTransit(db, { user_id: userId, from_id: fromId, to_id: toId, method, depart_at: departAt, arrive_at: arriveAt });
+  })();
+  await deps.dmUser(userId, `Traveling by ${method}. You will arrive in ${Math.round(durationMs / 1000)}s.`);
+  deps.schedule(userId, durationMs, () => {
+    void completeTransit(deps, userId);
+  });
+  return arriveAt;
+}
+
 export async function beginTransit(
   deps: MovementDeps,
   userId: string,
@@ -34,28 +57,7 @@ export async function beginTransit(
   }
 
   const seconds = computeDuration(db, fromId, toId, method);
-  const departAt = deps.now();
-  const arriveAt = departAt + seconds * 1000;
-
-  await deps.revokeView(userId, fromId);
-  db.transaction(() => {
-    setPlayerLocation(db, userId, null);
-    createTransit(db, {
-      user_id: userId,
-      from_id: fromId,
-      to_id: toId,
-      method,
-      depart_at: departAt,
-      arrive_at: arriveAt,
-    });
-  })();
-  await deps.dmUser(
-    userId,
-    `Traveling by ${method}. You will arrive in ${seconds}s.`,
-  );
-  deps.schedule(userId, seconds * 1000, () => {
-    void completeTransit(deps, userId);
-  });
+  const arriveAt = await startTransit(deps, userId, fromId, toId, method, seconds * 1000);
   return { ok: true, arriveAt };
 }
 

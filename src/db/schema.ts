@@ -94,7 +94,8 @@ CREATE TABLE IF NOT EXISTS transit_routes (
   flight_duration INTEGER NOT NULL,
   departure_interval INTEGER NOT NULL,
   boarding_window INTEGER NOT NULL,
-  next_departure_at INTEGER NOT NULL
+  next_departure_at INTEGER NOT NULL,
+  charter_fuel_cost INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS flights (
   route_id TEXT PRIMARY KEY,
@@ -189,6 +190,11 @@ CREATE TABLE IF NOT EXISTS shop_items (
   last_update_at INTEGER NOT NULL,
   PRIMARY KEY (location_id, item_id)
 );
+CREATE TABLE IF NOT EXISTS ship_specs (
+  item_id TEXT PRIMARY KEY,
+  fuel_multiplier REAL NOT NULL,
+  speed_multiplier REAL NOT NULL
+);
 `;
 
 /** Create all tables if they do not exist. Safe to call repeatedly. */
@@ -203,4 +209,7 @@ export function applySchema(db: Db): void {
   if (!playerCols.includes('imprisoned')) db.exec('ALTER TABLE players ADD COLUMN imprisoned INTEGER NOT NULL DEFAULT 0');
   if (!playerCols.includes('charge')) db.exec('ALTER TABLE players ADD COLUMN charge TEXT');
   if (!playerCols.includes('balance')) db.exec('ALTER TABLE players ADD COLUMN balance INTEGER NOT NULL DEFAULT 0');
+  // Additive migration: add transit_routes.charter_fuel_cost if an older DB predates it.
+  const routeCols = (db.prepare('PRAGMA table_info(transit_routes)').all() as { name: string }[]).map((c) => c.name);
+  if (!routeCols.includes('charter_fuel_cost')) db.exec('ALTER TABLE transit_routes ADD COLUMN charter_fuel_cost INTEGER NOT NULL DEFAULT 0');
 }

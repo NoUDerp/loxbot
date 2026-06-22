@@ -20,6 +20,7 @@ import {
   setErrorChannelId,
   setGmRoleId,
   setPrisonPlanet,
+  setFuelItemId,
   setSpawnLocationId,
   setStealChance,
   setStealCooldownSeconds,
@@ -42,7 +43,7 @@ import { addBalance, getPlayer, setPlayerLocation } from '../db/repositories/pla
 import { setRouteDuration, setRouteState } from '../db/repositories/routes.js';
 import { addSpecies, removeSpecies } from '../db/repositories/species.js';
 import { deleteTransit } from '../db/repositories/transits.js';
-import { createRoute, getRoute, listRoutes, removeRoute, setNextDeparture } from '../db/repositories/transitRoutes.js';
+import { createRoute, getRoute, listRoutes, removeRoute, setNextDeparture, setRouteCharterFuelCost } from '../db/repositories/transitRoutes.js';
 import { getFlight } from '../db/repositories/flights.js';
 import { buildTransitDeps } from '../discord/transitDeps.js';
 import { tickTransit } from '../world/transit.js';
@@ -56,6 +57,7 @@ import { listRecipes, removeRecipe, setRecipe } from '../db/repositories/recipes
 import { removeRecipeItems, setRecipeItem } from '../db/repositories/recipeItems.js';
 import { upsertNode } from '../db/repositories/resourceNodes.js';
 import { giveItem, takeItem } from '../world/inventory.js';
+import { listShipSpecs, setShipSpec } from '../db/repositories/shipSpecs.js';
 import { cancelSession } from '../world/mining.js';
 import type { Command, Db } from '../types.js';
 
@@ -328,6 +330,20 @@ const gm: Command = {
           .addNumberOption((o) => o.setName('value').setDescription('Multiplier on value').setRequired(true)))
         .addSubcommand((s) => s.setName('payout').setDescription('Set global sell payout')
           .addNumberOption((o) => o.setName('value').setDescription('Multiplier on value').setRequired(true))))
+    .addSubcommandGroup((g) =>
+      g.setName('ship').setDescription('Starship types')
+        .addSubcommand((s) => s.setName('spec').setDescription('Define a ship type\'s stats')
+          .addStringOption((o) => o.setName('item').setDescription('Item id (kind=ship)').setRequired(true))
+          .addNumberOption((o) => o.setName('fuel-mult').setDescription('Fuel multiplier').setRequired(true))
+          .addNumberOption((o) => o.setName('speed-mult').setDescription('Speed multiplier').setRequired(true)))
+        .addSubcommand((s) => s.setName('list').setDescription('List ship types')))
+    .addSubcommandGroup((g) =>
+      g.setName('charter').setDescription('Charter fuel & costs')
+        .addSubcommand((s) => s.setName('fuel-item').setDescription('Set the fuel item')
+          .addStringOption((o) => o.setName('item').setDescription('Item id').setRequired(true)))
+        .addSubcommand((s) => s.setName('cost').setDescription('Set a route\'s base charter fuel cost')
+          .addStringOption((o) => o.setName('route').setDescription('Route id (hub:dest)').setRequired(true))
+          .addIntegerOption((o) => o.setName('fuel').setDescription('Base fuel units').setRequired(true))))
     .addSubcommand((s) => s.setName('release').setDescription('Release a character from prison')
       .addUserOption((o) => o.setName('player').setDescription('Player to release').setRequired(true)))
     .addSubcommand((s) =>
@@ -682,6 +698,30 @@ const gm: Command = {
       } else {
         setShopSellPayout(db, interaction.options.getNumber('value', true));
         message = 'Sell payout set.';
+      }
+    } else if (group === 'ship') {
+      if (sub === 'spec') {
+        const itemId = interaction.options.getString('item', true);
+        const def = getItemDef(db, itemId);
+        if (!def) message = `No such item "${itemId}".`;
+        else if (def.kind !== 'ship') message = 'That item is not kind=ship.';
+        else {
+          setShipSpec(db, { item_id: itemId, fuel_multiplier: interaction.options.getNumber('fuel-mult', true), speed_multiplier: interaction.options.getNumber('speed-mult', true) });
+          message = 'Ship spec set.';
+        }
+      } else {
+        const rows = listShipSpecs(db);
+        message = rows.length ? rows.map((r) => `${r.item_id} — fuel ×${r.fuel_multiplier}, speed ×${r.speed_multiplier}`).join('\n') : 'No ship types defined.';
+      }
+    } else if (group === 'charter') {
+      if (sub === 'fuel-item') {
+        const itemId = interaction.options.getString('item', true);
+        if (!getItemDef(db, itemId)) message = `No such item "${itemId}".`;
+        else { setFuelItemId(db, itemId); message = 'Fuel item set.'; }
+      } else {
+        const routeId = interaction.options.getString('route', true);
+        if (!getRoute(db, routeId)) message = `No such route "${routeId}".`;
+        else { setRouteCharterFuelCost(db, routeId, interaction.options.getInteger('fuel', true)); message = 'Charter cost set.'; }
       }
     } else if (sub === 'grant') {
       addBalance(db, interaction.options.getUser('player', true).id, interaction.options.getInteger('amount', true));

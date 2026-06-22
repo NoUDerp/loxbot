@@ -241,6 +241,20 @@ must be fungible). `/gm shop list location:<chan>`, `/gm shop remove location:<c
 `/gm shop markup value:<n>` / `/gm shop payout value:<n>` for the global margins, and
 `/gm grant player:<user> amount:<n>` to hand out (or remove) credits.
 
+### Starships & Charter (Phase 3F)
+
+Own a starship and carry fuel, and you don't have to wait for the scheduled shuttle. From a
+spaceport, `/charter` flies your own ship along a route on demand — pick a destination (and
+which ship, if you have several) and it departs immediately, burning fuel scaled by your
+ship's efficiency and arriving sooner the faster your ship. The public shuttle is still free;
+only flying your own ship costs fuel.
+
+**GM setup:** define ship types with `/gm ship spec item:<id> fuel-mult:<n> speed-mult:<n>`
+(the item must be `kind=ship`; `/gm ship list` shows them); set the fuel item with
+`/gm charter fuel-item item:<id>`; set a route's base cost with `/gm charter cost
+route:<hub:dest> fuel:<n>`. Ships and fuel are ordinary items — sell them in shops, craft
+them, or trade them.
+
 ### Data & reliability
 - All state is in a single SQLite file (`DATABASE_PATH`, default `data/world.db`).
   Back up with `/gm backup` or by copying the file.

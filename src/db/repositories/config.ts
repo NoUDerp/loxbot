@@ -109,3 +109,10 @@ export function getShopSellPayout(db: Db): number {
 export function setShopSellPayout(db: Db, value: number): void {
   setConfig(db, 'shop_sell_payout', String(value));
 }
+
+export function getFuelItemId(db: Db): string | undefined {
+  return getConfig(db, 'fuel_item_id');
+}
+export function setFuelItemId(db: Db, itemId: string): void {
+  setConfig(db, 'fuel_item_id', itemId);
+}
