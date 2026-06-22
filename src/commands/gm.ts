@@ -1,6 +1,8 @@
 import { join } from 'node:path';
 import { mkdirSync } from 'node:fs';
 import {
+  ChannelType,
+  type GuildChannel,
   type GuildMember,
   PermissionFlagsBits,
   SlashCommandBuilder,
@@ -29,10 +31,19 @@ import { getPlayer, setPlayerLocation } from '../db/repositories/players.js';
 import { setRouteDuration, setRouteState } from '../db/repositories/routes.js';
 import { addSpecies, removeSpecies } from '../db/repositories/species.js';
 import { deleteTransit } from '../db/repositories/transits.js';
+import { createRoute, getRoute, listRoutes, removeRoute, setNextDeparture } from '../db/repositories/transitRoutes.js';
+import { getFlight } from '../db/repositories/flights.js';
+import { buildTransitDeps } from '../discord/transitDeps.js';
+import { tickTransit } from '../world/transit.js';
+import { hideChannel, grantRoleView } from '../discord/visibility.js';
 import { buildMovementDeps } from '../discord/movementDeps.js';
 import { buildWeatherDeps } from '../discord/weatherDeps.js';
 import { recordDiscovery } from '../world/discovery.js';
 import type { Command, Db } from '../types.js';
+
+export function makeRouteId(hubId: string, destId: string): string {
+  return `${hubId}:${destId}`;
+}
 
 export function isGm(member: GuildMember, db: Db): boolean {
   if (member.permissions.has(PermissionFlagsBits.Administrator)) return true;
@@ -191,6 +202,20 @@ const gm: Command = {
       g.setName('map').setDescription('Map settings')
         .addSubcommand((s) => s.setName('detail-threshold').setDescription('Set the weather detail threshold (0..1)')
           .addNumberOption((o) => o.setName('value').setDescription('0..1').setRequired(true))))
+    .addSubcommandGroup((g) =>
+      g.setName('transit').setDescription('Off-world transit routes')
+        .addSubcommand((s) => s.setName('add').setDescription('Create/replace a scheduled route')
+          .addChannelOption((o) => o.setName('hub').setDescription('Departure location').setRequired(true))
+          .addChannelOption((o) => o.setName('destination').setDescription('Arrival location').setRequired(true))
+          .addChannelOption((o) => o.setName('vehicle').setDescription('Vehicle channel').setRequired(true))
+          .addIntegerOption((o) => o.setName('duration').setDescription('Flight seconds').setRequired(true))
+          .addIntegerOption((o) => o.setName('interval').setDescription('Seconds between departures').setRequired(true))
+          .addIntegerOption((o) => o.setName('boarding-window').setDescription('Boarding window seconds').setRequired(true)))
+        .addSubcommand((s) => s.setName('remove').setDescription('Remove a route')
+          .addStringOption((o) => o.setName('route').setDescription('Route id (hub:dest)').setRequired(true)))
+        .addSubcommand((s) => s.setName('list').setDescription('List routes'))
+        .addSubcommand((s) => s.setName('depart').setDescription('Force the next departure now (testing)')
+          .addStringOption((o) => o.setName('route').setDescription('Route id (hub:dest)').setRequired(true))))
     .addSubcommand((s) =>
       s.setName('restore').setDescription('Restore a retired location')
         .addChannelOption((o) => o.setName('location').setDescription('Channel').setRequired(true)))
@@ -330,6 +355,54 @@ const gm: Command = {
       } else {
         setConfig(db, 'map_detail_threshold', String(value));
         message = `Map detail threshold set to ${value}.`;
+      }
+    } else if (group === 'transit') {
+      if (sub === 'add') {
+        const hub = interaction.options.getChannel('hub', true).id;
+        const dest = interaction.options.getChannel('destination', true).id;
+        const vehicle = interaction.options.getChannel('vehicle', true);
+        const duration = interaction.options.getInteger('duration', true);
+        const interval = interaction.options.getInteger('interval', true);
+        const window = interaction.options.getInteger('boarding-window', true);
+        if (interval <= duration + window) {
+          message = 'interval must be greater than duration + boarding-window.';
+        } else {
+          createRoute(db, {
+            id: makeRouteId(hub, dest), hub_location_id: hub, dest_location_id: dest,
+            vehicle_channel_id: vehicle.id,
+            // GM enters seconds; store durations in MILLISECONDS so all transit math
+            // is plain ms addition (next_departure_at/depart_at/arrive_at are ms epochs).
+            flight_duration: duration * 1000, departure_interval: interval * 1000,
+            boarding_window: window * 1000, next_departure_at: Date.now() + interval * 1000,
+          });
+          if (vehicle.type === ChannelType.GuildText) {
+            await hideChannel(vehicle as GuildChannel);
+            const gmRoleId = getGmRoleId(db);
+            if (gmRoleId) await grantRoleView(vehicle as GuildChannel, gmRoleId);
+          }
+          message = `Route ${makeRouteId(hub, dest)} created.`;
+        }
+      } else if (sub === 'remove') {
+        removeRoute(db, interaction.options.getString('route', true));
+        message = 'Route removed.';
+      } else if (sub === 'list') {
+        const routes = listRoutes(db);
+        message = routes.length
+          ? routes.map((r) => `${r.id} — every ${r.departure_interval}s, ${r.flight_duration}s flight`).join('\n')
+          : 'No transit routes.';
+      } else {
+        const routeId = interaction.options.getString('route', true);
+        const route = getRoute(db, routeId);
+        if (!route) {
+          message = 'No such route.';
+        } else {
+          // bring the next departure forward to now so the next tick boards+departs promptly
+          setNextDeparture(db, routeId, Date.now());
+          if (!getFlight(db, routeId)) {
+            await tickTransit(buildTransitDeps(interaction.client, db));
+          }
+          message = `Forced departure for ${routeId}.`;
+        }
       }
     } else if (sub === 'backup') {
       message = `Backup written: ${runBackup(db, 'data/backups', Date.now())}`;
