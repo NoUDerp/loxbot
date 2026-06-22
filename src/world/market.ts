@@ -2,7 +2,7 @@ import { getItemDef } from '../db/repositories/itemDefs.js';
 import { getShopItem, listShopItems, setShopStock } from '../db/repositories/shopItems.js';
 import { getShopBuyMarkup, getShopSellPayout } from '../db/repositories/config.js';
 import { getPlayer, getBalance, addBalance } from '../db/repositories/players.js';
-import { giveItem } from './inventory.js';
+import { giveItem, takeItem } from './inventory.js';
 import type { Db, ShopItemRow } from '../types.js';
 
 const MS_PER_MIN = 60000;
@@ -78,6 +78,29 @@ export function buy(db: Db, userId: string, itemId: string, qty: number, now: nu
       setShopStock(db, loc, itemId, item.stock - qty, now);
       const r = giveItem(db, { type: 'player', id: userId }, itemId, qty, now);
       if (!r.ok) throw new Error(r.reason ?? 'give failed');
+    })();
+  } catch (error) {
+    return { ok: false, reason: (error as Error).message };
+  }
+  return { ok: true };
+}
+
+export function sell(db: Db, userId: string, itemId: string, qty: number, now: number): { ok: boolean; reason?: string } {
+  const player = getPlayer(db, userId);
+  if (!player || player.state !== 'active' || !player.current_location_id) return { ok: false, reason: 'You must be at a shop to sell.' };
+  const loc = player.current_location_id;
+  if (qty <= 0) return { ok: false, reason: 'Quantity must be positive.' };
+  if (!getShopItem(db, loc, itemId)) return { ok: false, reason: 'This shop does not buy that.' };
+  settleShopStock(db, loc, itemId, now);
+  const item = getShopItem(db, loc, itemId)!;
+  if (!sellAvailable(db, item)) return { ok: false, reason: 'They are not buying that here.' };
+  const payout = effectiveSellPrice(db, item) * qty;
+  try {
+    db.transaction(() => {
+      const r = takeItem(db, { type: 'player', id: userId }, itemId, qty);
+      if (!r.ok) throw new Error(r.reason ?? 'take failed');
+      addBalance(db, userId, payout);
+      setShopStock(db, loc, itemId, item.stock + qty, now);
     })();
   } catch (error) {
     return { ok: false, reason: (error as Error).message };
