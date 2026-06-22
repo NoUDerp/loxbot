@@ -137,3 +137,11 @@ export interface FlightRow {
   depart_at: number;
   arrive_at: number;
 }
+
+export interface TransitDeps {
+  db: Db;
+  now(): number;
+  grantView(userId: string, channelId: string): Promise<void>;
+  revokeView(userId: string, channelId: string): Promise<void>;
+  announce(channelId: string, message: string): Promise<void>;
+}
