@@ -123,13 +123,27 @@ own spec → plan → build), foundation first:
 
 ## Phase 4 — Conflict & Law
 
-- **Encounters:** monster slaying and ruins pillaging as the repeatable,
-  non-interfering challenges that generate journeys and distribute valuable items.
-- **Law & policing system.** Easy-to-quantify crimes (theft, assault) and softer
-  ones (trespassing). A player can **flag** another, applying a temporary "wanted"
-  role (e.g. ~1 hour). The role is **subtle** — visible only when you inspect a
-  player (like how an admin role isn't obvious until you click their name).
-  **Policing characters** check players' status to enforce. This creates emergent
+Decomposed into independent slices (each its own spec → plan → build), like Phases 2–3.
+
+- **4A — Encounters** (monster slaying & ruins pillaging: the repeatable, non-interfering
+  challenges that generate journeys and distribute valuable items). Itself two slices:
+  - **4A-1 — Death & Corpses** *(specced: [2026-06-22-death-corpses-design.md](./2026-06-22-death-corpses-design.md))*.
+    A reusable death foundation: a new `'corpse'` holder type (reusing the 3A item tables +
+    move primitives); `killPlayer` moves the dead character's whole inventory onto a corpse at
+    the death spot and respawns them (empty) at a configured `respawn_location_id`; `/loot`
+    recovers items from corpses (yours or a rival's — "loot the body"); corpse = resurrection
+    seam. `/gm kill` drives it.
+  - **4A-2 — Encounters.** Per-biome monster/ruin definitions + per-location **depleting spawn
+    nodes** (lazy regen, the 3B mining pattern) + loot tables; `/hunt` & `/pillage` resolve a
+    **lightweight risk roll** (success × weather `combat_modifier` → consume a spawn + roll the
+    loot table; on a loss, a death-chance roll → **`killPlayer`** from 4A-1). Consumes 2A
+    `combat_modifier`, 3A `giveItem`; gear-combat bonus is a seam.
+- **4B — Law & Policing.** Easy-to-quantify crimes (theft, assault) and softer ones
+  (trespassing). A player can **flag** another, applying a temporary "wanted" role (e.g. ~1
+  hour). The role is **subtle** — visible only when you inspect a player (like how an admin
+  role isn't obvious until you click their name). **Policing characters** check players' status
+  to enforce. Consumes the 3C `theft_log` (`listRecentCaught`) seam; brings member-role
+  management (the bot only grants role *view* on channels today). Creates emergent
   interpersonal conflict and roleplay.
 
 ## Cross-cutting principles (all phases)
