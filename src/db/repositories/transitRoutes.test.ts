@@ -36,6 +36,7 @@ describe('transitRoutes repo', () => {
     createRoute(db, { ...route, flight_duration: 90 });
     expect(getRoute(db, 'hub1:dest1')?.flight_duration).toBe(90);
     expect(listRoutes(db)).toHaveLength(1);
+    expect(getRoute(db, 'hub1:dest1')?.next_departure_at).toBe(1000);
   });
   it('removes a route', () => {
     const db = freshDb();
