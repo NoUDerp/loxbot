@@ -195,6 +195,12 @@ CREATE TABLE IF NOT EXISTS ship_specs (
   fuel_multiplier REAL NOT NULL,
   speed_multiplier REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS corpses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  location_id TEXT NOT NULL,
+  owner_id TEXT NOT NULL,
+  died_at INTEGER NOT NULL
+);
 `;
 
 /** Create all tables if they do not exist. Safe to call repeatedly. */
