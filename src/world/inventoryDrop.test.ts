@@ -5,8 +5,7 @@ import { defineItem } from '../db/repositories/itemDefs.js';
 import { createPlayer } from '../db/repositories/players.js';
 import { getStack } from '../db/repositories/inventoryStacks.js';
 import { createInstance, getInstance } from '../db/repositories/itemInstances.js';
-import { giveItem } from './inventory.js';
-import { dropInstance, dropStack, pickUpInstance, pickUpStack } from './inventory.js';
+import { dropInstance, dropStack, giveItem, pickUpInstance, pickUpStack } from './inventory.js';
 
 function world() {
   const db = new Database(':memory:');
@@ -31,6 +30,16 @@ describe('dropStack / pickUpStack', () => {
   it('rejects dropping what you do not have', () => {
     const db = world();
     expect(dropStack(db, 'u1', 'ore', 1).ok).toBe(false);
+  });
+  it('moves multiple fungible units at once', () => {
+    const db = world();
+    giveItem(db, { type: 'player', id: 'u1' }, 'ore', 5, 1);
+    expect(dropStack(db, 'u1', 'ore', 3).ok).toBe(true);
+    expect(getStack(db, 'player', 'u1', 'ore')?.quantity).toBe(2);
+    expect(getStack(db, 'location', 'loc1', 'ore')?.quantity).toBe(3);
+    expect(pickUpStack(db, 'u1', 'ore', 2).ok).toBe(true);
+    expect(getStack(db, 'player', 'u1', 'ore')?.quantity).toBe(4);
+    expect(getStack(db, 'location', 'loc1', 'ore')?.quantity).toBe(1);
   });
 });
 
