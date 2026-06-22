@@ -1,4 +1,6 @@
 import { getPlayer } from '../db/repositories/players.js';
+import { getStack } from '../db/repositories/inventoryStacks.js';
+import { getInstance } from '../db/repositories/itemInstances.js';
 import { moveInstanceBetween, moveStack } from './inventory.js';
 import type { Db, Holder, TradeItem } from '../types.js';
 
@@ -21,4 +23,30 @@ export function moveOne(db: Db, from: Holder, to: Holder, ref: TradeItem, event:
 export function giveOne(db: Db, fromUserId: string, toUserId: string, ref: TradeItem, now: number): { ok: boolean; reason?: string } {
   if (!sharedLocation(db, fromUserId, toUserId)) return { ok: false, reason: 'You must both be at the same location.' };
   return moveOne(db, { type: 'player', id: fromUserId }, { type: 'player', id: toUserId }, ref, 'given', now);
+}
+
+function holderHas(db: Db, holder: Holder, ref: TradeItem): boolean {
+  if (ref.kind === 'stack') return (getStack(db, holder.type, holder.id, ref.itemId)?.quantity ?? 0) >= ref.qty && ref.qty > 0;
+  const inst = getInstance(db, ref.instanceId);
+  return !!inst && inst.holder_type === holder.type && inst.holder_id === holder.id;
+}
+
+export function executeTrade(
+  db: Db,
+  proposerId: string,
+  targetId: string,
+  give: TradeItem[],
+  want: TradeItem[],
+  now: number,
+): { ok: boolean; reason?: string } {
+  if (!sharedLocation(db, proposerId, targetId)) return { ok: false, reason: 'You must both be at the same location.' };
+  const p: Holder = { type: 'player', id: proposerId };
+  const t: Holder = { type: 'player', id: targetId };
+  for (const g of give) if (!holderHas(db, p, g)) return { ok: false, reason: 'You no longer have what you offered.' };
+  for (const w of want) if (!holderHas(db, t, w)) return { ok: false, reason: 'They no longer have what you asked for.' };
+  db.transaction(() => {
+    for (const g of give) moveOne(db, p, t, g, 'traded', now);
+    for (const w of want) moveOne(db, t, p, w, 'traded', now);
+  })();
+  return { ok: true };
 }
