@@ -174,6 +174,18 @@ spawn instead.
 **GM setup:** `/gm prison planet planet:<name>`, `/gm prison cell-add location:<channel>`
 (repeat for each cell), `/gm prison list`, and `/gm release player:<user>`.
 
+### Items & Inventory (Phase 3A)
+
+Items come in two flavors: **fungible** (stackable, e.g. ore, fuel) and **unique**
+(one-of-a-kind instances that carry a history). Use `/inventory` to see what you hold,
+`/drop` to leave an item at your current location, and `/pickup` to take one that's
+lying there.
+
+**GM setup:** `/gm item define id:<id> name:<name> [rarity] [value] [kind]
+[unique] [max-stack] [description]`, `/gm item list`, `/gm item remove item:<id>`, and
+`/gm item give|take player:<user> item:<id> [qty]`. `kind:fuel` marks the fuel used by
+future starship travel; `value` feeds the future market.
+
 ### Data & reliability
 - All state is in a single SQLite file (`DATABASE_PATH`, default `data/world.db`).
   Back up with `/gm backup` or by copying the file.
