@@ -95,8 +95,12 @@ own spec → plan → build), foundation first:
   **split a node's yield proportional to their mining time** (settled at each start/stop
   event), restart-safe via the transit reconcile pattern. Consumes weather's
   **`loot_modifier`** hook (bad weather → worse haul) and 3A's `giveItem`.
-- **3C — Transfer / sell / steal.** Player-to-player give, trade, and theft — the core
-  that gives the world stakes (reuses 3A's move primitive + history log).
+- **3C — Transfer, trade & theft** *(specced: [2026-06-22-trade-theft-design.md](./2026-06-22-trade-theft-design.md))*.
+  Player-to-player **give** (one-way), **trade** (propose/accept barter, atomic swap), and
+  **steal** (chance + catch risk; success peeks-then-picks the victim's inventory, a caught
+  attempt is public and recorded as the Phase 4 "wanted" seam). All co-located; reuses 3A's
+  promoted holder-move primitives + history (`given`/`traded`/`stolen`); `rng` injected.
+  Currency-based buy/sell stays in 3E.
 - **3D — Crafting.** Recipes: materials → items.
 - **3E — Economy / market.** Shops + currency (buy/sell), reading item `value`.
 - **3F — Starships & fuel → charter transit** (extends 2C). An owned starship item +
