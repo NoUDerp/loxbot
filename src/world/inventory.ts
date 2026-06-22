@@ -68,7 +68,7 @@ function playerLocation(db: Db, userId: string): string | null {
   return player && player.state === 'active' ? player.current_location_id : null;
 }
 
-function moveStack(db: Db, from: Holder, to: Holder, itemId: string, qty: number): { ok: boolean; reason?: string } {
+export function moveStack(db: Db, from: Holder, to: Holder, itemId: string, qty: number): { ok: boolean; reason?: string } {
   const have = getStack(db, from.type, from.id, itemId)?.quantity ?? 0;
   if (qty <= 0 || have < qty) return { ok: false, reason: 'You do not have that many.' };
   db.transaction(() => {
@@ -91,7 +91,7 @@ export function pickUpStack(db: Db, userId: string, itemId: string, qty: number)
   return moveStack(db, { type: 'location', id: loc }, { type: 'player', id: userId }, itemId, qty);
 }
 
-function moveInstanceBetween(db: Db, instanceId: number, from: Holder, to: Holder, event: string, now: number): { ok: boolean; reason?: string } {
+export function moveInstanceBetween(db: Db, instanceId: number, from: Holder, to: Holder, event: string, now: number): { ok: boolean; reason?: string } {
   const inst = getInstance(db, instanceId);
   if (!inst || inst.holder_type !== from.type || inst.holder_id !== from.id) {
     return { ok: false, reason: 'That item is not here.' };
