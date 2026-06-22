@@ -1,0 +1,73 @@
+import { getPlayer } from '../db/repositories/players.js';
+import { getStack } from '../db/repositories/inventoryStacks.js';
+import { getInstance } from '../db/repositories/itemInstances.js';
+import { holderContents, moveInstanceBetween, moveStack } from './inventory.js';
+import { insertTheftAttempt, lastStealAt } from '../db/repositories/theftLog.js';
+import { getStealChance, getStealCooldownSeconds } from '../db/repositories/config.js';
+import type { Db, Holder, StealOutcome, TradeItem } from '../types.js';
+
+/** The shared active location of two distinct players, or null if they can't interact. */
+export function sharedLocation(db: Db, aId: string, bId: string): string | null {
+  if (aId === bId) return null;
+  const a = getPlayer(db, aId);
+  const b = getPlayer(db, bId);
+  if (!a || a.state !== 'active' || !a.current_location_id) return null;
+  if (!b || b.state !== 'active' || b.current_location_id !== a.current_location_id) return null;
+  return a.current_location_id;
+}
+
+/** Move one TradeItem between two holders, stamping `event` on unique instances. */
+export function moveOne(db: Db, from: Holder, to: Holder, ref: TradeItem, event: string, now: number): { ok: boolean; reason?: string } {
+  if (ref.kind === 'stack') return moveStack(db, from, to, ref.itemId, ref.qty);
+  return moveInstanceBetween(db, ref.instanceId, from, to, event, now);
+}
+
+export function giveOne(db: Db, fromUserId: string, toUserId: string, ref: TradeItem, now: number): { ok: boolean; reason?: string } {
+  if (!sharedLocation(db, fromUserId, toUserId)) return { ok: false, reason: 'You must both be at the same location.' };
+  return moveOne(db, { type: 'player', id: fromUserId }, { type: 'player', id: toUserId }, ref, 'given', now);
+}
+
+function holderHas(db: Db, holder: Holder, ref: TradeItem): boolean {
+  if (ref.kind === 'stack') return (getStack(db, holder.type, holder.id, ref.itemId)?.quantity ?? 0) >= ref.qty && ref.qty > 0;
+  const inst = getInstance(db, ref.instanceId);
+  return !!inst && inst.holder_type === holder.type && inst.holder_id === holder.id;
+}
+
+export function executeTrade(
+  db: Db,
+  proposerId: string,
+  targetId: string,
+  give: TradeItem[],
+  want: TradeItem[],
+  now: number,
+): { ok: boolean; reason?: string } {
+  if (!sharedLocation(db, proposerId, targetId)) return { ok: false, reason: 'You must both be at the same location.' };
+  const p: Holder = { type: 'player', id: proposerId };
+  const t: Holder = { type: 'player', id: targetId };
+  for (const g of give) if (!holderHas(db, p, g)) return { ok: false, reason: 'You no longer have what you offered.' };
+  for (const w of want) if (!holderHas(db, t, w)) return { ok: false, reason: 'They no longer have what you asked for.' };
+  db.transaction(() => {
+    for (const g of give) moveOne(db, p, t, g, 'traded', now);
+    for (const w of want) moveOne(db, t, p, w, 'traded', now);
+  })();
+  return { ok: true };
+}
+
+export function stealItem(db: Db, thiefId: string, victimId: string, ref: TradeItem, now: number): { ok: boolean; reason?: string } {
+  if (!sharedLocation(db, thiefId, victimId)) return { ok: false, reason: 'They slipped away before you could.' };
+  return moveOne(db, { type: 'player', id: victimId }, { type: 'player', id: thiefId }, ref, 'stolen', now);
+}
+
+export function attemptSteal(db: Db, thiefId: string, victimId: string, now: number, rng: () => number): StealOutcome {
+  const loc = sharedLocation(db, thiefId, victimId);
+  if (!loc) return { outcome: 'rejected', reason: 'You must both be at the same location.' };
+  const last = lastStealAt(db, thiefId);
+  if (last !== undefined && now - last < getStealCooldownSeconds(db) * 1000) {
+    return { outcome: 'rejected', reason: 'You need to lay low a while longer.' };
+  }
+  const contents = holderContents(db, { type: 'player', id: victimId });
+  if (contents.stacks.length === 0 && contents.instances.length === 0) return { outcome: 'empty' };
+  const success = rng() < getStealChance(db);
+  insertTheftAttempt(db, { thief_id: thiefId, victim_id: victimId, location_id: loc, caught: success ? 0 : 1, at: now });
+  return { outcome: success ? 'success' : 'caught' };
+}

@@ -157,6 +157,14 @@ CREATE TABLE IF NOT EXISTS mining_sessions (
   ends_at INTEGER NOT NULL,
   accrued REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS theft_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  thief_id TEXT NOT NULL,
+  victim_id TEXT NOT NULL,
+  location_id TEXT NOT NULL,
+  caught INTEGER NOT NULL,
+  at INTEGER NOT NULL
+);
 `;
 
 /** Create all tables if they do not exist. Safe to call repeatedly. */
