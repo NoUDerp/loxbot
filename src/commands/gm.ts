@@ -9,23 +9,29 @@ import {
 } from 'discord.js';
 import { getDb } from '../db/connection.js';
 import {
+  addPrisonCell,
   addWorldCategory,
+  getPrisonCells,
+  getPrisonPlanet,
   getGmRoleId,
   removeWorldCategory,
+  removePrisonCell,
   setConfig,
   setErrorChannelId,
   setGmRoleId,
+  setPrisonPlanet,
   setSpawnLocationId,
   setTravelDuration,
   type TravelMethod,
 } from '../db/repositories/config.js';
+import { releasePlayer } from '../world/prison.js';
 import {
   removeBiome, setBiomeCondition, setTransition, upsertBiome,
 } from '../db/repositories/biomes.js';
 import { removeCondition, upsertCondition } from '../db/repositories/weatherConditions.js';
 import { setPlanetClimate } from '../db/repositories/planetClimates.js';
 import { getLocationWeather, setLocationWeather } from '../db/repositories/locationWeather.js';
-import { setLocationBiome, listActiveLocationsByPlanet, restoreLocation } from '../db/repositories/locations.js';
+import { getLocation, setLocationBiome, listActiveLocationsByPlanet, restoreLocation } from '../db/repositories/locations.js';
 import { initialCondition } from '../world/weather.js';
 import { getPlayer, setPlayerLocation } from '../db/repositories/players.js';
 import { setRouteDuration, setRouteState } from '../db/repositories/routes.js';
@@ -216,6 +222,17 @@ const gm: Command = {
         .addSubcommand((s) => s.setName('list').setDescription('List routes'))
         .addSubcommand((s) => s.setName('depart').setDescription('Force the next departure now (testing)')
           .addStringOption((o) => o.setName('route').setDescription('Route id (hub:dest)').setRequired(true))))
+    .addSubcommandGroup((g) =>
+      g.setName('prison').setDescription('Prison configuration')
+        .addSubcommand((s) => s.setName('planet').setDescription('Set the prison planet')
+          .addStringOption((o) => o.setName('planet').setDescription('Planet name').setRequired(true)))
+        .addSubcommand((s) => s.setName('cell-add').setDescription('Add a prison spawn cell')
+          .addChannelOption((o) => o.setName('location').setDescription('Cell location').setRequired(true)))
+        .addSubcommand((s) => s.setName('cell-remove').setDescription('Remove a prison spawn cell')
+          .addChannelOption((o) => o.setName('location').setDescription('Cell location').setRequired(true)))
+        .addSubcommand((s) => s.setName('list').setDescription('Show the prison planet and cells')))
+    .addSubcommand((s) => s.setName('release').setDescription('Release a character from prison')
+      .addUserOption((o) => o.setName('player').setDescription('Player to release').setRequired(true)))
     .addSubcommand((s) =>
       s.setName('restore').setDescription('Restore a retired location')
         .addChannelOption((o) => o.setName('location').setDescription('Channel').setRequired(true)))
@@ -323,6 +340,24 @@ const gm: Command = {
         seedDefaultWeather(db);
         message = 'Seeded default weather catalog.';
       }
+    } else if (group === 'prison') {
+      if (sub === 'planet') {
+        setPrisonPlanet(db, interaction.options.getString('planet', true));
+        message = 'Prison planet set.';
+      } else if (sub === 'cell-add') {
+        addPrisonCell(db, interaction.options.getChannel('location', true).id);
+        message = 'Prison cell added.';
+      } else if (sub === 'cell-remove') {
+        removePrisonCell(db, interaction.options.getChannel('location', true).id);
+        message = 'Prison cell removed.';
+      } else {
+        const planet = getPrisonPlanet(db) ?? '(none)';
+        const cells = getPrisonCells(db).map((id) => getLocation(db, id)?.name ?? id);
+        message = `Prison planet: ${planet}\nCells: ${cells.length ? cells.join(', ') : '(none)'}`;
+      }
+    } else if (sub === 'release') {
+      releasePlayer(db, interaction.options.getUser('player', true).id);
+      message = 'Character released.';
     } else if (sub === 'restore') {
       restoreLocation(db, interaction.options.getChannel('location', true).id);
     } else if (sub === 'move') {

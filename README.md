@@ -163,6 +163,17 @@ duration + boarding-window). Also `/gm transit list`, `/gm transit remove route:
 and `/gm transit depart route:<id>` (force a departure for testing/events). The bot
 checks transit schedules every `transit_tick_seconds` (config, default 15).
 
+### Starting & Prison (Phase 2D)
+
+New characters begin **imprisoned**: `/register` drops them in a random **cell** on the
+**prison planet**. While imprisoned they can `/move` only within the prison planet and
+can't `/board` off-world flights. A GM frees a character with `/gm release player:<user>`,
+opening the full world. With no prison configured, characters start at the single free
+spawn instead.
+
+**GM setup:** `/gm prison planet planet:<name>`, `/gm prison cell-add location:<channel>`
+(repeat for each cell), `/gm prison list`, and `/gm release player:<user>`.
+
 ### Data & reliability
 - All state is in a single SQLite file (`DATABASE_PATH`, default `data/world.db`).
   Back up with `/gm backup` or by copying the file.
