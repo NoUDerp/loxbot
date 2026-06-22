@@ -8,8 +8,8 @@ import { getDb } from '../db/connection.js';
 import { getLocation } from '../db/repositories/locations.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { buildMovementDeps } from '../discord/movementDeps.js';
-import { getReachable } from '../world/graph.js';
 import { beginTransit } from '../world/movement.js';
+import { reachableForPlayer } from '../world/prison.js';
 import { aboardFlight } from '../world/transit.js';
 import type { Command, TravelMethodTuple } from '../types.js';
 
@@ -35,7 +35,7 @@ const move: Command = {
       });
       return;
     }
-    const reachable = getReachable(db, player.current_location_id);
+    const reachable = reachableForPlayer(db, interaction.user.id);
     if (reachable.length === 0) {
       await interaction.reply({ content: 'There is nowhere to go from here.', ephemeral: true });
       return;

@@ -4,6 +4,7 @@ import {
 import { getDb } from '../db/connection.js';
 import { getLocation } from '../db/repositories/locations.js';
 import { getPlayer } from '../db/repositories/players.js';
+import { canBoardTransit } from '../world/prison.js';
 import { boardFlight, boardingFlightForRoute, routesFromHub } from '../world/transit.js';
 import type { Command } from '../types.js';
 
@@ -14,6 +15,10 @@ const board: Command = {
     const player = getPlayer(db, interaction.user.id);
     if (!player || player.state !== 'active' || !player.current_location_id) {
       await interaction.reply({ content: 'You must be at a departure hub to board.', ephemeral: true });
+      return;
+    }
+    if (!canBoardTransit(db, interaction.user.id)) {
+      await interaction.reply({ content: "You can't board a flight while imprisoned.", ephemeral: true });
       return;
     }
     const hub = player.current_location_id;
