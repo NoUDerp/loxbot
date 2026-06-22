@@ -9,6 +9,7 @@ import {
   listActivePlayersAt,
   setPlayerLocation,
 } from '../db/repositories/players.js';
+import { deleteSession } from '../db/repositories/miningSessions.js';
 import { parseLocationName } from '../lib/ids.js';
 import type { Db } from '../types.js';
 
@@ -50,6 +51,7 @@ export function syncChannelDeleted(db: Db, id: string): { evacuated: string[] } 
   const players = listActivePlayersAt(db, id);
   db.transaction(() => {
     for (const player of players) {
+      deleteSession(db, player.user_id);
       setPlayerLocation(db, player.user_id, spawn ?? null);
     }
     retireLocation(db, id);

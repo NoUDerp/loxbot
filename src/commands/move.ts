@@ -11,6 +11,7 @@ import { buildMovementDeps } from '../discord/movementDeps.js';
 import { beginTransit } from '../world/movement.js';
 import { reachableForPlayer } from '../world/prison.js';
 import { aboardFlight } from '../world/transit.js';
+import { cancelSession } from '../world/mining.js';
 import type { Command, TravelMethodTuple } from '../types.js';
 
 const METHODS: TravelMethodTuple = ['walk', 'bike', 'vehicle'];
@@ -87,10 +88,13 @@ const move: Command = {
           await interaction.editReply({ content: "You can't travel there.", components: [] });
           return;
         }
+        // End any active harvest before departing (deposits the partial haul).
+        const harvested = cancelSession(db, interaction.user.id, Date.now());
+        const harvestNote = harvested && harvested.deposited > 0 ? ` You stop harvesting and pocket ${harvested.deposited}.` : '';
         const deps = buildMovementDeps(interaction.client, db);
         const result = await beginTransit(deps, interaction.user.id, destId, method);
         await interaction.editReply({
-          content: result.ok ? 'You set off on your journey…' : `Cannot move: ${result.reason}`,
+          content: result.ok ? `You set off on your journey…${harvestNote}` : `Cannot move: ${result.reason}`,
           components: [],
         });
       } catch {

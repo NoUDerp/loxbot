@@ -3,6 +3,7 @@ import { getDb } from '../db/connection.js';
 import { buildMovementDeps } from '../discord/movementDeps.js';
 import { getPlayer, retirePlayer } from '../db/repositories/players.js';
 import { deleteTransit, getTransit } from '../db/repositories/transits.js';
+import { deleteSession } from '../db/repositories/miningSessions.js';
 import type { BotEvent } from '../lib/loadEvents.js';
 
 const guildMemberRemove: BotEvent = {
@@ -19,6 +20,7 @@ const guildMemberRemove: BotEvent = {
       }
       deleteTransit(db, member.id);
     }
+    deleteSession(db, member.id);
     retirePlayer(db, member.id);
   },
 };

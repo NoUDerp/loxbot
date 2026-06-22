@@ -45,8 +45,11 @@ import { hideChannel, grantRoleView } from '../discord/visibility.js';
 import { buildMovementDeps } from '../discord/movementDeps.js';
 import { buildWeatherDeps } from '../discord/weatherDeps.js';
 import { recordDiscovery } from '../world/discovery.js';
-import { defineItem, listItemDefs, removeItemDef } from '../db/repositories/itemDefs.js';
+import { defineItem, getItemDef, listItemDefs, removeItemDef } from '../db/repositories/itemDefs.js';
+import { listBiomeResources, removeBiomeResource, setBiomeResource } from '../db/repositories/biomeResources.js';
+import { upsertNode } from '../db/repositories/resourceNodes.js';
 import { giveItem, takeItem } from '../world/inventory.js';
+import { cancelSession } from '../world/mining.js';
 import type { Command, Db } from '../types.js';
 
 export function makeRouteId(hubId: string, destId: string): string {
@@ -255,6 +258,28 @@ const gm: Command = {
           .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true))
           .addStringOption((o) => o.setName('item').setDescription('Item id').setRequired(true))
           .addIntegerOption((o) => o.setName('qty').setDescription('Quantity (default 1)'))))
+    .addSubcommandGroup((g) =>
+      g.setName('resource').setDescription('Biome resource templates')
+        .addSubcommand((s) => s.setName('set').setDescription('Define/update a biome resource')
+          .addStringOption((o) => o.setName('biome').setDescription('Biome').setRequired(true))
+          .addStringOption((o) => o.setName('item').setDescription('Item id').setRequired(true))
+          .addStringOption((o) => o.setName('method').setDescription('mine or gather').setRequired(true)
+            .addChoices({ name: 'mine', value: 'mine' }, { name: 'gather', value: 'gather' }))
+          .addNumberOption((o) => o.setName('max').setDescription('Pool capacity').setRequired(true))
+          .addNumberOption((o) => o.setName('regen').setDescription('Regen per minute (idle)').setRequired(true))
+          .addNumberOption((o) => o.setName('extraction').setDescription('Extraction per minute (mined)').setRequired(true))
+          .addIntegerOption((o) => o.setName('duration').setDescription('Session seconds').setRequired(true)))
+        .addSubcommand((s) => s.setName('remove').setDescription('Remove a biome resource')
+          .addStringOption((o) => o.setName('biome').setDescription('Biome').setRequired(true))
+          .addStringOption((o) => o.setName('item').setDescription('Item id').setRequired(true)))
+        .addSubcommand((s) => s.setName('list').setDescription('List biome resources')
+          .addStringOption((o) => o.setName('biome').setDescription('Filter by biome'))))
+    .addSubcommandGroup((g) =>
+      g.setName('node').setDescription('Resource node pools')
+        .addSubcommand((s) => s.setName('set').setDescription('Override a location pool')
+          .addChannelOption((o) => o.setName('location').setDescription('Location channel').setRequired(true))
+          .addStringOption((o) => o.setName('item').setDescription('Item id').setRequired(true))
+          .addNumberOption((o) => o.setName('amount').setDescription('Current amount').setRequired(true))))
     .addSubcommand((s) => s.setName('release').setDescription('Release a character from prison')
       .addUserOption((o) => o.setName('player').setDescription('Player to release').setRequired(true)))
     .addSubcommand((s) =>
@@ -393,6 +418,7 @@ const gm: Command = {
       } else {
         const deps = buildMovementDeps(interaction.client, db);
         const oldLocation = player.current_location_id;
+        cancelSession(db, target.id, Date.now());
         deps.cancel(target.id);
         db.transaction(() => {
           deleteTransit(db, target.id);
@@ -493,6 +519,36 @@ const gm: Command = {
           interaction.options.getString('item', true), interaction.options.getInteger('qty') ?? 1);
         message = result.ok ? 'Item taken.' : `Cannot take: ${result.reason}`;
       }
+    } else if (group === 'resource') {
+      if (sub === 'set') {
+        const itemId = interaction.options.getString('item', true);
+        if (!getItemDef(db, itemId)) {
+          message = `No such item "${itemId}". Define it with /gm item define first.`;
+        } else {
+          setBiomeResource(db, {
+            biome: interaction.options.getString('biome', true),
+            item_id: itemId,
+            method: interaction.options.getString('method', true),
+            max_amount: interaction.options.getNumber('max', true),
+            regen_rate: interaction.options.getNumber('regen', true),
+            extraction_rate: interaction.options.getNumber('extraction', true),
+            session_seconds: interaction.options.getInteger('duration', true),
+          });
+          message = 'Resource set.';
+        }
+      } else if (sub === 'remove') {
+        removeBiomeResource(db, interaction.options.getString('biome', true), interaction.options.getString('item', true));
+        message = 'Resource removed.';
+      } else {
+        const biome = interaction.options.getString('biome') ?? undefined;
+        const rows = listBiomeResources(db, biome);
+        message = rows.length
+          ? rows.map((r) => `${r.biome}/${r.item_id} — ${r.method} (max ${r.max_amount}, regen ${r.regen_rate}/m, extract ${r.extraction_rate}/m, ${r.session_seconds}s)`).join('\n')
+          : 'No resources defined.';
+      }
+    } else if (group === 'node') {
+      upsertNode(db, interaction.options.getChannel('location', true).id, interaction.options.getString('item', true), interaction.options.getNumber('amount', true), Date.now());
+      message = 'Node pool set.';
     } else if (sub === 'backup') {
       message = `Backup written: ${runBackup(db, 'data/backups', Date.now())}`;
     }

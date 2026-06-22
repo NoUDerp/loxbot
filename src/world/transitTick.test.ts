@@ -40,7 +40,7 @@ describe('tickTransit', () => {
   it('departs boarded hub players into the vehicle and advances the schedule', async () => {
     const deps = makeDeps(970);
     await tickTransit(deps);                 // boarding opens
-    boardFlight(deps.db, 'u1', 'hub:dest');  // u1 boards
+    boardFlight(deps.db, 'u1', 'hub:dest', 1000);  // u1 boards
     (deps as never as { _set: (t: number) => void })._set(1000); // departure time
     await tickTransit(deps);
     expect(getPlayer(deps.db, 'u1')?.current_location_id).toBeNull();
@@ -54,7 +54,7 @@ describe('tickTransit', () => {
   it('drops a manifested player who left the hub before departure', async () => {
     const deps = makeDeps(970);
     await tickTransit(deps);
-    boardFlight(deps.db, 'u1', 'hub:dest');
+    boardFlight(deps.db, 'u1', 'hub:dest', 1000);
     setPlayerLocation(deps.db, 'u1', 'elsewhere'); // wandered off
     (deps as never as { _set: (t: number) => void })._set(1000);
     await tickTransit(deps);
@@ -74,7 +74,7 @@ describe('tickTransit', () => {
   it('arrives passengers at the destination and revokes the vehicle', async () => {
     const deps = makeDeps(970);
     await tickTransit(deps);
-    boardFlight(deps.db, 'u1', 'hub:dest');
+    boardFlight(deps.db, 'u1', 'hub:dest', 1000);
     (deps as never as { _set: (t: number) => void })._set(1000);
     await tickTransit(deps);             // depart
     (deps as never as { _set: (t: number) => void })._set(1060); // arrive_at
