@@ -101,7 +101,11 @@ own spec → plan → build), foundation first:
   attempt is public and recorded as the Phase 4 "wanted" seam). All co-located; reuses 3A's
   promoted holder-move primitives + history (`given`/`traded`/`stolen`); `rng` injected.
   Currency-based buy/sell stays in 3E.
-- **3D — Crafting.** Recipes: materials → items.
+- **3D — Crafting** *(specced: [2026-06-22-crafting-design.md](./2026-06-22-crafting-design.md))*.
+  GM-authored **recipes** (multi-input → multi-output, optional `required_biome`); `/craft`
+  instantly + atomically consumes inputs and produces outputs (reusing 3A `takeItem`/
+  `giveItem`, unique outputs get provenance history); deterministic, validate-before-consume.
+  Public recipes (no per-player learning yet); currency/market stays in 3E.
 - **3E — Economy / market.** Shops + currency (buy/sell), reading item `value`.
 - **3F — Starships & fuel → charter transit** (extends 2C). An owned starship item +
   **fuel** (mined/traded) lets a player depart **on demand** via a `charter` departure
