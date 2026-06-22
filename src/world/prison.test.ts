@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
-import { upsertLocation } from '../db/repositories/locations.js';
+import { upsertLocation, retireLocation } from '../db/repositories/locations.js';
 import { createPlayer, getPlayer } from '../db/repositories/players.js';
 import { addPrisonCell, setPrisonPlanet, setSpawnLocationId } from '../db/repositories/config.js';
 import { setRouteState } from '../db/repositories/routes.js';
@@ -39,6 +39,17 @@ describe('startingPlacement', () => {
     const db = new Database(':memory:');
     applySchema(db);
     expect(startingPlacement(db, () => 0)).toBeNull();
+  });
+  it('skips retired cells and falls back when no active cell remains', () => {
+    const db = new Database(':memory:');
+    applySchema(db);
+    upsertLocation(db, { id: 'cell', planet: 'penal', place: 'cell', name: 'penal-cell', now: 1 });
+    upsertLocation(db, { id: 'spawn', planet: 'free', place: 'plaza', name: 'free-plaza', now: 1 });
+    setPrisonPlanet(db, 'penal');
+    addPrisonCell(db, 'cell');
+    retireLocation(db, 'cell'); // the only cell is now retired
+    setSpawnLocationId(db, 'spawn');
+    expect(startingPlacement(db, () => 0)).toEqual({ locationId: 'spawn', imprisoned: false });
   });
 });
 
