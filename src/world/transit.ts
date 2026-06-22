@@ -1,9 +1,10 @@
-import { getPlayer } from '../db/repositories/players.js';
+import { getPlayer, listActivePlayersAt, setPlayerLocation } from '../db/repositories/players.js';
 import {
-  addPassenger, findPassengerRoute, getFlight,
+  addPassenger, clearPassengers, createFlight, deleteFlight, findPassengerRoute,
+  getFlight, listPassengers, removePassenger, setFlightPhase,
 } from '../db/repositories/flights.js';
-import { getRoute, listRoutesFromHub } from '../db/repositories/transitRoutes.js';
-import type { Db, FlightRow, TransitRouteRow } from '../types.js';
+import { getRoute, listRoutes, listRoutesFromHub, setNextDeparture } from '../db/repositories/transitRoutes.js';
+import type { Db, FlightRow, TransitDeps, TransitRouteRow } from '../types.js';
 
 export function routesFromHub(db: Db, hubId: string): TransitRouteRow[] {
   return listRoutesFromHub(db, hubId);
@@ -38,4 +39,96 @@ export function boardFlight(db: Db, userId: string, routeId: string): { ok: bool
   }
   addPassenger(db, routeId, userId);
   return { ok: true };
+}
+
+async function departFlight(deps: TransitDeps, route: TransitRouteRow, flight: FlightRow): Promise<void> {
+  const { db } = deps;
+  const boarded = listPassengers(db, route.id).filter(
+    (u) => getPlayer(db, u)?.current_location_id === route.hub_location_id,
+  );
+  // drop anyone who wandered off
+  for (const u of listPassengers(db, route.id)) {
+    if (!boarded.includes(u)) removePassenger(db, route.id, u);
+  }
+  for (const u of boarded) {
+    setPlayerLocation(db, u, null);
+    try {
+      await deps.revokeView(u, route.hub_location_id);
+      await deps.grantView(u, route.vehicle_channel_id);
+    } catch (error) {
+      console.error(`transit depart side-effect failed for ${u}:`, error);
+    }
+  }
+  setNextDeparture(db, route.id, flight.depart_at + route.departure_interval);
+  if (boarded.length === 0) {
+    deleteFlight(db, route.id);
+    return;
+  }
+  setFlightPhase(db, route.id, 'in_flight');
+  try {
+    await deps.announce(route.vehicle_channel_id, `Departing — arriving in ${route.flight_duration}s.`);
+  } catch (error) {
+    console.error(`transit depart announce failed for ${route.id}:`, error);
+  }
+}
+
+async function arriveFlight(deps: TransitDeps, route: TransitRouteRow): Promise<void> {
+  const { db } = deps;
+  const passengers = listPassengers(db, route.id);
+  for (const u of passengers) {
+    setPlayerLocation(db, u, route.dest_location_id);
+    try {
+      await deps.grantView(u, route.dest_location_id);
+      await deps.revokeView(u, route.vehicle_channel_id);
+    } catch (error) {
+      console.error(`transit arrive side-effect failed for ${u}:`, error);
+    }
+  }
+  if (passengers.length > 0) {
+    try {
+      await deps.announce(route.dest_location_id, 'A shuttle arrives. Passengers disembark.');
+    } catch (error) {
+      console.error(`transit arrive announce failed for ${route.id}:`, error);
+    }
+  }
+  clearPassengers(db, route.id);
+  deleteFlight(db, route.id);
+}
+
+/** Process one lifecycle step for a single route. */
+async function tickRoute(deps: TransitDeps, route: TransitRouteRow): Promise<void> {
+  const now = deps.now();
+  const flight = getFlight(deps.db, route.id);
+  if (!flight) {
+    if (now >= route.next_departure_at - route.boarding_window) {
+      createFlight(deps.db, {
+        route_id: route.id, kind: 'scheduled', phase: 'boarding',
+        depart_at: route.next_departure_at, arrive_at: route.next_departure_at + route.flight_duration,
+      });
+      if (listActivePlayersAt(deps.db, route.hub_location_id).length > 0) {
+        try {
+          await deps.announce(route.hub_location_id, 'A shuttle is boarding now — use /board.');
+        } catch (error) {
+          console.error(`transit boarding announce failed for ${route.id}:`, error);
+        }
+      }
+    }
+    return;
+  }
+  if (flight.phase === 'boarding' && now >= flight.depart_at) {
+    await departFlight(deps, route, flight);
+  } else if (flight.phase === 'in_flight' && now >= flight.arrive_at) {
+    await arriveFlight(deps, route);
+  }
+}
+
+/** One interval step: advance every route's flight lifecycle. */
+export async function tickTransit(deps: TransitDeps): Promise<void> {
+  for (const route of listRoutes(deps.db)) {
+    try {
+      await tickRoute(deps, route);
+    } catch (error) {
+      console.error(`transit tick failed for route ${route.id}:`, error);
+    }
+  }
 }

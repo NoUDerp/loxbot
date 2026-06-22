@@ -1,0 +1,86 @@
+import Database from 'better-sqlite3';
+import { describe, expect, it, vi } from 'vitest';
+import { applySchema } from '../db/schema.js';
+import { createPlayer, getPlayer, setPlayerLocation } from '../db/repositories/players.js';
+import { createRoute, getRoute } from '../db/repositories/transitRoutes.js';
+import { addPassenger, getFlight, listPassengers } from '../db/repositories/flights.js';
+import type { TransitDeps, TransitRouteRow } from '../types.js';
+import { boardFlight, tickTransit } from './transit.js';
+
+const route: TransitRouteRow = {
+  id: 'hub:dest', hub_location_id: 'hub', dest_location_id: 'dest', vehicle_channel_id: 'veh',
+  flight_duration: 60, departure_interval: 300, boarding_window: 30, next_departure_at: 1000,
+};
+
+function makeDeps(now: number): TransitDeps & { calls: string[] } {
+  const db = new Database(':memory:');
+  applySchema(db);
+  createRoute(db, route);
+  createPlayer(db, { userId: 'u1', characterName: 'Lox', species: 's', locationId: 'hub', now: 1 });
+  const calls: string[] = [];
+  let current = now;
+  return {
+    db, calls,
+    now: () => current,
+    grantView: vi.fn(async (u, c) => void calls.push(`grant:${u}:${c}`)),
+    revokeView: vi.fn(async (u, c) => void calls.push(`revoke:${u}:${c}`)),
+    announce: vi.fn(async (c) => void calls.push(`announce:${c}`)),
+    // helper to advance the clock between ticks in tests:
+    _set: (t: number) => { current = t; },
+  } as never;
+}
+
+describe('tickTransit', () => {
+  it('opens boarding when within the boarding window', async () => {
+    const deps = makeDeps(1000 - 30); // boarding opens at next_departure_at - boarding_window = 970
+    await tickTransit(deps);
+    expect(getFlight(deps.db, 'hub:dest')?.phase).toBe('boarding');
+  });
+
+  it('departs boarded hub players into the vehicle and advances the schedule', async () => {
+    const deps = makeDeps(970);
+    await tickTransit(deps);                 // boarding opens
+    boardFlight(deps.db, 'u1', 'hub:dest');  // u1 boards
+    (deps as never as { _set: (t: number) => void })._set(1000); // departure time
+    await tickTransit(deps);
+    expect(getPlayer(deps.db, 'u1')?.current_location_id).toBeNull();
+    expect(getFlight(deps.db, 'hub:dest')?.phase).toBe('in_flight');
+    expect(deps.calls).toContain('revoke:u1:hub');   // left the hub
+    expect(deps.calls).toContain('grant:u1:veh');     // aboard the vehicle
+    expect(getRoute(deps.db, 'hub:dest')?.next_departure_at).toBe(1300); // +interval
+  });
+
+  it('drops a manifested player who left the hub before departure', async () => {
+    const deps = makeDeps(970);
+    await tickTransit(deps);
+    boardFlight(deps.db, 'u1', 'hub:dest');
+    setPlayerLocation(deps.db, 'u1', 'elsewhere'); // wandered off
+    (deps as never as { _set: (t: number) => void })._set(1000);
+    await tickTransit(deps);
+    expect(listPassengers(deps.db, 'hub:dest')).toEqual([]); // dropped, did not fly
+  });
+
+  it('is a silent no-op when nobody boarded (still advances schedule, clears flight)', async () => {
+    const deps = makeDeps(970);
+    await tickTransit(deps);             // boarding opens, nobody boards
+    (deps as never as { _set: (t: number) => void })._set(1000);
+    await tickTransit(deps);
+    expect(getFlight(deps.db, 'hub:dest')).toBeUndefined();
+    expect(getRoute(deps.db, 'hub:dest')?.next_departure_at).toBe(1300);
+    expect(deps.calls).not.toContain('announce:veh');
+  });
+
+  it('arrives passengers at the destination and revokes the vehicle', async () => {
+    const deps = makeDeps(970);
+    await tickTransit(deps);
+    boardFlight(deps.db, 'u1', 'hub:dest');
+    (deps as never as { _set: (t: number) => void })._set(1000);
+    await tickTransit(deps);             // depart
+    (deps as never as { _set: (t: number) => void })._set(1060); // arrive_at
+    await tickTransit(deps);             // arrive
+    expect(getPlayer(deps.db, 'u1')?.current_location_id).toBe('dest');
+    expect(getFlight(deps.db, 'hub:dest')).toBeUndefined();
+    expect(deps.calls).toContain('grant:u1:dest');
+    expect(deps.calls).toContain('revoke:u1:veh');
+  });
+});
