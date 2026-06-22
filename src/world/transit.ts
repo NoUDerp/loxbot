@@ -66,7 +66,7 @@ async function departFlight(deps: TransitDeps, route: TransitRouteRow, flight: F
   }
   setFlightPhase(db, route.id, 'in_flight');
   try {
-    await deps.announce(route.vehicle_channel_id, `Departing — arriving in ${route.flight_duration}s.`);
+    await deps.announce(route.vehicle_channel_id, `Departing — arriving in ${Math.round(route.flight_duration / 1000)}s.`);
   } catch (error) {
     console.error(`transit depart announce failed for ${route.id}:`, error);
   }

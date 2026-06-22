@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { createPlayer, getPlayer, setPlayerLocation } from '../db/repositories/players.js';
 import { createRoute, getRoute } from '../db/repositories/transitRoutes.js';
-import { addPassenger, getFlight, listPassengers } from '../db/repositories/flights.js';
+import { getFlight, listPassengers } from '../db/repositories/flights.js';
 import type { TransitDeps, TransitRouteRow } from '../types.js';
 import { boardFlight, tickTransit } from './transit.js';
 
@@ -24,7 +24,7 @@ function makeDeps(now: number): TransitDeps & { calls: string[] } {
     now: () => current,
     grantView: vi.fn(async (u, c) => void calls.push(`grant:${u}:${c}`)),
     revokeView: vi.fn(async (u, c) => void calls.push(`revoke:${u}:${c}`)),
-    announce: vi.fn(async (c) => void calls.push(`announce:${c}`)),
+    announce: vi.fn(async (c, m) => void calls.push(`announce:${c}:${m}`)),
     // helper to advance the clock between ticks in tests:
     _set: (t: number) => { current = t; },
   } as never;
@@ -48,6 +48,7 @@ describe('tickTransit', () => {
     expect(deps.calls).toContain('revoke:u1:hub');   // left the hub
     expect(deps.calls).toContain('grant:u1:veh');     // aboard the vehicle
     expect(getRoute(deps.db, 'hub:dest')?.next_departure_at).toBe(1300); // +interval
+    expect(deps.calls.some((c) => /^announce:veh:Departing — arriving in \d+s\.$/.test(c))).toBe(true);
   });
 
   it('drops a manifested player who left the hub before departure', async () => {
@@ -67,7 +68,7 @@ describe('tickTransit', () => {
     await tickTransit(deps);
     expect(getFlight(deps.db, 'hub:dest')).toBeUndefined();
     expect(getRoute(deps.db, 'hub:dest')?.next_departure_at).toBe(1300);
-    expect(deps.calls).not.toContain('announce:veh');
+    expect(deps.calls.some((c) => c.startsWith('announce:veh:'))).toBe(false);
   });
 
   it('arrives passengers at the destination and revokes the vehicle', async () => {
