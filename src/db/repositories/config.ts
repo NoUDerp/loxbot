@@ -60,3 +60,22 @@ export function setTravelDuration(
   const next = { ...getTravelDurations(db), [method]: seconds };
   setConfig(db, 'travel_durations', JSON.stringify(next));
 }
+
+export const getPrisonPlanet = (db: Db) => getConfig(db, 'prison_planet');
+export const setPrisonPlanet = (db: Db, planet: string) => setConfig(db, 'prison_planet', planet);
+
+export function getPrisonCells(db: Db): string[] {
+  const raw = getConfig(db, 'prison_spawn_locations');
+  return raw ? (JSON.parse(raw) as string[]) : [];
+}
+
+export function addPrisonCell(db: Db, id: string): void {
+  const set = new Set(getPrisonCells(db));
+  set.add(id);
+  setConfig(db, 'prison_spawn_locations', JSON.stringify([...set]));
+}
+
+export function removePrisonCell(db: Db, id: string): void {
+  const next = getPrisonCells(db).filter((c) => c !== id);
+  setConfig(db, 'prison_spawn_locations', JSON.stringify(next));
+}
