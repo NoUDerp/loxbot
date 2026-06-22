@@ -53,6 +53,11 @@ export function executeTrade(
   return { ok: true };
 }
 
+export function stealItem(db: Db, thiefId: string, victimId: string, ref: TradeItem, now: number): { ok: boolean; reason?: string } {
+  if (!sharedLocation(db, thiefId, victimId)) return { ok: false, reason: 'They slipped away before you could.' };
+  return moveOne(db, { type: 'player', id: victimId }, { type: 'player', id: thiefId }, ref, 'stolen', now);
+}
+
 export function attemptSteal(db: Db, thiefId: string, victimId: string, now: number, rng: () => number): StealOutcome {
   const loc = sharedLocation(db, thiefId, victimId);
   if (!loc) return { outcome: 'rejected', reason: 'You must both be at the same location.' };
