@@ -30,6 +30,6 @@ describe('player imprisonment', () => {
     const db = freshDb();
     createPlayer(db, { userId: 'u1', characterName: 'Lox', species: 's', locationId: 'loc1', now: 1 });
     createPlayer(db, { userId: 'u1', characterName: 'Lox', species: 's', locationId: 'cell', now: 2, imprisoned: true });
-    expect(getPlayer(db, 'u1')?.imprisoned).toBe(1);
+    expect(getPlayer(db, 'u1')).toMatchObject({ imprisoned: 1, charge: null });
   });
 });

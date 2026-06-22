@@ -118,6 +118,6 @@ export function applySchema(db: Db): void {
   if (!hasBiome) db.exec('ALTER TABLE locations ADD COLUMN biome TEXT');
   // Additive migration: add players.imprisoned and players.charge if an older DB predates them.
   const playerCols = (db.prepare('PRAGMA table_info(players)').all() as { name: string }[]).map((c) => c.name);
-  if (!playerCols.includes('imprisoned')) db.exec("ALTER TABLE players ADD COLUMN imprisoned INTEGER NOT NULL DEFAULT 0");
+  if (!playerCols.includes('imprisoned')) db.exec('ALTER TABLE players ADD COLUMN imprisoned INTEGER NOT NULL DEFAULT 0');
   if (!playerCols.includes('charge')) db.exec('ALTER TABLE players ADD COLUMN charge TEXT');
 }
