@@ -1,8 +1,10 @@
 import { getLocation } from '../db/repositories/locations.js';
 import { getBiomeResource, listBiomeResources } from '../db/repositories/biomeResources.js';
 import { getNode, upsertNode } from '../db/repositories/resourceNodes.js';
-import { listSessionsAtNode, setSessionAccrued, getSession, insertSession } from '../db/repositories/miningSessions.js';
+import { listSessionsAtNode, setSessionAccrued, getSession, insertSession, deleteSession } from '../db/repositories/miningSessions.js';
 import { getPlayer } from '../db/repositories/players.js';
+import { conditionFor } from './weatherEffects.js';
+import { giveItem } from './inventory.js';
 import type { BiomeResourceRow, Db } from '../types.js';
 
 const MS_PER_MIN = 60000;
@@ -63,4 +65,36 @@ export function startSession(
     insertSession(db, { player_id: userId, location_id: loc, item_id: itemId, method, started_at: now, ends_at: endsAt, accrued: 0 });
   })();
   return { ok: true, endsAt };
+}
+
+export interface HarvestResult {
+  playerId: string;
+  itemId: string;
+  method: string;
+  locationId: string;
+  deposited: number;
+}
+
+function settleAndDeposit(db: Db, userId: string, now: number): HarvestResult | null {
+  const s = getSession(db, userId);
+  if (!s) return null;
+  let deposited = 0;
+  db.transaction(() => {
+    settleNode(db, s.location_id, s.item_id, now);
+    const settled = getSession(db, userId);
+    const accrued = settled ? settled.accrued : 0;
+    const mod = conditionFor(db, s.location_id)?.loot_modifier ?? 1.0;
+    deposited = Math.floor(accrued * mod);
+    if (deposited > 0) giveItem(db, { type: 'player', id: userId }, s.item_id, deposited, now);
+    deleteSession(db, userId);
+  })();
+  return { playerId: userId, itemId: s.item_id, method: s.method, locationId: s.location_id, deposited };
+}
+
+export function completeSession(db: Db, userId: string, now: number): HarvestResult | null {
+  return settleAndDeposit(db, userId, now);
+}
+
+export function cancelSession(db: Db, userId: string, now: number): HarvestResult | null {
+  return settleAndDeposit(db, userId, now);
 }
