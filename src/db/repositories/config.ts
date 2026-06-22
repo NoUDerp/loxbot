@@ -64,6 +64,21 @@ export function setTravelDuration(
 export const getPrisonPlanet = (db: Db) => getConfig(db, 'prison_planet');
 export const setPrisonPlanet = (db: Db, planet: string) => setConfig(db, 'prison_planet', planet);
 
+export function getStealChance(db: Db): number {
+  const v = getConfig(db, 'steal_chance');
+  return v === undefined ? 0.5 : Number(v);
+}
+export function setStealChance(db: Db, value: number): void {
+  setConfig(db, 'steal_chance', String(value));
+}
+export function getStealCooldownSeconds(db: Db): number {
+  const v = getConfig(db, 'steal_cooldown_seconds');
+  return v === undefined ? 300 : Number(v);
+}
+export function setStealCooldownSeconds(db: Db, value: number): void {
+  setConfig(db, 'steal_cooldown_seconds', String(value));
+}
+
 export function getPrisonCells(db: Db): string[] {
   const raw = getConfig(db, 'prison_spawn_locations');
   return raw ? (JSON.parse(raw) as string[]) : [];

@@ -1,8 +1,10 @@
 import { getPlayer } from '../db/repositories/players.js';
 import { getStack } from '../db/repositories/inventoryStacks.js';
 import { getInstance } from '../db/repositories/itemInstances.js';
-import { moveInstanceBetween, moveStack } from './inventory.js';
-import type { Db, Holder, TradeItem } from '../types.js';
+import { holderContents, moveInstanceBetween, moveStack } from './inventory.js';
+import { insertTheftAttempt, lastStealAt } from '../db/repositories/theftLog.js';
+import { getStealChance, getStealCooldownSeconds } from '../db/repositories/config.js';
+import type { Db, Holder, StealOutcome, TradeItem } from '../types.js';
 
 /** The shared active location of two distinct players, or null if they can't interact. */
 export function sharedLocation(db: Db, aId: string, bId: string): string | null {
@@ -49,4 +51,18 @@ export function executeTrade(
     for (const w of want) moveOne(db, t, p, w, 'traded', now);
   })();
   return { ok: true };
+}
+
+export function attemptSteal(db: Db, thiefId: string, victimId: string, now: number, rng: () => number): StealOutcome {
+  const loc = sharedLocation(db, thiefId, victimId);
+  if (!loc) return { outcome: 'rejected', reason: 'You must both be at the same location.' };
+  const last = lastStealAt(db, thiefId);
+  if (last !== undefined && now - last < getStealCooldownSeconds(db) * 1000) {
+    return { outcome: 'rejected', reason: 'You need to lay low a while longer.' };
+  }
+  const contents = holderContents(db, { type: 'player', id: victimId });
+  if (contents.stacks.length === 0 && contents.instances.length === 0) return { outcome: 'empty' };
+  const success = rng() < getStealChance(db);
+  insertTheftAttempt(db, { thief_id: thiefId, victim_id: victimId, location_id: loc, caught: success ? 0 : 1, at: now });
+  return { outcome: success ? 'success' : 'caught' };
 }
