@@ -82,6 +82,11 @@ const move: Command = {
           await interaction.editReply({ content: 'Move cancelled (timed out).', components: [] });
           return;
         }
+        const allowed = reachableForPlayer(db, interaction.user.id).map((l) => l.id);
+        if (!allowed.includes(destId)) {
+          await interaction.editReply({ content: "You can't travel there.", components: [] });
+          return;
+        }
         const deps = buildMovementDeps(interaction.client, db);
         const result = await beginTransit(deps, interaction.user.id, destId, method);
         await interaction.editReply({
