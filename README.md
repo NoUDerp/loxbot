@@ -148,7 +148,8 @@ perpetual timetable on its own **vehicle channel**:
 
 1. `/move` to a **departure hub**.
 2. When a flight is boarding, run **`/board`** (a select menu appears if the hub serves
-   several routes).
+   several routes). **Note:** if you `/move` away after boarding (before departure), you
+   forfeit your seat — only players still at the hub when the flight leaves are taken aboard.
 3. At departure, everyone who boarded (and is still at the hub) is sealed into the
    vehicle channel for the flight — roleplay en route.
 4. On arrival the bot moves you to the destination.
@@ -159,7 +160,8 @@ disabled. Flights are restart-safe.
 **GM setup:** `/gm transit route add hub:<loc> destination:<loc> vehicle:<channel>
 duration:<sec> interval:<sec> boarding-window:<sec>` (interval must exceed
 duration + boarding-window). Also `/gm transit list`, `/gm transit remove route:<id>`,
-and `/gm transit depart route:<id>` (force a departure for testing/events).
+and `/gm transit depart route:<id>` (force a departure for testing/events). The bot
+checks transit schedules every `transit_tick_seconds` (config, default 15).
 
 ### Data & reliability
 - All state is in a single SQLite file (`DATABASE_PATH`, default `data/world.db`).
