@@ -1,11 +1,12 @@
 import { getLocation } from '../db/repositories/locations.js';
 import { getBiomeResource, listBiomeResources } from '../db/repositories/biomeResources.js';
 import { getNode, upsertNode } from '../db/repositories/resourceNodes.js';
-import { listSessionsAtNode, setSessionAccrued, getSession, insertSession, deleteSession } from '../db/repositories/miningSessions.js';
+import { listSessions, listSessionsAtNode, setSessionAccrued, getSession, insertSession, deleteSession } from '../db/repositories/miningSessions.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { conditionFor } from './weatherEffects.js';
 import { giveItem } from './inventory.js';
-import type { BiomeResourceRow, Db } from '../types.js';
+import { getItemDef } from '../db/repositories/itemDefs.js';
+import type { BiomeResourceRow, Db, MiningDeps } from '../types.js';
 
 const MS_PER_MIN = 60000;
 
@@ -97,4 +98,25 @@ export function completeSession(db: Db, userId: string, now: number): HarvestRes
 
 export function cancelSession(db: Db, userId: string, now: number): HarvestResult | null {
   return settleAndDeposit(db, userId, now);
+}
+
+export async function tickMining(deps: MiningDeps): Promise<void> {
+  const now = deps.now();
+  for (const s of listSessions(deps.db)) {
+    if (now < s.ends_at) continue;
+    try {
+      const r = completeSession(deps.db, s.player_id, now);
+      if (r && r.deposited > 0) {
+        const name = getItemDef(deps.db, r.itemId)?.name ?? r.itemId;
+        const verb = r.method === 'mine' ? 'mining' : 'gathering';
+        await deps.announce(r.locationId, `<@${r.playerId}> finishes ${verb} and collects ${r.deposited} ${name}.`);
+      }
+    } catch (error) {
+      console.error(`mining tick failed for ${s.player_id}:`, error);
+    }
+  }
+}
+
+export async function reconcileMining(deps: MiningDeps): Promise<void> {
+  await tickMining(deps);
 }
