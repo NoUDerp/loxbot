@@ -132,3 +132,31 @@ export async function tickTransit(deps: TransitDeps): Promise<void> {
     }
   }
 }
+
+/** Startup recovery: finish overdue flights and roll schedules into the future. */
+export async function reconcileTransit(deps: TransitDeps): Promise<void> {
+  const now = deps.now();
+  for (const route of listRoutes(deps.db)) {
+    try {
+      const flight = getFlight(deps.db, route.id);
+      if (flight) {
+        if (flight.phase === 'boarding' && now >= flight.depart_at) {
+          await departFlight(deps, route, flight);
+        }
+        // re-read: departFlight may have cleared (empty) or set in_flight
+        const after = getFlight(deps.db, route.id);
+        if (after && after.phase === 'in_flight' && now >= after.arrive_at) {
+          await arriveFlight(deps, route);
+        }
+      }
+      // roll the schedule forward past any fully-missed departures
+      let next = getRoute(deps.db, route.id)!.next_departure_at;
+      if (!getFlight(deps.db, route.id)) {
+        while (next <= now) next += route.departure_interval;
+        setNextDeparture(deps.db, route.id, next);
+      }
+    } catch (error) {
+      console.error(`transit reconcile failed for route ${route.id}:`, error);
+    }
+  }
+}
