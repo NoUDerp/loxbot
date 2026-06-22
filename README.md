@@ -200,6 +200,20 @@ extraction:<n> duration:<seconds>` (item must already exist via `/gm item define
 `/gm node set location:<chan> item:<id> amount:<n>` to override a pool. Tune the completion
 sweep with the `mining_tick_seconds` config (default 15).
 
+### Transfer, Trade & Theft (Phase 3C)
+
+When you're in the same place as another player you can move items between you. `/give`
+hands someone one of your items outright. `/trade` proposes a barter — you offer an item
+and name what you want in return; they get an Accept/Decline prompt, and the swap only
+happens (atomically) if both of you still hold the goods. `/steal` is a gamble: it may
+succeed (you get to rifle through their belongings and take one thing) or you get **caught**
+— a public scene that marks you for the future law system. Caught or not, you can't try
+again until your cooldown passes.
+
+**GM setup:** `/gm steal chance:<0..1>` sets the base success rate (default 0.5);
+`/gm steal cooldown seconds:<n>` sets the per-thief cooldown (default 300). Provenance of
+unique items (`given`/`traded`/`stolen`) is recorded in their history.
+
 ### Data & reliability
 - All state is in a single SQLite file (`DATABASE_PATH`, default `data/world.db`).
   Back up with `/gm backup` or by copying the file.

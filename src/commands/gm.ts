@@ -21,6 +21,8 @@ import {
   setGmRoleId,
   setPrisonPlanet,
   setSpawnLocationId,
+  setStealChance,
+  setStealCooldownSeconds,
   setTravelDuration,
   type TravelMethod,
 } from '../db/repositories/config.js';
@@ -280,6 +282,12 @@ const gm: Command = {
           .addChannelOption((o) => o.setName('location').setDescription('Location channel').setRequired(true))
           .addStringOption((o) => o.setName('item').setDescription('Item id').setRequired(true))
           .addNumberOption((o) => o.setName('amount').setDescription('Current amount').setRequired(true))))
+    .addSubcommandGroup((g) =>
+      g.setName('steal').setDescription('Theft tuning')
+        .addSubcommand((s) => s.setName('chance').setDescription('Set base steal success chance (0..1)')
+          .addNumberOption((o) => o.setName('value').setDescription('0.0 - 1.0').setRequired(true)))
+        .addSubcommand((s) => s.setName('cooldown').setDescription('Set per-thief cooldown seconds')
+          .addIntegerOption((o) => o.setName('seconds').setDescription('Cooldown seconds').setRequired(true))))
     .addSubcommand((s) => s.setName('release').setDescription('Release a character from prison')
       .addUserOption((o) => o.setName('player').setDescription('Player to release').setRequired(true)))
     .addSubcommand((s) =>
@@ -549,6 +557,19 @@ const gm: Command = {
     } else if (group === 'node') {
       upsertNode(db, interaction.options.getChannel('location', true).id, interaction.options.getString('item', true), interaction.options.getNumber('amount', true), Date.now());
       message = 'Node pool set.';
+    } else if (group === 'steal') {
+      if (sub === 'chance') {
+        const value = interaction.options.getNumber('value', true);
+        if (value < 0 || value > 1 || Number.isNaN(value)) {
+          message = 'Chance must be between 0 and 1.';
+        } else {
+          setStealChance(db, value);
+          message = `Steal chance set to ${value}.`;
+        }
+      } else {
+        setStealCooldownSeconds(db, interaction.options.getInteger('seconds', true));
+        message = 'Steal cooldown updated.';
+      }
     } else if (sub === 'backup') {
       message = `Backup written: ${runBackup(db, 'data/backups', Date.now())}`;
     }
