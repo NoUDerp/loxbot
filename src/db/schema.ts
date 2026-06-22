@@ -30,6 +30,8 @@ CREATE TABLE IF NOT EXISTS players (
   species TEXT NOT NULL,
   current_location_id TEXT,
   state TEXT NOT NULL DEFAULT 'active',
+  imprisoned INTEGER NOT NULL DEFAULT 0,
+  charge TEXT,
   created_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS transits (
@@ -114,4 +116,8 @@ export function applySchema(db: Db): void {
   const hasBiome = (db.prepare('PRAGMA table_info(locations)').all() as { name: string }[])
     .some((c) => c.name === 'biome');
   if (!hasBiome) db.exec('ALTER TABLE locations ADD COLUMN biome TEXT');
+  // Additive migration: add players.imprisoned and players.charge if an older DB predates them.
+  const playerCols = (db.prepare('PRAGMA table_info(players)').all() as { name: string }[]).map((c) => c.name);
+  if (!playerCols.includes('imprisoned')) db.exec("ALTER TABLE players ADD COLUMN imprisoned INTEGER NOT NULL DEFAULT 0");
+  if (!playerCols.includes('charge')) db.exec('ALTER TABLE players ADD COLUMN charge TEXT');
 }

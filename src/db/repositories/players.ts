@@ -8,17 +8,25 @@ export function createPlayer(
     species: string;
     locationId: string | null;
     now: number;
+    imprisoned?: boolean;
+    charge?: string | null;
   },
 ): void {
   db.prepare(
-    `INSERT INTO players (user_id, character_name, species, current_location_id, state, created_at)
-     VALUES (@userId, @characterName, @species, @locationId, 'active', @now)
+    `INSERT INTO players (user_id, character_name, species, current_location_id, state, imprisoned, charge, created_at)
+     VALUES (@userId, @characterName, @species, @locationId, 'active', @imprisoned, @charge, @now)
      ON CONFLICT(user_id) DO UPDATE SET
        character_name = excluded.character_name,
        species = excluded.species,
        current_location_id = excluded.current_location_id,
-       state = 'active'`,
-  ).run(p);
+       state = 'active',
+       imprisoned = excluded.imprisoned,
+       charge = excluded.charge`,
+  ).run({ ...p, imprisoned: p.imprisoned ? 1 : 0, charge: p.charge ?? null });
+}
+
+export function setImprisoned(db: Db, userId: string, imprisoned: boolean, charge: string | null = null): void {
+  db.prepare('UPDATE players SET imprisoned = ?, charge = ? WHERE user_id = ?').run(imprisoned ? 1 : 0, charge, userId);
 }
 
 export function getPlayer(db: Db, userId: string): PlayerRow | undefined {

@@ -44,6 +44,8 @@ export interface PlayerRow {
   species: string;
   current_location_id: string | null;
   state: 'active' | 'retired';
+  imprisoned: 0 | 1;
+  charge: string | null;
   created_at: number;
 }
 
