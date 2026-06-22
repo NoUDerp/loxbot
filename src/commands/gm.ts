@@ -49,6 +49,7 @@ import { defineItem, getItemDef, listItemDefs, removeItemDef } from '../db/repos
 import { listBiomeResources, removeBiomeResource, setBiomeResource } from '../db/repositories/biomeResources.js';
 import { upsertNode } from '../db/repositories/resourceNodes.js';
 import { giveItem, takeItem } from '../world/inventory.js';
+import { cancelSession } from '../world/mining.js';
 import type { Command, Db } from '../types.js';
 
 export function makeRouteId(hubId: string, destId: string): string {
@@ -417,6 +418,7 @@ const gm: Command = {
       } else {
         const deps = buildMovementDeps(interaction.client, db);
         const oldLocation = player.current_location_id;
+        cancelSession(db, target.id, Date.now());
         deps.cancel(target.id);
         db.transaction(() => {
           deleteTransit(db, target.id);

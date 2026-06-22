@@ -28,7 +28,7 @@ const board: Command = {
       return;
     }
     if (boardable.length === 1) {
-      const result = boardFlight(db, interaction.user.id, boardable[0].id);
+      const result = boardFlight(db, interaction.user.id, boardable[0].id, Date.now());
       await interaction.reply({
         content: result.ok ? 'You board the shuttle. Sit tight until departure.' : `Cannot board: ${result.reason}`,
         ephemeral: true,
@@ -56,7 +56,7 @@ const board: Command = {
     collector.on('collect', async (i) => {
       collector.stop('done');
       await i.deferUpdate();
-      const result = boardFlight(db, interaction.user.id, i.values[0]);
+      const result = boardFlight(db, interaction.user.id, i.values[0], Date.now());
       await interaction.editReply({
         content: result.ok ? 'You board the shuttle. Sit tight until departure.' : `Cannot board: ${result.reason}`,
         components: [],

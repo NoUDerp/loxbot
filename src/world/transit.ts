@@ -4,6 +4,7 @@ import {
   getFlight, listPassengers, removePassenger, setFlightPhase,
 } from '../db/repositories/flights.js';
 import { getRoute, listRoutes, listRoutesFromHub, setNextDeparture } from '../db/repositories/transitRoutes.js';
+import { cancelSession } from './mining.js';
 import type { Db, FlightRow, TransitDeps, TransitRouteRow } from '../types.js';
 
 export function routesFromHub(db: Db, hubId: string): TransitRouteRow[] {
@@ -24,7 +25,7 @@ export function aboardFlight(db: Db, userId: string): { route: TransitRouteRow; 
   return { route, flight };
 }
 
-export function boardFlight(db: Db, userId: string, routeId: string): { ok: boolean; reason?: string } {
+export function boardFlight(db: Db, userId: string, routeId: string, now: number): { ok: boolean; reason?: string } {
   const route = getRoute(db, routeId);
   if (!route) return { ok: false, reason: 'No such route.' };
   if (!boardingFlightForRoute(db, routeId)) {
@@ -37,6 +38,7 @@ export function boardFlight(db: Db, userId: string, routeId: string): { ok: bool
   if (findPassengerRoute(db, userId)) {
     return { ok: false, reason: 'You are already booked on a flight.' };
   }
+  cancelSession(db, userId, now);
   addPassenger(db, routeId, userId);
   return { ok: true };
 }

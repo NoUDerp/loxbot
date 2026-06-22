@@ -4,6 +4,11 @@ import { applySchema } from '../db/schema.js';
 import { createPlayer } from '../db/repositories/players.js';
 import { createRoute } from '../db/repositories/transitRoutes.js';
 import { addPassenger, createFlight, listPassengers } from '../db/repositories/flights.js';
+import { setLocationBiome, upsertLocation } from '../db/repositories/locations.js';
+import { setBiomeResource } from '../db/repositories/biomeResources.js';
+import { upsertNode } from '../db/repositories/resourceNodes.js';
+import { insertSession, getSession } from '../db/repositories/miningSessions.js';
+import { defineItem } from '../db/repositories/itemDefs.js';
 import { aboardFlight, boardFlight, boardingFlightForRoute, routesFromHub } from './transit.js';
 import type { TransitRouteRow } from '../types.js';
 
@@ -23,26 +28,26 @@ function world() {
 describe('boardFlight', () => {
   it('rejects when there is no boarding flight open', () => {
     const db = world();
-    const res = boardFlight(db, 'u1', 'hub:dest');
+    const res = boardFlight(db, 'u1', 'hub:dest', 1000);
     expect(res.ok).toBe(false);
   });
   it('rejects a player not at the hub', () => {
     const db = world();
     createFlight(db, { route_id: 'hub:dest', kind: 'scheduled', phase: 'boarding', depart_at: 1000, arrive_at: 1060 });
     createPlayer(db, { userId: 'u2', characterName: 'B', species: 's', locationId: 'elsewhere', now: 1 });
-    expect(boardFlight(db, 'u2', 'hub:dest').ok).toBe(false);
+    expect(boardFlight(db, 'u2', 'hub:dest', 1000).ok).toBe(false);
   });
   it('boards a hub player during the boarding window', () => {
     const db = world();
     createFlight(db, { route_id: 'hub:dest', kind: 'scheduled', phase: 'boarding', depart_at: 1000, arrive_at: 1060 });
-    expect(boardFlight(db, 'u1', 'hub:dest').ok).toBe(true);
+    expect(boardFlight(db, 'u1', 'hub:dest', 1000).ok).toBe(true);
     expect(listPassengers(db, 'hub:dest')).toEqual(['u1']);
   });
   it('rejects boarding a second flight while already manifested', () => {
     const db = world();
     createFlight(db, { route_id: 'hub:dest', kind: 'scheduled', phase: 'boarding', depart_at: 1000, arrive_at: 1060 });
-    boardFlight(db, 'u1', 'hub:dest');
-    expect(boardFlight(db, 'u1', 'hub:dest').ok).toBe(false);
+    boardFlight(db, 'u1', 'hub:dest', 1000);
+    expect(boardFlight(db, 'u1', 'hub:dest', 1000).ok).toBe(false);
   });
 });
 
@@ -66,5 +71,29 @@ describe('helpers', () => {
     expect(aboardFlight(db, 'u1')?.route.id).toBe('hub:dest');
     expect(aboardFlight(db, 'u1')?.flight.phase).toBe('in_flight');
     expect(aboardFlight(db, 'nobody')).toBeNull();
+  });
+});
+
+describe('boardFlight mining session', () => {
+  it('boarding a flight ends an active mining session', () => {
+    const db = world();
+    // set up the hub location with a biome and a mineable resource
+    upsertLocation(db, { id: 'hub', planet: 'terra', place: 'hub', name: 'terra-hub', now: 1 });
+    setLocationBiome(db, 'hub', 'forest');
+    defineItem(db, { id: 'wood', name: 'Wood', description: 'Raw wood', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 999 });
+    setBiomeResource(db, {
+      biome: 'forest', item_id: 'wood', method: 'gather',
+      max_amount: 100, regen_rate: 1, extraction_rate: 10, session_seconds: 60,
+    });
+    upsertNode(db, 'hub', 'wood', 50, 500);
+    // give player an active mining session that started at t=500
+    insertSession(db, { player_id: 'u1', location_id: 'hub', item_id: 'wood', method: 'gather', started_at: 500, ends_at: 60500, accrued: 5 });
+    expect(getSession(db, 'u1')).toBeDefined();
+    // open a boarding flight and board
+    createFlight(db, { route_id: 'hub:dest', kind: 'scheduled', phase: 'boarding', depart_at: 1000, arrive_at: 1060 });
+    const result = boardFlight(db, 'u1', 'hub:dest', 1000);
+    expect(result.ok).toBe(true);
+    // session must be gone after boarding
+    expect(getSession(db, 'u1')).toBeUndefined();
   });
 });
