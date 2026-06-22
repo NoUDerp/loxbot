@@ -49,6 +49,8 @@ import { buildWeatherDeps } from '../discord/weatherDeps.js';
 import { recordDiscovery } from '../world/discovery.js';
 import { defineItem, getItemDef, listItemDefs, removeItemDef } from '../db/repositories/itemDefs.js';
 import { listBiomeResources, removeBiomeResource, setBiomeResource } from '../db/repositories/biomeResources.js';
+import { listRecipes, removeRecipe, setRecipe } from '../db/repositories/recipes.js';
+import { removeRecipeItems, setRecipeItem } from '../db/repositories/recipeItems.js';
 import { upsertNode } from '../db/repositories/resourceNodes.js';
 import { giveItem, takeItem } from '../world/inventory.js';
 import { cancelSession } from '../world/mining.js';
@@ -282,6 +284,23 @@ const gm: Command = {
           .addChannelOption((o) => o.setName('location').setDescription('Location channel').setRequired(true))
           .addStringOption((o) => o.setName('item').setDescription('Item id').setRequired(true))
           .addNumberOption((o) => o.setName('amount').setDescription('Current amount').setRequired(true))))
+    .addSubcommandGroup((g) =>
+      g.setName('recipe').setDescription('Crafting recipes')
+        .addSubcommand((s) => s.setName('set').setDescription('Create/update a recipe')
+          .addStringOption((o) => o.setName('id').setDescription('Recipe id').setRequired(true))
+          .addStringOption((o) => o.setName('name').setDescription('Display name').setRequired(true))
+          .addStringOption((o) => o.setName('biome').setDescription('Required biome (omit for anywhere)')))
+        .addSubcommand((s) => s.setName('add-input').setDescription('Add/update an input line')
+          .addStringOption((o) => o.setName('recipe').setDescription('Recipe id').setRequired(true))
+          .addStringOption((o) => o.setName('item').setDescription('Item id').setRequired(true))
+          .addIntegerOption((o) => o.setName('qty').setDescription('Quantity').setRequired(true)))
+        .addSubcommand((s) => s.setName('add-output').setDescription('Add/update an output line')
+          .addStringOption((o) => o.setName('recipe').setDescription('Recipe id').setRequired(true))
+          .addStringOption((o) => o.setName('item').setDescription('Item id').setRequired(true))
+          .addIntegerOption((o) => o.setName('qty').setDescription('Quantity').setRequired(true)))
+        .addSubcommand((s) => s.setName('remove').setDescription('Delete a recipe')
+          .addStringOption((o) => o.setName('recipe').setDescription('Recipe id').setRequired(true)))
+        .addSubcommand((s) => s.setName('list').setDescription('List recipes')))
     .addSubcommandGroup((g) =>
       g.setName('steal').setDescription('Theft tuning')
         .addSubcommand((s) => s.setName('chance').setDescription('Set base steal success chance (0..1)')
@@ -569,6 +588,38 @@ const gm: Command = {
       } else {
         setStealCooldownSeconds(db, interaction.options.getInteger('seconds', true));
         message = 'Steal cooldown updated.';
+      }
+    } else if (group === 'recipe') {
+      if (sub === 'set') {
+        setRecipe(db, {
+          id: interaction.options.getString('id', true),
+          name: interaction.options.getString('name', true),
+          required_biome: interaction.options.getString('biome') ?? null,
+        });
+        message = 'Recipe set.';
+      } else if (sub === 'add-input' || sub === 'add-output') {
+        const itemId = interaction.options.getString('item', true);
+        const qty = interaction.options.getInteger('qty', true);
+        if (!getItemDef(db, itemId)) {
+          message = `No such item "${itemId}".`;
+        } else if (qty <= 0) {
+          message = 'Quantity must be positive.';
+        } else {
+          setRecipeItem(db, interaction.options.getString('recipe', true), sub === 'add-input' ? 'input' : 'output', itemId, qty);
+          message = 'Recipe line set.';
+        }
+      } else if (sub === 'remove') {
+        const recipeId = interaction.options.getString('recipe', true);
+        db.transaction(() => {
+          removeRecipe(db, recipeId);
+          removeRecipeItems(db, recipeId);
+        })();
+        message = 'Recipe removed.';
+      } else {
+        const rows = listRecipes(db);
+        message = rows.length
+          ? rows.map((r) => `${r.id} — ${r.name}${r.required_biome ? ` @${r.required_biome}` : ''}`).join('\n')
+          : 'No recipes defined.';
       }
     } else if (sub === 'backup') {
       message = `Backup written: ${runBackup(db, 'data/backups', Date.now())}`;

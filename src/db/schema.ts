@@ -165,6 +165,18 @@ CREATE TABLE IF NOT EXISTS theft_log (
   caught INTEGER NOT NULL,
   at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS recipes (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  required_biome TEXT
+);
+CREATE TABLE IF NOT EXISTS recipe_items (
+  recipe_id TEXT NOT NULL,
+  role TEXT NOT NULL,
+  item_id TEXT NOT NULL,
+  qty INTEGER NOT NULL,
+  PRIMARY KEY (recipe_id, role, item_id)
+);
 `;
 
 /** Create all tables if they do not exist. Safe to call repeatedly. */
