@@ -186,6 +186,20 @@ lying there.
 `/gm item give|take player:<user> item:<id> [qty]`. `kind:fuel` marks the fuel used by
 future starship travel; `value` feeds the future market.
 
+### Resource Gathering (Phase 3B)
+
+Locations yield materials based on their **biome**. Use `/mine` or `/gather` to start a
+timed harvest at your current location — it runs on its own and deposits your haul when it
+finishes, so you don't have to sit and repeat it. If several players work the same spot,
+the resource is **split by how long each of you mines**. Bad weather means a smaller haul.
+Moving away ends your session early but you keep what you'd collected so far.
+
+**GM setup:** `/gm resource set biome:<b> item:<id> method:<mine|gather> max:<n> regen:<n>
+extraction:<n> duration:<seconds>` (item must already exist via `/gm item define`),
+`/gm resource list [biome]`, `/gm resource remove biome:<b> item:<id>`, and
+`/gm node set location:<chan> item:<id> amount:<n>` to override a pool. Tune the completion
+sweep with the `mining_tick_seconds` config (default 15).
+
 ### Data & reliability
 - All state is in a single SQLite file (`DATABASE_PATH`, default `data/world.db`).
   Back up with `/gm backup` or by copying the file.
