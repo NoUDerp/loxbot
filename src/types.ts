@@ -129,3 +129,11 @@ export interface TransitRouteRow {
   boarding_window: number;
   next_departure_at: number;
 }
+
+export interface FlightRow {
+  route_id: string;
+  kind: string;
+  phase: 'boarding' | 'in_flight';
+  depart_at: number;
+  arrive_at: number;
+}

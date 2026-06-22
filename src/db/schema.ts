@@ -93,6 +93,18 @@ CREATE TABLE IF NOT EXISTS transit_routes (
   boarding_window INTEGER NOT NULL,
   next_departure_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS flights (
+  route_id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL DEFAULT 'scheduled',
+  phase TEXT NOT NULL,
+  depart_at INTEGER NOT NULL,
+  arrive_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS flight_passengers (
+  route_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  PRIMARY KEY (route_id, user_id)
+);
 `;
 
 /** Create all tables if they do not exist. Safe to call repeatedly. */
