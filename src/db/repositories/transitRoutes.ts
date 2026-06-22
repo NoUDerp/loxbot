@@ -1,0 +1,37 @@
+import type { Db, TransitRouteRow } from '../../types.js';
+
+export function createRoute(db: Db, row: TransitRouteRow): void {
+  db.prepare(
+    `INSERT INTO transit_routes
+       (id, hub_location_id, dest_location_id, vehicle_channel_id, flight_duration, departure_interval, boarding_window, next_departure_at)
+     VALUES (@id, @hub_location_id, @dest_location_id, @vehicle_channel_id, @flight_duration, @departure_interval, @boarding_window, @next_departure_at)
+     ON CONFLICT(id) DO UPDATE SET
+       hub_location_id = excluded.hub_location_id,
+       dest_location_id = excluded.dest_location_id,
+       vehicle_channel_id = excluded.vehicle_channel_id,
+       flight_duration = excluded.flight_duration,
+       departure_interval = excluded.departure_interval,
+       boarding_window = excluded.boarding_window,
+       next_departure_at = excluded.next_departure_at`,
+  ).run(row);
+}
+
+export function getRoute(db: Db, id: string): TransitRouteRow | undefined {
+  return db.prepare('SELECT * FROM transit_routes WHERE id = ?').get(id) as TransitRouteRow | undefined;
+}
+
+export function listRoutes(db: Db): TransitRouteRow[] {
+  return db.prepare('SELECT * FROM transit_routes').all() as TransitRouteRow[];
+}
+
+export function listRoutesFromHub(db: Db, hubId: string): TransitRouteRow[] {
+  return db.prepare('SELECT * FROM transit_routes WHERE hub_location_id = ?').all(hubId) as TransitRouteRow[];
+}
+
+export function removeRoute(db: Db, id: string): void {
+  db.prepare('DELETE FROM transit_routes WHERE id = ?').run(id);
+}
+
+export function setNextDeparture(db: Db, id: string, ts: number): void {
+  db.prepare('UPDATE transit_routes SET next_departure_at = ? WHERE id = ?').run(ts, id);
+}

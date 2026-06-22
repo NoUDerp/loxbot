@@ -118,3 +118,14 @@ export interface MapModel {
   arrivingInSeconds: number | null;
   planets: MapPlanet[];
 }
+
+export interface TransitRouteRow {
+  id: string;
+  hub_location_id: string;
+  dest_location_id: string;
+  vehicle_channel_id: string;
+  flight_duration: number;
+  departure_interval: number;
+  boarding_window: number;
+  next_departure_at: number;
+}

@@ -83,6 +83,16 @@ CREATE TABLE IF NOT EXISTS player_discoveries (
   discovered_at INTEGER NOT NULL,
   PRIMARY KEY (user_id, location_id)
 );
+CREATE TABLE IF NOT EXISTS transit_routes (
+  id TEXT PRIMARY KEY,
+  hub_location_id TEXT NOT NULL,
+  dest_location_id TEXT NOT NULL,
+  vehicle_channel_id TEXT NOT NULL,
+  flight_duration INTEGER NOT NULL,
+  departure_interval INTEGER NOT NULL,
+  boarding_window INTEGER NOT NULL,
+  next_departure_at INTEGER NOT NULL
+);
 `;
 
 /** Create all tables if they do not exist. Safe to call repeatedly. */
