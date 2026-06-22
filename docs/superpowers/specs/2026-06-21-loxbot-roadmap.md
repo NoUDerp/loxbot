@@ -112,11 +112,14 @@ own spec → plan → build), foundation first:
   spread), overridable per item. `/balance` `/buy` `/sell` (atomic balance+stock+inventory,
   reusing 3A `giveItem`/`takeItem`); `/gm shop ...` + `/gm grant`. Fungible items only;
   shop credits infinite + currency transfer/steal are seams.
-- **3F — Starships & fuel → charter transit** (extends 2C). An owned starship item +
-  **fuel** (mined/traded) lets a player depart **on demand** via a `charter` departure
-  (the 2C `kind` seam): validate ship ownership + consume fuel, then reuse 2C's
-  flight/boarding/arrival machinery. **The public scheduled shuttle (2C) is always free —
-  only flying your own ship burns fuel.**
+- **3F — Starships & fuel → charter transit** *(specced: [2026-06-22-starships-charter-design.md](./2026-06-22-starships-charter-design.md))*.
+  A **ship** = a `kind='ship'` unique item + per-type **`ship_specs`** (fuel/speed multipliers);
+  **fuel** = a GM-configured item; routes get a base `charter_fuel_cost`. `/charter` flies an
+  existing route from your hub **on demand**, **solo**, burning `ceil(cost×fuel_mult)` fuel over
+  `round(duration×speed_mult)`. Reuses the **Phase 1 per-player transit** (`completeTransit`/
+  `reconcile`) via a behavior-preserving `startTransit` extraction — NOT the 2C route-flight slot.
+  Consumes 3A `takeItem` + 2D `canBoardTransit`. **Scheduled shuttles stay free — only your own
+  ship burns fuel.**
 
 ## Phase 4 — Conflict & Law
 
