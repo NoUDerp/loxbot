@@ -22,6 +22,9 @@ export function setConfig(db: Db, key: string, value: string): void {
 export const getSpawnLocationId = (db: Db) => getConfig(db, 'spawn_location_id');
 export const setSpawnLocationId = (db: Db, id: string) =>
   setConfig(db, 'spawn_location_id', id);
+export const getRespawnLocationId = (db: Db) => getConfig(db, 'respawn_location_id');
+export const setRespawnLocationId = (db: Db, id: string) =>
+  setConfig(db, 'respawn_location_id', id);
 export const getErrorChannelId = (db: Db) => getConfig(db, 'error_channel_id');
 export const setErrorChannelId = (db: Db, id: string) =>
   setConfig(db, 'error_channel_id', id);
