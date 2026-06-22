@@ -1,6 +1,7 @@
 import { getItemDef } from '../db/repositories/itemDefs.js';
 import { getStack, listStacks, setStackQuantity } from '../db/repositories/inventoryStacks.js';
-import { createInstance, deleteInstance, listInstances } from '../db/repositories/itemInstances.js';
+import { createInstance, deleteInstance, getInstance, listInstances, moveInstance, setInstanceHistory } from '../db/repositories/itemInstances.js';
+import { getPlayer } from '../db/repositories/players.js';
 import type { Db, Holder } from '../types.js';
 
 export function appendHistory(history: string, event: { event: string; at: number }): string {
@@ -60,4 +61,56 @@ export function holderContents(
     return { instanceId: i.instance_id, itemId: i.item_id, name: def?.name ?? i.item_id, rarity: def?.rarity ?? 'common' };
   });
   return { stacks, instances };
+}
+
+function playerLocation(db: Db, userId: string): string | null {
+  const player = getPlayer(db, userId);
+  return player && player.state === 'active' ? player.current_location_id : null;
+}
+
+function moveStack(db: Db, from: Holder, to: Holder, itemId: string, qty: number): { ok: boolean; reason?: string } {
+  const have = getStack(db, from.type, from.id, itemId)?.quantity ?? 0;
+  if (qty <= 0 || have < qty) return { ok: false, reason: 'You do not have that many.' };
+  db.transaction(() => {
+    setStackQuantity(db, from.type, from.id, itemId, have - qty);
+    const dest = getStack(db, to.type, to.id, itemId)?.quantity ?? 0;
+    setStackQuantity(db, to.type, to.id, itemId, dest + qty);
+  })();
+  return { ok: true };
+}
+
+export function dropStack(db: Db, userId: string, itemId: string, qty: number): { ok: boolean; reason?: string } {
+  const loc = playerLocation(db, userId);
+  if (!loc) return { ok: false, reason: 'You must be at a location to drop items.' };
+  return moveStack(db, { type: 'player', id: userId }, { type: 'location', id: loc }, itemId, qty);
+}
+
+export function pickUpStack(db: Db, userId: string, itemId: string, qty: number): { ok: boolean; reason?: string } {
+  const loc = playerLocation(db, userId);
+  if (!loc) return { ok: false, reason: 'You must be at a location to pick up items.' };
+  return moveStack(db, { type: 'location', id: loc }, { type: 'player', id: userId }, itemId, qty);
+}
+
+function moveInstanceBetween(db: Db, instanceId: number, from: Holder, to: Holder, event: string, now: number): { ok: boolean; reason?: string } {
+  const inst = getInstance(db, instanceId);
+  if (!inst || inst.holder_type !== from.type || inst.holder_id !== from.id) {
+    return { ok: false, reason: 'That item is not here.' };
+  }
+  db.transaction(() => {
+    moveInstance(db, instanceId, to.type, to.id);
+    setInstanceHistory(db, instanceId, appendHistory(inst.history, { event, at: now }));
+  })();
+  return { ok: true };
+}
+
+export function dropInstance(db: Db, userId: string, instanceId: number, now: number): { ok: boolean; reason?: string } {
+  const loc = playerLocation(db, userId);
+  if (!loc) return { ok: false, reason: 'You must be at a location to drop items.' };
+  return moveInstanceBetween(db, instanceId, { type: 'player', id: userId }, { type: 'location', id: loc }, 'dropped', now);
+}
+
+export function pickUpInstance(db: Db, userId: string, instanceId: number, now: number): { ok: boolean; reason?: string } {
+  const loc = playerLocation(db, userId);
+  if (!loc) return { ok: false, reason: 'You must be at a location to pick up items.' };
+  return moveInstanceBetween(db, instanceId, { type: 'location', id: loc }, { type: 'player', id: userId }, 'picked_up', now);
 }
