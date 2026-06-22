@@ -5,10 +5,12 @@ import {
   StringSelectMenuBuilder,
 } from 'discord.js';
 import { getDb } from '../db/connection.js';
+import { getLocation } from '../db/repositories/locations.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { buildMovementDeps } from '../discord/movementDeps.js';
 import { getReachable } from '../world/graph.js';
 import { beginTransit } from '../world/movement.js';
+import { aboardFlight } from '../world/transit.js';
 import type { Command, TravelMethodTuple } from '../types.js';
 
 const METHODS: TravelMethodTuple = ['walk', 'bike', 'vehicle'];
@@ -19,6 +21,12 @@ const move: Command = {
     .setDescription('Travel to a connected location.'),
   async execute(interaction) {
     const db = getDb();
+    const aboard = aboardFlight(db, interaction.user.id);
+    if (aboard) {
+      const destName = getLocation(db, aboard.route.dest_location_id)?.name ?? 'your destination';
+      await interaction.reply({ content: `You're aboard a flight to ${destName}.`, ephemeral: true });
+      return;
+    }
     const player = getPlayer(db, interaction.user.id);
     if (!player || player.state !== 'active' || !player.current_location_id) {
       await interaction.reply({

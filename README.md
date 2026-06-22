@@ -141,6 +141,26 @@ Weather affects how clearly you can read a place: a location whose current weath
 a low `discovery_modifier` shows as "conditions unknown" until conditions improve. GMs
 tune the cutoff with `/gm map detail-threshold value:<0..1>` (default 0.5).
 
+### Off-world Transit (Phase 2C)
+
+Long trips use scheduled group **flights** instead of `/move`. Each route runs a
+perpetual timetable on its own **vehicle channel**:
+
+1. `/move` to a **departure hub**.
+2. When a flight is boarding, run **`/board`** (a select menu appears if the hub serves
+   several routes).
+3. At departure, everyone who boarded (and is still at the hub) is sealed into the
+   vehicle channel for the flight — roleplay en route.
+4. On arrival the bot moves you to the destination.
+
+Empty departures are silent. While aboard, `/map` shows your flight and `/move` is
+disabled. Flights are restart-safe.
+
+**GM setup:** `/gm transit route add hub:<loc> destination:<loc> vehicle:<channel>
+duration:<sec> interval:<sec> boarding-window:<sec>` (interval must exceed
+duration + boarding-window). Also `/gm transit list`, `/gm transit remove route:<id>`,
+and `/gm transit depart route:<id>` (force a departure for testing/events).
+
 ### Data & reliability
 - All state is in a single SQLite file (`DATABASE_PATH`, default `data/world.db`).
   Back up with `/gm backup` or by copying the file.

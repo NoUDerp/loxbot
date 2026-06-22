@@ -6,6 +6,7 @@ import { listDiscoveries } from '../db/repositories/playerDiscoveries.js';
 import { getTransit } from '../db/repositories/transits.js';
 import type { Db, MapEntry, MapModel, MapPlanet } from '../types.js';
 import { computeDuration, getNeighbors } from './graph.js';
+import { aboardFlight } from './transit.js';
 import { conditionFor, locationBlocks } from './weatherEffects.js';
 
 const METHODS: TravelMethod[] = ['walk', 'bike', 'vehicle'];
@@ -51,13 +52,15 @@ export function buildMapModel(db: Db, userId: string, now: number): MapModel | n
 
   const transit = getTransit(db, userId);
   const transitTo = transit ? getLocation(db, transit.to_id) : undefined;
+  const aboard = aboardFlight(db, userId);
 
   return {
     characterName: player.character_name,
     species: player.species,
     currentLocationName: current ? (getLocation(db, current)?.name ?? null) : null,
-    inTransitToName: transitTo?.name ?? null,
-    arrivingInSeconds: transit ? Math.max(0, Math.round((transit.arrive_at - now) / 1000)) : null,
+    inTransitToName: aboard ? (getLocation(db, aboard.route.dest_location_id)?.name ?? null) : (transitTo?.name ?? null),
+    arrivingInSeconds: aboard ? Math.max(0, Math.round((aboard.flight.arrive_at - now) / 1000))
+                               : (transit ? Math.max(0, Math.round((transit.arrive_at - now) / 1000)) : null),
     planets,
   };
 }
