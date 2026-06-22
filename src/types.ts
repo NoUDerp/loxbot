@@ -218,3 +218,5 @@ export interface ShopItemRow {
   restock_rate: number;
   last_update_at: number;
 }
+
+export interface ShipSpecRow { item_id: string; fuel_multiplier: number; speed_multiplier: number; }

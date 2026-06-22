@@ -189,6 +189,11 @@ CREATE TABLE IF NOT EXISTS shop_items (
   last_update_at INTEGER NOT NULL,
   PRIMARY KEY (location_id, item_id)
 );
+CREATE TABLE IF NOT EXISTS ship_specs (
+  item_id TEXT PRIMARY KEY,
+  fuel_multiplier REAL NOT NULL,
+  speed_multiplier REAL NOT NULL
+);
 `;
 
 /** Create all tables if they do not exist. Safe to call repeatedly. */
