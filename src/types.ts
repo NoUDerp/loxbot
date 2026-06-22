@@ -203,3 +203,6 @@ export type StealOutcome =
   | { outcome: 'empty' }
   | { outcome: 'caught' }
   | { outcome: 'success' };
+
+export interface RecipeRow { id: string; name: string; required_biome: string | null; }
+export interface RecipeItemRow { recipe_id: string; role: string; item_id: string; qty: number; }
