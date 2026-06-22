@@ -186,3 +186,20 @@ export interface MiningDeps {
   now(): number;
   announce(channelId: string, message: string): Promise<void>;
 }
+
+export interface TheftLogRow {
+  id: number;
+  thief_id: string;
+  victim_id: string;
+  location_id: string;
+  caught: 0 | 1;
+  at: number;
+}
+export type TradeItem =
+  | { kind: 'stack'; itemId: string; qty: number }
+  | { kind: 'instance'; instanceId: number };
+export type StealOutcome =
+  | { outcome: 'rejected'; reason: string }
+  | { outcome: 'empty' }
+  | { outcome: 'caught' }
+  | { outcome: 'success' };
