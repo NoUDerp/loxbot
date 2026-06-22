@@ -131,6 +131,32 @@ CREATE TABLE IF NOT EXISTS item_instances (
   holder_id TEXT NOT NULL,
   history TEXT NOT NULL DEFAULT '[]'
 );
+CREATE TABLE IF NOT EXISTS biome_resources (
+  biome TEXT NOT NULL,
+  item_id TEXT NOT NULL,
+  method TEXT NOT NULL,
+  max_amount REAL NOT NULL,
+  regen_rate REAL NOT NULL,
+  extraction_rate REAL NOT NULL,
+  session_seconds INTEGER NOT NULL,
+  PRIMARY KEY (biome, item_id)
+);
+CREATE TABLE IF NOT EXISTS resource_nodes (
+  location_id TEXT NOT NULL,
+  item_id TEXT NOT NULL,
+  amount REAL NOT NULL,
+  last_update_at INTEGER NOT NULL,
+  PRIMARY KEY (location_id, item_id)
+);
+CREATE TABLE IF NOT EXISTS mining_sessions (
+  player_id TEXT PRIMARY KEY,
+  location_id TEXT NOT NULL,
+  item_id TEXT NOT NULL,
+  method TEXT NOT NULL,
+  started_at INTEGER NOT NULL,
+  ends_at INTEGER NOT NULL,
+  accrued REAL NOT NULL
+);
 `;
 
 /** Create all tables if they do not exist. Safe to call repeatedly. */

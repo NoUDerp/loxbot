@@ -161,3 +161,28 @@ export interface ItemDefRow {
 export interface StackRow { holder_type: string; holder_id: string; item_id: string; quantity: number; }
 export interface InstanceRow { instance_id: number; item_id: string; holder_type: string; holder_id: string; history: string; }
 export interface Holder { type: 'player' | 'location'; id: string; }
+
+export interface BiomeResourceRow {
+  biome: string;
+  item_id: string;
+  method: string;
+  max_amount: number;
+  regen_rate: number;
+  extraction_rate: number;
+  session_seconds: number;
+}
+export interface ResourceNodeRow { location_id: string; item_id: string; amount: number; last_update_at: number; }
+export interface MiningSessionRow {
+  player_id: string;
+  location_id: string;
+  item_id: string;
+  method: string;
+  started_at: number;
+  ends_at: number;
+  accrued: number;
+}
+export interface MiningDeps {
+  db: Db;
+  now(): number;
+  announce(channelId: string, message: string): Promise<void>;
+}
