@@ -89,7 +89,8 @@ Makes journeys matter by making prizes real.
   fueled ship lets them depart **on demand** rather than waiting for the scheduled
   shuttle. Implemented as a `charter` departure (the `kind` seam built in 2C):
   validate ship ownership + consume fuel, then reuse 2C's flight/boarding/arrival
-  machinery. Depends on this phase's items/inventory + mining.
+  machinery. Depends on this phase's items/inventory + mining. **The public scheduled
+  shuttle (2C) is always free — only flying your own ship burns fuel.**
 
 ## Phase 4 — Conflict & Law
 

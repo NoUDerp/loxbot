@@ -183,17 +183,24 @@ All `/gm` paths require the existing `isGm` gate.
   movement) is asserted via fake deps.
 - `/board`, `/gm transit`, and `transitDeps` are thin adapters, verified manually.
 
-## Charter seam (Phase 3)
+## Charter seam (Phase 3) — and the fuel rule
 
 `flights.kind` distinguishes `scheduled` from a future `charter`. A charter departure
-(starship owner, on demand) will: validate ship ownership + fuel (Phase 3 items),
-create a `flights` row with `kind='charter'` on an ad-hoc vehicle, and reuse the exact
-departure/in-flight/arrival code paths. Nothing in this slice references ships or fuel.
+(starship owner, on demand) will: validate ship ownership + **consume fuel** (Phase 3
+items/mining), create a `flights` row with `kind='charter'` on an ad-hoc vehicle, and
+reuse the exact departure/in-flight/arrival code paths. Nothing in this slice
+references ships or fuel.
+
+**Fuel rule:** the public **scheduled shuttle is always free — it never costs fuel.**
+Fuel is consumed *only* when a player uses **their own ship** (the Phase 3 charter
+departure). This slice ships the free scheduled service; the fuel-gated charter is the
+Phase 3 extension via the `kind` seam.
 
 ## Decisions (settled)
 
-- Default departures are **scheduled** (perpetual timetable); **charter** (ship+fuel,
-  on demand) is a Phase 3 extension via the `kind` seam.
+- Default departures are **scheduled** (perpetual timetable) and **always free — no
+  fuel**; **charter** (own ship, on demand, **fuel-consuming**) is a Phase 3 extension
+  via the `kind` seam.
 - **One vehicle channel per route**; perpetual schedule, **silent when empty**.
 - `/board` requires being at the hub and still present at departure; wanderers dropped.
 - In-flight `current_location_id` is **null**; the vehicle is a channel, not a world
