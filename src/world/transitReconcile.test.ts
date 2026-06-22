@@ -43,4 +43,14 @@ describe('reconcileTransit', () => {
     expect(next).toBeGreaterThan(5000);
     expect((next - 1000) % 300).toBe(0); // advanced by whole intervals
   });
+
+  it('departs then arrives a boarding flight when both deadlines passed during downtime', async () => {
+    const deps = makeDeps(5000); // route.next_departure_at = 1000, depart 1000, arrive 1060 — both < 5000
+    createPlayer(deps.db, { userId: 'u1', characterName: 'L', species: 's', locationId: 'hub', now: 1 });
+    createFlight(deps.db, { route_id: 'hub:dest', kind: 'scheduled', phase: 'boarding', depart_at: 1000, arrive_at: 1060 });
+    addPassenger(deps.db, 'hub:dest', 'u1');
+    await reconcileTransit(deps);
+    expect(getPlayer(deps.db, 'u1')?.current_location_id).toBe('dest'); // departed (still at hub) then arrived
+    expect(getFlight(deps.db, 'hub:dest')).toBeUndefined();
+  });
 });
