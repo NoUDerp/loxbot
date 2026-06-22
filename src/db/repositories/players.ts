@@ -56,3 +56,12 @@ export function listActivePlayersAt(db: Db, locationId: string): PlayerRow[] {
     )
     .all(locationId) as PlayerRow[];
 }
+
+export function getBalance(db: Db, userId: string): number {
+  const row = db.prepare('SELECT balance FROM players WHERE user_id = ?').get(userId) as { balance: number } | undefined;
+  return row?.balance ?? 0;
+}
+
+export function addBalance(db: Db, userId: string, delta: number): void {
+  db.prepare('UPDATE players SET balance = balance + ? WHERE user_id = ?').run(delta, userId);
+}

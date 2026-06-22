@@ -47,6 +47,7 @@ export interface PlayerRow {
   imprisoned: 0 | 1;
   charge: string | null;
   created_at: number;
+  balance: number;
 }
 
 export interface TransitRow {

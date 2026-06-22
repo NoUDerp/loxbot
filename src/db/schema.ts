@@ -32,7 +32,8 @@ CREATE TABLE IF NOT EXISTS players (
   state TEXT NOT NULL DEFAULT 'active',
   imprisoned INTEGER NOT NULL DEFAULT 0,
   charge TEXT,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  balance INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS transits (
   user_id TEXT PRIMARY KEY,
@@ -190,4 +191,5 @@ export function applySchema(db: Db): void {
   const playerCols = (db.prepare('PRAGMA table_info(players)').all() as { name: string }[]).map((c) => c.name);
   if (!playerCols.includes('imprisoned')) db.exec('ALTER TABLE players ADD COLUMN imprisoned INTEGER NOT NULL DEFAULT 0');
   if (!playerCols.includes('charge')) db.exec('ALTER TABLE players ADD COLUMN charge TEXT');
+  if (!playerCols.includes('balance')) db.exec('ALTER TABLE players ADD COLUMN balance INTEGER NOT NULL DEFAULT 0');
 }
