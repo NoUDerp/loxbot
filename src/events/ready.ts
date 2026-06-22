@@ -1,9 +1,11 @@
 import { Events, type Client } from 'discord.js';
 import { getDb } from '../db/connection.js';
 import { buildMovementDeps } from '../discord/movementDeps.js';
+import { buildMiningDeps } from '../discord/miningDeps.js';
 import { buildTransitDeps } from '../discord/transitDeps.js';
 import { buildWeatherDeps } from '../discord/weatherDeps.js';
 import { reconcile } from '../world/movement.js';
+import { reconcileMining, tickMining } from '../world/mining.js';
 import { reconcileTransit, tickTransit } from '../world/transit.js';
 import { initWeather, tickWeather } from '../world/weather.js';
 import { getConfig } from '../db/repositories/config.js';
@@ -25,6 +27,10 @@ const ready: BotEvent = {
     await reconcileTransit(transitDeps);
     const transitTickSec = Number(getConfig(db, 'transit_tick_seconds') ?? 15);
     setInterval(() => { void tickTransit(transitDeps); }, transitTickSec * 1000);
+    const miningDeps = buildMiningDeps(client, db);
+    await reconcileMining(miningDeps);
+    const miningTickSec = Number(getConfig(db, 'mining_tick_seconds') ?? 15);
+    setInterval(() => { void tickMining(miningDeps); }, miningTickSec * 1000);
   },
 };
 
