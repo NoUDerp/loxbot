@@ -79,22 +79,27 @@ its own spec → plan → build:
 
 ## Phase 3 — Economy & Items
 
-Makes journeys matter by making prizes real.
+Makes journeys matter by making prizes real. Decomposed into ordered slices (each its
+own spec → plan → build), foundation first:
 
-- **Item definitions** with rarity/history/value; an **item + crafting list**.
-- **Player inventory.**
-- **Transfer, sell, and steal** items between players — the core that gives the
-  world stakes and a real economy.
-- **Crafting from materials**: explore to find materials → craft or build with
-  them → buy/sell materials. This is the "reason to explore."
-- Ties back into travel: e.g. vehicle travel method gated behind owning a vehicle.
-- **Starships & fuel → charter transit** (extends 2C). Players acquire their own
-  starship (an owned item) and **fuel** (a mineable/tradeable resource); owning a
-  fueled ship lets them depart **on demand** rather than waiting for the scheduled
-  shuttle. Implemented as a `charter` departure (the `kind` seam built in 2C):
-  validate ship ownership + consume fuel, then reuse 2C's flight/boarding/arrival
-  machinery. Depends on this phase's items/inventory + mining. **The public scheduled
-  shuttle (2C) is always free — only flying your own ship burns fuel.**
+- **3A — Items & Inventory** *(specced: [2026-06-22-items-inventory-design.md](./2026-06-22-items-inventory-design.md))*.
+  The foundation everything else needs. GM item catalog (rarity/value/`kind`/`max_stack`);
+  **hybrid** items — fungible stacks AND `unique` instanced items with a provenance
+  **history** log; a unified **holder** model (player or location) powering `/drop` +
+  `/pickup`; `/inventory`; GM `/gm item define|remove|list|give|take`. `kind='fuel'` is
+  the fuel item type; `value` feeds the market.
+- **3B — Resource gathering / mining.** Locations yield materials (`/mine`/`/gather`,
+  per-location resource tables, cooldowns) into inventory. Consumes weather's
+  **`loot_modifier`** hook (bad weather → worse yield).
+- **3C — Transfer / sell / steal.** Player-to-player give, trade, and theft — the core
+  that gives the world stakes (reuses 3A's move primitive + history log).
+- **3D — Crafting.** Recipes: materials → items.
+- **3E — Economy / market.** Shops + currency (buy/sell), reading item `value`.
+- **3F — Starships & fuel → charter transit** (extends 2C). An owned starship item +
+  **fuel** (mined/traded) lets a player depart **on demand** via a `charter` departure
+  (the 2C `kind` seam): validate ship ownership + consume fuel, then reuse 2C's
+  flight/boarding/arrival machinery. **The public scheduled shuttle (2C) is always free —
+  only flying your own ship burns fuel.**
 
 ## Phase 4 — Conflict & Law
 
