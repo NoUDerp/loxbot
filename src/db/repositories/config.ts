@@ -94,3 +94,18 @@ export function removePrisonCell(db: Db, id: string): void {
   const next = getPrisonCells(db).filter((c) => c !== id);
   setConfig(db, 'prison_spawn_locations', JSON.stringify(next));
 }
+
+export function getShopBuyMarkup(db: Db): number {
+  const v = getConfig(db, 'shop_buy_markup');
+  return v === undefined ? 1.0 : Number(v);
+}
+export function setShopBuyMarkup(db: Db, value: number): void {
+  setConfig(db, 'shop_buy_markup', String(value));
+}
+export function getShopSellPayout(db: Db): number {
+  const v = getConfig(db, 'shop_sell_payout');
+  return v === undefined ? 0.5 : Number(v);
+}
+export function setShopSellPayout(db: Db, value: number): void {
+  setConfig(db, 'shop_sell_payout', String(value));
+}
