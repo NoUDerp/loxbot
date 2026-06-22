@@ -69,9 +69,13 @@ its own spec → plan → build:
   timetable, silent when empty; restart-safe; status posted as messages (no renames);
   off-world routes stay out of the local `/move` list. The departure model carries a
   `kind` seam so a Phase 3 **charter** departure plugs into the same machinery.
-- **2D — Starting locations & prison world.** Multiple configurable spawn points and
-  a contained "prison world" start a character roams until their charge clears. Small
-  extension of Phase 1 spawn config. Own (small) spec.
+- **2D — Starting locations & prison world** *(specced: [2026-06-22-prison-start-design.md](./2026-06-22-prison-start-design.md))*.
+  New characters spawn **imprisoned** at a random **cell** on a designated **prison
+  planet**; while imprisoned they `/move` only within the prison and can't board
+  off-world flights. **`/gm release`** frees them; the release path is a general
+  **earned-release seam** a future gameplay condition can reuse. Falls back to Phase 1's
+  single free spawn when no prison is configured. (Timed sentences + free multi-spawn
+  deferred.)
 
 ## Phase 3 — Economy & Items
 
