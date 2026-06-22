@@ -3,7 +3,8 @@ import { getLocation } from '../db/repositories/locations.js';
 import { getItemDef } from '../db/repositories/itemDefs.js';
 import { getStack } from '../db/repositories/inventoryStacks.js';
 import { listInstances } from '../db/repositories/itemInstances.js';
-import { listRecipes } from '../db/repositories/recipes.js';
+import { getRecipe, listRecipes } from '../db/repositories/recipes.js';
+import { takeItem, giveItem } from './inventory.js';
 import { listRecipeItems } from '../db/repositories/recipeItems.js';
 import type { Db, RecipeRow } from '../types.js';
 
@@ -38,4 +39,36 @@ export function availableRecipes(db: Db, userId: string): RecipeRow[] {
   if (!player || player.state !== 'active' || !player.current_location_id) return [];
   const biome = getLocation(db, player.current_location_id)?.biome ?? null;
   return listRecipes(db).filter((r) => !r.required_biome || r.required_biome === biome);
+}
+
+export function craft(db: Db, userId: string, recipeId: string, now: number): { ok: boolean; reason?: string } {
+  const recipe = getRecipe(db, recipeId);
+  if (!recipe) return { ok: false, reason: 'No such recipe.' };
+  if (!recipeValidHere(db, userId, recipe)) return { ok: false, reason: "You can't craft that here." };
+
+  const missing = missingInputs(db, userId, recipeId);
+  if (missing.length > 0) {
+    const summary = missing.map((m) => `${m.need - m.have}× ${getItemDef(db, m.itemId)?.name ?? m.itemId}`).join(', ');
+    return { ok: false, reason: `You're missing ${summary}.` };
+  }
+
+  const lines = listRecipeItems(db, recipeId);
+  const inputs = lines.filter((l) => l.role === 'input');
+  const outputs = lines.filter((l) => l.role === 'output');
+  const holder = { type: 'player' as const, id: userId };
+  try {
+    db.transaction(() => {
+      for (const inp of inputs) {
+        const r = takeItem(db, holder, inp.item_id, inp.qty);
+        if (!r.ok) throw new Error(r.reason ?? 'take failed');
+      }
+      for (const out of outputs) {
+        const r = giveItem(db, holder, out.item_id, out.qty, now);
+        if (!r.ok) throw new Error(r.reason ?? 'give failed');
+      }
+    })();
+  } catch (error) {
+    return { ok: false, reason: (error as Error).message };
+  }
+  return { ok: true };
 }
