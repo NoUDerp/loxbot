@@ -133,11 +133,13 @@ Decomposed into independent slices (each its own spec → plan → build), like 
     the death spot and respawns them (empty) at a configured `respawn_location_id`; `/loot`
     recovers items from corpses (yours or a rival's — "loot the body"); corpse = resurrection
     seam. `/gm kill` drives it.
-  - **4A-2 — Encounters.** Per-biome monster/ruin definitions + per-location **depleting spawn
-    nodes** (lazy regen, the 3B mining pattern) + loot tables; `/hunt` & `/pillage` resolve a
-    **lightweight risk roll** (success × weather `combat_modifier` → consume a spawn + roll the
-    loot table; on a loss, a death-chance roll → **`killPlayer`** from 4A-1). Consumes 2A
-    `combat_modifier`, 3A `giveItem`; gear-combat bonus is a seam.
+  - **4A-2 — Encounters** *(specced: [2026-06-22-encounters-design.md](./2026-06-22-encounters-design.md))*.
+    Per-biome monster/ruin definitions + per-location **depleting spawn pools** (lazy regen, the
+    3B mining pattern) + per-item-chance loot tables; `/hunt` & `/pillage` resolve a
+    **lightweight risk roll** (`effSuccess = success_chance ÷ weather combat_modifier`; win →
+    consume a spawn + roll loot via `giveItem`; loss → death-chance roll → **`killPlayer`** from
+    4A-1, else escape wounded). `rng` injected; gear-combat bonus + `loot_modifier`-scaled loot
+    are seams.
 - **4B — Law & Policing.** Easy-to-quantify crimes (theft, assault) and softer ones
   (trespassing). A player can **flag** another, applying a temporary "wanted" role (e.g. ~1
   hour). The role is **subtle** — visible only when you inspect a player (like how an admin
