@@ -88,9 +88,13 @@ own spec → plan → build), foundation first:
   **history** log; a unified **holder** model (player or location) powering `/drop` +
   `/pickup`; `/inventory`; GM `/gm item define|remove|list|give|take`. `kind='fuel'` is
   the fuel item type; `value` feeds the market.
-- **3B — Resource gathering / mining.** Locations yield materials (`/mine`/`/gather`,
-  per-location resource tables, cooldowns) into inventory. Consumes weather's
-  **`loot_modifier`** hook (bad weather → worse yield).
+- **3B — Resource gathering / mining** *(specced: [2026-06-22-resource-gathering-design.md](./2026-06-22-resource-gathering-design.md))*.
+  Locations yield materials via `/mine` + `/gather`: **per-biome resource templates** with
+  per-location **shared depleting nodes** that regenerate while idle. Harvesting is a
+  **fixed-duration timed session** that auto-deposits (casual-friendly); concurrent miners
+  **split a node's yield proportional to their mining time** (settled at each start/stop
+  event), restart-safe via the transit reconcile pattern. Consumes weather's
+  **`loot_modifier`** hook (bad weather → worse haul) and 3A's `giveItem`.
 - **3C — Transfer / sell / steal.** Player-to-player give, trade, and theft — the core
   that gives the world stakes (reuses 3A's move primitive + history log).
 - **3D — Crafting.** Recipes: materials → items.
