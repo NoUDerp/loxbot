@@ -1,8 +1,8 @@
 import { getPlayer, setPlayerLocation } from '../db/repositories/players.js';
 import { getRespawnLocationId, getSpawnLocationId } from '../db/repositories/config.js';
-import { createCorpse } from '../db/repositories/corpses.js';
+import { createCorpse, getCorpse, deleteCorpse } from '../db/repositories/corpses.js';
 import { holderContents, moveInstanceBetween, moveStack } from './inventory.js';
-import type { Db, Holder } from '../types.js';
+import type { Db, Holder, TradeItem } from '../types.js';
 
 export function killPlayer(
   db: Db,
@@ -28,4 +28,28 @@ export function killPlayer(
     setPlayerLocation(db, userId, respawn);
   })();
   return { ok: true, corpseId, fromLocationId: from, respawnLocationId: respawn };
+}
+
+export function corpseContents(db: Db, corpseId: number) {
+  return holderContents(db, { type: 'corpse', id: String(corpseId) });
+}
+
+export function lootItem(db: Db, userId: string, corpseId: number, ref: TradeItem, now: number): { ok: boolean; reason?: string } {
+  const player = getPlayer(db, userId);
+  if (!player || player.state !== 'active' || !player.current_location_id) {
+    return { ok: false, reason: 'You must be at a location to loot.' };
+  }
+  const corpse = getCorpse(db, corpseId);
+  if (!corpse || corpse.location_id !== player.current_location_id) {
+    return { ok: false, reason: 'There is no such corpse here.' };
+  }
+  const corpseHolder: Holder = { type: 'corpse', id: String(corpseId) };
+  const playerHolder: Holder = { type: 'player', id: userId };
+  const result = ref.kind === 'stack'
+    ? moveStack(db, corpseHolder, playerHolder, ref.itemId, ref.qty)
+    : moveInstanceBetween(db, ref.instanceId, corpseHolder, playerHolder, 'looted', now);
+  if (!result.ok) return result;
+  const left = holderContents(db, corpseHolder);
+  if (left.stacks.length === 0 && left.instances.length === 0) deleteCorpse(db, corpseId);
+  return { ok: true };
 }
