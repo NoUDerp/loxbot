@@ -178,6 +178,17 @@ CREATE TABLE IF NOT EXISTS recipe_items (
   qty INTEGER NOT NULL,
   PRIMARY KEY (recipe_id, role, item_id)
 );
+CREATE TABLE IF NOT EXISTS shop_items (
+  location_id TEXT NOT NULL,
+  item_id TEXT NOT NULL,
+  buy_price INTEGER,
+  sell_price INTEGER,
+  stock REAL NOT NULL,
+  max_stock REAL NOT NULL,
+  restock_rate REAL NOT NULL,
+  last_update_at INTEGER NOT NULL,
+  PRIMARY KEY (location_id, item_id)
+);
 `;
 
 /** Create all tables if they do not exist. Safe to call repeatedly. */
