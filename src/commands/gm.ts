@@ -388,7 +388,7 @@ const gm: Command = {
       } else if (sub === 'list') {
         const routes = listRoutes(db);
         message = routes.length
-          ? routes.map((r) => `${r.id} — every ${r.departure_interval}s, ${r.flight_duration}s flight`).join('\n')
+          ? routes.map((r) => `${r.id} — every ${r.departure_interval / 1000}s, ${r.flight_duration / 1000}s flight`).join('\n')
           : 'No transit routes.';
       } else {
         const routeId = interaction.options.getString('route', true);
