@@ -49,13 +49,13 @@ const board: Command = {
       filter: (i) => i.user.id === interaction.user.id,
     });
     collector.on('collect', async (i) => {
+      collector.stop('done');
       await i.deferUpdate();
       const result = boardFlight(db, interaction.user.id, i.values[0]);
       await interaction.editReply({
         content: result.ok ? 'You board the shuttle. Sit tight until departure.' : `Cannot board: ${result.reason}`,
         components: [],
       });
-      collector.stop('done');
     });
     collector.on('end', async (_c, reason) => {
       if (reason !== 'done') await interaction.editReply({ content: 'Boarding cancelled (timed out).', components: [] }).catch(() => {});
