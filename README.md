@@ -214,6 +214,19 @@ again until your cooldown passes.
 `/gm steal cooldown seconds:<n>` sets the per-thief cooldown (default 300). Provenance of
 unique items (`given`/`traded`/`stolen`) is recorded in their history.
 
+### Crafting (Phase 3D)
+
+Turn materials into goods. `/craft` shows the recipes you can make at your current location
+(some recipes need a particular kind of place — a forge, say); pick one and, if you have the
+inputs, it's consumed and the result lands in your inventory instantly. Unique results keep a
+provenance history.
+
+**GM setup:** `/gm recipe set id:<id> name:<name> [biome:<b>]`, then
+`/gm recipe add-input recipe:<id> item:<id> qty:<n>` and
+`/gm recipe add-output recipe:<id> item:<id> qty:<n>` to define the inputs/outputs
+(items must already exist via `/gm item define`). `/gm recipe list` shows them;
+`/gm recipe remove recipe:<id>` deletes a recipe.
+
 ### Data & reliability
 - All state is in a single SQLite file (`DATABASE_PATH`, default `data/world.db`).
   Back up with `/gm backup` or by copying the file.
