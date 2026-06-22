@@ -131,6 +131,7 @@ export interface TransitRouteRow {
   departure_interval: number;
   boarding_window: number;
   next_departure_at: number;
+  charter_fuel_cost?: number;
 }
 
 export interface FlightRow {

@@ -35,3 +35,7 @@ export function removeRoute(db: Db, id: string): void {
 export function setNextDeparture(db: Db, id: string, ts: number): void {
   db.prepare('UPDATE transit_routes SET next_departure_at = ? WHERE id = ?').run(ts, id);
 }
+
+export function setRouteCharterFuelCost(db: Db, routeId: string, cost: number): void {
+  db.prepare('UPDATE transit_routes SET charter_fuel_cost = ? WHERE id = ?').run(cost, routeId);
+}
