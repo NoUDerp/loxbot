@@ -147,3 +147,17 @@ export interface TransitDeps {
   revokeView(userId: string, channelId: string): Promise<void>;
   announce(channelId: string, message: string): Promise<void>;
 }
+
+export interface ItemDefRow {
+  id: string;
+  name: string;
+  description: string;
+  rarity: string;
+  value: number;
+  kind: string;
+  is_unique: 0 | 1;
+  max_stack: number;
+}
+export interface StackRow { holder_type: string; holder_id: string; item_id: string; quantity: number; }
+export interface InstanceRow { instance_id: number; item_id: string; holder_type: string; holder_id: string; history: string; }
+export interface Holder { type: 'player' | 'location'; id: string; }

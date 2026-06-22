@@ -107,6 +107,30 @@ CREATE TABLE IF NOT EXISTS flight_passengers (
   user_id TEXT NOT NULL,
   PRIMARY KEY (route_id, user_id)
 );
+CREATE TABLE IF NOT EXISTS item_defs (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  rarity TEXT NOT NULL DEFAULT 'common',
+  value INTEGER NOT NULL DEFAULT 0,
+  kind TEXT NOT NULL DEFAULT 'material',
+  is_unique INTEGER NOT NULL DEFAULT 0,
+  max_stack INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS inventory_stacks (
+  holder_type TEXT NOT NULL,
+  holder_id TEXT NOT NULL,
+  item_id TEXT NOT NULL,
+  quantity INTEGER NOT NULL,
+  PRIMARY KEY (holder_type, holder_id, item_id)
+);
+CREATE TABLE IF NOT EXISTS item_instances (
+  instance_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  item_id TEXT NOT NULL,
+  holder_type TEXT NOT NULL,
+  holder_id TEXT NOT NULL,
+  history TEXT NOT NULL DEFAULT '[]'
+);
 `;
 
 /** Create all tables if they do not exist. Safe to call repeatedly. */
