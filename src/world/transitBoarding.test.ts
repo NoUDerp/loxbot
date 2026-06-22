@@ -56,12 +56,15 @@ describe('helpers', () => {
     expect(boardingFlightForRoute(db, 'hub:dest')).toBeUndefined();
     createFlight(db, { route_id: 'hub:dest', kind: 'scheduled', phase: 'in_flight', depart_at: 1000, arrive_at: 1060 });
     expect(boardingFlightForRoute(db, 'hub:dest')).toBeUndefined();
+    createFlight(db, { route_id: 'hub:dest', kind: 'scheduled', phase: 'boarding', depart_at: 1000, arrive_at: 1060 });
+    expect(boardingFlightForRoute(db, 'hub:dest')).toBeDefined();
   });
   it('aboardFlight returns the in-flight route a passenger is on', () => {
     const db = world();
     createFlight(db, { route_id: 'hub:dest', kind: 'scheduled', phase: 'in_flight', depart_at: 1000, arrive_at: 1060 });
     addPassenger(db, 'hub:dest', 'u1');
     expect(aboardFlight(db, 'u1')?.route.id).toBe('hub:dest');
+    expect(aboardFlight(db, 'u1')?.flight.phase).toBe('in_flight');
     expect(aboardFlight(db, 'nobody')).toBeNull();
   });
 });
