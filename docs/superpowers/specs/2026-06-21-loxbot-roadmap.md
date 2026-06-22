@@ -106,7 +106,12 @@ own spec → plan → build), foundation first:
   instantly + atomically consumes inputs and produces outputs (reusing 3A `takeItem`/
   `giveItem`, unique outputs get provenance history); deterministic, validate-before-consume.
   Public recipes (no per-player learning yet); currency/market stays in 3E.
-- **3E — Economy / market.** Shops + currency (buy/sell), reading item `value`.
+- **3E — Economy / market** *(specced: [2026-06-22-economy-market-design.md](./2026-06-22-economy-market-design.md))*.
+  A per-player credit **balance** + **per-location shops** with **finite, lazily-restocking
+  stock** (the 3B node pattern); prices default to `item_defs.value × `GM margins (buy≥sell
+  spread), overridable per item. `/balance` `/buy` `/sell` (atomic balance+stock+inventory,
+  reusing 3A `giveItem`/`takeItem`); `/gm shop ...` + `/gm grant`. Fungible items only;
+  shop credits infinite + currency transfer/steal are seams.
 - **3F — Starships & fuel → charter transit** (extends 2C). An owned starship item +
   **fuel** (mined/traded) lets a player depart **on demand** via a `charter` departure
   (the 2C `kind` seam): validate ship ownership + consume fuel, then reuse 2C's
