@@ -45,6 +45,8 @@ import { hideChannel, grantRoleView } from '../discord/visibility.js';
 import { buildMovementDeps } from '../discord/movementDeps.js';
 import { buildWeatherDeps } from '../discord/weatherDeps.js';
 import { recordDiscovery } from '../world/discovery.js';
+import { defineItem, listItemDefs, removeItemDef } from '../db/repositories/itemDefs.js';
+import { giveItem, takeItem } from '../world/inventory.js';
 import type { Command, Db } from '../types.js';
 
 export function makeRouteId(hubId: string, destId: string): string {
@@ -231,6 +233,28 @@ const gm: Command = {
         .addSubcommand((s) => s.setName('cell-remove').setDescription('Remove a prison spawn cell')
           .addChannelOption((o) => o.setName('location').setDescription('Cell location').setRequired(true)))
         .addSubcommand((s) => s.setName('list').setDescription('Show the prison planet and cells')))
+    .addSubcommandGroup((g) =>
+      g.setName('item').setDescription('Item catalog & grants')
+        .addSubcommand((s) => s.setName('define').setDescription('Define/update an item type')
+          .addStringOption((o) => o.setName('id').setDescription('Item id').setRequired(true))
+          .addStringOption((o) => o.setName('name').setDescription('Display name').setRequired(true))
+          .addStringOption((o) => o.setName('rarity').setDescription('Rarity'))
+          .addIntegerOption((o) => o.setName('value').setDescription('Nominal value'))
+          .addStringOption((o) => o.setName('kind').setDescription('Kind/tag (material, fuel, gear, key, ...)'))
+          .addBooleanOption((o) => o.setName('unique').setDescription('Unique instanced item?'))
+          .addIntegerOption((o) => o.setName('max-stack').setDescription('Max stack (0 = unlimited)'))
+          .addStringOption((o) => o.setName('description').setDescription('Description')))
+        .addSubcommand((s) => s.setName('remove').setDescription('Remove an item type')
+          .addStringOption((o) => o.setName('item').setDescription('Item id').setRequired(true)))
+        .addSubcommand((s) => s.setName('list').setDescription('List item types'))
+        .addSubcommand((s) => s.setName('give').setDescription('Give items to a player')
+          .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true))
+          .addStringOption((o) => o.setName('item').setDescription('Item id').setRequired(true))
+          .addIntegerOption((o) => o.setName('qty').setDescription('Quantity (default 1)')))
+        .addSubcommand((s) => s.setName('take').setDescription('Take items from a player')
+          .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true))
+          .addStringOption((o) => o.setName('item').setDescription('Item id').setRequired(true))
+          .addIntegerOption((o) => o.setName('qty').setDescription('Quantity (default 1)'))))
     .addSubcommand((s) => s.setName('release').setDescription('Release a character from prison')
       .addUserOption((o) => o.setName('player').setDescription('Player to release').setRequired(true)))
     .addSubcommand((s) =>
@@ -438,6 +462,36 @@ const gm: Command = {
           }
           message = `Forced departure for ${routeId}.`;
         }
+      }
+    } else if (group === 'item') {
+      if (sub === 'define') {
+        defineItem(db, {
+          id: interaction.options.getString('id', true),
+          name: interaction.options.getString('name', true),
+          description: interaction.options.getString('description') ?? '',
+          rarity: interaction.options.getString('rarity') ?? 'common',
+          value: interaction.options.getInteger('value') ?? 0,
+          kind: interaction.options.getString('kind') ?? 'material',
+          is_unique: interaction.options.getBoolean('unique') ? 1 : 0,
+          max_stack: interaction.options.getInteger('max-stack') ?? 0,
+        });
+        message = 'Item defined.';
+      } else if (sub === 'remove') {
+        removeItemDef(db, interaction.options.getString('item', true));
+        message = 'Item removed.';
+      } else if (sub === 'list') {
+        const defs = listItemDefs(db);
+        message = defs.length
+          ? defs.map((d) => `${d.id} — ${d.name} (${d.rarity}${d.is_unique ? ', unique' : ''})`).join('\n')
+          : 'No items defined.';
+      } else if (sub === 'give') {
+        const result = giveItem(db, { type: 'player', id: interaction.options.getUser('player', true).id },
+          interaction.options.getString('item', true), interaction.options.getInteger('qty') ?? 1, Date.now());
+        message = result.ok ? 'Item given.' : `Cannot give: ${result.reason}`;
+      } else {
+        const result = takeItem(db, { type: 'player', id: interaction.options.getUser('player', true).id },
+          interaction.options.getString('item', true), interaction.options.getInteger('qty') ?? 1);
+        message = result.ok ? 'Item taken.' : `Cannot take: ${result.reason}`;
       }
     } else if (sub === 'backup') {
       message = `Backup written: ${runBackup(db, 'data/backups', Date.now())}`;
