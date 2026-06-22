@@ -32,7 +32,8 @@ CREATE TABLE IF NOT EXISTS players (
   state TEXT NOT NULL DEFAULT 'active',
   imprisoned INTEGER NOT NULL DEFAULT 0,
   charge TEXT,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  balance INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS transits (
   user_id TEXT PRIMARY KEY,
@@ -177,6 +178,17 @@ CREATE TABLE IF NOT EXISTS recipe_items (
   qty INTEGER NOT NULL,
   PRIMARY KEY (recipe_id, role, item_id)
 );
+CREATE TABLE IF NOT EXISTS shop_items (
+  location_id TEXT NOT NULL,
+  item_id TEXT NOT NULL,
+  buy_price INTEGER,
+  sell_price INTEGER,
+  stock REAL NOT NULL,
+  max_stock REAL NOT NULL,
+  restock_rate REAL NOT NULL,
+  last_update_at INTEGER NOT NULL,
+  PRIMARY KEY (location_id, item_id)
+);
 `;
 
 /** Create all tables if they do not exist. Safe to call repeatedly. */
@@ -190,4 +202,5 @@ export function applySchema(db: Db): void {
   const playerCols = (db.prepare('PRAGMA table_info(players)').all() as { name: string }[]).map((c) => c.name);
   if (!playerCols.includes('imprisoned')) db.exec('ALTER TABLE players ADD COLUMN imprisoned INTEGER NOT NULL DEFAULT 0');
   if (!playerCols.includes('charge')) db.exec('ALTER TABLE players ADD COLUMN charge TEXT');
+  if (!playerCols.includes('balance')) db.exec('ALTER TABLE players ADD COLUMN balance INTEGER NOT NULL DEFAULT 0');
 }

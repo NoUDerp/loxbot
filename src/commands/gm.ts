@@ -23,9 +23,12 @@ import {
   setSpawnLocationId,
   setStealChance,
   setStealCooldownSeconds,
+  setShopBuyMarkup,
+  setShopSellPayout,
   setTravelDuration,
   type TravelMethod,
 } from '../db/repositories/config.js';
+import { getShopItem, listShopItems, removeShopItem, upsertShopItem } from '../db/repositories/shopItems.js';
 import { releasePlayer } from '../world/prison.js';
 import {
   removeBiome, setBiomeCondition, setTransition, upsertBiome,
@@ -35,7 +38,7 @@ import { setPlanetClimate } from '../db/repositories/planetClimates.js';
 import { getLocationWeather, setLocationWeather } from '../db/repositories/locationWeather.js';
 import { getLocation, setLocationBiome, listActiveLocationsByPlanet, restoreLocation } from '../db/repositories/locations.js';
 import { initialCondition } from '../world/weather.js';
-import { getPlayer, setPlayerLocation } from '../db/repositories/players.js';
+import { addBalance, getPlayer, setPlayerLocation } from '../db/repositories/players.js';
 import { setRouteDuration, setRouteState } from '../db/repositories/routes.js';
 import { addSpecies, removeSpecies } from '../db/repositories/species.js';
 import { deleteTransit } from '../db/repositories/transits.js';
@@ -307,6 +310,24 @@ const gm: Command = {
           .addNumberOption((o) => o.setName('value').setDescription('0.0 - 1.0').setRequired(true)))
         .addSubcommand((s) => s.setName('cooldown').setDescription('Set per-thief cooldown seconds')
           .addIntegerOption((o) => o.setName('seconds').setDescription('Cooldown seconds').setRequired(true))))
+    .addSubcommandGroup((g) =>
+      g.setName('shop').setDescription('Shops & prices')
+        .addSubcommand((s) => s.setName('set').setDescription('Create/update a shop item')
+          .addChannelOption((o) => o.setName('location').setDescription('Shop location').setRequired(true))
+          .addStringOption((o) => o.setName('item').setDescription('Item id (fungible)').setRequired(true))
+          .addNumberOption((o) => o.setName('max').setDescription('Max stock').setRequired(true))
+          .addNumberOption((o) => o.setName('restock').setDescription('Restock per minute').setRequired(true))
+          .addIntegerOption((o) => o.setName('buy').setDescription('Buy price (omit=derive, 0=disable)'))
+          .addIntegerOption((o) => o.setName('sell').setDescription('Sell price (omit=derive, 0=disable)')))
+        .addSubcommand((s) => s.setName('remove').setDescription('Remove a shop item')
+          .addChannelOption((o) => o.setName('location').setDescription('Shop location').setRequired(true))
+          .addStringOption((o) => o.setName('item').setDescription('Item id').setRequired(true)))
+        .addSubcommand((s) => s.setName('list').setDescription('List shop items')
+          .addChannelOption((o) => o.setName('location').setDescription('Shop location').setRequired(true)))
+        .addSubcommand((s) => s.setName('markup').setDescription('Set global buy markup')
+          .addNumberOption((o) => o.setName('value').setDescription('Multiplier on value').setRequired(true)))
+        .addSubcommand((s) => s.setName('payout').setDescription('Set global sell payout')
+          .addNumberOption((o) => o.setName('value').setDescription('Multiplier on value').setRequired(true))))
     .addSubcommand((s) => s.setName('release').setDescription('Release a character from prison')
       .addUserOption((o) => o.setName('player').setDescription('Player to release').setRequired(true)))
     .addSubcommand((s) =>
@@ -316,7 +337,10 @@ const gm: Command = {
       s.setName('move').setDescription('Force-move a player to a location')
         .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true))
         .addChannelOption((o) => o.setName('location').setDescription('Destination').setRequired(true)))
-    .addSubcommand((s) => s.setName('backup').setDescription('Write a database backup file')),
+    .addSubcommand((s) => s.setName('backup').setDescription('Write a database backup file'))
+    .addSubcommand((s) => s.setName('grant').setDescription('Grant (or deduct) credits')
+      .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true))
+      .addIntegerOption((o) => o.setName('amount').setDescription('Credits (may be negative)').setRequired(true))),
   async execute(interaction) {
     const db = getDb();
     const member = interaction.member as GuildMember | null;
@@ -621,6 +645,47 @@ const gm: Command = {
           ? rows.map((r) => `${r.id} — ${r.name}${r.required_biome ? ` @${r.required_biome}` : ''}`).join('\n')
           : 'No recipes defined.';
       }
+    } else if (group === 'shop') {
+      const loc = interaction.options.getChannel('location', true).id;
+      if (sub === 'set') {
+        const itemId = interaction.options.getString('item', true);
+        const def = getItemDef(db, itemId);
+        if (!def) {
+          message = `No such item "${itemId}".`;
+        } else if (def.is_unique === 1) {
+          message = 'Shops can only deal in fungible (non-unique) items.';
+        } else {
+          const existing = getShopItem(db, loc, itemId);
+          const max = interaction.options.getNumber('max', true);
+          upsertShopItem(db, {
+            location_id: loc, item_id: itemId,
+            buy_price: interaction.options.getInteger('buy'),
+            sell_price: interaction.options.getInteger('sell'),
+            max_stock: max,
+            restock_rate: interaction.options.getNumber('restock', true),
+            stock: existing ? existing.stock : max,
+            last_update_at: existing ? existing.last_update_at : Date.now(),
+          });
+          message = 'Shop item set.';
+        }
+      } else if (sub === 'remove') {
+        removeShopItem(db, loc, interaction.options.getString('item', true));
+        message = 'Shop item removed.';
+      } else if (sub === 'list') {
+        const rows = listShopItems(db, loc);
+        message = rows.length
+          ? rows.map((r) => `${r.item_id} — buy ${r.buy_price ?? 'auto'} / sell ${r.sell_price ?? 'auto'} · stock ${Math.floor(r.stock)}/${r.max_stock}`).join('\n')
+          : 'No shop items here.';
+      } else if (sub === 'markup') {
+        setShopBuyMarkup(db, interaction.options.getNumber('value', true));
+        message = 'Buy markup set.';
+      } else {
+        setShopSellPayout(db, interaction.options.getNumber('value', true));
+        message = 'Sell payout set.';
+      }
+    } else if (sub === 'grant') {
+      addBalance(db, interaction.options.getUser('player', true).id, interaction.options.getInteger('amount', true));
+      message = 'Credits updated.';
     } else if (sub === 'backup') {
       message = `Backup written: ${runBackup(db, 'data/backups', Date.now())}`;
     }

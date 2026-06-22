@@ -227,6 +227,20 @@ provenance history.
 (items must already exist via `/gm item define`). `/gm recipe list` shows them;
 `/gm recipe remove recipe:<id>` deletes a recipe.
 
+### Economy & Market (Phase 3E)
+
+Credits are the coin of the realm. Check yours with `/balance`. At a location that has a shop,
+`/buy` lists what's for sale (with price and stock) and `/sell` lists what you're carrying that
+the shop will take. Shops hold limited stock that **restocks over time**, and what you sell
+them goes back on their shelves. Buying costs more than selling pays, so you can't get rich
+shuffling goods in and out.
+
+**GM setup:** `/gm shop set location:<chan> item:<id> max:<n> restock:<n> [buy:<n>] [sell:<n>]`
+(omit a price to derive it from the item's value; set it to 0 to disable that direction; items
+must be fungible). `/gm shop list location:<chan>`, `/gm shop remove location:<chan> item:<id>`,
+`/gm shop markup value:<n>` / `/gm shop payout value:<n>` for the global margins, and
+`/gm grant player:<user> amount:<n>` to hand out (or remove) credits.
+
 ### Data & reliability
 - All state is in a single SQLite file (`DATABASE_PATH`, default `data/world.db`).
   Back up with `/gm backup` or by copying the file.

@@ -47,6 +47,7 @@ export interface PlayerRow {
   imprisoned: 0 | 1;
   charge: string | null;
   created_at: number;
+  balance: number;
 }
 
 export interface TransitRow {
@@ -206,3 +207,14 @@ export type StealOutcome =
 
 export interface RecipeRow { id: string; name: string; required_biome: string | null; }
 export interface RecipeItemRow { recipe_id: string; role: string; item_id: string; qty: number; }
+
+export interface ShopItemRow {
+  location_id: string;
+  item_id: string;
+  buy_price: number | null;
+  sell_price: number | null;
+  stock: number;
+  max_stock: number;
+  restock_rate: number;
+  last_update_at: number;
+}
