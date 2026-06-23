@@ -1,0 +1,15 @@
+node_modules
+dist
+.git
+.gitignore
+.env
+.env.*
+data
+*.log
+.DS_Store
+.claude
+.mcp-memory
+.superpowers
+docs
+README.md
+readme.txt

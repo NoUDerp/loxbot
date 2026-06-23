@@ -1,0 +1,372 @@
+# loxbot — Game Mechanics (Unified)
+
+The complete, player-facing rules of the loxbot world, consolidated from every
+phase spec and **verified against the live code**. Numbers here are the actual
+defaults in the implementation; GMs can retune most of them (see
+[Ch. 18](#18-quick-reference)). Where the original specs and the code diverged,
+the code wins and the difference is called out in a **▸ Spec/code note**.
+
+---
+
+## 1. Vision & design philosophy
+
+loxbot runs a Discord server as a **living science-fiction world**. Players
+inhabit characters (aliens, engineered beings, humans) and explore planets and
+places. The world is **hidden unless you are present** — you only see the
+location you currently occupy.
+
+- **Journey vs. prize.** The journey (growth, knowledge, story) and the prize
+  (rare, historied, powerful items) reinforce each other. The move that makes
+  both real: **items that are transferable, sellable, and stealable** — turning a
+  predictable journey into a contested one.
+- **Repeatable content** that generates journeys: **monster slaying** and
+  **ruins pillaging**, each dangerous and rewarding.
+- **Native Discord** is the interface: channels are locations, roles/permissions
+  are visibility and status, components (menus/buttons) drive interaction, DMs
+  deliver the private map.
+- **Channel budget:** keep non-roleplay channels minimal (≈2 staff + 1 welcome);
+  everything else is a world location.
+
+---
+
+## 2. Characters & registration
+
+- **`/register name:<text> species:<choice>`** creates your character at the
+  starting location. Species is chosen from a GM-managed list and is cosmetic.
+- Registration **fails** if no starting location is configured (and no prison —
+  see [Ch. 8](#8-prison--starting-state)).
+- Leaving the Discord server **retires** your character and cancels any move in
+  progress.
+
+---
+
+## 3. The world: locations & visibility
+
+- World channels are named **`planet-place`** and live under GM-designated
+  category channels. They **auto-register** as locations when created, rename
+  when the channel renames, and retire when the channel is deleted.
+- A location is **visible only to the characters currently in it** (plus GMs),
+  enforced by per-user channel permissions. Move away and the channel disappears
+  from your view.
+
+---
+
+## 4. Movement & travel
+
+- **`/move`** lists the destinations reachable from where you stand and lets you
+  pick a **travel method**.
+- **Methods & base times:** **walk 60s, bike 30s, vehicle 10s** (per-method,
+  GM-configurable). All methods are available to everyone — no item gating.
+- **Connections:** two active locations **on the same planet** are connected by
+  default. GMs can **cut** a default connection, **add** a cross-planet route, or
+  **override** a route's duration. All routes are bidirectional.
+- **In transit:** you have no location, can't be seen, and receive an **ETA by
+  DM**. `/move` is rejected while traveling. On arrival you're placed at the
+  destination with a flavor message, and the location (plus its neighbors) is
+  added to your map.
+- **Crash-safe:** on restart, overdue arrivals complete immediately and pending
+  ones reschedule.
+
+---
+
+## 5. Weather
+
+- Each location may have a **biome**; a location with no biome has **no weather**.
+- A **condition** carries an emoji, a **travel multiplier**, a **blocks-travel**
+  flag, and **combat / loot / discovery** modifiers (used by later systems).
+- Weather changes automatically on a timer (**default every 900s**) via a
+  biome-specific **weighted Markov model**; if a biome defines no transition from
+  the current condition, it falls back to the biome's base weights.
+- **Travel effects:**
+  - **Worst-of multiplier** — the slower of the origin's and destination's
+    multipliers applies to your travel time.
+  - **Blocking** — if *either* endpoint's weather blocks travel, the move is
+    impossible.
+  - A location with no weather contributes multiplier 1.0 and never blocks.
+- **Display:** a pinned embed per location (edited in place), a transient
+  in-channel announcement on change (auto-deleted after **600s**), and the
+  **`/weather`** command.
+
+---
+
+## 6. The map & discovery
+
+- **`/map`** shows your personal **fog-of-war** map by DM (falls back to an
+  ephemeral reply if your DMs are closed).
+- You only see locations you've **discovered**. Arriving anywhere reveals that
+  location **and its immediate neighbors**, permanently.
+- **Detail tiers:** a discovered location shows full detail (weather + travel
+  times to neighbors) only when its current weather's **discovery modifier ≥ 0.5**
+  (the map detail threshold); otherwise it reads "conditions unknown." Your
+  **current** location is always shown in full.
+- Travel times are shown only for **immediate neighbors** and are weather-adjusted
+  (worst-of), marked **blocked** when blocking weather is in effect.
+
+---
+
+## 7. Off-world transit (scheduled flights)
+
+- GMs define **routes**: a **hub** (departure location) → **destination**, a
+  **vehicle channel**, a **flight duration**, a **departure interval**, and a
+  **boarding window**. Routes run on a perpetual timetable; a departure with
+  nobody aboard is silent.
+- **`/board`** (at the hub, during the boarding window) puts you on the next
+  flight. At departure, everyone still at the hub is sealed into the **vehicle
+  channel** (you have no location and can roleplay en route); anyone who wandered
+  off is dropped silently. At arrival, passengers are moved to the destination and
+  the vehicle view is revoked.
+- Off-world routes do **not** appear in the local `/move` list. Scheduled flights
+  are **free** (no fuel).
+- **Crash-safe:** in-flight flights complete on schedule (or immediately if
+  overdue) on restart; missed empty departures roll forward.
+
+---
+
+## 8. Prison & starting state
+
+- When a **prison planet** and **cells** are configured, new characters spawn
+  **imprisoned at a random cell**.
+- While imprisoned you may `/move` **only within the prison planet**, and you
+  **cannot `/board`** scheduled flights **nor `/charter`** your own ship.
+- **`/gm player release`** frees a character (clears the imprisoned flag and
+  charge). This release path is a reusable hook for future "earned release."
+- If no prison is configured, registration uses the single free spawn and
+  characters are never imprisoned.
+
+▸ **Spec/code note:** earlier specs said `/charter` "stays open" for imprisoned
+players. The code gates charter through the same imprisonment check as boarding,
+so **imprisoned players cannot charter**. (The charter *exemption* that does
+exist is for **wanted** players — see [Ch. 17](#17-law--policing).)
+
+---
+
+## 9. Items & inventory
+
+- **Two item kinds:**
+  - **Fungible** — stack by quantity, up to an optional **max stack** cap.
+  - **Unique** — one-of-a-kind instances carrying a **provenance history** (a log
+    of events: `created`, `dropped`, `picked_up`, `given`, `traded`, `stolen`,
+    `died`, `looted`).
+- Items are held by a **holder**: a **player**, a **location** (the ground), or a
+  **corpse**. This unified model powers dropping, picking up, trading, and looting.
+- **`/inventory`** lists your stacks and unique instances. **`/drop`** moves an
+  item to your current location; **`/pickup`** takes one from the ground.
+
+---
+
+## 10. Resource gathering (mining & gathering)
+
+- Each **biome** defines resource templates: an item, a **method** (`mine` or
+  `gather`), a **max pool**, a **regen rate**, an **extraction rate**, and a
+  **session length**. Each location with that biome has its own regenerating
+  **node** per resource.
+- **`/mine`** / **`/gather`** starts a **fixed-duration session** that
+  auto-completes and deposits your haul. While a session runs, re-running the
+  command shows time remaining and approximate accrued amount.
+- **Nodes regenerate only while idle** (no active harvesters).
+- **Shared nodes:** the ore extracted in each settle window is divided **equally
+  among the harvesters active during that window**. Because a node is settled at
+  every join/leave, a character who stays longer participates in more windows and
+  ends up with more.
+- **Weather:** your final haul is `floor(accrued × loot_modifier)`, so bad
+  weather means a smaller haul.
+- **Moving or boarding a flight cancels** the session and deposits the partial
+  haul. Crash-safe across restarts.
+
+▸ **Spec/code note:** earlier specs described the shared-node split as
+"proportional to mining time." The code splits each window's extraction **equally
+among active harvesters**; time still matters because longer presence spans more
+windows.
+
+---
+
+## 11. Crafting
+
+- GMs author **recipes**: multiple inputs → multiple outputs, with an optional
+  **required biome**. A recipe with no biome can be crafted anywhere.
+- **`/craft`** lists the recipes craftable where you stand, shows whether you can
+  afford each, and on confirmation **instantly and atomically** consumes the
+  inputs and produces the outputs. No randomness. Missing inputs are reported
+  (e.g. "Missing 2× Iron Ore") and nothing is consumed.
+
+---
+
+## 12. Economy & market
+
+- Every character has a **credit balance** (**`/balance`**).
+- **Shops** are per-location and deal in **fungible items only**.
+- **Prices:** a shop item's buy/sell price defaults to **`value × 1.0`** (buy)
+  and **`value × 0.5`** (sell) — both global margins are GM-tunable, and any item
+  can override either price. The spread keeps **buy ≥ sell**, so round-tripping
+  loses money.
+- **Stock** is finite and **lazily restocks** toward a max while idle; **selling
+  adds stock without cap**.
+- **`/buy`** and **`/sell`** act one unit at a time (repeatable). Shop credit is
+  effectively unlimited.
+
+---
+
+## 13. Trade, gifting & theft
+
+All three require both characters to be **co-located, active, and not in transit.**
+
+- **`/give @user`** — a one-way gift of one of your items.
+- **`/trade @target`** — propose an item-for-item barter; the target gets
+  Accept/Decline buttons. On accept the swap is **atomic** and **re-validated**
+  (if either side no longer holds the goods, it fails cleanly).
+- **`/steal @victim`** — a risky theft:
+  - Per-thief **cooldown** between attempts (**default 300s**).
+  - **Success chance default 0.5** (GM-tunable). On success you privately see the
+    victim's inventory and pick one item (silent to the victim).
+  - On **failure you are caught** — a public message announces it, the attempt is
+    logged, and you become **wanted** for theft ([Ch. 17](#17-law--policing)).
+
+---
+
+## 14. Starships, fuel & charter
+
+- A **ship** is a unique item of kind `ship` with per-type **stats**: a **fuel
+  multiplier** and a **speed multiplier**.
+- **Fuel** is a single GM-designated item.
+- **`/charter`** flies an off-world route **from your current hub, solo, on
+  demand**, burning fuel:
+  - **Fuel cost** = `ceil(route base fuel cost × ship fuel multiplier)`.
+  - **Flight time** = `round(route flight duration × ship speed multiplier)`.
+  - Rejected if you're not at a hub, own no ship, or lack fuel.
+- Scheduled shuttles remain free; only your own ship burns fuel.
+- **Wanted characters may charter** (their own ship is their escape); **imprisoned
+  characters may not** (see [Ch. 8](#8-prison--starting-state)).
+
+---
+
+## 15. Death & corpses
+
+- On death, your **entire inventory moves onto a corpse** at the spot you fell,
+  and you **respawn empty** at the configured **respawn location** (falling back
+  to the world spawn if unset). Death is a setback, **not** imprisonment.
+- A **corpse** is a holder that **persists until looted empty**.
+- **`/loot`** lists corpses at your location; **any co-located character may loot
+  any corpse** (yours if you trek back, a rival's if you reach it first). Looting
+  an instance records a `looted` event in its history.
+- Dying mid-transit is impossible (you die where you stand); death is rejected
+  cleanly if no respawn point exists.
+
+---
+
+## 16. Encounters: hunting & pillaging
+
+- GMs define per-biome **encounters** (kind `monster` or `ruin`) with a
+  **success chance**, a **death chance**, a **spawn pool** (max + regen), and a
+  per-item **loot table** (independent drop chances + quantities). Each location
+  has its own regenerating spawn pool.
+- **`/hunt`** resolves monsters; **`/pillage`** resolves ruins. Resolution:
+  1. **Effective success = `min(1, success_chance ÷ weather combat_modifier)`** —
+     harsher weather (combat_modifier > 1) makes success less likely.
+  2. **Win** → consume one spawn, then roll each loot line independently
+     (`chance` per item) and deposit what drops.
+  3. **Loss** → roll the **death chance**: on death you die (corpse + respawn,
+     per [Ch. 15](#15-death--corpses)); otherwise you escape wounded.
+- (Internally the random draws happen in a fixed order — success, then loot, then
+  death — for reproducibility.)
+
+---
+
+## 17. Law & policing
+
+- **Wanted status** is temporary and applied two ways:
+  - **Automatically** when you are **caught stealing** ([Ch. 13](#13-trade-gifting--theft)).
+  - **Manually** via **`/accuse @user`** — flag a co-located character. Accusing
+    has a **5-minute cooldown** per accuser; an accusation has no victim, so its
+    fine is paid entirely to the public purse.
+- **Expiry:** wanted lasts **1 hour by default** and lapses on its own (no timers
+  — it's evaluated lazily). A new crime resets the timer.
+- **Restrictions while wanted:** you **cannot `/board`** scheduled flights and
+  **shops refuse** to `/buy` or `/sell` with you. You **can still `/charter`**
+  your own ship to flee.
+- **`/apprehend @user`** — any co-located character may lawfully take down a
+  wanted target. It kills them (corpse + respawn) and clears their wanted status;
+  the apprehender is **not** flagged for it.
+- **`/payfine`** — clear your own wanted status for a **finable** crime, if you can
+  afford the fine. The fine **splits**: **50%** (default) to the victim as
+  restitution, the remainder to a credit sink. A crime with no victim sinks the
+  whole fine. (Severe, non-finable crimes are a designed-for future case.)
+- **`/wanted [player]`** shows who is wanted (or one character's status). A subtle
+  native **Discord role** mirrors wanted status (so it shows when you click a
+  name); it's reconciled on startup and swept on an interval to track the truth.
+
+---
+
+## 18. Quick reference
+
+### Player commands
+
+| Command | Effect |
+|---|---|
+| `/register name species` | Create your character at the start location |
+| `/move` | Travel to a reachable location (pick method) |
+| `/map` | Your fog-of-war map (DM) |
+| `/weather` | Current weather where you stand |
+| `/board` | Board the next scheduled flight at your hub |
+| `/charter` | Fly a route solo on your own ship (burns fuel) |
+| `/inventory` `/drop` `/pickup` | Manage items / ground items |
+| `/mine` `/gather` | Start a harvesting session |
+| `/craft` | Craft a recipe available here |
+| `/balance` `/buy` `/sell` | Credits and shop trade |
+| `/give` `/trade` `/steal` | Transfer, barter, or rob a co-located player |
+| `/hunt` `/pillage` | Fight a monster / raid a ruin |
+| `/loot` | Loot a corpse at your location |
+| `/wanted` `/accuse` `/apprehend` `/payfine` | Law: inspect, flag, take down, settle |
+| `/help` `/ping` | Help / liveness |
+
+### GM commands (all require the configured GM role)
+
+| Group | Subcommands |
+|---|---|
+| `/gm world` | `add-category`, `remove-category` |
+| `/gm config` | `spawn`, `respawn`, `error-channel`, `gm-role`, `wanted-role`, `wanted-duration`, `wanted-fine`, `restitution-pct` |
+| `/gm route` | `cut`, `open`, `duration` |
+| `/gm species` | `add`, `remove` |
+| `/gm travel` | `set-duration` |
+| `/gm player` | `move`, `release`, `restore`, `backup`, `kill`, `grant`, `set-wanted`, `clear-wanted` |
+| `/gm condition` | `add`, `remove` |
+| `/gm biome` | `add`, `remove`, `condition`, `transition` |
+| `/gm planet` | `climate` |
+| `/gm weather` | `terraform`, `terraform-planet`, `set`, `interval`, `announce-ttl`, `seed-defaults` |
+| `/gm map` | `detail-threshold` |
+| `/gm transit` | `route add`, `route remove`, `list`, `depart` |
+| `/gm prison` | `planet`, `cell-add`, `cell-remove`, `list` |
+| `/gm item` | `define`, `remove`, `list`, `give`, `take` |
+| `/gm resource` | `set`, `remove`, `list` |
+| `/gm node` | `set` |
+| `/gm recipe` | `set`, `add-input`, `add-output`, `remove`, `list` |
+| `/gm shop` | `set`, `remove`, `list`, `markup`, `payout` |
+| `/gm steal` | `chance`, `cooldown` |
+| `/gm ship` | `spec`, `list` |
+| `/gm charter` | `fuel-item`, `cost` |
+| `/gm encounter` | `set`, `loot`, `remove`, `list` |
+| `/gm spawn` | `set` |
+
+> The exact command-surface layout (e.g. several admin actions grouped under
+> `/gm player` and config keys under `/gm config`) reflects Discord's 25-option
+> limit per command. See the code-mechanics doc for the authoritative builder.
+
+### Configurable defaults
+
+| Setting | Default | Notes |
+|---|---|---|
+| Travel: walk / bike / vehicle | 60 / 30 / 10 s | per method |
+| Weather change interval | 900 s | |
+| Weather announcement TTL | 600 s | |
+| Map detail threshold | 0.5 | discovery_modifier ≥ this ⇒ full detail |
+| Transit / mining tick | 15 s | background processing cadence |
+| Wanted-role sweep | 60 s | strips expired roles |
+| Steal success chance | 0.5 | |
+| Steal cooldown | 300 s | per thief |
+| Shop buy markup / sell payout | 1.0 / 0.5 | × item value |
+| Wanted duration | 3,600,000 ms (1 h) | |
+| Wanted fine | 100 credits | |
+| Wanted restitution | 50 % | victim's share of a fine |
+| Accuse cooldown | 300,000 ms (5 min) | per accuser (fixed in code) |
+
+Weather/condition modifiers (combat, loot, discovery) default to **1.0** and
+`blocks_travel` to **off**; GMs set them per condition.
