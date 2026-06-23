@@ -16,7 +16,10 @@ services:
     environment:
       DISCORD_TOKEN: ${DISCORD_TOKEN}
       CLIENT_ID: ${CLIENT_ID}
-      GUILD_ID: ${GUILD_ID:-}
+      # Optional; leave empty in .env for global commands. (Plain ${...} only —
+      # older podman-compose doesn't expand the ${VAR:-default} form. A blank or
+      # unresolved value is ignored by the app and falls back to global.)
+      GUILD_ID: ${GUILD_ID}
       # Keep the SQLite file on the persistent volume regardless of .env.
       DATABASE_PATH: /app/data/world.db
     volumes:

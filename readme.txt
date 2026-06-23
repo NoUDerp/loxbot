@@ -80,16 +80,19 @@ Plain podman, without compose, also works:
 
 
 ------------------------------------------------------------------------------
- 4. Register the slash commands (one-time, and after changing commands)
+ 4. Slash commands (registered automatically)
 ------------------------------------------------------------------------------
-Discord needs the bot's slash commands registered once before they appear, and
-again whenever a command definition changes. Run the one-shot inside the image:
+The bot registers its slash commands with Discord AUTOMATICALLY on startup —
+on the first successful connection, and again only when the command set or the
+target scope changes (it stores a hash so restarts make no redundant calls).
+You don't need to run anything by hand.
+
+  - GUILD_ID set in .env  -> commands appear in that server instantly.
+  - GUILD_ID empty         -> commands register globally (up to ~1h to appear).
+
+Optional manual re-register (rarely needed, e.g. to force it):
 
       podman-compose run --rm loxbot node dist/deploy-commands.js
-
-You should see "Registered N command(s)". If GUILD_ID is set they appear in that
-server immediately; otherwise allow up to ~1 hour for global propagation.
-Run this BEFORE the first real use, then only after command changes.
 
 
 ------------------------------------------------------------------------------
