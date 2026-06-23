@@ -55,6 +55,9 @@ import { buildWeatherDeps } from '../discord/weatherDeps.js';
 import { recordDiscovery } from '../world/discovery.js';
 import { defineItem, getItemDef, listItemDefs, removeItemDef } from '../db/repositories/itemDefs.js';
 import { listBiomeResources, removeBiomeResource, setBiomeResource } from '../db/repositories/biomeResources.js';
+import { listBiomeEncounters, removeBiomeEncounter, setBiomeEncounter } from '../db/repositories/biomeEncounters.js';
+import { removeEncounterLoot, setEncounterLoot } from '../db/repositories/encounterLoot.js';
+import { upsertSpawn } from '../db/repositories/encounterSpawns.js';
 import { listRecipes, removeRecipe, setRecipe } from '../db/repositories/recipes.js';
 import { removeRecipeItems, setRecipeItem } from '../db/repositories/recipeItems.js';
 import { upsertNode } from '../db/repositories/resourceNodes.js';
@@ -348,21 +351,48 @@ const gm: Command = {
         .addSubcommand((s) => s.setName('cost').setDescription('Set a route\'s base charter fuel cost')
           .addStringOption((o) => o.setName('route').setDescription('Route id (hub:dest)').setRequired(true))
           .addIntegerOption((o) => o.setName('fuel').setDescription('Base fuel units').setRequired(true))))
-    .addSubcommand((s) => s.setName('release').setDescription('Release a character from prison')
-      .addUserOption((o) => o.setName('player').setDescription('Player to release').setRequired(true)))
-    .addSubcommand((s) =>
-      s.setName('restore').setDescription('Restore a retired location')
-        .addChannelOption((o) => o.setName('location').setDescription('Channel').setRequired(true)))
-    .addSubcommand((s) =>
-      s.setName('move').setDescription('Force-move a player to a location')
-        .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true))
-        .addChannelOption((o) => o.setName('location').setDescription('Destination').setRequired(true)))
-    .addSubcommand((s) => s.setName('backup').setDescription('Write a database backup file'))
-    .addSubcommand((s) => s.setName('kill').setDescription('Kill a player (drops their inventory as a corpse)')
-      .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true)))
-    .addSubcommand((s) => s.setName('grant').setDescription('Grant (or deduct) credits')
-      .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true))
-      .addIntegerOption((o) => o.setName('amount').setDescription('Credits (may be negative)').setRequired(true))),
+    .addSubcommandGroup((g) =>
+      g.setName('encounter').setDescription('Monsters & ruins')
+        .addSubcommand((s) => s.setName('set').setDescription('Create/update an encounter')
+          .addStringOption((o) => o.setName('id').setDescription('Encounter id').setRequired(true))
+          .addStringOption((o) => o.setName('biome').setDescription('Biome').setRequired(true))
+          .addStringOption((o) => o.setName('name').setDescription('Display name').setRequired(true))
+          .addStringOption((o) => o.setName('kind').setDescription('monster or ruin').setRequired(true)
+            .addChoices({ name: 'monster', value: 'monster' }, { name: 'ruin', value: 'ruin' }))
+          .addNumberOption((o) => o.setName('success').setDescription('Win chance 0..1').setRequired(true))
+          .addNumberOption((o) => o.setName('death').setDescription('Death chance on loss 0..1').setRequired(true))
+          .addNumberOption((o) => o.setName('max').setDescription('Max spawns').setRequired(true))
+          .addNumberOption((o) => o.setName('regen').setDescription('Spawns per minute').setRequired(true)))
+        .addSubcommand((s) => s.setName('loot').setDescription('Add/update a loot line')
+          .addStringOption((o) => o.setName('encounter').setDescription('Encounter id').setRequired(true))
+          .addStringOption((o) => o.setName('item').setDescription('Item id').setRequired(true))
+          .addNumberOption((o) => o.setName('chance').setDescription('Drop chance 0..1').setRequired(true))
+          .addIntegerOption((o) => o.setName('qty').setDescription('Quantity').setRequired(true)))
+        .addSubcommand((s) => s.setName('remove').setDescription('Delete an encounter')
+          .addStringOption((o) => o.setName('id').setDescription('Encounter id').setRequired(true)))
+        .addSubcommand((s) => s.setName('list').setDescription('List encounters')
+          .addStringOption((o) => o.setName('biome').setDescription('Filter by biome'))))
+    .addSubcommandGroup((g) =>
+      g.setName('spawn').setDescription('Encounter spawn pools')
+        .addSubcommand((s) => s.setName('set').setDescription('Override a location spawn pool')
+          .addChannelOption((o) => o.setName('location').setDescription('Location').setRequired(true))
+          .addStringOption((o) => o.setName('encounter').setDescription('Encounter id').setRequired(true))
+          .addNumberOption((o) => o.setName('count').setDescription('Spawn count').setRequired(true))))
+    .addSubcommandGroup((g) =>
+      g.setName('player').setDescription('Player & world admin')
+        .addSubcommand((s) => s.setName('release').setDescription('Release a character from prison')
+          .addUserOption((o) => o.setName('player').setDescription('Player to release').setRequired(true)))
+        .addSubcommand((s) => s.setName('restore').setDescription('Restore a retired location')
+          .addChannelOption((o) => o.setName('location').setDescription('Channel').setRequired(true)))
+        .addSubcommand((s) => s.setName('move').setDescription('Force-move a player to a location')
+          .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true))
+          .addChannelOption((o) => o.setName('location').setDescription('Destination').setRequired(true)))
+        .addSubcommand((s) => s.setName('backup').setDescription('Write a database backup file'))
+        .addSubcommand((s) => s.setName('kill').setDescription('Kill a player (drops their inventory as a corpse)')
+          .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true)))
+        .addSubcommand((s) => s.setName('grant').setDescription('Grant (or deduct) credits')
+          .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true))
+          .addIntegerOption((o) => o.setName('amount').setDescription('Credits (may be negative)').setRequired(true)))),
   async execute(interaction) {
     const db = getDb();
     const member = interaction.member as GuildMember | null;
@@ -478,34 +508,52 @@ const gm: Command = {
         const cells = getPrisonCells(db).map((id) => getLocation(db, id)?.name ?? id);
         message = `Prison planet: ${planet}\nCells: ${cells.length ? cells.join(', ') : '(none)'}`;
       }
-    } else if (sub === 'release') {
-      releasePlayer(db, interaction.options.getUser('player', true).id);
-      message = 'Character released.';
-    } else if (sub === 'restore') {
-      restoreLocation(db, interaction.options.getChannel('location', true).id);
-    } else if (sub === 'move') {
-      const target = interaction.options.getUser('player', true);
-      const destId = interaction.options.getChannel('location', true).id;
-      const player = getPlayer(db, target.id);
-      if (!player || player.state !== 'active') {
-        message = 'That user has no active character.';
-      } else {
-        const deps = buildMovementDeps(interaction.client, db);
-        const oldLocation = player.current_location_id;
-        cancelSession(db, target.id, Date.now());
-        deps.cancel(target.id);
-        db.transaction(() => {
-          deleteTransit(db, target.id);
-          setPlayerLocation(db, target.id, destId);
-        })();
-        if (oldLocation) await deps.revokeView(target.id, oldLocation);
-        await deps.grantView(target.id, destId);
-        try {
-          recordDiscovery(db, target.id, destId, Date.now());
-        } catch (error) {
-          console.error('recordDiscovery (gm move) failed:', error);
+    } else if (group === 'player') {
+      if (sub === 'release') {
+        releasePlayer(db, interaction.options.getUser('player', true).id);
+        message = 'Character released.';
+      } else if (sub === 'restore') {
+        restoreLocation(db, interaction.options.getChannel('location', true).id);
+      } else if (sub === 'move') {
+        const target = interaction.options.getUser('player', true);
+        const destId = interaction.options.getChannel('location', true).id;
+        const player = getPlayer(db, target.id);
+        if (!player || player.state !== 'active') {
+          message = 'That user has no active character.';
+        } else {
+          const deps = buildMovementDeps(interaction.client, db);
+          const oldLocation = player.current_location_id;
+          cancelSession(db, target.id, Date.now());
+          deps.cancel(target.id);
+          db.transaction(() => {
+            deleteTransit(db, target.id);
+            setPlayerLocation(db, target.id, destId);
+          })();
+          if (oldLocation) await deps.revokeView(target.id, oldLocation);
+          await deps.grantView(target.id, destId);
+          try {
+            recordDiscovery(db, target.id, destId, Date.now());
+          } catch (error) {
+            console.error('recordDiscovery (gm move) failed:', error);
+          }
+          message = `Moved ${player.character_name} to <#${destId}>.`;
         }
-        message = `Moved ${player.character_name} to <#${destId}>.`;
+      } else if (sub === 'kill') {
+        const target = interaction.options.getUser('player', true);
+        const result = killPlayer(db, target.id, Date.now());
+        if (!result.ok) {
+          message = `Cannot kill: ${result.reason}`;
+        } else {
+          const deps = buildMovementDeps(interaction.client, db);
+          if (result.fromLocationId) await deps.revokeView(target.id, result.fromLocationId);
+          if (result.respawnLocationId) await deps.grantView(target.id, result.respawnLocationId);
+          message = `${target} has died. Their corpse lies where they fell.`;
+        }
+      } else if (sub === 'grant') {
+        addBalance(db, interaction.options.getUser('player', true).id, interaction.options.getInteger('amount', true));
+        message = 'Credits updated.';
+      } else if (sub === 'backup') {
+        message = `Backup written: ${runBackup(db, 'data/backups', Date.now())}`;
       }
     } else if (group === 'map') {
       const value = interaction.options.getNumber('value', true);
@@ -730,22 +778,39 @@ const gm: Command = {
         if (!getRoute(db, routeId)) message = `No such route "${routeId}".`;
         else { setRouteCharterFuelCost(db, routeId, interaction.options.getInteger('fuel', true)); message = 'Charter cost set.'; }
       }
-    } else if (sub === 'kill') {
-      const target = interaction.options.getUser('player', true);
-      const result = killPlayer(db, target.id, Date.now());
-      if (!result.ok) {
-        message = `Cannot kill: ${result.reason}`;
+    } else if (group === 'encounter') {
+      if (sub === 'set') {
+        setBiomeEncounter(db, {
+          id: interaction.options.getString('id', true),
+          biome: interaction.options.getString('biome', true),
+          name: interaction.options.getString('name', true),
+          kind: interaction.options.getString('kind', true),
+          success_chance: interaction.options.getNumber('success', true),
+          death_chance: interaction.options.getNumber('death', true),
+          max_spawns: interaction.options.getNumber('max', true),
+          regen_rate: interaction.options.getNumber('regen', true),
+        });
+        message = 'Encounter set.';
+      } else if (sub === 'loot') {
+        const itemId = interaction.options.getString('item', true);
+        if (!getItemDef(db, itemId)) message = `No such item "${itemId}".`;
+        else {
+          setEncounterLoot(db, interaction.options.getString('encounter', true), itemId, interaction.options.getNumber('chance', true), interaction.options.getInteger('qty', true));
+          message = 'Loot line set.';
+        }
+      } else if (sub === 'remove') {
+        const id = interaction.options.getString('id', true);
+        db.transaction(() => { removeBiomeEncounter(db, id); removeEncounterLoot(db, id); })();
+        message = 'Encounter removed.';
       } else {
-        const deps = buildMovementDeps(interaction.client, db);
-        if (result.fromLocationId) await deps.revokeView(target.id, result.fromLocationId);
-        if (result.respawnLocationId) await deps.grantView(target.id, result.respawnLocationId);
-        message = `${target} has died. Their corpse lies where they fell.`;
+        const rows = listBiomeEncounters(db, interaction.options.getString('biome') ?? undefined);
+        message = rows.length
+          ? rows.map((r) => `${r.id} — ${r.name} (${r.kind} @${r.biome}, win ${r.success_chance}, death ${r.death_chance})`).join('\n')
+          : 'No encounters defined.';
       }
-    } else if (sub === 'grant') {
-      addBalance(db, interaction.options.getUser('player', true).id, interaction.options.getInteger('amount', true));
-      message = 'Credits updated.';
-    } else if (sub === 'backup') {
-      message = `Backup written: ${runBackup(db, 'data/backups', Date.now())}`;
+    } else if (group === 'spawn') {
+      upsertSpawn(db, interaction.options.getChannel('location', true).id, interaction.options.getString('encounter', true), interaction.options.getNumber('count', true), Date.now());
+      message = 'Spawn pool set.';
     }
 
     await interaction.reply({ content: message, ephemeral: true });
