@@ -119,3 +119,31 @@ export function getFuelItemId(db: Db): string | undefined {
 export function setFuelItemId(db: Db, itemId: string): void {
   setConfig(db, 'fuel_item_id', itemId);
 }
+
+export const getWantedRoleId = (db: Db) => getConfig(db, 'wanted_role_id');
+export const setWantedRoleId = (db: Db, id: string) =>
+  setConfig(db, 'wanted_role_id', id);
+
+export function getWantedDurationMs(db: Db): number {
+  const v = getConfig(db, 'wanted_duration_ms');
+  return v === undefined ? 3600000 : Number(v);
+}
+export function setWantedDurationMs(db: Db, value: number): void {
+  setConfig(db, 'wanted_duration_ms', String(value));
+}
+
+export function getWantedFine(db: Db): number {
+  const v = getConfig(db, 'wanted_fine');
+  return v === undefined ? 100 : Number(v);
+}
+export function setWantedFine(db: Db, value: number): void {
+  setConfig(db, 'wanted_fine', String(value));
+}
+
+export function getWantedRestitutionPct(db: Db): number {
+  const v = getConfig(db, 'wanted_restitution_pct');
+  return v === undefined ? 50 : Number(v);
+}
+export function setWantedRestitutionPct(db: Db, value: number): void {
+  setConfig(db, 'wanted_restitution_pct', String(value));
+}
