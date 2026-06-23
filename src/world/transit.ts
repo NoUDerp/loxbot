@@ -1,4 +1,5 @@
 import { getPlayer, listActivePlayersAt, setPlayerLocation } from '../db/repositories/players.js';
+import { getLocation } from '../db/repositories/locations.js';
 import { isWanted } from './law.js';
 import {
   addPassenger, clearPassengers, createFlight, deleteFlight, findPassengerRoute,
@@ -71,7 +72,9 @@ async function departFlight(deps: TransitDeps, route: TransitRouteRow, flight: F
     return;
   }
   setFlightPhase(db, route.id, 'in_flight');
+  const dest = getLocation(db, route.dest_location_id)?.name ?? 'another location';
   try {
+    await deps.announce(route.hub_location_id, `The shuttle to ${dest} departs.`);
     await deps.announce(route.vehicle_channel_id, `Departing — arriving in ${Math.round(route.flight_duration / 1000)}s.`);
   } catch (error) {
     console.error(`transit depart announce failed for ${route.id}:`, error);
@@ -91,8 +94,9 @@ async function arriveFlight(deps: TransitDeps, route: TransitRouteRow): Promise<
     }
   }
   if (passengers.length > 0) {
+    const names = passengers.map((u) => getPlayer(db, u)?.character_name ?? 'A traveler').join(', ');
     try {
-      await deps.announce(route.dest_location_id, 'A shuttle arrives. Passengers disembark.');
+      await deps.announce(route.dest_location_id, `A shuttle arrives, carrying ${names}.`);
     } catch (error) {
       console.error(`transit arrive announce failed for ${route.id}:`, error);
     }
@@ -112,8 +116,9 @@ async function tickRoute(deps: TransitDeps, route: TransitRouteRow): Promise<voi
         depart_at: route.next_departure_at, arrive_at: route.next_departure_at + route.flight_duration,
       });
       if (listActivePlayersAt(deps.db, route.hub_location_id).length > 0) {
+        const dest = getLocation(deps.db, route.dest_location_id)?.name ?? 'another location';
         try {
-          await deps.announce(route.hub_location_id, 'A shuttle is boarding now — use /board.');
+          await deps.announce(route.hub_location_id, `A shuttle to ${dest} is boarding now — use /board.`);
         } catch (error) {
           console.error(`transit boarding announce failed for ${route.id}:`, error);
         }

@@ -49,6 +49,7 @@ describe('tickTransit', () => {
     expect(deps.calls).toContain('grant:u1:veh');     // aboard the vehicle
     expect(getRoute(deps.db, 'hub:dest')?.next_departure_at).toBe(1300); // +interval
     expect(deps.calls.some((c) => /^announce:veh:Departing — arriving in \d+s\.$/.test(c))).toBe(true);
+    expect(deps.calls.some((c) => /^announce:hub:The shuttle to .* departs\.$/.test(c))).toBe(true);
   });
 
   it('drops a manifested player who left the hub before departure', async () => {
@@ -83,5 +84,6 @@ describe('tickTransit', () => {
     expect(getFlight(deps.db, 'hub:dest')).toBeUndefined();
     expect(deps.calls).toContain('grant:u1:dest');
     expect(deps.calls).toContain('revoke:u1:veh');
+    expect(deps.calls.some((c) => c.startsWith('announce:dest:') && c.includes('Lox'))).toBe(true);
   });
 });
