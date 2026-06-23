@@ -1,4 +1,5 @@
 import { getPlayer, listActivePlayersAt, setPlayerLocation } from '../db/repositories/players.js';
+import { isWanted } from './law.js';
 import {
   addPassenger, clearPassengers, createFlight, deleteFlight, findPassengerRoute,
   getFlight, listPassengers, removePassenger, setFlightPhase,
@@ -34,6 +35,9 @@ export function boardFlight(db: Db, userId: string, routeId: string, now: number
   const player = getPlayer(db, userId);
   if (!player || player.state !== 'active' || player.current_location_id !== route.hub_location_id) {
     return { ok: false, reason: 'You must be at the departure hub to board.' };
+  }
+  if (isWanted(db, userId, now)) {
+    return { ok: false, reason: "You're wanted — public transit won't take you. Find your own ship." };
   }
   if (findPassengerRoute(db, userId)) {
     return { ok: false, reason: 'You are already booked on a flight.' };

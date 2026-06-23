@@ -10,6 +10,7 @@ import { getStack } from '../db/repositories/inventoryStacks.js';
 import { getShopItem, upsertShopItem } from '../db/repositories/shopItems.js';
 import type { ShopItemRow } from '../types.js';
 import { sell } from './market.js';
+import { markWanted } from './law.js';
 
 function world() {
   const db = new Database(':memory:');
@@ -46,5 +47,14 @@ describe('sell', () => {
     giveItem(db, { type: 'player', id: 'u1' }, 'ore', 1, 0);
     expect(sell(db, 'u1', 'ore', 1, 1000).ok).toBe(false); // sell disabled
     expect(sell(db, 'u1', 'missing', 1, 1000).ok).toBe(false); // not listed
+  });
+  it('shops refuse a wanted seller', () => {
+    const db = world();
+    upsertShopItem(db, shopRow({ stock: 49 }));
+    giveItem(db, { type: 'player', id: 'u1' }, 'ore', 5, 0);
+    markWanted(db, { userId: 'u1', crime: 'theft', finable: 1, fine: 100, victimId: null }, 900);
+    const res = sell(db, 'u1', 'ore', 5, 1000);
+    expect(res.ok).toBe(false);
+    expect(res.reason).toMatch(/wanted/i);
   });
 });
