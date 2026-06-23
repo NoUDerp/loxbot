@@ -201,6 +201,30 @@ CREATE TABLE IF NOT EXISTS corpses (
   owner_id TEXT NOT NULL,
   died_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS biome_encounters (
+  id TEXT PRIMARY KEY,
+  biome TEXT NOT NULL,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  success_chance REAL NOT NULL,
+  death_chance REAL NOT NULL,
+  max_spawns REAL NOT NULL,
+  regen_rate REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS encounter_loot (
+  encounter_id TEXT NOT NULL,
+  item_id TEXT NOT NULL,
+  drop_chance REAL NOT NULL,
+  qty INTEGER NOT NULL,
+  PRIMARY KEY (encounter_id, item_id)
+);
+CREATE TABLE IF NOT EXISTS encounter_spawns (
+  location_id TEXT NOT NULL,
+  encounter_id TEXT NOT NULL,
+  count REAL NOT NULL,
+  last_update_at INTEGER NOT NULL,
+  PRIMARY KEY (location_id, encounter_id)
+);
 `;
 
 /** Create all tables if they do not exist. Safe to call repeatedly. */

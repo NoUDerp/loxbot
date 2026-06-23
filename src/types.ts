@@ -222,3 +222,16 @@ export interface ShopItemRow {
 }
 
 export interface ShipSpecRow { item_id: string; fuel_multiplier: number; speed_multiplier: number; }
+
+export interface BiomeEncounterRow {
+  id: string;
+  biome: string;
+  name: string;
+  kind: string;
+  success_chance: number;
+  death_chance: number;
+  max_spawns: number;
+  regen_rate: number;
+}
+export interface EncounterLootRow { encounter_id: string; item_id: string; drop_chance: number; qty: number; }
+export interface EncounterSpawnRow { location_id: string; encounter_id: string; count: number; last_update_at: number; }
