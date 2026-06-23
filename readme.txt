@@ -117,4 +117,25 @@ shop margins, wanted duration/fine, etc.).
 All state lives in one SQLite file at /app/data/world.db inside the container,
 stored on the "loxbot-data" volume so it survives restarts and rebuilds.
 A GM can also snapshot it in-Discord with /gm player backup.
+
+
+------------------------------------------------------------------------------
+ 7. Troubleshooting
+------------------------------------------------------------------------------
+"Missing required environment variable: DISCORD_TOKEN" even though .env exists:
+  The variables are not reaching the container. The compose file both injects
+  them (env_file) AND mounts ./.env into the container so the app reads it
+  directly, so this should normally work. Check:
+
+    - You created ".env" (not ".env.sample") in the same directory as
+      docker-compose.yaml, and it actually has values:
+          DISCORD_TOKEN=...        (no quotes, no spaces around "=", no "export")
+    - Confirm the value reaches the container:
+          podman-compose run --rm loxbot printenv DISCORD_TOKEN
+      (empty output = not being passed; a value = it is)
+    - Confirm the mounted file is visible inside the container:
+          podman-compose run --rm loxbot cat /app/.env
+    - On SELinux systems a mount can be denied; set the bind mount in
+      docker-compose.yaml to "./.env:/app/.env:ro,Z".
+    - Windows-edited .env files can carry CRLF line endings; save as LF.
 ==============================================================================

@@ -8,8 +8,9 @@ services:
     build:
       context: .
     image: loxbot:latest
-    # Discord config + optional GUILD_ID/DATABASE_PATH come from .env
-    # (copy .env.sample to .env first — see readme.txt).
+    # env_file injects the .env vars into the container (Docker Compose and
+    # newer podman). Some podman-compose versions ignore it, so we ALSO mount
+    # .env below and the app's own dotenv reads it — belt and suspenders.
     env_file:
       - .env
     environment:
@@ -17,6 +18,10 @@ services:
       DATABASE_PATH: /app/data/world.db
     volumes:
       - loxbot-data:/app/data
+      # Mount the host .env read-only so dotenv (in the app) loads it directly,
+      # independent of env_file support. If SELinux denies access (permission
+      # errors), change to ":ro,Z".
+      - ./.env:/app/.env:ro
     restart: unless-stopped
     # No ports: the bot only makes outbound connections to Discord.
 
