@@ -9,6 +9,7 @@ import { reconcileMining, tickMining } from '../world/mining.js';
 import { reconcileTransit, tickTransit } from '../world/transit.js';
 import { initWeather, tickWeather } from '../world/weather.js';
 import { getConfig } from '../db/repositories/config.js';
+import { reconcileWantedRoles, applyWantedRoleSweep } from '../discord/wantedRole.js';
 import type { BotEvent } from '../lib/loadEvents.js';
 
 const ready: BotEvent = {
@@ -31,6 +32,9 @@ const ready: BotEvent = {
     await reconcileMining(miningDeps);
     const miningTickSec = Number(getConfig(db, 'mining_tick_seconds') ?? 15);
     setInterval(() => { void tickMining(miningDeps); }, miningTickSec * 1000);
+    await reconcileWantedRoles(client, db, Date.now());
+    const wantedSweepSec = Number(getConfig(db, 'wanted_sweep_seconds') ?? 60);
+    setInterval(() => { void applyWantedRoleSweep(client, getDb(), Date.now()); }, wantedSweepSec * 1000);
   },
 };
 
