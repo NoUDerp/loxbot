@@ -4,7 +4,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { SCHEMA } from '../db/schema.js';
 import type { Db } from '../types.js';
 import { getWanted } from '../db/repositories/wanted.js';
-import { isWanted, getWantedStatus, markWanted, clearWanted, sweepExpiredWanted } from './law.js';
+import { createPlayer } from '../db/repositories/players.js';
+import { isWanted, getWantedStatus, markWanted, clearWanted, sweepExpiredWanted, accuse } from './law.js';
 
 function mkDb(): Db { const db = new Database(':memory:'); db.exec(SCHEMA); return db as unknown as Db; }
 
@@ -44,5 +45,32 @@ describe('law core', () => {
     const swept = sweepExpiredWanted(db, 1000 + 3600000 + 1);
     expect(swept).toEqual(['b']);
     expect(getWanted(db, 'b')).toBeUndefined();
+  });
+});
+
+function spawn(db: Db, id: string, loc: string | null) {
+  createPlayer(db, { userId: id, characterName: id, species: 's', locationId: loc, now: 0 });
+}
+
+describe('accuse', () => {
+  let db: Db;
+  beforeEach(() => { db = mkDb(); });
+
+  it('flags a co-located target as wanted for accusation (no victim)', () => {
+    spawn(db, 'acc', 'loc1'); spawn(db, 'tgt', 'loc1');
+    expect(accuse(db, 'acc', 'tgt', 1000)).toEqual({ ok: true });
+    const w = getWantedStatus(db, 'tgt', 2000)!;
+    expect(w.crime).toBe('accusation');
+    expect(w.victim_id).toBeNull();
+    expect(w.finable).toBe(1);
+  });
+
+  it('rejects self, non-co-located, and cooldown', () => {
+    spawn(db, 'acc', 'loc1'); spawn(db, 'tgt', 'loc1'); spawn(db, 'far', 'loc2');
+    expect(accuse(db, 'acc', 'acc', 1000).ok).toBe(false);
+    expect(accuse(db, 'acc', 'far', 1000).ok).toBe(false);
+    expect(accuse(db, 'acc', 'tgt', 1000).ok).toBe(true);
+    expect(accuse(db, 'acc', 'tgt', 1000 + 1000).ok).toBe(false); // within 5min cooldown
+    expect(accuse(db, 'acc', 'tgt', 1000 + 300_000).ok).toBe(true); // cooldown elapsed
   });
 });
