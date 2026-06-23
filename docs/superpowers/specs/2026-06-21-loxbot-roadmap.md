@@ -140,13 +140,17 @@ Decomposed into independent slices (each its own spec → plan → build), like 
     consume a spawn + roll loot via `giveItem`; loss → death-chance roll → **`killPlayer`** from
     4A-1, else escape wounded). `rng` injected; gear-combat bonus + `loot_modifier`-scaled loot
     are seams.
-- **4B — Law & Policing.** Easy-to-quantify crimes (theft, assault) and softer ones
-  (trespassing). A player can **flag** another, applying a temporary "wanted" role (e.g. ~1
-  hour). The role is **subtle** — visible only when you inspect a player (like how an admin
-  role isn't obvious until you click their name). **Policing characters** check players' status
-  to enforce. Consumes the 3C `theft_log` (`listRecentCaught`) seam; brings member-role
-  management (the bot only grants role *view* on channels today). Creates emergent
-  interpersonal conflict and roleplay.
+- **4B — Law & Policing** *(specced: [2026-06-23-law-policing-design.md](./2026-06-23-law-policing-design.md))*.
+  A **wanted** status (a DB row with a `wanted_until` expiry, lazy like the node pattern) mirrored
+  to a native, subtle Discord **role**. Two triggers: auto on **caught theft** (consumes the 3C
+  `theft_log` seam) + player **`/accuse`** of a co-located character (cooldown-gated). Three
+  consequences: visible status (`/wanted`), **restrictions** (can't `/board` scheduled flights —
+  `/charter` on your own ship stays open; shops refuse `/buy`/`/sell`), and **lawful
+  apprehension** — any co-located player may **`/apprehend`** a wanted character via the 4A-1
+  `killPlayer` without becoming wanted. Three exits: expiry, apprehension (clears on death), and a
+  **fine** for lower crimes (`/payfine`, split restitution-to-victim + sink). `finable=0` is the
+  seam for future severe crimes (assault); introduces **member-role management** (Manage Roles +
+  startup reconcile + interval sweep) for the first time.
 
 ## Cross-cutting principles (all phases)
 
