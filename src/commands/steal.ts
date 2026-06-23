@@ -4,6 +4,7 @@ import { getPlayer } from '../db/repositories/players.js';
 import { getItemDef } from '../db/repositories/itemDefs.js';
 import { holderContents } from '../world/inventory.js';
 import { attemptSteal, stealItem } from '../world/trading.js';
+import { setMemberWantedRole } from '../discord/wantedRole.js';
 import type { Command } from '../types.js';
 
 const steal: Command = {
@@ -25,6 +26,7 @@ const steal: Command = {
     }
     if (outcome.outcome === 'caught') {
       await interaction.reply({ content: 'You were caught in the act!', ephemeral: true });
+      if (interaction.guild) await setMemberWantedRole(interaction.guild, db, userId, true);
       const player = getPlayer(db, userId);
       if (player?.current_location_id) {
         const channel = await interaction.client.channels.fetch(player.current_location_id).catch(() => null);
