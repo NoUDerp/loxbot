@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalPair, parseLocationName } from './ids.js';
+import { canonicalPair, slugify } from './ids.js';
 
 describe('canonicalPair', () => {
   it('orders endpoints deterministically regardless of argument order', () => {
@@ -8,21 +8,17 @@ describe('canonicalPair', () => {
   });
 });
 
-describe('parseLocationName', () => {
-  it('parses planet-place', () => {
-    expect(parseLocationName('abrogate-tavern')).toEqual({
-      planet: 'abrogate',
-      place: 'tavern',
-    });
+describe('slugify', () => {
+  it('lowercases and hyphenates names', () => {
+    expect(slugify('Kepler Prime')).toBe('kepler-prime');
+    expect(slugify('The Surface')).toBe('the-surface');
+    expect(slugify('prison')).toBe('prison');
   });
-  it('keeps underscores in the place segment', () => {
-    expect(parseLocationName('abrogate-space_elevator')).toEqual({
-      planet: 'abrogate',
-      place: 'space_elevator',
-    });
+  it('leaves an already-slug channel name unchanged', () => {
+    expect(slugify('the-surface')).toBe('the-surface');
+    expect(slugify('space_elevator')).toBe('space-elevator');
   });
-  it('rejects malformed names', () => {
-    expect(parseLocationName('lobby')).toBeNull();
-    expect(parseLocationName('Abrogate-Tavern')).toBeNull();
+  it('collapses and trims runs of separators', () => {
+    expect(slugify('  Outer __ Rim!! ')).toBe('outer-rim');
   });
 });

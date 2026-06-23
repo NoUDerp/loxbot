@@ -3,13 +3,14 @@ export function canonicalPair(a: string, b: string): [string, string] {
   return a < b ? [a, b] : [b, a];
 }
 
-const LOCATION_NAME = /^([a-z0-9]+)-([a-z0-9_]+)$/;
-
-/** Parse a "planet-place" channel name. Returns null if it does not match. */
-export function parseLocationName(
-  name: string,
-): { planet: string; place: string } | null {
-  const match = LOCATION_NAME.exec(name);
-  if (!match) return null;
-  return { planet: match[1], place: match[2] };
+/**
+ * Normalize a Discord category or channel name into a stable key used as a
+ * location's planet or place. Lowercases and collapses runs of
+ * non-alphanumeric characters into single hyphens (trimmed at the ends).
+ */
+export function slugify(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
 }

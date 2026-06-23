@@ -64,7 +64,7 @@ Follow the logs (you should see "Logged in as ..."):
 
       podman-compose logs -f
 
-Stop it (the database survives in the named volume "loxbot-data"):
+Stop it (the database survives in the ./data folder on the host):
 
       podman-compose down
 
@@ -76,7 +76,7 @@ Plain podman, without compose, also works:
 
       podman build -t loxbot .
       podman run -d --name loxbot --env-file .env \
-          -v loxbot-data:/app/data loxbot
+          -v ./data:/app/data loxbot
 
 
 ------------------------------------------------------------------------------
@@ -102,8 +102,10 @@ Once the bot is online and commands are registered, bootstrap the world with the
 /gm commands (you need the GM role you configure, or server admin to set it):
 
    - /gm config gm-role          set which role may use /gm
-   - /gm world add-category      mark category channels as world regions
-                                 (channels named "planet-place" become locations)
+   - /gm world add-planet        register a Discord category as a planet
+                                 (every text channel in it becomes a location;
+                                  existing channels are picked up immediately)
+   - /gm world list              show planets and their registered locations
    - /gm config spawn            set the starting location
    - /gm config respawn          (optional) where the dead reappear
    - /gm config wanted-role      (optional) the subtle "wanted" role to mirror
@@ -118,8 +120,11 @@ shop margins, wanted duration/fine, etc.).
  6. Data & backups
 ------------------------------------------------------------------------------
 All state lives in one SQLite file at /app/data/world.db inside the container,
-stored on the "loxbot-data" volume so it survives restarts and rebuilds.
-A GM can also snapshot it in-Discord with /gm player backup.
+bind-mounted to the ./data folder on the host, so it survives restarts and
+rebuilds. Back it up by copying ./data/world.db. A GM can also snapshot it
+in-Discord with /gm player backup.
+(SELinux note: if the container can't write to ./data, change the mount in
+docker-compose.yaml to "./data:/app/data:Z".)
 
 
 ------------------------------------------------------------------------------

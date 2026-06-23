@@ -10,37 +10,44 @@ import {
   setPlayerLocation,
 } from '../db/repositories/players.js';
 import { deleteSession } from '../db/repositories/miningSessions.js';
-import { parseLocationName } from '../lib/ids.js';
+import { slugify } from '../lib/ids.js';
 import type { Db } from '../types.js';
 
 function isWorldCategory(db: Db, parentId: string | null): boolean {
   return parentId != null && getWorldCategoryIds(db).includes(parentId);
 }
 
+/**
+ * A text channel inside a marked category (a "planet") is a location: the
+ * **planet** is the category's name and the **place** is the channel's name.
+ * Any channel name works — no special format required.
+ */
 export function syncChannelCreated(
   db: Db,
-  ch: { id: string; parentId: string | null; name: string; now: number },
-): { registered: boolean; reason?: string } {
+  ch: { id: string; parentId: string | null; name: string; planetName?: string | null; now: number },
+): { registered: boolean; planet?: string; reason?: string } {
   if (!isWorldCategory(db, ch.parentId)) return { registered: false };
-  const parsed = parseLocationName(ch.name);
-  if (!parsed) {
-    return { registered: false, reason: `Channel name "${ch.name}" is not "planet-place".` };
+  const planet = slugify(ch.planetName ?? '');
+  if (!planet) {
+    return { registered: false, reason: `The planet category for "${ch.name}" has no usable name.` };
   }
-  upsertLocation(db, { id: ch.id, ...parsed, name: ch.name, now: ch.now });
-  return { registered: true };
+  upsertLocation(db, { id: ch.id, planet, place: slugify(ch.name), name: ch.name, now: ch.now });
+  return { registered: true, planet };
 }
 
+/**
+ * Re-plan an existing location after a channel rename (new place) or a planet
+ * (category) rename (new planet). If no planetName is supplied, the location
+ * keeps its current planet.
+ */
 export function syncChannelRenamed(
   db: Db,
-  ch: { id: string; parentId: string | null; name: string },
+  ch: { id: string; parentId: string | null; name: string; planetName?: string | null },
 ): { ok: boolean; reason?: string } {
   const existing = getLocation(db, ch.id);
   if (!existing) return { ok: false };
-  const parsed = parseLocationName(ch.name);
-  if (!parsed) {
-    return { ok: false, reason: `Channel name "${ch.name}" is not "planet-place".` };
-  }
-  renameLocation(db, ch.id, { ...parsed, name: ch.name });
+  const planet = ch.planetName ? slugify(ch.planetName) : existing.planet;
+  renameLocation(db, ch.id, { planet, place: slugify(ch.name), name: ch.name });
   return { ok: true };
 }
 

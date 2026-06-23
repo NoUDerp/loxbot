@@ -42,9 +42,13 @@ location you currently occupy.
 
 ## 3. The world: locations & visibility
 
-- World channels are named **`planet-place`** and live under GM-designated
-  category channels. They **auto-register** as locations when created, rename
-  when the channel renames, and retire when the channel is deleted.
+- A **planet** is a GM-designated Discord **category**; **every text channel
+  inside it is a place** (a location). The location's **planet** is the
+  category's name and its **place** is the channel's name — any channel name
+  works, no special format. Channels **auto-register** when created or moved
+  into a planet category, re-plan when the channel or category is renamed, and
+  retire when the channel is deleted. (`/gm world add-planet` also registers the
+  channels already in the category.)
 - A location is **visible only to the characters currently in it** (plus GMs),
   enforced by per-user channel permissions. Move away and the channel disappears
   from your view.
@@ -322,7 +326,7 @@ All three require both characters to be **co-located, active, and not in transit
 
 | Group | Subcommands |
 |---|---|
-| `/gm world` | `add-category`, `remove-category` |
+| `/gm world` | `add-planet`, `remove-planet`, `list` |
 | `/gm config` | `spawn`, `respawn`, `error-channel`, `gm-role`, `wanted-role`, `wanted-duration`, `wanted-fine`, `restitution-pct` |
 | `/gm route` | `cut`, `open`, `duration` |
 | `/gm species` | `add`, `remove` |

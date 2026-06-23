@@ -18,31 +18,32 @@ function db() {
 }
 
 describe('syncChannelCreated', () => {
-  it('registers a well-named channel in a world category', () => {
+  it('registers any channel in a marked category: planet=category, place=channel', () => {
     const d = db();
-    const res = syncChannelCreated(d, { id: 'c1', parentId: 'cat1', name: 'abrogate-tavern', now: 1 });
+    const res = syncChannelCreated(d, { id: 'c1', parentId: 'cat1', name: 'the-surface', planetName: 'Kepler Prime', now: 1 });
     expect(res.registered).toBe(true);
-    expect(getLocation(d, 'c1')).toMatchObject({ planet: 'abrogate', place: 'tavern' });
+    expect(res.planet).toBe('kepler-prime');
+    expect(getLocation(d, 'c1')).toMatchObject({ planet: 'kepler-prime', place: 'the-surface', name: 'the-surface' });
   });
 
-  it('ignores channels outside world categories', () => {
+  it('registers a single-word channel name (no hyphen needed)', () => {
     const d = db();
-    expect(syncChannelCreated(d, { id: 'c1', parentId: 'other', name: 'abrogate-tavern', now: 1 }).registered).toBe(false);
+    const res = syncChannelCreated(d, { id: 'c2', parentId: 'cat1', name: 'prison', planetName: 'Kepler', now: 1 });
+    expect(res.registered).toBe(true);
+    expect(getLocation(d, 'c2')).toMatchObject({ planet: 'kepler', place: 'prison' });
   });
 
-  it('reports malformed names without registering', () => {
+  it('ignores channels outside marked categories', () => {
     const d = db();
-    const res = syncChannelCreated(d, { id: 'c1', parentId: 'cat1', name: 'lobby', now: 1 });
-    expect(res.registered).toBe(false);
-    expect(res.reason).toMatch(/name/i);
+    expect(syncChannelCreated(d, { id: 'c1', parentId: 'other', name: 'prison', planetName: 'X', now: 1 }).registered).toBe(false);
   });
 });
 
 describe('syncChannelDeleted', () => {
   it('retires the location and evacuates players to spawn', () => {
     const d = db();
-    upsertLocation(d, { id: 'spawn', planet: 'abrogate', place: 'cell', name: 'abrogate-cell', now: 1 });
-    upsertLocation(d, { id: 'c1', planet: 'abrogate', place: 'mine', name: 'abrogate-mine', now: 1 });
+    upsertLocation(d, { id: 'spawn', planet: 'kepler', place: 'cell', name: 'cell', now: 1 });
+    upsertLocation(d, { id: 'c1', planet: 'kepler', place: 'mine', name: 'mine', now: 1 });
     setSpawnLocationId(d, 'spawn');
     createPlayer(d, { userId: 'u1', characterName: 'A', species: 's', locationId: 'c1', now: 1 });
     const res = syncChannelDeleted(d, 'c1');
@@ -53,7 +54,7 @@ describe('syncChannelDeleted', () => {
 
   it('retires the location and moves players to null when no spawn is configured', () => {
     const d = db();
-    upsertLocation(d, { id: 'c1', planet: 'abrogate', place: 'mine', name: 'abrogate-mine', now: 1 });
+    upsertLocation(d, { id: 'c1', planet: 'kepler', place: 'mine', name: 'mine', now: 1 });
     createPlayer(d, { userId: 'u1', characterName: 'A', species: 's', locationId: 'c1', now: 1 });
     const res = syncChannelDeleted(d, 'c1');
     expect(getLocation(d, 'c1')?.state).toBe('retired');
@@ -63,11 +64,19 @@ describe('syncChannelDeleted', () => {
 });
 
 describe('syncChannelRenamed', () => {
-  it('updates an existing location name', () => {
+  it('updates place from the new channel name; keeps planet when none given', () => {
     const d = db();
-    upsertLocation(d, { id: 'c1', planet: 'abrogate', place: 'mine', name: 'abrogate-mine', now: 1 });
-    const res = syncChannelRenamed(d, { id: 'c1', parentId: 'cat1', name: 'abrogate-quarry' });
+    upsertLocation(d, { id: 'c1', planet: 'kepler', place: 'mine', name: 'mine', now: 1 });
+    const res = syncChannelRenamed(d, { id: 'c1', parentId: 'cat1', name: 'quarry' });
     expect(res.ok).toBe(true);
-    expect(getLocation(d, 'c1')?.place).toBe('quarry');
+    expect(getLocation(d, 'c1')).toMatchObject({ planet: 'kepler', place: 'quarry' });
+  });
+
+  it('re-plans the planet when a new planetName is given (category rename)', () => {
+    const d = db();
+    upsertLocation(d, { id: 'c1', planet: 'kepler', place: 'mine', name: 'mine', now: 1 });
+    const res = syncChannelRenamed(d, { id: 'c1', parentId: 'cat1', name: 'mine', planetName: 'New Kepler' });
+    expect(res.ok).toBe(true);
+    expect(getLocation(d, 'c1')).toMatchObject({ planet: 'new-kepler', place: 'mine' });
   });
 });

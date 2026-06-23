@@ -45,7 +45,8 @@ import {
   removeBiome, setBiomeCondition, setTransition, upsertBiome,
 } from '../db/repositories/biomes.js';
 import { removeCondition, upsertCondition } from '../db/repositories/weatherConditions.js';
-import { setPlanetClimate } from '../db/repositories/planetClimates.js';
+import { getPlanetClimate, setPlanetClimate } from '../db/repositories/planetClimates.js';
+import { syncChannelCreated } from '../world/locationSync.js';
 import { getLocationWeather, setLocationWeather } from '../db/repositories/locationWeather.js';
 import { getLocation, setLocationBiome, listActiveLocations, listActiveLocationsByPlanet, restoreLocation } from '../db/repositories/locations.js';
 import { initialCondition } from '../world/weather.js';
@@ -122,15 +123,15 @@ const gm: Command = {
     .addSubcommandGroup((g) =>
       g
         .setName('world')
-        .setDescription('World categories')
+        .setDescription('Planets & locations')
         .addSubcommand((s) =>
-          s.setName('add-category').setDescription('Mark a category as a planet')
-            .addChannelOption((o) => o.setName('category').setDescription('Category').setRequired(true).addChannelTypes(ChannelType.GuildCategory)))
+          s.setName('add-planet').setDescription('Register a planet (a Discord category) and its channels')
+            .addChannelOption((o) => o.setName('planet').setDescription('The category that is this planet').setRequired(true).addChannelTypes(ChannelType.GuildCategory)))
         .addSubcommand((s) =>
-          s.setName('remove-category').setDescription('Unmark a category')
-            .addChannelOption((o) => o.setName('category').setDescription('Category').setRequired(true).addChannelTypes(ChannelType.GuildCategory)))
+          s.setName('remove-planet').setDescription('Unregister a planet')
+            .addChannelOption((o) => o.setName('planet').setDescription('The category to unregister').setRequired(true).addChannelTypes(ChannelType.GuildCategory)))
         .addSubcommand((s) =>
-          s.setName('list').setDescription('List marked categories and registered locations')),
+          s.setName('list').setDescription('List planets and registered locations')),
     )
     .addSubcommandGroup((g) =>
       g
@@ -434,16 +435,40 @@ const gm: Command = {
         const cats = getWorldCategoryIds(db);
         const catLines = cats.length
           ? cats.map((id) => `• ${interaction.guild?.channels.cache.get(id)?.name ?? `(unknown ${id})`}`).join('\n')
-          : '• (none — mark one with /gm world add-category)';
+          : '• (none — add one with /gm world add-planet)';
         const locs = listActiveLocations(db);
         const locLines = locs.length
-          ? locs.map((l) => `• \`${l.planet}-${l.place}\` → <#${l.id}>`).join('\n')
-          : '• (none — name a channel `planet-place` inside a marked category)';
-        message = `**Marked categories (${cats.length}):**\n${catLines}\n\n**Registered locations (${locs.length}):**\n${locLines}`;
+          ? locs.map((l) => `• ${l.place} (planet ${l.planet}) → <#${l.id}>`).join('\n')
+          : '• (none — add a planet, then put channels in its category)';
+        message = `**Planets (${cats.length}):**\n${catLines}\n\n**Registered locations (${locs.length}):**\n${locLines}`;
+      } else if (sub === 'remove-planet') {
+        removeWorldCategory(db, interaction.options.getChannel('planet', true).id);
+        message = 'Planet unregistered (its locations stay until their channels are removed).';
       } else {
-        const cat = interaction.options.getChannel('category', true);
-        if (sub === 'add-category') addWorldCategory(db, cat.id);
-        else removeWorldCategory(db, cat.id);
+        // add-planet: mark the category, then register every text channel in it.
+        const picked = interaction.options.getChannel('planet', true);
+        addWorldCategory(db, picked.id);
+        const category = interaction.guild?.channels.cache.get(picked.id);
+        let count = 0;
+        if (category && category.type === ChannelType.GuildCategory) {
+          const gmRoleId = getGmRoleId(db);
+          for (const child of category.children.cache.values()) {
+            if (child.type !== ChannelType.GuildText) continue;
+            const res = syncChannelCreated(db, {
+              id: child.id, parentId: picked.id, name: child.name, planetName: category.name, now: Date.now(),
+            });
+            if (res.registered) {
+              await hideChannel(child);
+              if (gmRoleId) await grantRoleView(child, gmRoleId);
+              if (res.planet) {
+                const climate = getPlanetClimate(db, res.planet);
+                if (climate) setLocationBiome(db, child.id, climate);
+              }
+              count++;
+            }
+          }
+        }
+        message = `Planet "${category?.name ?? picked.id}" registered with ${count} location(s).`;
       }
     } else if (group === 'config') {
       if (sub === 'spawn') setSpawnLocationId(db, interaction.options.getChannel('location', true).id);
