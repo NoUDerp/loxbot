@@ -3,7 +3,8 @@ import { getStack } from '../db/repositories/inventoryStacks.js';
 import { getInstance } from '../db/repositories/itemInstances.js';
 import { holderContents, moveInstanceBetween, moveStack } from './inventory.js';
 import { insertTheftAttempt, lastStealAt } from '../db/repositories/theftLog.js';
-import { getStealChance, getStealCooldownSeconds } from '../db/repositories/config.js';
+import { getStealChance, getStealCooldownSeconds, getWantedFine } from '../db/repositories/config.js';
+import { markWanted } from './law.js';
 import type { Db, Holder, StealOutcome, TradeItem } from '../types.js';
 
 /** The shared active location of two distinct players, or null if they can't interact. */
@@ -69,5 +70,8 @@ export function attemptSteal(db: Db, thiefId: string, victimId: string, now: num
   if (contents.stacks.length === 0 && contents.instances.length === 0) return { outcome: 'empty' };
   const success = rng() < getStealChance(db);
   insertTheftAttempt(db, { thief_id: thiefId, victim_id: victimId, location_id: loc, caught: success ? 0 : 1, at: now });
+  if (!success) {
+    markWanted(db, { userId: thiefId, crime: 'theft', finable: 1, fine: getWantedFine(db), victimId }, now);
+  }
   return { outcome: success ? 'success' : 'caught' };
 }
