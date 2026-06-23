@@ -606,6 +606,11 @@ const gm: Command = {
           } catch (error) {
             console.error('recordDiscovery (gm move) failed:', error);
           }
+          try {
+            await deps.announce(destId, `*${player.character_name} arrives.*`);
+          } catch (error) {
+            console.error('gm move announce failed:', error);
+          }
           message = `Moved ${player.character_name} to <#${destId}>.`;
         }
       } else if (sub === 'kill') {
