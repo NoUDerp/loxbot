@@ -1,0 +1,28 @@
+# loxbot — container orchestration.
+# Works with `docker compose`, `podman-compose`, and `podman compose`.
+# `version` is kept for older podman-compose releases (harmless on newer ones).
+version: "3.8"
+
+services:
+  loxbot:
+    build:
+      context: .
+    image: loxbot:latest
+    # Discord config + optional GUILD_ID/DATABASE_PATH come from .env
+    # (copy .env.sample to .env first — see readme.txt).
+    env_file:
+      - .env
+    environment:
+      # Keep the SQLite file on the persistent volume regardless of .env.
+      DATABASE_PATH: /app/data/world.db
+    volumes:
+      - loxbot-data:/app/data
+    restart: unless-stopped
+    # No ports: the bot only makes outbound connections to Discord.
+
+    # One-time slash-command registration is run on demand, not as a service:
+    #   podman-compose run --rm loxbot node dist/deploy-commands.js
+    # (see readme.txt).
+
+volumes:
+  loxbot-data:

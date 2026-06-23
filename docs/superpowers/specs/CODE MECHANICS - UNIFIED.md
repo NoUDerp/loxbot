@@ -1,0 +1,505 @@
+# loxbot — Code & Database Mechanics (Unified)
+
+The implementation reference for loxbot: architecture, persistence, the full
+SQLite schema, config keys, and the exported surface of every repository,
+domain module, and Discord adapter. Consolidated from all phase specs and
+**reconciled against the live source** in `src/`. Brevity is not a goal here;
+this is the map a new engineer reads before touching the code.
+
+> Player-facing rules live in `GAME MECHANICS - UNIFIED.md`. Product vision and
+> phase history live in `2026-06-21-loxbot-roadmap.md`.
+
+---
+
+## 1. Architecture overview
+
+- **Stack:** TypeScript (strict), **ESM with NodeNext** resolution, discord.js
+  v14, better-sqlite3, Vitest. Node **≥ 18** (`package.json` `engines`).
+  `"type": "module"`, entry `dist/index.js`.
+- **ESM rule:** every relative import **must** include the `.js` extension (even
+  from `.ts` sources), e.g. `import { env } from './lib/env.js'`.
+- **Layering:**
+  - `src/world/**` and `src/db/**` are the **pure core** — no discord.js imports,
+    no `Date.now()` / `Math.random()`. Time enters as a `now: number` argument,
+    randomness as an injected `rng: () => number`. This makes the core
+    deterministic and unit-testable against in-memory SQLite.
+  - `src/discord/**` are **injected adapters** that bind the pure core to a live
+    `Client` (visibility changes, announcements, scheduling) and build the
+    `*Deps` objects the world modules consume.
+  - `src/commands/**` and `src/events/**` are **thin** — they read the request,
+    call the core, and render the reply.
+- **Auto-discovery:** at startup, every module in `src/commands/` must
+  `export default` a `Command` (`{ data, execute }`); every module in
+  `src/events/` must `export default` a `BotEvent` (`{ name, once?, execute }`).
+  The loaders (`src/lib/loadCommands.ts`, `loadEvents.ts`) register them; a module
+  of the wrong shape is logged and skipped. Adding a feature means adding a file.
+- **Command routing:** `src/events/interactionCreate.ts` looks the incoming
+  command up in `client.commands` and calls `execute`, with centralized error
+  handling.
+- **Startup wiring (`src/index.ts`):** `initDb(env.DATABASE_PATH)` → create
+  `Client` (intents **Guilds**, **GuildMembers**) cast to `BotClient` (adds a
+  `commands` Collection) → load commands + events → `installGlobalHandlers` →
+  `client.login`.
+- **Command registration is separate:** `src/deploy-commands.ts` is a one-shot
+  that pushes command definitions to Discord's REST API. It is **not** part of the
+  running bot and is compiled to `dist/deploy-commands.js`.
+
+---
+
+## 2. Persistence & database
+
+- **Engine:** better-sqlite3 (synchronous). Single file on disk; trivial to
+  back up/copy.
+- **`src/db/connection.ts`:**
+  - `openDb(path)` — creates parent dirs (`mkdirSync … { recursive: true }`)
+    unless `:memory:`, opens the DB, sets `journal_mode = WAL` and
+    `foreign_keys = ON`, runs `applySchema`, returns it.
+  - `initDb(path)` — opens and stores the process-wide singleton.
+  - `getDb()` — returns the singleton (throws if `initDb` wasn't called).
+  - Tests open their own `:memory:` DB via `applySchema`.
+- **DB path:** `env.DATABASE_PATH`, default **`data/world.db`** (relative to the
+  working directory). In containers this is set to the mounted volume.
+- **Schema bootstrap (`src/db/schema.ts`):** `applySchema(db)` runs the full
+  `SCHEMA` (all `CREATE TABLE IF NOT EXISTS`, idempotent) and then a few
+  **additive `ALTER TABLE` migrations** for older DBs (`locations.biome`;
+  `players.imprisoned` / `charge` / `balance`; `transit_routes.charter_fuel_cost`).
+- **SQL style:** hand-written SQL via `db.prepare(...)`, rows cast `as` the row
+  type, upserts via `ON CONFLICT(...) DO UPDATE`, multi-row writes wrapped in
+  `db.transaction(fn)()` for atomicity. No ORM.
+
+---
+
+## 3. Cross-cutting patterns
+
+- **Lazy settle-on-access.** Regenerating quantities (mining nodes, shop stock,
+  encounter spawns) and time-bounded status (wanted) are computed on read from a
+  `last_update_at`/`*_until` timestamp rather than mutated by a background timer:
+  `dtMin = (now − last_update_at)/60000`; regenerate toward max only while idle;
+  overstock is left untouched. Wanted is simply `wanted_until > now`.
+- **Restart reconciliation.** The DB is the source of truth. On the `ready`
+  event the bot reconciles timed processes — movement transits, scheduled
+  flights, mining sessions, and the wanted role mirror — completing overdue work
+  and rescheduling the rest. Lazy systems need no reconcile.
+- **Transactional moves.** Item movement and any multi-write operation
+  (give/take, trade swap, buy/sell, encounter win, kill, fine) run inside one
+  `db.transaction` so they cannot half-apply.
+- **Unified holder model.** `Holder = { type: 'player' | 'location' | 'corpse';
+  id: string }`. `inventory_stacks` and `item_instances` are keyed by
+  `(holder_type, holder_id, …)`. The primitives `moveStack` and
+  `moveInstanceBetween` move goods between any two holders; everything else
+  (drop, pickup, trade, steal, loot, death) is built on them.
+- **Provenance history.** Unique instances carry a JSON `history` array of
+  `{ event, at }` entries (`created`, `dropped`, `picked_up`, `given`, `traded`,
+  `stolen`, `died`, `looted`).
+- **Seam fields** are stored early and consumed later: weather
+  `combat_modifier` (encounters), `loot_modifier` (mining/encounters),
+  `discovery_modifier` (map); item `kind` (`fuel`/`ship`), `value` (market);
+  `flights.kind` (charter); `wanted.finable = 0` (future severe crimes).
+- **Injected randomness/time** keep the core deterministic; production passes
+  `Math.random` and `Date.now()` at the command/adapter edge.
+
+---
+
+## 4. Full database schema
+
+All tables from `src/db/schema.ts`, grouped by domain.
+
+### Core
+```sql
+config(key TEXT PK, value TEXT)
+species(name TEXT PK)
+locations(id TEXT PK, planet TEXT, place TEXT, name TEXT,
+          state TEXT='active', biome TEXT NULL, created_at INTEGER)
+routes(a_id TEXT, b_id TEXT, state TEXT, duration_override INTEGER NULL,
+       PK(a_id,b_id))               -- endpoints in canonical (sorted) order
+players(user_id TEXT PK, character_name TEXT, species TEXT,
+        current_location_id TEXT NULL, state TEXT='active',
+        imprisoned INTEGER=0, charge TEXT NULL, created_at INTEGER,
+        balance INTEGER=0)
+transits(user_id TEXT PK, from_id TEXT NULL, to_id TEXT, method TEXT,
+         depart_at INTEGER, arrive_at INTEGER)
+```
+
+### Weather (2A)
+```sql
+weather_conditions(name TEXT PK, emoji TEXT='', travel_multiplier REAL=1.0,
+                   blocks_travel INTEGER=0, combat_modifier REAL=1.0,
+                   loot_modifier REAL=1.0, discovery_modifier REAL=1.0,
+                   description TEXT='')
+biomes(name TEXT PK, description TEXT='')
+biome_conditions(biome TEXT, condition TEXT, base_weight INTEGER=1,
+                 PK(biome,condition))
+weather_transitions(biome TEXT, from_condition TEXT, to_condition TEXT,
+                    weight INTEGER=1, PK(biome,from_condition,to_condition))
+planet_climates(planet TEXT PK, default_biome TEXT)
+location_weather(location_id TEXT PK, condition TEXT, since INTEGER,
+                 pinned_message_id TEXT NULL)
+```
+
+### Map (2B)
+```sql
+player_discoveries(user_id TEXT, location_id TEXT, discovered_at INTEGER,
+                   PK(user_id,location_id))
+```
+
+### Off-world transit (2C)
+```sql
+transit_routes(id TEXT PK, hub_location_id TEXT, dest_location_id TEXT,
+               vehicle_channel_id TEXT, flight_duration INTEGER,
+               departure_interval INTEGER, boarding_window INTEGER,
+               next_departure_at INTEGER, charter_fuel_cost INTEGER=0)
+flights(route_id TEXT PK, kind TEXT='scheduled', phase TEXT,
+        depart_at INTEGER, arrive_at INTEGER)
+flight_passengers(route_id TEXT, user_id TEXT, PK(route_id,user_id))
+```
+
+### Items (3A) — holder-keyed
+```sql
+item_defs(id TEXT PK, name TEXT, description TEXT='', rarity TEXT='common',
+          value INTEGER=0, kind TEXT='material', is_unique INTEGER=0,
+          max_stack INTEGER=0)
+inventory_stacks(holder_type TEXT, holder_id TEXT, item_id TEXT,
+                 quantity INTEGER, PK(holder_type,holder_id,item_id))
+item_instances(instance_id INTEGER PK AUTOINCREMENT, item_id TEXT,
+               holder_type TEXT, holder_id TEXT, history TEXT='[]')
+```
+
+### Mining (3B)
+```sql
+biome_resources(biome TEXT, item_id TEXT, method TEXT, max_amount REAL,
+                regen_rate REAL, extraction_rate REAL, session_seconds INTEGER,
+                PK(biome,item_id))
+resource_nodes(location_id TEXT, item_id TEXT, amount REAL,
+               last_update_at INTEGER, PK(location_id,item_id))
+mining_sessions(player_id TEXT PK, location_id TEXT, item_id TEXT, method TEXT,
+                started_at INTEGER, ends_at INTEGER, accrued REAL)
+```
+
+### Trade & theft (3C)
+```sql
+theft_log(id INTEGER PK AUTOINCREMENT, thief_id TEXT, victim_id TEXT,
+          location_id TEXT, caught INTEGER, at INTEGER)
+```
+
+### Crafting (3D)
+```sql
+recipes(id TEXT PK, name TEXT, required_biome TEXT NULL)
+recipe_items(recipe_id TEXT, role TEXT, item_id TEXT, qty INTEGER,
+             PK(recipe_id,role,item_id))   -- role = 'input' | 'output'
+```
+
+### Economy (3E)
+```sql
+shop_items(location_id TEXT, item_id TEXT, buy_price INTEGER NULL,
+           sell_price INTEGER NULL, stock REAL, max_stock REAL,
+           restock_rate REAL, last_update_at INTEGER,
+           PK(location_id,item_id))
+-- currency lives on players.balance
+```
+
+### Starships (3F)
+```sql
+ship_specs(item_id TEXT PK, fuel_multiplier REAL, speed_multiplier REAL)
+-- fuel item id and route charter cost live in config / transit_routes
+```
+
+### Death & corpses (4A-1)
+```sql
+corpses(id INTEGER PK AUTOINCREMENT, location_id TEXT, owner_id TEXT,
+        died_at INTEGER)
+-- corpse contents reuse inventory_stacks / item_instances with holder_type='corpse'
+```
+
+### Encounters (4A-2)
+```sql
+biome_encounters(id TEXT PK, biome TEXT, name TEXT, kind TEXT,
+                 success_chance REAL, death_chance REAL,
+                 max_spawns REAL, regen_rate REAL)
+encounter_loot(encounter_id TEXT, item_id TEXT, drop_chance REAL, qty INTEGER,
+               PK(encounter_id,item_id))
+encounter_spawns(location_id TEXT, encounter_id TEXT, count REAL,
+                 last_update_at INTEGER, PK(location_id,encounter_id))
+```
+
+### Law (4B)
+```sql
+wanted(user_id TEXT PK, crime TEXT, finable INTEGER, fine INTEGER,
+       victim_id TEXT NULL, wanted_until INTEGER, since INTEGER)
+accusations(accuser_id TEXT, target_id TEXT, at INTEGER)  -- append-only, cooldown
+```
+
+---
+
+## 5. Config keys & defaults
+
+All accessed through `getConfig`/`setConfig` in `src/db/repositories/config.ts`.
+Stored as strings; typed accessors coerce and supply defaults.
+
+| Key | Accessor | Default |
+|---|---|---|
+| `spawn_location_id` | get/setSpawnLocationId | — |
+| `respawn_location_id` | get/setRespawnLocationId | — (falls back to spawn) |
+| `error_channel_id` | get/setErrorChannelId | — |
+| `gm_role_id` | get/setGmRoleId | — |
+| `world_category_ids` | get/add/removeWorldCategory (JSON array) | `[]` |
+| `travel_durations` | get/setTravelDuration (JSON) | `{walk:60,bike:30,vehicle:10}` |
+| `weather_interval_seconds` | read inline in ready.ts | 900 |
+| `weather_announcement_ttl_seconds` | read in weatherDisplay | 600 |
+| `map_detail_threshold` | read in mapView | 0.5 |
+| `transit_tick_seconds` | read in ready.ts | 15 |
+| `mining_tick_seconds` | read in ready.ts | 15 |
+| `wanted_sweep_seconds` | read in ready.ts | 60 |
+| `prison_planet` | get/setPrisonPlanet | — |
+| `prison_spawn_locations` | get/add/removePrisonCell (JSON array) | `[]` |
+| `steal_chance` | get/setStealChance | 0.5 |
+| `steal_cooldown_seconds` | get/setStealCooldownSeconds | 300 |
+| `shop_buy_markup` | get/setShopBuyMarkup | 1.0 |
+| `shop_sell_payout` | get/setShopSellPayout | 0.5 |
+| `fuel_item_id` | get/setFuelItemId | — |
+| `wanted_role_id` | get/setWantedRoleId | — |
+| `wanted_duration_ms` | get/setWantedDurationMs | 3600000 |
+| `wanted_fine` | get/setWantedFine | 100 |
+| `wanted_restitution_pct` | get/setWantedRestitutionPct | 50 |
+
+`ACCUSE_COOLDOWN_MS = 300_000` is a constant in `src/world/law.ts` (not config).
+
+---
+
+## 6. Repository layer (`src/db/repositories/`)
+
+Each file is the only SQL gateway for its table(s); functions take `db` first.
+
+- **config.ts** — `getConfig`/`setConfig` + the typed accessors in Ch. 5.
+- **species.ts** — `addSpecies`, `removeSpecies`, `listSpecies`, `speciesExists`.
+- **locations.ts** — `upsertLocation`, `getLocation`, `listActiveLocations`,
+  `listActiveLocationsByPlanet`, `retireLocation`, `restoreLocation`,
+  `renameLocation`, `setLocationBiome`, `listActiveLocationsWithBiome`.
+- **routes.ts** — `getRoute`, `setRouteState`, `setRouteDuration`,
+  `listRoutesFor` (endpoints stored in canonical sorted order).
+- **players.ts** — `createPlayer({userId,characterName,species,locationId,now,
+  imprisoned?,charge?})`, `setImprisoned`, `getPlayer`, `setPlayerLocation`,
+  `retirePlayer`, `listActivePlayersAt`, `getBalance`, `addBalance`.
+- **transits.ts** — `createTransit`, `getTransit`, `deleteTransit`, `listTransits`.
+- **weatherConditions.ts** — `upsertCondition`, `getCondition`, `listConditions`,
+  `removeCondition`.
+- **biomes.ts** — `upsertBiome`, `getBiome`, `listBiomes`, `removeBiome`,
+  `setBiomeCondition`, `removeBiomeCondition`, `listBiomeConditions`,
+  `setTransition`, `listTransitionsFrom`.
+- **planetClimates.ts** — `setPlanetClimate`, `getPlanetClimate`.
+- **locationWeather.ts** — `setLocationWeather`, `getLocationWeather`,
+  `setPinnedMessageId`, `listLocationWeather`.
+- **playerDiscoveries.ts** — `addDiscovery`, `hasDiscovery`, `listDiscoveries`.
+- **transitRoutes.ts** — `createRoute`, `getRoute`, `listRoutes`,
+  `listRoutesFromHub`, `removeRoute`, `setNextDeparture`,
+  `setRouteCharterFuelCost`.
+- **flights.ts** — `createFlight`, `getFlight`, `setFlightPhase`, `deleteFlight`,
+  `listFlights`, `addPassenger`, `removePassenger`, `listPassengers`,
+  `clearPassengers`, `findPassengerRoute`.
+- **itemDefs.ts** — `defineItem`, `getItemDef`, `listItemDefs`, `removeItemDef`.
+- **inventoryStacks.ts** — `getStack`, `listStacks`, `setStackQuantity`.
+- **itemInstances.ts** — `createInstance`, `getInstance`, `listInstances`,
+  `moveInstance`, `setInstanceHistory`, `deleteInstance`.
+- **biomeResources.ts** — `setBiomeResource`, `getBiomeResource`,
+  `listBiomeResources`, `removeBiomeResource`.
+- **resourceNodes.ts** — `getNode`, `upsertNode`.
+- **miningSessions.ts** — `getSession`, `insertSession`, `setSessionAccrued`,
+  `deleteSession`, `listSessions`, `listSessionsAtNode`.
+- **theftLog.ts** — `insertTheftAttempt`, `lastStealAt`, `listRecentCaught`.
+- **recipes.ts** — `setRecipe`, `getRecipe`, `listRecipes`, `removeRecipe`.
+- **recipeItems.ts** — `setRecipeItem`, `listRecipeItems`, `removeRecipeItems`.
+- **shopItems.ts** — `getShopItem`, `listShopItems`, `upsertShopItem`,
+  `setShopStock`, `removeShopItem`.
+- **shipSpecs.ts** — `setShipSpec`, `getShipSpec`, `listShipSpecs`,
+  `removeShipSpec`.
+- **corpses.ts** — `createCorpse` (returns id), `getCorpse`, `listCorpsesAt`,
+  `deleteCorpse`.
+- **biomeEncounters.ts** — `setBiomeEncounter`, `getBiomeEncounter`,
+  `listBiomeEncounters`, `removeBiomeEncounter`.
+- **encounterLoot.ts** — `setEncounterLoot`, `listEncounterLoot` (ORDER BY
+  item_id), `removeEncounterLoot`.
+- **encounterSpawns.ts** — `getSpawn`, `upsertSpawn`.
+- **wanted.ts** — `getWanted`, `upsertWanted`, `deleteWanted`, `listWanted`
+  (active), `listExpiredWanted`, `recordAccusation`, `lastAccusedAt`.
+
+---
+
+## 7. World / domain modules (`src/world/`)
+
+Pure; `now`/`rng` injected; no discord.js.
+
+- **graph.ts** — `getNeighbors(db,fromId)` (topology only: same-planet active +
+  open routes, cuts removed); `getReachable(db,fromId)` (neighbors minus
+  weather-blocked); `computeDuration(db,fromId,toId,method)` (base × worst-of
+  weather multiplier, route override respected).
+- **weather.ts** — `initialCondition(db,biome,rng)` (weighted base pick),
+  `nextCondition(db,biome,current,rng)` (weighted transition, else base),
+  `initWeather(deps)` (seed locations with a biome but no weather),
+  `tickWeather(deps)` (advance all, persist, redraw display).
+- **weatherEffects.ts** — `conditionFor(db,locationId)` (current condition row or
+  null), `locationBlocks`, `eitherBlocks(from,to)`,
+  `worstMultiplier(from,to) = max(fromMult, toMult)`.
+- **discovery.ts** — `recordDiscovery(db,userId,locationId,now)` (location + its
+  `getNeighbors`, idempotent).
+- **mapView.ts** — `buildMapModel(db,userId,now)` (status + planets + per-entry
+  detail tier via `discovery_modifier ≥ threshold`, current always clear,
+  neighbor travel times weather-adjusted), `renderMapText(model)`.
+- **movement.ts** — `startTransit(deps,userId,fromId,toId,method,durationMs)`
+  (the shared transit engine), `beginTransit(...)` (graph-validate + duration +
+  `startTransit`), `completeTransit(...)` (relocate + `recordDiscovery` +
+  announce), `reconcile(deps)` (startup: finish overdue, reschedule rest).
+- **prison.ts** — `startingPlacement(db,rng)` (random prison cell, else free
+  spawn, else null), `isImprisoned`, `releasePlayer`, `reachableForPlayer`
+  (prison-planet-only filter when imprisoned), `canBoardTransit` (false while
+  imprisoned).
+- **inventory.ts** — `appendHistory`, `giveItem` (stack up to `max_stack` /
+  create instances), `takeItem` (decrement, delete at 0 / remove instance),
+  `holderContents`, `moveStack`, `dropStack`, `pickUpStack`,
+  `moveInstanceBetween` (with history event), `dropInstance`, `pickUpInstance`.
+- **mining.ts** — `biomeResourceFor`, `settleNode(db,locationId,itemId,now)`
+  (idle: `amount = min(max, amount + regen·Δt)`; mined: `extracted = min(amount,
+  extraction·Δt)`, then each active session gets `extracted / sessions.length`),
+  `availableResources`, `startSession`, `completeSession` (deposit
+  `floor(accrued × loot_modifier)` via `giveItem`), `cancelSession`,
+  `tickMining(deps)`, `reconcileMining(deps)`.
+- **crafting.ts** — `recipeValidHere`, `heldQty`, `missingInputs`,
+  `availableRecipes`, `craft(db,userId,recipeId,now)` (validate location/biome/
+  affordability, atomic take inputs + give outputs, no rng).
+- **market.ts** — `settleShopStock` (lazy regen toward `max_stock`),
+  `effectiveBuyPrice` (`round(value × markup)` if unset), `effectiveSellPrice`
+  (`round(value × payout)`), `buyAvailable`, `sellAvailable`, `shopListing`,
+  `buy` (validate active/at-shop/not-wanted/stock/balance; atomic debit +
+  decrement + `giveItem`), `sell` (atomic `takeItem` + increment + credit).
+- **trading.ts** — `sharedLocation`, `moveOne`, `giveOne`, `executeTrade`
+  (re-validate + atomic swap), `stealItem`, `attemptSteal(db,thief,victim,now,
+  rng)` (`success = rng() < steal_chance`; logs `caught = success ? 0 : 1`; on
+  `!success` calls `markWanted(crime:'theft')`).
+- **charter.ts** — `ownedShips`, `charterableRoutes`,
+  `charterCost(route,ship) = { fuel: ceil(base × fuelMult), durationMs:
+  round(flight × speedMult) }`, `beginCharter(deps,userId,routeId,shipInstanceId,
+  now)` (validate active / not travelling / route-from-hub / owns ship / fuel via
+  `canBoardTransit` for imprisonment; atomic `takeItem` fuel + `startTransit`).
+- **transit.ts** — `routesFromHub`, `boardingFlightForRoute`, `aboardFlight`,
+  `boardFlight(db,userId,routeId,now)` (rejects if imprisoned via caller, if
+  `isWanted`, or outside the window), `tickTransit(deps)`
+  (boarding/departure/arrival per route), `reconcileTransit(deps)`.
+- **locationSync.ts** — `syncChannelCreated`, `syncChannelRenamed`,
+  `syncChannelDeleted` (returns evacuated users).
+- **death.ts** — `killPlayer(db,userId,now)` (create corpse at current location,
+  move all stacks via `moveStack` + instances via `moveInstanceBetween('died')`,
+  relocate to respawn (`respawn_location_id ?? spawn_location_id`); rejects
+  mid-transit / no-respawn; never sets `imprisoned`; returns `{ok, corpseId,
+  fromLocationId, respawnLocationId}`), `corpseContents`, `lootItem` (corpse →
+  player `looted`, delete corpse when empty).
+- **encounters.ts** — `settleSpawn` (lazy regen toward `max_spawns`),
+  `availableEncounters(db,userId,method,now)` (location biome + kind, settled
+  count ≥ 1), `resolveEncounter(db,userId,method,encounterId,now,rng)`:
+  `effSuccess = min(1, success_chance / (weather combat_modifier ?? 1))`; draw
+  order **success → per-loot (item_id order) → death**; win decrements the spawn
+  and `giveItem`s drops; loss rolls `death_chance` → `killPlayer` or escape.
+  Returns a discriminated `EncounterOutcome`.
+- **law.ts** — `ACCUSE_COOLDOWN_MS`, `isWanted` (`wanted_until > now`),
+  `getWantedStatus`, `markWanted` (upsert, `wanted_until = now +
+  wanted_duration_ms`, overwrites), `clearWanted`, `sweepExpiredWanted` (delete
+  expired, return ids), `accuse` (co-located + cooldown, mark `'accusation'`,
+  no victim), `apprehend` (wanted + co-located → atomic `killPlayer` +
+  `clearWanted`; apprehender unflagged), `payFine` (finable + balance → debit
+  fine, credit `round(fine × restitution_pct/100)` to victim if any, sink the
+  rest, clear).
+
+---
+
+## 8. Discord adapters (`src/discord/`)
+
+Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
+
+- **visibility.ts** — `hideChannel`, `grantRoleView`, `makeVisibilityFns(client)`
+  → `{ grantView(userId,channelId), revokeView(userId,channelId) }` (per-user
+  `ViewChannel` overwrites).
+- **movementDeps.ts** — `buildMovementDeps(client,db)` → `MovementDeps`
+  (grant/revoke view, announce, DM, schedule, now, cancel).
+- **transitDeps.ts** — `buildTransitDeps(client,db)`.
+- **miningDeps.ts** — `buildMiningDeps(client,db)`.
+- **weatherDeps.ts** / **weatherDisplay.ts** — `buildWeatherDeps`;
+  `updatePinned` (create/edit pinned embed), `announceChange` (transient,
+  auto-deleted) — TTL from `weather_announcement_ttl_seconds` (600).
+- **harvestFlow.ts** — `runHarvest(interaction, method)` — shared `/mine` +
+  `/gather` UI flow.
+- **encounterFlow.ts** — `runEncounter(interaction, method)` — shared `/hunt` +
+  `/pillage` flow; on death does the public notice + view swap.
+- **wantedRole.ts** — `wantedRoleActions(currentlyWanted, membersWithRole)`
+  (pure diff → `{toAdd, toRemove}`), `setMemberWantedRole(guild,db,userId,wanted)`
+  (best-effort add/remove, no-op without a configured role),
+  `reconcileWantedRoles(client,db,now)` (startup sync), `applyWantedRoleSweep(
+  client,db,now)` (delete expired rows + strip roles).
+- **errorReporter.ts** — `formatErrorEmbed`, `reportError` (posts to the GM error
+  channel), `installGlobalHandlers(client,db)` (process-level handlers; keeps the
+  process alive).
+
+---
+
+## 9. Commands & events
+
+- **Commands (`src/commands/`, 28):** `accuse`, `apprehend`, `balance`, `board`,
+  `buy`, `charter`, `craft`, `drop`, `gather`, `give`, `gm`, `help`, `hunt`,
+  `inventory`, `loot`, `map`, `mine`, `move`, `payfine`, `pickup`, `pillage`,
+  `ping`, `register`, `sell`, `steal`, `trade`, `wanted`, `weather`. `gm` is one
+  command with many subcommand groups (see the game-mechanics quick reference);
+  it is gated by the configured GM role and kept within Discord's **25
+  top-level-option** limit (hence admin actions grouped under `/gm player` and
+  keys under `/gm config`).
+- **Events (`src/events/`):** `channelCreate`, `channelUpdate`, `channelDelete`
+  (location auto-sync via `locationSync`), `guildMemberRemove` (cancel transit,
+  retire player), `interactionCreate` (command router + error handling), `ready`.
+- **`ready` (once):** logs in; `reconcile` movement; `initWeather` +
+  `setInterval(tickWeather, weather_interval_seconds·1000)` (900);
+  `reconcileTransit` + `setInterval(tickTransit, transit_tick_seconds·1000)` (15);
+  `reconcileMining` + `setInterval(tickMining, mining_tick_seconds·1000)` (15);
+  `reconcileWantedRoles` + `setInterval(applyWantedRoleSweep,
+  wanted_sweep_seconds·1000)` (60).
+
+---
+
+## 10. Build / run / test toolchain
+
+- **Scripts (`package.json`):** `dev` (`tsx watch src/index.ts`), `deploy`
+  (`tsx src/deploy-commands.ts`), `build` (`tsc`), `start` (`node dist/index.js`),
+  `lint` (`eslint . --ext .ts`), `test` (`vitest run`), `test:watch`.
+- **`tsconfig.json`:** target ES2022, module/resolution **NodeNext**,
+  `outDir: dist`, `rootDir: src`, `strict`, `sourceMap`,
+  **`exclude: ["node_modules","dist","**/*.test.ts"]`** (tests are not compiled
+  into `dist`).
+- **Dependencies:** `better-sqlite3` (native — needs a C/C++ toolchain to build),
+  `discord.js`, `dotenv`. Dev: `typescript`, `tsx`, `vitest`, eslint stack,
+  `@types/*`.
+- **Environment (`src/lib/env.ts`, via `dotenv/config`):** `DISCORD_TOKEN`
+  (required), `CLIENT_ID` (required), `GUILD_ID` (optional — guild-scoped instant
+  command registration), `DATABASE_PATH` (optional, default `data/world.db`).
+  Missing required vars throw at import.
+- **Command registration:** run the one-shot `deploy` (`tsx src/deploy-commands.ts`
+  in dev, or `node dist/deploy-commands.js` from a build) once before first use
+  and after changing any command's `data`. It needs `DISCORD_TOKEN`/`CLIENT_ID`
+  (+ optional `GUILD_ID`); it does not touch the DB.
+- **Containerization:** see the repo-root `Dockerfile`, `docker-compose.yaml`,
+  `.env.sample`, and `readme.txt`.
+
+---
+
+## 11. Known code/spec discrepancies
+
+Where the original per-phase specs and the implementation diverged. The code is
+authoritative.
+
+1. **Mining shared-node split (3B).** Specs said yield is split "proportional to
+   mining time." The code splits each settle window's extraction **equally among
+   the sessions active in that window**: `mining.ts` `settleNode` computes
+   `share = extracted / sessions.length`. Time still influences totals because a
+   node is settled at every join/leave, so longer presence spans more windows.
+2. **Charter + imprisonment (2D / 3F).** Specs said `/charter` "stays open" for
+   imprisoned players. `charter.ts` `beginCharter` calls `canBoardTransit`, which
+   returns false while imprisoned — so **imprisoned players cannot charter**. The
+   charter exemption is specifically for **wanted** players (boarding is gated on
+   `isWanted` in `transit.ts`; charter is not).
+3. **Theft `caught` flag (3C) — not a drift, clarified.** `attemptSteal` stores
+   `caught = success ? 0 : 1`, i.e. `caught = 1` when the steal **fails**
+   (the thief is caught in the act). This matches the rules; noted here only
+   because the column name can read as inverted at a glance.

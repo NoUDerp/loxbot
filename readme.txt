@@ -1,0 +1,120 @@
+==============================================================================
+ loxbot — setup, configuration, and running with podman / docker compose
+==============================================================================
+
+loxbot is a Discord roleplaying-world bot (discord.js v14 + TypeScript, with a
+single-file SQLite database). This file covers how to configure it and run it in
+a container. For the game rules see:
+    docs/superpowers/specs/GAME MECHANICS - UNIFIED.md
+For the code/architecture/schema reference see:
+    docs/superpowers/specs/CODE MECHANICS - UNIFIED.md
+README.md remains the developer (non-container) guide.
+
+These instructions use podman / podman-compose; the exact same commands work
+with `docker` / `docker compose` (swap the command name).
+
+
+------------------------------------------------------------------------------
+ 1. Create the Discord application
+------------------------------------------------------------------------------
+1. Go to https://discord.com/developers/applications and create an application.
+2. Add a Bot to it. Copy the BOT TOKEN  -> goes in DISCORD_TOKEN.
+3. On "General Information", copy the APPLICATION ID -> goes in CLIENT_ID.
+4. Under Bot > Privileged Gateway Intents, enable:
+      - SERVER MEMBERS INTENT   (required: member tracking, wanted role)
+   (The bot also uses the standard Guilds intent.)
+5. Invite the bot to your server with an OAuth2 URL that includes BOTH scopes:
+      scopes:       bot   applications.commands
+   and grant it at least these bot permissions:
+      - Manage Channels      (location visibility via per-user overwrites)
+      - Manage Roles         (applies the temporary "wanted" role)
+      - View Channels, Send Messages, Embed Links, Read Message History
+   IMPORTANT: for the wanted role to work, the bot's own highest role must sit
+   ABOVE the role you later configure as the wanted role.
+
+
+------------------------------------------------------------------------------
+ 2. Configure settings (.env)
+------------------------------------------------------------------------------
+Copy the sample and fill it in:
+
+      cp .env.sample .env
+
+Edit .env:
+   DISCORD_TOKEN  = (required) the bot token from step 1
+   CLIENT_ID      = (required) the application id from step 1
+   GUILD_ID       = (optional) a server id. If set, slash commands register to
+                    that one server INSTANTLY. Leave empty to register globally
+                    (can take up to ~1 hour to propagate). Use a GUILD_ID while
+                    setting things up.
+   DATABASE_PATH  = leave as-is. Under compose it is overridden to
+                    /app/data/world.db automatically (persistent volume).
+
+Never commit your real .env (it is git-ignored).
+
+
+------------------------------------------------------------------------------
+ 3. Build and run with podman-compose
+------------------------------------------------------------------------------
+Build the image and start the bot in the background:
+
+      podman-compose up -d --build
+
+Follow the logs (you should see "Logged in as ..."):
+
+      podman-compose logs -f
+
+Stop it (the database survives in the named volume "loxbot-data"):
+
+      podman-compose down
+
+Rebuild after pulling new code:
+
+      podman-compose up -d --build
+
+Plain podman, without compose, also works:
+
+      podman build -t loxbot .
+      podman run -d --name loxbot --env-file .env \
+          -v loxbot-data:/app/data loxbot
+
+
+------------------------------------------------------------------------------
+ 4. Register the slash commands (one-time, and after changing commands)
+------------------------------------------------------------------------------
+Discord needs the bot's slash commands registered once before they appear, and
+again whenever a command definition changes. Run the one-shot inside the image:
+
+      podman-compose run --rm loxbot node dist/deploy-commands.js
+
+You should see "Registered N command(s)". If GUILD_ID is set they appear in that
+server immediately; otherwise allow up to ~1 hour for global propagation.
+Run this BEFORE the first real use, then only after command changes.
+
+
+------------------------------------------------------------------------------
+ 5. First-time in-Discord setup (as a server admin)
+------------------------------------------------------------------------------
+Once the bot is online and commands are registered, bootstrap the world with the
+/gm commands (you need the GM role you configure, or server admin to set it):
+
+   - /gm config gm-role          set which role may use /gm
+   - /gm world add-category      mark category channels as world regions
+                                 (channels named "planet-place" become locations)
+   - /gm config spawn            set the starting location
+   - /gm config respawn          (optional) where the dead reappear
+   - /gm config wanted-role      (optional) the subtle "wanted" role to mirror
+   - /gm prison planet / cell-add (optional) start new players imprisoned
+
+See "GAME MECHANICS - UNIFIED.md" (chapter 18, Quick reference) for the full
+command list and tunable defaults (travel times, weather interval, steal odds,
+shop margins, wanted duration/fine, etc.).
+
+
+------------------------------------------------------------------------------
+ 6. Data & backups
+------------------------------------------------------------------------------
+All state lives in one SQLite file at /app/data/world.db inside the container,
+stored on the "loxbot-data" volume so it survives restarts and rebuilds.
+A GM can also snapshot it in-Discord with /gm player backup.
+==============================================================================
