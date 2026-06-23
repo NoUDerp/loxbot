@@ -10,6 +10,7 @@ import { upsertNode } from '../db/repositories/resourceNodes.js';
 import { insertSession, getSession } from '../db/repositories/miningSessions.js';
 import { defineItem } from '../db/repositories/itemDefs.js';
 import { aboardFlight, boardFlight, boardingFlightForRoute, routesFromHub } from './transit.js';
+import { markWanted } from './law.js';
 import type { TransitRouteRow } from '../types.js';
 
 const route: TransitRouteRow = {
@@ -48,6 +49,14 @@ describe('boardFlight', () => {
     createFlight(db, { route_id: 'hub:dest', kind: 'scheduled', phase: 'boarding', depart_at: 1000, arrive_at: 1060 });
     boardFlight(db, 'u1', 'hub:dest', 1000);
     expect(boardFlight(db, 'u1', 'hub:dest', 1000).ok).toBe(false);
+  });
+  it('a wanted player cannot board a scheduled flight', () => {
+    const db = world();
+    createFlight(db, { route_id: 'hub:dest', kind: 'scheduled', phase: 'boarding', depart_at: 1000, arrive_at: 1060 });
+    markWanted(db, { userId: 'u1', crime: 'theft', finable: 1, fine: 100, victimId: null }, 900);
+    const res = boardFlight(db, 'u1', 'hub:dest', 1000);
+    expect(res.ok).toBe(false);
+    expect(res.reason).toMatch(/wanted/i);
   });
 });
 

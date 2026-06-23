@@ -9,6 +9,7 @@ import { getStack } from '../db/repositories/inventoryStacks.js';
 import { getShopItem, upsertShopItem } from '../db/repositories/shopItems.js';
 import type { ShopItemRow } from '../types.js';
 import { buy } from './market.js';
+import { markWanted } from './law.js';
 
 function world() {
   const db = new Database(':memory:');
@@ -63,5 +64,14 @@ describe('buy', () => {
     expect(buy(db, 'u1', 'cap', 10, 1000).ok).toBe(false); // cap max_stack 5
     expect(getBalance(db, 'u1')).toBe(1000);
     expect(getShopItem(db, 'loc1', 'cap')?.stock).toBe(20);
+  });
+  it('shops refuse a wanted buyer', () => {
+    const db = world();
+    upsertShopItem(db, shopRow());
+    addBalance(db, 'u1', 100);
+    markWanted(db, { userId: 'u1', crime: 'theft', finable: 1, fine: 100, victimId: null }, 900);
+    const res = buy(db, 'u1', 'ore', 1, 1000);
+    expect(res.ok).toBe(false);
+    expect(res.reason).toMatch(/wanted/i);
   });
 });

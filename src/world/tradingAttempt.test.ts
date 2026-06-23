@@ -8,6 +8,8 @@ import { giveItem } from './inventory.js';
 import { lastStealAt } from '../db/repositories/theftLog.js';
 import { setStealCooldownSeconds } from '../db/repositories/config.js';
 import { attemptSteal } from './trading.js';
+import { getWanted } from '../db/repositories/wanted.js';
+import { isWanted } from './law.js';
 
 function world() {
   const db = new Database(':memory:');
@@ -49,5 +51,20 @@ describe('attemptSteal', () => {
     attemptSteal(db, 'thief', 'victim', 1000, () => 0.9);
     expect(attemptSteal(db, 'thief', 'victim', 1000 + 30_000, () => 0.1).outcome).toBe('rejected'); // 30s < 60s
     expect(attemptSteal(db, 'thief', 'victim', 1000 + 61_000, () => 0.1).outcome).toBe('success'); // past cooldown
+  });
+  it('marks the thief wanted (crime=theft, victim recorded) only when caught', () => {
+    const db = world();
+    const caught = attemptSteal(db, 'thief', 'victim', 1000, () => 0.99); // 0.99 >= 0.5 => caught
+    expect(caught.outcome).toBe('caught');
+    const w = getWanted(db, 'thief')!;
+    expect(w.crime).toBe('theft');
+    expect(w.victim_id).toBe('victim');
+    expect(isWanted(db, 'thief', 1000)).toBe(true);
+  });
+  it('does not mark the thief wanted on a successful (uncaught) steal', () => {
+    const db = world();
+    const ok = attemptSteal(db, 'thief', 'victim', 1000, () => 0.0); // 0.0 < 0.5 => success
+    expect(ok.outcome).toBe('success');
+    expect(getWanted(db, 'thief')).toBeUndefined();
   });
 });

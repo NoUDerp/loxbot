@@ -1,4 +1,5 @@
 import { getItemDef } from '../db/repositories/itemDefs.js';
+import { isWanted } from './law.js';
 import { getShopItem, listShopItems, setShopStock } from '../db/repositories/shopItems.js';
 import { getShopBuyMarkup, getShopSellPayout } from '../db/repositories/config.js';
 import { getPlayer, getBalance, addBalance } from '../db/repositories/players.js';
@@ -63,6 +64,7 @@ export function shopListing(db: Db, locationId: string, now: number): ShopListin
 export function buy(db: Db, userId: string, itemId: string, qty: number, now: number): { ok: boolean; reason?: string } {
   const player = getPlayer(db, userId);
   if (!player || player.state !== 'active' || !player.current_location_id) return { ok: false, reason: 'You must be at a shop to buy.' };
+  if (isWanted(db, userId, now)) return { ok: false, reason: "Merchants won't deal with a wanted criminal." };
   const loc = player.current_location_id;
   if (qty <= 0) return { ok: false, reason: 'Quantity must be positive.' };
   if (!getShopItem(db, loc, itemId)) return { ok: false, reason: 'This shop does not sell that.' };
@@ -88,6 +90,7 @@ export function buy(db: Db, userId: string, itemId: string, qty: number, now: nu
 export function sell(db: Db, userId: string, itemId: string, qty: number, now: number): { ok: boolean; reason?: string } {
   const player = getPlayer(db, userId);
   if (!player || player.state !== 'active' || !player.current_location_id) return { ok: false, reason: 'You must be at a shop to sell.' };
+  if (isWanted(db, userId, now)) return { ok: false, reason: "Merchants won't deal with a wanted criminal." };
   const loc = player.current_location_id;
   if (qty <= 0) return { ok: false, reason: 'Quantity must be positive.' };
   if (!getShopItem(db, loc, itemId)) return { ok: false, reason: 'This shop does not buy that.' };

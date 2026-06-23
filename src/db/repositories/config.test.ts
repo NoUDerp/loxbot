@@ -9,6 +9,14 @@ import {
   setSpawnLocationId,
   getSpawnLocationId,
   setTravelDuration,
+  getWantedRoleId,
+  setWantedRoleId,
+  getWantedDurationMs,
+  setWantedDurationMs,
+  getWantedFine,
+  setWantedFine,
+  getWantedRestitutionPct,
+  setWantedRestitutionPct,
 } from './config.js';
 
 function freshDb() {
@@ -46,5 +54,23 @@ describe('config repo', () => {
     addWorldCategory(db, 'cat2');
     removeWorldCategory(db, 'cat1');
     expect(getWorldCategoryIds(db)).toEqual(['cat2']);
+  });
+});
+
+describe('wanted config', () => {
+  it('returns documented defaults then round-trips', () => {
+    const db = freshDb();
+    expect(getWantedRoleId(db)).toBeUndefined();
+    expect(getWantedDurationMs(db)).toBe(3600000);
+    expect(getWantedFine(db)).toBe(100);
+    expect(getWantedRestitutionPct(db)).toBe(50);
+    setWantedRoleId(db, 'role-9');
+    setWantedDurationMs(db, 1800000);
+    setWantedFine(db, 250);
+    setWantedRestitutionPct(db, 70);
+    expect(getWantedRoleId(db)).toBe('role-9');
+    expect(getWantedDurationMs(db)).toBe(1800000);
+    expect(getWantedFine(db)).toBe(250);
+    expect(getWantedRestitutionPct(db)).toBe(70);
   });
 });

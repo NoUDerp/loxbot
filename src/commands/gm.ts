@@ -28,11 +28,18 @@ import {
   setShopBuyMarkup,
   setShopSellPayout,
   setTravelDuration,
+  setWantedRoleId,
+  setWantedDurationMs,
+  setWantedFine,
+  setWantedRestitutionPct,
+  getWantedFine,
   type TravelMethod,
 } from '../db/repositories/config.js';
 import { getShopItem, listShopItems, removeShopItem, upsertShopItem } from '../db/repositories/shopItems.js';
 import { releasePlayer } from '../world/prison.js';
 import { killPlayer } from '../world/death.js';
+import { markWanted, clearWanted } from '../world/law.js';
+import { setMemberWantedRole } from '../discord/wantedRole.js';
 import {
   removeBiome, setBiomeCondition, setTransition, upsertBiome,
 } from '../db/repositories/biomes.js';
@@ -136,7 +143,15 @@ const gm: Command = {
           s.setName('gm-role').setDescription('Set the GM role (in addition to admins)')
             .addRoleOption((o) => o.setName('role').setDescription('GM role').setRequired(true)))
         .addSubcommand((s) => s.setName('respawn').setDescription('Set the death respawn location')
-          .addChannelOption((o) => o.setName('location').setDescription('Respawn location').setRequired(true))),
+          .addChannelOption((o) => o.setName('location').setDescription('Respawn location').setRequired(true)))
+        .addSubcommand((s) => s.setName('wanted-role').setDescription('Set the wanted role')
+          .addRoleOption((o) => o.setName('role').setDescription('Wanted role').setRequired(true)))
+        .addSubcommand((s) => s.setName('wanted-duration').setDescription('Set wanted duration (ms)')
+          .addIntegerOption((o) => o.setName('ms').setDescription('Duration in ms').setRequired(true).setMinValue(1)))
+        .addSubcommand((s) => s.setName('wanted-fine').setDescription('Set the base fine (credits)')
+          .addIntegerOption((o) => o.setName('credits').setDescription('Fine in credits').setRequired(true).setMinValue(0)))
+        .addSubcommand((s) => s.setName('restitution-pct').setDescription('Percent of a fine paid to the victim')
+          .addIntegerOption((o) => o.setName('pct').setDescription('0-100').setRequired(true).setMinValue(0).setMaxValue(100))),
     )
     .addSubcommandGroup((g) =>
       g
@@ -392,7 +407,14 @@ const gm: Command = {
           .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true)))
         .addSubcommand((s) => s.setName('grant').setDescription('Grant (or deduct) credits')
           .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true))
-          .addIntegerOption((o) => o.setName('amount').setDescription('Credits (may be negative)').setRequired(true)))),
+          .addIntegerOption((o) => o.setName('amount').setDescription('Credits (may be negative)').setRequired(true)))
+        .addSubcommand((s) => s.setName('set-wanted').setDescription('Mark a player wanted')
+          .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true))
+          .addStringOption((o) => o.setName('crime').setDescription('Crime label (default: gm)'))
+          .addBooleanOption((o) => o.setName('finable').setDescription('Can it be paid off? (default: true)'))
+          .addIntegerOption((o) => o.setName('fine').setDescription('Fine credits (default: config)')))
+        .addSubcommand((s) => s.setName('clear-wanted').setDescription("Clear a player's wanted status")
+          .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true)))),
   async execute(interaction) {
     const db = getDb();
     const member = interaction.member as GuildMember | null;
@@ -412,7 +434,11 @@ const gm: Command = {
       if (sub === 'spawn') setSpawnLocationId(db, interaction.options.getChannel('location', true).id);
       else if (sub === 'error-channel') setErrorChannelId(db, interaction.options.getChannel('channel', true).id);
       else if (sub === 'respawn') setRespawnLocationId(db, interaction.options.getChannel('location', true).id);
-      else setGmRoleId(db, interaction.options.getRole('role', true).id);
+      else if (sub === 'gm-role') setGmRoleId(db, interaction.options.getRole('role', true).id);
+      else if (sub === 'wanted-role') { setWantedRoleId(db, interaction.options.getRole('role', true).id); await interaction.reply({ content: 'Wanted role set.', ephemeral: true }); return; }
+      else if (sub === 'wanted-duration') { setWantedDurationMs(db, interaction.options.getInteger('ms', true)); await interaction.reply({ content: 'Wanted duration set.', ephemeral: true }); return; }
+      else if (sub === 'wanted-fine') { setWantedFine(db, interaction.options.getInteger('credits', true)); await interaction.reply({ content: 'Wanted fine set.', ephemeral: true }); return; }
+      else if (sub === 'restitution-pct') { setWantedRestitutionPct(db, interaction.options.getInteger('pct', true)); await interaction.reply({ content: 'Restitution percent set.', ephemeral: true }); return; }
     } else if (group === 'route') {
       const a = interaction.options.getChannel('a', true).id;
       const b = interaction.options.getChannel('b', true).id;
@@ -554,6 +580,25 @@ const gm: Command = {
         message = 'Credits updated.';
       } else if (sub === 'backup') {
         message = `Backup written: ${runBackup(db, 'data/backups', Date.now())}`;
+      } else if (sub === 'set-wanted') {
+        const p = interaction.options.getUser('player', true);
+        const finable = (interaction.options.getBoolean('finable') ?? true) ? 1 : 0;
+        markWanted(db, {
+          userId: p.id,
+          crime: interaction.options.getString('crime') ?? 'gm',
+          finable,
+          fine: interaction.options.getInteger('fine') ?? getWantedFine(db),
+          victimId: null,
+        }, Date.now());
+        if (interaction.guild) await setMemberWantedRole(interaction.guild, db, p.id, true);
+        await interaction.reply({ content: `${p} is now wanted.`, ephemeral: true });
+        return;
+      } else if (sub === 'clear-wanted') {
+        const p = interaction.options.getUser('player', true);
+        clearWanted(db, p.id);
+        if (interaction.guild) await setMemberWantedRole(interaction.guild, db, p.id, false);
+        await interaction.reply({ content: `${p} is no longer wanted.`, ephemeral: true });
+        return;
       }
     } else if (group === 'map') {
       const value = interaction.options.getNumber('value', true);
