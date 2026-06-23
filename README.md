@@ -102,7 +102,7 @@ created inside them, hides them, and tracks players moving between them.
 
 ### GM tools
 `/gm route cut|open|duration`, `/gm travel set-duration`, `/gm species add|remove`,
-`/gm restore`, `/gm backup`.
+`/gm player restore`, `/gm player backup`.
 
 ### Weather (Phase 2A)
 
@@ -167,12 +167,12 @@ checks transit schedules every `transit_tick_seconds` (config, default 15).
 
 New characters begin **imprisoned**: `/register` drops them in a random **cell** on the
 **prison planet**. While imprisoned they can `/move` only within the prison planet and
-can't `/board` off-world flights. A GM frees a character with `/gm release player:<user>`,
+can't `/board` off-world flights. A GM frees a character with `/gm player release player:<user>`,
 opening the full world. With no prison configured, characters start at the single free
 spawn instead.
 
 **GM setup:** `/gm prison planet planet:<name>`, `/gm prison cell-add location:<channel>`
-(repeat for each cell), `/gm prison list`, and `/gm release player:<user>`.
+(repeat for each cell), `/gm prison list`, and `/gm player release player:<user>`.
 
 ### Items & Inventory (Phase 3A)
 
@@ -239,7 +239,7 @@ shuffling goods in and out.
 (omit a price to derive it from the item's value; set it to 0 to disable that direction; items
 must be fungible). `/gm shop list location:<chan>`, `/gm shop remove location:<chan> item:<id>`,
 `/gm shop markup value:<n>` / `/gm shop payout value:<n>` for the global margins, and
-`/gm grant player:<user> amount:<n>` to hand out (or remove) credits.
+`/gm player grant player:<user> amount:<n>` to hand out (or remove) credits.
 
 ### Starships & Charter (Phase 3F)
 
@@ -263,7 +263,7 @@ corpse can `/loot` it — so trek back for your own gear before a rival strips i
 in a later slice are what actually kill you; for now a GM can.)
 
 **GM setup:** `/gm config respawn location:<chan>` sets where the dead reappear (falls back to
-the spawn location); `/gm kill player:<user>` kills a player (useful for testing). Corpses
+the spawn location); `/gm player kill player:<user>` kills a player (useful for testing). Corpses
 persist until looted empty.
 
 ### Encounters (Phase 4A-2)
@@ -283,7 +283,7 @@ respawn`) so death works.
 
 ### Data & reliability
 - All state is in a single SQLite file (`DATABASE_PATH`, default `data/world.db`).
-  Back up with `/gm backup` or by copying the file.
+  Back up with `/gm player backup` or by copying the file.
 - Errors are reported to the configured error channel; the bot keeps running.
 - Run under **systemd** or **pm2** so a hard crash auto-restarts; in-flight travel
   is reconciled on the next startup.
