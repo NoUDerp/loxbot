@@ -6,6 +6,7 @@ import {
 } from '../db/repositories/wanted.js';
 import { getWantedDurationMs, getWantedFine } from '../db/repositories/config.js';
 import { getPlayer } from '../db/repositories/players.js';
+import { killPlayer } from './death.js';
 
 export const ACCUSE_COOLDOWN_MS = 300_000; // 5 minutes
 
@@ -67,4 +68,33 @@ export function accuse(db: Db, accuserId: string, targetId: string, now: number)
     markWanted(db, { userId: targetId, crime: 'accusation', finable: 1, fine: getWantedFine(db), victimId: null }, now);
   })();
   return { ok: true };
+}
+
+export function apprehend(
+  db: Db, apprehenderId: string, targetId: string, now: number,
+): { ok: boolean; reason?: string; corpseId?: number; fromLocationId?: string; respawnLocationId?: string } {
+  if (apprehenderId === targetId) return { ok: false, reason: 'You cannot apprehend yourself.' };
+  const apprehender = getPlayer(db, apprehenderId);
+  const target = getPlayer(db, targetId);
+  if (!apprehender || apprehender.state !== 'active' || !apprehender.current_location_id) {
+    return { ok: false, reason: 'You must be present to apprehend someone.' };
+  }
+  if (!target || target.state !== 'active' || !target.current_location_id) {
+    return { ok: false, reason: 'There is no one here by that name.' };
+  }
+  if (apprehender.current_location_id !== target.current_location_id) {
+    return { ok: false, reason: 'They are not here.' };
+  }
+  if (!isWanted(db, targetId, now)) return { ok: false, reason: 'They are not wanted — that would be murder.' };
+  try {
+    const result = db.transaction(() => {
+      const r = killPlayer(db, targetId, now);
+      if (!r.ok) throw new Error(r.reason ?? 'apprehension failed');
+      clearWanted(db, targetId);
+      return r;
+    })();
+    return { ok: true, corpseId: result.corpseId, fromLocationId: result.fromLocationId, respawnLocationId: result.respawnLocationId };
+  } catch (e) {
+    return { ok: false, reason: (e as Error).message };
+  }
 }

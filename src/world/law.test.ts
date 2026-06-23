@@ -4,8 +4,9 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { SCHEMA } from '../db/schema.js';
 import type { Db } from '../types.js';
 import { getWanted } from '../db/repositories/wanted.js';
-import { createPlayer } from '../db/repositories/players.js';
-import { isWanted, getWantedStatus, markWanted, clearWanted, sweepExpiredWanted, accuse } from './law.js';
+import { createPlayer, getPlayer } from '../db/repositories/players.js';
+import { setRespawnLocationId } from '../db/repositories/config.js';
+import { isWanted, getWantedStatus, markWanted, clearWanted, sweepExpiredWanted, accuse, apprehend } from './law.js';
 
 function mkDb(): Db { const db = new Database(':memory:'); db.exec(SCHEMA); return db as unknown as Db; }
 
@@ -72,5 +73,33 @@ describe('accuse', () => {
     expect(accuse(db, 'acc', 'tgt', 1000).ok).toBe(true);
     expect(accuse(db, 'acc', 'tgt', 1000 + 1000).ok).toBe(false); // within 5min cooldown
     expect(accuse(db, 'acc', 'tgt', 1000 + 300_000).ok).toBe(true); // cooldown elapsed
+  });
+});
+
+describe('apprehend', () => {
+  let db: Db;
+  beforeEach(() => {
+    db = mkDb();
+    setRespawnLocationId(db, 'respawn');
+  });
+
+  it('kills a co-located wanted target, clears their wanted, leaves apprehender unflagged', () => {
+    spawn(db, 'cop', 'loc1'); spawn(db, 'crook', 'loc1');
+    markWanted(db, { userId: 'crook', crime: 'theft', finable: 1, fine: 100, victimId: null }, 1000);
+    const res = apprehend(db, 'cop', 'crook', 2000);
+    expect(res.ok).toBe(true);
+    expect(res.fromLocationId).toBe('loc1');
+    expect(res.respawnLocationId).toBe('respawn');
+    expect(getPlayer(db, 'crook')!.current_location_id).toBe('respawn');
+    expect(isWanted(db, 'crook', 2000)).toBe(false);
+    expect(isWanted(db, 'cop', 2000)).toBe(false);
+  });
+
+  it('rejects a non-wanted target and a non-co-located apprehender (mutating nothing)', () => {
+    spawn(db, 'cop', 'loc1'); spawn(db, 'innocent', 'loc1'); spawn(db, 'far', 'loc2');
+    expect(apprehend(db, 'cop', 'innocent', 2000).ok).toBe(false);
+    markWanted(db, { userId: 'far', crime: 'theft', finable: 1, fine: 100, victimId: null }, 1000);
+    expect(apprehend(db, 'cop', 'far', 2000).ok).toBe(false);
+    expect(isWanted(db, 'far', 2000)).toBe(true); // unchanged
   });
 });
