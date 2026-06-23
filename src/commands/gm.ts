@@ -11,6 +11,7 @@ import { getDb } from '../db/connection.js';
 import {
   addPrisonCell,
   addWorldCategory,
+  getWorldCategoryIds,
   getPrisonCells,
   getPrisonPlanet,
   getGmRoleId,
@@ -46,7 +47,7 @@ import {
 import { removeCondition, upsertCondition } from '../db/repositories/weatherConditions.js';
 import { setPlanetClimate } from '../db/repositories/planetClimates.js';
 import { getLocationWeather, setLocationWeather } from '../db/repositories/locationWeather.js';
-import { getLocation, setLocationBiome, listActiveLocationsByPlanet, restoreLocation } from '../db/repositories/locations.js';
+import { getLocation, setLocationBiome, listActiveLocations, listActiveLocationsByPlanet, restoreLocation } from '../db/repositories/locations.js';
 import { initialCondition } from '../world/weather.js';
 import { addBalance, getPlayer, setPlayerLocation } from '../db/repositories/players.js';
 import { setRouteDuration, setRouteState } from '../db/repositories/routes.js';
@@ -124,10 +125,12 @@ const gm: Command = {
         .setDescription('World categories')
         .addSubcommand((s) =>
           s.setName('add-category').setDescription('Mark a category as a planet')
-            .addChannelOption((o) => o.setName('category').setDescription('Category').setRequired(true)))
+            .addChannelOption((o) => o.setName('category').setDescription('Category').setRequired(true).addChannelTypes(ChannelType.GuildCategory)))
         .addSubcommand((s) =>
           s.setName('remove-category').setDescription('Unmark a category')
-            .addChannelOption((o) => o.setName('category').setDescription('Category').setRequired(true))),
+            .addChannelOption((o) => o.setName('category').setDescription('Category').setRequired(true).addChannelTypes(ChannelType.GuildCategory)))
+        .addSubcommand((s) =>
+          s.setName('list').setDescription('List marked categories and registered locations')),
     )
     .addSubcommandGroup((g) =>
       g
@@ -427,9 +430,21 @@ const gm: Command = {
     let message = 'Done.';
 
     if (group === 'world') {
-      const cat = interaction.options.getChannel('category', true);
-      if (sub === 'add-category') addWorldCategory(db, cat.id);
-      else removeWorldCategory(db, cat.id);
+      if (sub === 'list') {
+        const cats = getWorldCategoryIds(db);
+        const catLines = cats.length
+          ? cats.map((id) => `• ${interaction.guild?.channels.cache.get(id)?.name ?? `(unknown ${id})`}`).join('\n')
+          : '• (none — mark one with /gm world add-category)';
+        const locs = listActiveLocations(db);
+        const locLines = locs.length
+          ? locs.map((l) => `• \`${l.planet}-${l.place}\` → <#${l.id}>`).join('\n')
+          : '• (none — name a channel `planet-place` inside a marked category)';
+        message = `**Marked categories (${cats.length}):**\n${catLines}\n\n**Registered locations (${locs.length}):**\n${locLines}`;
+      } else {
+        const cat = interaction.options.getChannel('category', true);
+        if (sub === 'add-category') addWorldCategory(db, cat.id);
+        else removeWorldCategory(db, cat.id);
+      }
     } else if (group === 'config') {
       if (sub === 'spawn') setSpawnLocationId(db, interaction.options.getChannel('location', true).id);
       else if (sub === 'error-channel') setErrorChannelId(db, interaction.options.getChannel('channel', true).id);
