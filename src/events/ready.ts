@@ -11,6 +11,7 @@ import { initWeather, tickWeather } from '../world/weather.js';
 import { getConfig } from '../db/repositories/config.js';
 import { reconcileWantedRoles, applyWantedRoleSweep } from '../discord/wantedRole.js';
 import { syncCommands } from '../discord/commandSync.js';
+import { reconcileLocations } from '../discord/locationReconcile.js';
 import type { BotClient } from '../types.js';
 import type { BotEvent } from '../lib/loadEvents.js';
 
@@ -22,6 +23,7 @@ const ready: BotEvent = {
     console.log(`✅ Logged in as ${client.user.tag}`);
     const db = getDb();
     await syncCommands(client, db);
+    await reconcileLocations(client, db);
     await reconcile(buildMovementDeps(client, db));
     const weatherDeps = buildWeatherDeps(client, db);
     await initWeather(weatherDeps);
