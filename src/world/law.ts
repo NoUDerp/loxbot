@@ -4,8 +4,8 @@ import {
   getWanted, upsertWanted, deleteWanted, listExpiredWanted,
   recordAccusation, lastAccusedAt,
 } from '../db/repositories/wanted.js';
-import { getWantedDurationMs, getWantedFine } from '../db/repositories/config.js';
-import { getPlayer } from '../db/repositories/players.js';
+import { getWantedDurationMs, getWantedFine, getWantedRestitutionPct } from '../db/repositories/config.js';
+import { getPlayer, getBalance, addBalance } from '../db/repositories/players.js';
 import { killPlayer } from './death.js';
 
 export const ACCUSE_COOLDOWN_MS = 300_000; // 5 minutes
@@ -97,4 +97,21 @@ export function apprehend(
   } catch (e) {
     return { ok: false, reason: (e as Error).message };
   }
+}
+
+export function payFine(
+  db: Db, userId: string, now: number,
+): { ok: boolean; reason?: string; paidVictim?: number; paidSink?: number } {
+  const w = getWantedStatus(db, userId, now);
+  if (!w) return { ok: false, reason: 'You are not wanted.' };
+  if (!w.finable) return { ok: false, reason: 'This crime cannot be settled with a fine.' };
+  if (getBalance(db, userId) < w.fine) return { ok: false, reason: 'You cannot afford the fine.' };
+  const victimCut = w.victim_id ? Math.round((w.fine * getWantedRestitutionPct(db)) / 100) : 0;
+  const sinkCut = w.fine - victimCut;
+  db.transaction(() => {
+    addBalance(db, userId, -w.fine);
+    if (w.victim_id && victimCut > 0) addBalance(db, w.victim_id, victimCut);
+    clearWanted(db, userId);
+  })();
+  return { ok: true, paidVictim: victimCut, paidSink: sinkCut };
 }
