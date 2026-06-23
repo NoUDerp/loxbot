@@ -14,8 +14,11 @@ RUN apt-get update \
 WORKDIR /app
 
 # Install all deps (incl. dev) against the lockfile; this compiles better-sqlite3.
+# --loglevel=error silences npm's deprecation notices. The only one left is
+# prebuild-install (a transitive dep of better-sqlite3, which has no newer
+# release that drops it); it's install-time only and harmless.
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci --loglevel=error
 
 # Compile TypeScript (src/ -> dist/, including dist/deploy-commands.js).
 COPY tsconfig.json ./
@@ -24,7 +27,7 @@ RUN npm run build
 
 # Drop dev dependencies for the runtime image. The compiled native module in
 # better-sqlite3 (a production dep) is retained.
-RUN npm prune --omit=dev
+RUN npm prune --omit=dev --loglevel=error
 
 # ---- Runtime: slim image with only the compiled app + production deps ----
 FROM node:20-bookworm-slim AS runtime
