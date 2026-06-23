@@ -266,6 +266,21 @@ in a later slice are what actually kill you; for now a GM can.)
 the spawn location); `/gm kill player:<user>` kills a player (useful for testing). Corpses
 persist until looted empty.
 
+### Encounters (Phase 4A-2)
+
+The wilds are dangerous. `/hunt` takes on a monster and `/pillage` raids a ruin at your
+location (what's available depends on the biome). Win and you take loot; lose and you might
+barely escape — or **die**, leaving your corpse (and everything on it) where you fell while you
+respawn at the medbay. Monsters and ruins are a limited, slowly-replenishing supply, so a
+picked-over area needs time to recover.
+
+**GM setup:** `/gm encounter set id:<> biome:<> name:<> kind:<monster|ruin> success:<0..1>
+death:<0..1> max:<n> regen:<n>`, `/gm encounter loot encounter:<id> item:<id> chance:<0..1>
+qty:<n>` (item must exist), `/gm encounter list [biome]`, `/gm encounter remove id:<id>`, and
+`/gm spawn set location:<chan> encounter:<id> count:<n>` to seed/override a pool. Harsher weather
+(higher `combat_modifier`) lowers win chances. Configure a respawn point first (`/gm config
+respawn`) so death works.
+
 ### Data & reliability
 - All state is in a single SQLite file (`DATABASE_PATH`, default `data/world.db`).
   Back up with `/gm backup` or by copying the file.
