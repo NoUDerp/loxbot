@@ -1,0 +1,116 @@
+# Privacy Policy — loxbot
+
+**Last updated: 2026-06-23**
+
+> **Fill in the placeholders** in `[BRACKETS]` before publishing. This is a
+> plain-language template describing how loxbot actually handles data — it is
+> **not legal advice**. If your community is large, monetized, or subject to laws
+> like the GDPR or CCPA, have a lawyer review it.
+
+This Privacy Policy explains what data the **loxbot** Discord bot (the "Service"),
+operated by **[OPERATOR NAME]** ("we", "us") within **[SERVER / COMMUNITY NAME]**
+(the "Server"), collects, why, and how it is handled. By using the Service you
+agree to this Policy. It supplements the [Terms of Service](./TERMS_OF_SERVICE.md)
+and Discord's own [Privacy Policy](https://discord.com/privacy).
+
+## 1. What we collect
+
+loxbot stores only the minimum data needed to run the game, in a database
+controlled by the Server operator:
+
+- **Discord user ID** — the numeric ID of your account (not your username,
+  email, or password). It is the key that links you to your character.
+- **Character data you create** — chosen character name and species, current
+  location, imprisonment status.
+- **Gameplay state** — your inventory (item stacks and unique items, including
+  each unique item's history of events such as created/traded/stolen/looted),
+  credit balance, mining/travel/flight state, and discovered locations.
+- **Law-system records** — "wanted" status (crime, fine, expiry) and logs used to
+  enforce gameplay rules, specifically theft attempts (thief, victim, location,
+  outcome, time) and accusations (accuser, target, time).
+
+loxbot also reads server/channel/role/membership information from Discord as
+needed to manage **channel visibility** (per-user view permissions) and to assign
+a **role** reflecting in-game status (e.g. a "wanted" role).
+
+## 2. What we do NOT collect
+
+- We do **not** store the **content of your messages**.
+- We do **not** collect real names, email addresses, phone numbers, IP
+  addresses, passwords, or payment information.
+- We do **not** use tracking cookies or advertising identifiers.
+- We do **not** sell, rent, or share your data with third parties for marketing.
+
+## 3. Why we use it
+
+Your data is used **only** to operate the game: to place and move your character,
+maintain your inventory and economy state, enforce rules (law/"wanted",
+anti-abuse), persist progress across restarts, and let GMs administer the world.
+
+## 4. Legal basis (where applicable)
+
+Where laws such as the GDPR apply, our basis for processing is your **consent**
+(given by choosing to use the bot) and our **legitimate interest** in operating
+the game you are playing.
+
+## 5. How it is stored and protected
+
+- Data lives in a single **SQLite database file** hosted by the Server operator
+  (for example, in a container volume). It is not a public service.
+- Access is limited to the operator and the bot process. The operator may keep
+  **backups** of the database for reliability.
+- No system is perfectly secure; we cannot guarantee absolute security, but we
+  store no passwords or financial data and keep collection minimal.
+
+## 6. Retention
+
+- Game data is kept while you participate. When you **leave the Server**, your
+  character is **retired**.
+- You may request **deletion** of your stored game data (see Section 8). After
+  deletion, residual copies may persist in **backups** until those backups rotate
+  out (typically within **[e.g. 30 days]**).
+
+## 7. Sharing
+
+We do not share your data except:
+
+- with **Discord**, as inherent in the bot operating on their platform (subject
+  to Discord's Privacy Policy); and
+- where **required by law** or to protect the rights, safety, or security of the
+  Server and its members.
+
+Note that in-game actions are visible to other players as part of normal
+gameplay (e.g. a public "caught stealing" message, or a death announcement). This
+is gameplay, not a disclosure of personal data.
+
+## 8. Your choices and rights
+
+- **Access / deletion:** you may ask what game data we hold about you and request
+  its deletion by contacting **[CONTACT — email or Discord handle]**.
+- **Stop processing:** you can remove your character from active play by leaving
+  the Server; you can also ask us to delete your data.
+- Depending on your location, you may have additional rights (access, correction,
+  erasure, objection). Contact us to exercise them.
+
+## 9. Children's privacy
+
+The Service is not directed to anyone under Discord's minimum age (at least 13,
+or higher where required). We do not knowingly collect data from anyone below
+that age. If you believe a child has provided data, contact us and we will delete
+it.
+
+## 10. Changes to this Policy
+
+We may update this Policy at any time. Material changes will be announced in the
+Server. Continued use after changes take effect means you accept the updated
+Policy.
+
+## 11. Contact
+
+Questions or data requests: **[CONTACT — email or Discord handle]**, operated by
+**[OPERATOR NAME]**.
+
+---
+
+*loxbot is an independent community project and is not affiliated with or
+endorsed by Discord Inc.*

@@ -1,0 +1,149 @@
+# Terms of Service — loxbot
+
+**Last updated: 2026-06-23**
+
+> **Fill in the placeholders** in `[BRACKETS]` before publishing. This is a
+> plain-language template tailored to how loxbot works — it is **not legal
+> advice**. If your community is large, monetized, or operates in a regulated
+> jurisdiction, have a lawyer review it.
+
+These Terms of Service ("Terms") govern your use of the **loxbot** Discord bot
+and the roleplaying world it runs (the "Service") within **[SERVER / COMMUNITY
+NAME]** (the "Server"), operated by **[OPERATOR NAME]** ("we", "us"). By using
+any loxbot command, or by participating in the Server while loxbot is active, you
+agree to these Terms. If you do not agree, do not use the Service.
+
+## 1. Eligibility
+
+- You must meet Discord's minimum age requirement for your country (at least 13,
+  or higher where required) and comply with the
+  [Discord Terms of Service](https://discord.com/terms) and
+  [Community Guidelines](https://discord.com/guidelines) at all times.
+- These Terms are in addition to Discord's terms, not a replacement for them.
+
+## 2. The Service
+
+loxbot is a free, text-based roleplaying game played through Discord slash
+commands. It simulates a fictional world with locations, travel, weather, items,
+crafting, an in-game economy, encounters, and a law/"wanted" system. The Service
+is provided for entertainment only.
+
+## 3. Accounts and characters
+
+- Your in-game character is tied to your Discord account. You are responsible for
+  activity that occurs under your account.
+- One character per account unless we say otherwise. Do not use alternate
+  accounts to gain an unfair advantage (e.g. funneling items, evading
+  consequences, or manipulating the economy).
+
+## 4. Virtual items and currency have no real-world value
+
+- All in-game items, credits, ships, and other assets are **virtual** and exist
+  only within the game. They have **no monetary value**, are **not your
+  property**, and cannot be redeemed, exchanged, or cashed out for real money or
+  anything of real-world value.
+- **Selling, buying, or trading in-game assets, characters, or accounts for real
+  money or outside goods/services is prohibited** and may result in loss of
+  access.
+- We may add, change, remove, reset, or rebalance any item, currency, or
+  mechanic at any time, including wiping game data, without compensation.
+
+## 5. Gameplay risks you accept
+
+loxbot is a contested world. By playing you accept that other players and the
+game systems may, **as intended gameplay**:
+
+- **steal** items from your character;
+- cause your character to **die**, dropping your inventory onto a lootable
+  corpse and respawning you empty;
+- mark your character as **"wanted,"** which can restrict in-game actions and let
+  other players lawfully **apprehend** (kill) your character; and
+- impose **fines**, travel delays, and other in-game setbacks.
+
+These outcomes are part of the game and are not "loss" for which you are owed any
+remedy.
+
+## 6. Acceptable use
+
+You agree not to:
+
+- harass, threaten, dox, or abuse other players (in or out of character);
+- post or transmit illegal, hateful, or sexually explicit content involving
+  minors, or anything violating Discord's rules or Server rules;
+- exploit bugs, use automation/scripts/macros, or otherwise cheat; report bugs
+  instead of abusing them;
+- attempt to disrupt, overload, reverse-engineer for malicious purposes, or gain
+  unauthorized access to the bot, its host, or its database;
+- impersonate staff ("GMs"), other users, or the bot.
+
+We and the Server's moderators/GMs may take any action we consider appropriate,
+including warnings, in-game penalties, character resets, or removing your access
+to the Service.
+
+## 7. Game masters (GMs)
+
+Authorized staff hold a GM role and can configure the world and manage
+characters and items (for example: moving or releasing characters, granting or
+removing items/credits, setting a "wanted" status, and creating backups). GM
+decisions about gameplay and moderation are final.
+
+## 8. Data we store
+
+To run the game, loxbot stores the minimum data it needs in a database
+controlled by the Server operator. This includes:
+
+- your **Discord user ID**;
+- your **character details** (name and species you chose, current location,
+  inventory and unique-item history, credit balance, imprisonment/"wanted" status
+  and related logs such as theft and accusation records).
+
+loxbot also manages Discord **channel permissions** and may assign a **role**
+(e.g. a "wanted" role) to reflect in-game status.
+
+- We do **not** intentionally collect message content, real names, emails,
+  payment information, or other sensitive personal data through the bot.
+- Data is used **only** to operate the game and is not sold.
+- **Data deletion / retirement:** if you leave the Server your character is
+  retired. To request deletion of your stored game data, contact us at
+  **[CONTACT — email or Discord handle]**. Note that routine database backups may
+  retain copies for a limited period before rotating out.
+- See the **[Privacy Policy](./PRIVACY_POLICY.md)** for full details on what we
+  collect, why, retention, and your rights.
+
+## 9. No warranty
+
+The Service is provided **"as is" and "as available," without warranties of any
+kind**. We do not guarantee the Service will be uninterrupted, error-free,
+secure, or that game data will never be lost, corrupted, or reset.
+
+## 10. Limitation of liability
+
+To the maximum extent permitted by law, **[OPERATOR NAME]** and the Server's
+staff are **not liable** for any indirect, incidental, or consequential damages,
+or for any loss of in-game items, currency, progress, or data, arising from your
+use of the Service. The Service is free; nothing in these Terms creates a paid
+relationship.
+
+## 11. Suspension and termination
+
+We may suspend or terminate your access to the Service at any time, with or
+without notice, for any reason, including violation of these Terms, Server rules,
+or Discord's rules. You may stop using the Service at any time by leaving the
+Server.
+
+## 12. Changes to these Terms
+
+We may update these Terms at any time. Material changes will be announced in the
+Server (for example, in an announcements channel). Continuing to use the Service
+after changes take effect means you accept the updated Terms.
+
+## 13. Contact and governing law
+
+- Questions or requests: **[CONTACT — email or Discord handle]**.
+- These Terms are governed by the laws of **[JURISDICTION / COUNTRY]**, without
+  regard to conflict-of-laws rules.
+
+---
+
+*loxbot is an independent community project and is not affiliated with or
+endorsed by Discord Inc.*
