@@ -5,9 +5,9 @@
 loxbot is a Discord roleplaying-world bot (discord.js v14 + TypeScript, with a
 single-file SQLite database). This file covers how to configure it and run it in
 a container. For the game rules see:
-    docs/superpowers/specs/GAME MECHANICS - UNIFIED.md
+    docs/specs/GAME MECHANICS - UNIFIED.md
 For the code/architecture/schema reference see:
-    docs/superpowers/specs/CODE MECHANICS - UNIFIED.md
+    docs/specs/CODE MECHANICS - UNIFIED.md
 README.md remains the developer (non-container) guide.
 
 These instructions use podman / podman-compose; the exact same commands work
