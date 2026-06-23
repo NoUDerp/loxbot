@@ -123,19 +123,19 @@ A GM can also snapshot it in-Discord with /gm player backup.
  7. Troubleshooting
 ------------------------------------------------------------------------------
 "Missing required environment variable: DISCORD_TOKEN" even though .env exists:
-  The variables are not reaching the container. The compose file both injects
-  them (env_file) AND mounts ./.env into the container so the app reads it
-  directly, so this should normally work. Check:
+  The container receives its config as real environment variables. Compose
+  reads the project's .env file and passes the values in via the "environment:"
+  block (${DISCORD_TOKEN}, etc.) — so the .env must be readable by compose at
+  run time. Check:
 
-    - You created ".env" (not ".env.sample") in the same directory as
-      docker-compose.yaml, and it actually has values:
+    - The file is named ".env" (not ".env.sample") and sits in the SAME
+      directory as docker-compose.yaml (the directory you run compose from).
+    - Its lines are plain KEY=VALUE:
           DISCORD_TOKEN=...        (no quotes, no spaces around "=", no "export")
     - Confirm the value reaches the container:
           podman-compose run --rm loxbot printenv DISCORD_TOKEN
       (empty output = not being passed; a value = it is)
-    - Confirm the mounted file is visible inside the container:
-          podman-compose run --rm loxbot cat /app/.env
-    - On SELinux systems a mount can be denied; set the bind mount in
-      docker-compose.yaml to "./.env:/app/.env:ro,Z".
     - Windows-edited .env files can carry CRLF line endings; save as LF.
+    - With plain podman (no compose) pass the file explicitly:
+          podman run --env-file .env ... loxbot
 ==============================================================================

@@ -8,20 +8,19 @@ services:
     build:
       context: .
     image: loxbot:latest
-    # env_file injects the .env vars into the container (Docker Compose and
-    # newer podman). Some podman-compose versions ignore it, so we ALSO mount
-    # .env below and the app's own dotenv reads it — belt and suspenders.
-    env_file:
-      - .env
+    # The bot reads real environment variables (process.env). Compose pulls
+    # these from the project's .env file via ${...} interpolation and passes
+    # them into the container as actual env vars — nothing is baked into or
+    # mounted into the image. (This applies to both `up` and `run`, unlike
+    # env_file, which some podman-compose versions skip for `run`.)
     environment:
+      DISCORD_TOKEN: ${DISCORD_TOKEN}
+      CLIENT_ID: ${CLIENT_ID}
+      GUILD_ID: ${GUILD_ID:-}
       # Keep the SQLite file on the persistent volume regardless of .env.
       DATABASE_PATH: /app/data/world.db
     volumes:
       - loxbot-data:/app/data
-      # Mount the host .env read-only so dotenv (in the app) loads it directly,
-      # independent of env_file support. If SELinux denies access (permission
-      # errors), change to ":ro,Z".
-      - ./.env:/app/.env:ro
     restart: unless-stopped
     # No ports: the bot only makes outbound connections to Discord.
 
