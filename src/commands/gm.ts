@@ -446,29 +446,33 @@ const gm: Command = {
         message = 'Planet unregistered (its locations stay until their channels are removed).';
       } else {
         // add-planet: mark the category, then register every text channel in it.
+        // Fetch channels from Discord (not the cache) so this is reliable.
         const picked = interaction.options.getChannel('planet', true);
         addWorldCategory(db, picked.id);
-        const category = interaction.guild?.channels.cache.get(picked.id);
-        let count = 0;
-        if (category && category.type === ChannelType.GuildCategory) {
-          const gmRoleId = getGmRoleId(db);
-          for (const child of category.children.cache.values()) {
-            if (child.type !== ChannelType.GuildText) continue;
-            const res = syncChannelCreated(db, {
-              id: child.id, parentId: picked.id, name: child.name, planetName: category.name, now: Date.now(),
-            });
-            if (res.registered) {
-              await hideChannel(child);
-              if (gmRoleId) await grantRoleView(child, gmRoleId);
-              if (res.planet) {
-                const climate = getPlanetClimate(db, res.planet);
-                if (climate) setLocationBiome(db, child.id, climate);
-              }
-              count++;
+        const gmRoleId = getGmRoleId(db);
+        const all = interaction.guild ? await interaction.guild.channels.fetch() : null;
+        const planetName = all?.get(picked.id)?.name ?? picked.name;
+        const registered: string[] = [];
+        let textChannels = 0;
+        for (const ch of all?.values() ?? []) {
+          if (!ch || ch.parentId !== picked.id || ch.type !== ChannelType.GuildText) continue;
+          textChannels++;
+          const res = syncChannelCreated(db, {
+            id: ch.id, parentId: picked.id, name: ch.name, planetName, now: Date.now(),
+          });
+          if (res.registered) {
+            await hideChannel(ch);
+            if (gmRoleId) await grantRoleView(ch, gmRoleId);
+            if (res.planet) {
+              const climate = getPlanetClimate(db, res.planet);
+              if (climate) setLocationBiome(db, ch.id, climate);
             }
+            registered.push(ch.name);
           }
         }
-        message = `Planet "${category?.name ?? picked.id}" registered with ${count} location(s).`;
+        message = registered.length
+          ? `Planet "${planetName}" registered with ${registered.length} location(s): ${registered.join(', ')}.`
+          : `Planet "${planetName}" registered, but found ${textChannels} text channel(s) inside it to register${textChannels === 0 ? ' — create text channels in that category (and make sure the bot can see them)' : ''}.`;
       }
     } else if (group === 'config') {
       if (sub === 'spawn') setSpawnLocationId(db, interaction.options.getChannel('location', true).id);
