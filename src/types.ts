@@ -235,3 +235,9 @@ export interface BiomeEncounterRow {
 }
 export interface EncounterLootRow { encounter_id: string; item_id: string; drop_chance: number; qty: number; }
 export interface EncounterSpawnRow { location_id: string; encounter_id: string; count: number; last_update_at: number; }
+
+export type EncounterOutcome =
+  | { outcome: 'rejected'; reason: string }
+  | { outcome: 'escaped' }
+  | { outcome: 'won'; drops: { itemId: string; qty: number }[] }
+  | { outcome: 'died'; corpseId: number; fromLocationId: string; respawnLocationId: string };
