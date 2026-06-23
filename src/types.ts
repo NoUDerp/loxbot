@@ -241,3 +241,13 @@ export type EncounterOutcome =
   | { outcome: 'escaped' }
   | { outcome: 'won'; drops: { itemId: string; qty: number }[] }
   | { outcome: 'died'; corpseId: number; fromLocationId: string; respawnLocationId: string };
+
+export interface WantedRow {
+  user_id: string;
+  crime: string;
+  finable: 0 | 1;
+  fine: number;
+  victim_id: string | null;
+  wanted_until: number;
+  since: number;
+}

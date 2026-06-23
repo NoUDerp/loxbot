@@ -1,6 +1,6 @@
 import type { Db } from '../types.js';
 
-const SCHEMA = `
+export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS config (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -224,6 +224,20 @@ CREATE TABLE IF NOT EXISTS encounter_spawns (
   count REAL NOT NULL,
   last_update_at INTEGER NOT NULL,
   PRIMARY KEY (location_id, encounter_id)
+);
+CREATE TABLE IF NOT EXISTS wanted (
+  user_id TEXT PRIMARY KEY,
+  crime TEXT NOT NULL,
+  finable INTEGER NOT NULL,
+  fine INTEGER NOT NULL,
+  victim_id TEXT,
+  wanted_until INTEGER NOT NULL,
+  since INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS accusations (
+  accuser_id TEXT NOT NULL,
+  target_id TEXT NOT NULL,
+  at INTEGER NOT NULL
 );
 `;
 
