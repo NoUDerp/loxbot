@@ -4,6 +4,10 @@ dist/
 *.log
 .DS_Store
 
+# Runtime SQLite data — keep the dir (via .gitkeep), ignore the DB files
+data/*
+!data/.gitkeep
+
 # Local Claude Code / MCP state
 .claude/
 .mcp-memory/

@@ -23,7 +23,7 @@ services:
       # Keep the SQLite file on the persistent volume regardless of .env.
       DATABASE_PATH: /app/data/world.db
     volumes:
-      - loxbot-data:/app/data
+      - ./data:/app/data
     restart: unless-stopped
     # No ports: the bot only makes outbound connections to Discord.
 
@@ -31,5 +31,3 @@ services:
     #   podman-compose run --rm loxbot node dist/deploy-commands.js
     # (see readme.txt).
 
-volumes:
-  loxbot-data:
