@@ -6,9 +6,9 @@ import {
   setPrisonPlanet,
   getPrisonCells,
 } from '../db/repositories/config.js';
-import { getLocation, setLocationBiome } from '../db/repositories/locations.js';
+import { getLocation, listActiveLocations, setLocationBiome } from '../db/repositories/locations.js';
 import { getPlanetClimate } from '../db/repositories/planetClimates.js';
-import { syncChannelCreated } from '../world/locationSync.js';
+import { syncChannelCreated, syncChannelDeleted } from '../world/locationSync.js';
 import { grantRoleView, hideChannel } from './visibility.js';
 import type { Db } from '../types.js';
 
@@ -20,8 +20,10 @@ import type { Db } from '../types.js';
  * event only fires while the bot is running). Also realign prison_planet with
  * the actual prison cells in case the prison category was renamed offline.
  *
- * Channels DELETED while offline are not auto-retired here; the channelDelete
- * event handles deletions while the bot is running.
+ * Channels DELETED while offline are retired too (players there are evacuated
+ * to spawn), matching the channelDelete event — but only when the full channel
+ * list fetched cleanly, so a transient fetch failure can't wrongly wipe
+ * locations.
  */
 export async function reconcileLocations(client: Client, db: Db): Promise<void> {
   const gmRoleId = getGmRoleId(db);
@@ -48,6 +50,25 @@ export async function reconcileLocations(client: Client, db: Db): Promise<void> 
           if (climate) setLocationBiome(db, ch.id, climate);
         }
       }
+    }
+  }
+
+  // Retire locations whose channel was deleted while offline. Only act when the
+  // full channel list fetched cleanly for every guild, so a transient fetch
+  // failure can't wrongly retire/evacuate.
+  const existing = new Set<string>();
+  let fetchFailed = false;
+  for (const guild of client.guilds.cache.values()) {
+    const chans = await guild.channels.fetch().catch(() => null);
+    if (!chans) {
+      fetchFailed = true;
+      continue;
+    }
+    for (const id of chans.keys()) existing.add(id);
+  }
+  if (!fetchFailed) {
+    for (const loc of listActiveLocations(db)) {
+      if (!existing.has(loc.id)) syncChannelDeleted(db, loc.id);
     }
   }
 
