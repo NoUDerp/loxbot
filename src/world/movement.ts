@@ -1,4 +1,5 @@
 import type { TravelMethod } from '../db/repositories/config.js';
+import { getLocation } from '../db/repositories/locations.js';
 import { getPlayer, setPlayerLocation } from '../db/repositories/players.js';
 import {
   createTransit,
@@ -9,6 +10,15 @@ import {
 import type { MovementDeps } from '../types.js';
 import { recordDiscovery } from './discovery.js';
 import { computeDuration, getReachable } from './graph.js';
+
+/** Human-readable phrasing for how someone is traveling. */
+function travelPhrase(method: string): string {
+  if (method === 'walk') return 'on foot';
+  if (method === 'bike') return 'by bike';
+  if (method === 'vehicle') return 'by vehicle';
+  if (method === 'charter') return 'by ship';
+  return `by ${method}`;
+}
 
 export async function startTransit(
   deps: MovementDeps,
@@ -21,7 +31,12 @@ export async function startTransit(
   const { db } = deps;
   const departAt = deps.now();
   const arriveAt = departAt + durationMs;
-  if (fromId) await deps.revokeView(userId, fromId);
+  if (fromId) {
+    const who = getPlayer(db, userId)?.character_name ?? 'Someone';
+    const where = getLocation(db, toId)?.name ?? 'parts unknown';
+    await deps.announce(fromId, `*${who} departs ${travelPhrase(method)}, heading to ${where}.*`);
+    await deps.revokeView(userId, fromId);
+  }
   db.transaction(() => {
     setPlayerLocation(db, userId, null);
     createTransit(db, { user_id: userId, from_id: fromId, to_id: toId, method, depart_at: departAt, arrive_at: arriveAt });

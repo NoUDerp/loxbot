@@ -37,4 +37,29 @@ describe('startTransit', () => {
     expect(calls).toContain('revoke:A');
     expect(calls).toContain('schedule:30000');
   });
+
+  it('announces a public departure notice in the origin channel (who/how/where)', async () => {
+    const db = new Database(':memory:');
+    applySchema(db);
+    upsertLocation(db, { id: 'A', planet: 'P', place: 'a', name: 'A', now: 0 });
+    upsertLocation(db, { id: 'B', planet: 'Q', place: 'the-surface', name: 'the-surface', now: 0 });
+    createPlayer(db, { userId: 'u1', characterName: 'Vael', species: 's', locationId: 'A', now: 0 });
+    const announces: { channel: string; msg: string }[] = [];
+    const deps: MovementDeps = {
+      db,
+      now: () => 1000,
+      grantView: async () => {},
+      revokeView: async () => {},
+      dmUser: async () => {},
+      announce: async (channel, msg) => { announces.push({ channel, msg }); },
+      schedule: () => {},
+      cancel: () => {},
+    };
+    await startTransit(deps, 'u1', 'A', 'B', 'walk', 1000);
+    expect(announces).toHaveLength(1);
+    expect(announces[0].channel).toBe('A');
+    expect(announces[0].msg).toContain('Vael');
+    expect(announces[0].msg).toContain('on foot');
+    expect(announces[0].msg).toContain('the-surface');
+  });
 });
