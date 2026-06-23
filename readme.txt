@@ -111,6 +111,24 @@ Once the bot is online and commands are registered, bootstrap the world with the
    - /gm config wanted-role      (optional) the subtle "wanted" role to mirror
    - /gm prison planet / cell-add (optional) start new players imprisoned
 
+Weather (optional): a location only has weather if it has a BIOME, and a biome
+only produces weather if it has conditions to draw from.
+   1. /gm weather seed-defaults
+        Creates starter conditions (clear/rain/storm/blizzard) and two ready
+        biomes: "temperate" and "arctic".
+   2. Give locations a biome (weather then appears immediately — a pinned embed
+      plus an announcement — and changes on its own every ~15 min):
+        /gm weather terraform-planet planet:<slug> biome:temperate   (whole planet)
+        /gm weather terraform location:#<channel> biome:temperate     (one place)
+      The <slug> is the planet name shown by /gm world list (e.g. "kepler").
+   3. /gm planet climate planet:<slug> biome:temperate   (optional)
+        Sets a default biome so locations you ADD later inherit it automatically.
+   4. /weather                shows a location's current weather.
+      /gm weather interval seconds:<n>   changes how often it updates.
+   To build your own instead of the defaults: /gm condition add, then
+   /gm biome add, then /gm biome condition (assign at least one condition to the
+   biome — a biome with none generates no weather), then terraform.
+
 See "GAME MECHANICS - UNIFIED.md" (chapter 18, Quick reference) for the full
 command list and tunable defaults (travel times, weather interval, steal odds,
 shop margins, wanted duration/fine, etc.).
