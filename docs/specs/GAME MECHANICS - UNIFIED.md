@@ -52,6 +52,9 @@ location you currently occupy.
 - A location is **visible only to the characters currently in it** (plus GMs),
   enforced by per-user channel permissions. Move away and the channel disappears
   from your view.
+- **One world per server.** Each Discord server the bot is in has its own
+  independent world and database — characters, items, and progress don't cross
+  between servers.
 
 ---
 
@@ -68,6 +71,12 @@ location you currently occupy.
   DM**. `/move` is rejected while traveling. On arrival you're placed at the
   destination with a flavor message, and the location (plus its neighbors) is
   added to your map.
+- **Public notices:** when you set out, the place you leave gets a message saying
+  who's departing, how, and where to; when you arrive, the destination gets an
+  arrival notice — so others see comings and goings. (Same for `/charter`,
+  scheduled flights, and GM teleports.)
+- **Who is here:** every occupied location keeps a pinned **roster** of the
+  characters present, updated as people arrive and leave.
 - **Crash-safe:** on restart, overdue arrivals complete immediately and pending
   ones reschedule.
 

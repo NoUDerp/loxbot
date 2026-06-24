@@ -17,36 +17,40 @@ a file into `src/commands/` or `src/events/`.
    then copy the config template and fill it in:
 
    ```bash
-   cp .env.example .env
+   cp .env.sample .env
    ```
 
-   | Variable        | Required | Notes                                                              |
-   | --------------- | -------- | ------------------------------------------------------------------ |
-   | `DISCORD_TOKEN` | yes      | Bot token from the Developer Portal.                               |
-   | `CLIENT_ID`     | yes      | Application/client ID.                                             |
-   | `GUILD_ID`      | no       | Set for instant command registration in one server during dev.    |
+   | Variable        | Required | Notes                                                                      |
+   | --------------- | -------- | -------------------------------------------------------------------------- |
+   | `DISCORD_TOKEN` | yes      | Bot token from the Developer Portal.                                       |
+   | `CLIENT_ID`     | yes      | Application/client ID.                                                      |
+   | `GUILD_ID`      | no       | Set for instant command registration in **one** server during dev. Leave empty to register globally (use for **multiple** servers). |
+   | `DATABASE_DIR`  | no       | Directory for the per-server SQLite files (`guild-<id>.db`); default `data`. |
 
-3. Register slash commands with Discord:
-
-   ```bash
-   npm run deploy
-   ```
-
-4. Run the bot:
+3. Run the bot:
 
    ```bash
    npm run dev      # watch mode
    ```
+
+   The bot **registers its slash commands automatically** on startup (and again
+   only when the command set changes), so there's no manual deploy step.
+   `npm run deploy` remains as an optional fallback.
+
+For production, run it in a container — see **`readme.txt`** for the
+podman / docker-compose setup. The bot serves **multiple Discord servers**, each
+with its own isolated database (`data/guild-<server-id>.db`).
 
 ## Scripts
 
 | Script           | Description                                  |
 | ---------------- | -------------------------------------------- |
 | `npm run dev`    | Run with live reload (`tsx watch`).          |
-| `npm run deploy` | Register slash commands with Discord.        |
 | `npm run build`  | Compile TypeScript to `dist/`.               |
 | `npm start`      | Run the compiled bot from `dist/`.           |
-| `npm run lint`   | Lint with ESLint.                            |
+| `npm test`       | Run the Vitest suite.                        |
+| `npm run lint`   | Lint with ESLint (flat config).              |
+| `npm run deploy` | Optional manual slash-command registration (normally automatic on startup). |
 
 ## Adding a command
 
@@ -68,7 +72,8 @@ const mycommand: Command = {
 export default mycommand;
 ```
 
-Run `npm run deploy` afterwards so Discord knows about the new command.
+It's auto-discovered at startup and registered with Discord automatically on the
+next launch (the command set changed). No manual deploy step needed.
 
 ## Project layout
 
@@ -82,23 +87,29 @@ src/
   lib/                Env validation and the command/event loaders.
 ```
 
-## Game (Phase 1: Living World Core)
+## Game
 
-loxbot runs a navigable world. World channels live in **categories** you mark as
-planets; the bot auto-detects channels named `planet-place` (e.g. `abrogate-tavern`)
-created inside them, hides them, and tracks players moving between them.
+loxbot runs a navigable world per Discord server. A GM marks a Discord
+**category** as a **planet**; **every text channel inside it is a location**
+(the planet is the category's name, the place is the channel's name — no naming
+convention needed). The bot hides location channels and reveals them only to the
+characters present, and tracks players moving between them.
 
 ### GM setup
 1. Enable the **Server Members Intent** for the bot in the Developer Portal.
-2. `/gm world add-category category:<your planet category>`
-3. Create channels named `planet-place` inside it (the bot registers them).
+2. `/gm world add-planet planet:<your category>` — registers the category and the
+   channels already in it (`/gm world list` shows what registered).
+3. Add more location channels to that category any time (auto-registered).
 4. `/gm config spawn location:<a channel>` and `/gm config error-channel channel:<a channel>`
 5. `/gm species add name:<species>` for each playable species.
 
 ### Playing
 - `/register name:<name> species:<species>` — create your character at spawn.
 - `/move` — pick a connected destination and a travel method; you "travel" for a
-  time, then the destination channel appears for you.
+  time, then the destination channel appears for you. A public notice posts in
+  the place you leave (who's departing, how, and where) and in the place you
+  arrive. Each occupied location keeps a pinned **"who is here"** roster that
+  updates as people come and go.
 
 ### GM tools
 `/gm route cut|open|duration`, `/gm travel set-duration`, `/gm species add|remove`,
@@ -120,9 +131,10 @@ phases.
 - `/gm weather terraform location:<channel> biome:<biome>` — set/change one location's
   biome; `/gm weather terraform-planet` for a whole planet.
 - `/gm condition add ...`, `/gm biome add|condition|transition ...` — author your own.
-- `/gm weather interval seconds:<n>` (applies on next restart) and
+- `/gm weather interval seconds:<n>` (applies immediately) and
   `/gm weather announce-ttl seconds:<n>` tune the cadence and announcement lifetime
   (config keys `weather_interval_seconds` default 900, `weather_announcement_ttl_seconds` default 600).
+  Each server runs its own cadences.
 
 **Players**
 - `/weather` — current conditions and travel effect where you stand.
@@ -191,7 +203,8 @@ future starship travel; `value` feeds the future market.
 Locations yield materials based on their **biome**. Use `/mine` or `/gather` to start a
 timed harvest at your current location — it runs on its own and deposits your haul when it
 finishes, so you don't have to sit and repeat it. If several players work the same spot,
-the resource is **split by how long each of you mines**. Bad weather means a smaller haul.
+each settle window's yield is **split evenly among whoever is active then** — so staying
+longer (across more windows) earns more. Bad weather means a smaller haul.
 Moving away ends your session early but you keep what you'd collected so far.
 
 **GM setup:** `/gm resource set biome:<b> item:<id> method:<mine|gather> max:<n> regen:<n>
@@ -281,9 +294,29 @@ qty:<n>` (item must exist), `/gm encounter list [biome]`, `/gm encounter remove 
 (higher `combat_modifier`) lowers win chances. Configure a respawn point first (`/gm config
 respawn`) so death works.
 
+### Law & Policing (Phase 4B)
+
+Crime has consequences. Getting **caught stealing** marks you **wanted**, and any
+co-located player can **`/accuse`** another of a crime. While wanted you can't
+`/board` scheduled flights and shops refuse to deal with you (but you can still
+`/charter` your own ship to flee). Any co-located player may **`/apprehend`** a
+wanted character — a lawful kill that sends them to a corpse + respawn without
+flagging the apprehender. Clear your name by waiting out the timer, being
+apprehended, or paying a fine with **`/payfine`** (split between the victim and a
+sink). **`/wanted`** shows who's wanted. A subtle Discord role mirrors the status.
+
+**GM setup:** `/gm config wanted-role role:<role>` (place it **below** the bot's
+highest role; the bot needs Manage Roles), plus `/gm config wanted-duration`,
+`wanted-fine`, `restitution-pct`, and `/gm player set-wanted|clear-wanted`.
+
 ### Data & reliability
-- All state is in a single SQLite file (`DATABASE_PATH`, default `data/world.db`).
-  Back up with `/gm player backup` or by copying the file.
-- Errors are reported to the configured error channel; the bot keeps running.
-- Run under **systemd** or **pm2** so a hard crash auto-restarts; in-flight travel
-  is reconciled on the next startup.
+- **One SQLite file per Discord server** under `DATABASE_DIR` (default `data`):
+  `data/guild-<server-id>.db`. Each server is an isolated world. Back up by
+  copying the `data` folder, or per-server with `/gm player backup`. (A legacy
+  single `data/world.db` is adopted automatically on first startup when the bot
+  is in exactly one server.)
+- Per-guild errors are reported to that server's configured error channel;
+  process-level errors go to the logs. The bot keeps running on operational errors.
+- In containers the bot restarts automatically (compose `restart: unless-stopped`);
+  on startup it reconciles in-flight travel, locations (incl. channels
+  added/renamed/deleted while offline), weather, and the wanted role.

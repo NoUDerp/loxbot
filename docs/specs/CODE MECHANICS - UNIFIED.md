@@ -40,9 +40,10 @@ this is the map a new engineer reads before touching the code.
   per-guild DB directory) → create `Client` (intents **Guilds**,
   **GuildMembers**) cast to `BotClient` (adds a `commands` Collection) → load
   commands + events → `installGlobalHandlers(client)` → `client.login`.
-- **Command registration is separate:** `src/deploy-commands.ts` is a one-shot
-  that pushes command definitions to Discord's REST API. It is **not** part of the
-  running bot and is compiled to `dist/deploy-commands.js`.
+- **Command registration:** the bot **auto-registers** commands on the `ready`
+  event via `src/discord/commandSync.ts` (only when the set/scope changed).
+  `src/deploy-commands.ts` remains as an optional manual one-shot (compiled to
+  `dist/deploy-commands.js`); it is not part of the running bot.
 
 ---
 
@@ -248,6 +249,11 @@ wanted(user_id TEXT PK, crime TEXT, finable INTEGER, fine INTEGER,
 accusations(accuser_id TEXT, target_id TEXT, at INTEGER)  -- append-only, cooldown
 ```
 
+### Presence
+```sql
+presence(location_id TEXT PK, message_id TEXT, roster TEXT)  -- pinned "who is here"
+```
+
 ---
 
 ## 5. Config keys & defaults
@@ -263,12 +269,14 @@ Stored as strings; typed accessors coerce and supply defaults.
 | `gm_role_id` | get/setGmRoleId | — |
 | `world_category_ids` | get/add/removeWorldCategory (JSON array) | `[]` |
 | `travel_durations` | get/setTravelDuration (JSON) | `{walk:60,bike:30,vehicle:10}` |
-| `weather_interval_seconds` | read inline in ready.ts | 900 |
+| `weather_interval_seconds` | read in guildSchedules (per guild) | 900 |
 | `weather_announcement_ttl_seconds` | read in weatherDisplay | 600 |
 | `map_detail_threshold` | read in mapView | 0.5 |
-| `transit_tick_seconds` | read in ready.ts | 15 |
-| `mining_tick_seconds` | read in ready.ts | 15 |
-| `wanted_sweep_seconds` | read in ready.ts | 60 |
+| `transit_tick_seconds` | read in guildSchedules | 15 |
+| `mining_tick_seconds` | read in guildSchedules | 15 |
+| `wanted_sweep_seconds` | read in guildSchedules | 60 |
+| `presence_tick_seconds` | read in guildSchedules | 15 |
+| `commands_hash` | internal (commandSync; in the `_meta` DB) | — |
 | `prison_planet` | get/setPrisonPlanet | — |
 | `prison_spawn_locations` | get/add/removePrisonCell (JSON array) | `[]` |
 | `steal_chance` | get/setStealChance | 0.5 |
@@ -340,6 +348,11 @@ Each file is the only SQL gateway for its table(s); functions take `db` first.
 - **encounterSpawns.ts** — `getSpawn`, `upsertSpawn`.
 - **wanted.ts** — `getWanted`, `upsertWanted`, `deleteWanted`, `listWanted`
   (active), `listExpiredWanted`, `recordAccusation`, `lastAccusedAt`.
+- **presence.ts** — `getPresence`, `upsertPresence` (the pinned "who is here"
+  message id + last-rendered roster per location).
+
+`src/db/connection.ts` (not a repo) provides `openDb`, `initDb(dir)`,
+`getDb(guildId)`, `guildDbPath`, `migrateLegacyDb` — the per-guild database pool.
 
 ---
 
@@ -364,9 +377,11 @@ Pure; `now`/`rng` injected; no discord.js.
   detail tier via `discovery_modifier ≥ threshold`, current always clear,
   neighbor travel times weather-adjusted), `renderMapText(model)`.
 - **movement.ts** — `startTransit(deps,userId,fromId,toId,method,durationMs)`
-  (the shared transit engine), `beginTransit(...)` (graph-validate + duration +
+  (shared transit engine; posts a public **departure** notice in the origin and
+  refreshes its presence roster), `beginTransit(...)` (graph-validate + duration +
   `startTransit`), `completeTransit(...)` (relocate + `recordDiscovery` +
-  announce), `reconcile(deps)` (startup: finish overdue, reschedule rest).
+  **arrival** announce + presence refresh), `reconcile(deps)` (startup: finish
+  overdue, reschedule rest).
 - **prison.ts** — `startingPlacement(db,rng)` (random prison cell, else free
   spawn, else null), `isImprisoned`, `releasePlayer`, `reachableForPlayer`
   (prison-planet-only filter when imprisoned), `canBoardTransit` (false while
@@ -401,9 +416,13 @@ Pure; `now`/`rng` injected; no discord.js.
 - **transit.ts** — `routesFromHub`, `boardingFlightForRoute`, `aboardFlight`,
   `boardFlight(db,userId,routeId,now)` (rejects if imprisoned via caller, if
   `isWanted`, or outside the window), `tickTransit(deps)`
-  (boarding/departure/arrival per route), `reconcileTransit(deps)`.
-- **locationSync.ts** — `syncChannelCreated`, `syncChannelRenamed`,
-  `syncChannelDeleted` (returns evacuated users).
+  (boarding/departure/arrival per route; announces boarding + hub departure +
+  named-passenger arrival, refreshes presence), `reconcileTransit(deps)`.
+- **locationSync.ts** — `syncChannelCreated` / `syncChannelRenamed` (planet =
+  slugified category name, place = slugified channel name; any channel in a
+  marked category is a location — no naming format), `syncChannelDeleted`
+  (returns evacuated users). Slug helper: `slugify` in `src/lib/ids.ts`
+  (alongside `canonicalPair`).
 - **death.ts** — `killPlayer(db,userId,now)` (create corpse at current location,
   move all stacks via `moveStack` + instances via `moveInstanceBetween('died')`,
   relocate to respawn (`respawn_location_id ?? spawn_location_id`); rejects
@@ -435,25 +454,35 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
 - **visibility.ts** — `hideChannel`, `grantRoleView`, `makeVisibilityFns(client)`
   → `{ grantView(userId,channelId), revokeView(userId,channelId) }` (per-user
   `ViewChannel` overwrites).
-- **movementDeps.ts** — `buildMovementDeps(client,db)` → `MovementDeps`
-  (grant/revoke view, announce, DM, schedule, now, cancel).
-- **transitDeps.ts** — `buildTransitDeps(client,db)`.
-- **miningDeps.ts** — `buildMiningDeps(client,db)`.
-- **weatherDeps.ts** / **weatherDisplay.ts** — `buildWeatherDeps`;
-  `updatePinned` (create/edit pinned embed), `announceChange` (transient,
-  auto-deleted) — TTL from `weather_announcement_ttl_seconds` (600).
-- **harvestFlow.ts** — `runHarvest(interaction, method)` — shared `/mine` +
-  `/gather` UI flow.
-- **encounterFlow.ts** — `runEncounter(interaction, method)` — shared `/hunt` +
-  `/pillage` flow; on death does the public notice + view swap.
-- **wantedRole.ts** — `wantedRoleActions(currentlyWanted, membersWithRole)`
-  (pure diff → `{toAdd, toRemove}`), `setMemberWantedRole(guild,db,userId,wanted)`
-  (best-effort add/remove, no-op without a configured role),
-  `reconcileWantedRoles(client,db,now)` (startup sync), `applyWantedRoleSweep(
-  client,db,now)` (delete expired rows + strip roles).
-- **errorReporter.ts** — `formatErrorEmbed`, `reportError` (posts to the GM error
-  channel), `installGlobalHandlers(client,db)` (process-level handlers; keeps the
-  process alive).
+- **visibility/movement/transit/mining/weather deps** —
+  `buildMovementDeps(client,db)`, `buildTransitDeps`, `buildMiningDeps`,
+  `buildWeatherDeps`. Movement/Transit deps also expose an optional
+  `refreshPresence(locationId)` (wired to presenceDisplay) so location changes
+  update the roster instantly.
+- **weatherDisplay.ts** — `updatePinned` (create/edit pinned embed),
+  `announceChange` (transient, auto-deleted; TTL `weather_announcement_ttl_seconds`).
+- **presenceDisplay.ts** — `refreshPresence(client,db,locationId)` (edit/create +
+  pin the "who is here" message, only when changed), `tickPresence(client,db)`
+  (refresh every active location).
+- **harvestFlow.ts** / **encounterFlow.ts** — `runHarvest`/`runEncounter(
+  interaction, method)` shared flows; encounter death does the public notice +
+  view swap + presence refresh.
+- **commandSync.ts** — `syncCommands(client, db)` registers slash commands on
+  startup, hashed (in the `_meta` DB) so it only calls Discord when the set or
+  scope changed, and re-registers if Discord has none.
+- **locationReconcile.ts** — `reconcileLocations(client,db)`: on startup, register
+  channels added/renamed offline, re-plan after offline category renames, and
+  retire locations whose channel was deleted (guarded against fetch failures).
+- **guildSetup.ts** — `setupGuild(guild)`: per-guild reconcile of locations,
+  movement, weather, transit, mining, wanted role, presence.
+- **guildSchedules.ts** — `startGuildSchedules(guild)` / `stopGuildSchedules(id)`:
+  per-guild background timers on that guild's configured cadences.
+- **wantedRole.ts** — `wantedRoleActions` (pure diff), `setMemberWantedRole(
+  guild,db,userId,wanted)`, `reconcileWantedRoles(guild,db,now)` and
+  `applyWantedRoleSweep(guild,db,now)` — both scoped to a **single** guild.
+- **errorReporter.ts** — `formatErrorEmbed`, `reportError(client,db,…)` (posts to
+  that guild's error channel), `installGlobalHandlers(client)` (process-level
+  errors → logs; keeps the process alive).
 
 ---
 
@@ -467,23 +496,28 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   it is gated by the configured GM role and kept within Discord's **25
   top-level-option** limit (hence admin actions grouped under `/gm player` and
   keys under `/gm config`).
+  Each command resolves its guild DB via `getDb(interaction.guildId)`; the router
+  rejects DM use so `guildId` is always present.
 - **Events (`src/events/`):** `channelCreate`, `channelUpdate`, `channelDelete`
-  (location auto-sync via `locationSync`), `guildMemberRemove` (cancel transit,
-  retire player), `interactionCreate` (command router + error handling), `ready`.
-- **`ready` (once):** logs in; `reconcile` movement; `initWeather` +
-  `setInterval(tickWeather, weather_interval_seconds·1000)` (900);
-  `reconcileTransit` + `setInterval(tickTransit, transit_tick_seconds·1000)` (15);
-  `reconcileMining` + `setInterval(tickMining, mining_tick_seconds·1000)` (15);
-  `reconcileWantedRoles` + `setInterval(applyWantedRoleSweep,
-  wanted_sweep_seconds·1000)` (60).
+  (location auto-sync via `locationSync`, scoped to the channel's guild DB),
+  `guildMemberRemove` (cancel transit, retire player, refresh presence),
+  `guildCreate` (set up + start schedules for a newly joined server),
+  `guildDelete` (stop that guild's schedules), `interactionCreate` (command
+  router + DM guard + error handling), `ready`.
+- **`ready` (once):** registers commands via `syncCommands` (meta DB); then for
+  every current guild: `migrateLegacyDb` (single-guild only) → `setupGuild(guild)`
+  (reconcile movement/weather/transit/mining/locations/wanted/presence against
+  that guild's DB) → `startGuildSchedules(guild)` (per-guild timers on that
+  guild's cadences). New guilds are handled live by `guildCreate`.
 
 ---
 
 ## 10. Build / run / test toolchain
 
 - **Scripts (`package.json`):** `dev` (`tsx watch src/index.ts`), `deploy`
-  (`tsx src/deploy-commands.ts`), `build` (`tsc`), `start` (`node dist/index.js`),
-  `lint` (`eslint . --ext .ts`), `test` (`vitest run`), `test:watch`.
+  (`tsx src/deploy-commands.ts` — optional; the bot auto-registers on startup),
+  `build` (`tsc`), `start` (`node dist/index.js`), `lint` (`eslint .`, ESLint 9
+  flat config in `eslint.config.js`), `test` (`vitest run`), `test:watch`.
 - **`tsconfig.json`:** target ES2022, module/resolution **NodeNext**,
   `outDir: dist`, `rootDir: src`, `strict`, `sourceMap`,
   **`exclude: ["node_modules","dist","**/*.test.ts"]`** (tests are not compiled
@@ -496,10 +530,10 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   command registration; leave empty for global/multi-server), `DATABASE_DIR`
   (optional, default `data`; falls back to the dir of a legacy `DATABASE_PATH`).
   Missing required vars throw at import.
-- **Command registration:** run the one-shot `deploy` (`tsx src/deploy-commands.ts`
-  in dev, or `node dist/deploy-commands.js` from a build) once before first use
-  and after changing any command's `data`. It needs `DISCORD_TOKEN`/`CLIENT_ID`
-  (+ optional `GUILD_ID`); it does not touch the DB.
+- **Command registration:** automatic on startup via `commandSync` (re-registers
+  only when the command set/scope changed). The `deploy` one-shot
+  (`tsx src/deploy-commands.ts` / `node dist/deploy-commands.js`) is an optional
+  manual fallback; it needs `DISCORD_TOKEN`/`CLIENT_ID` (+ optional `GUILD_ID`).
 - **Containerization:** see the repo-root `Dockerfile`, `docker-compose.yaml`,
   `.env.sample`, and `readme.txt`.
 
