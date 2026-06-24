@@ -68,6 +68,8 @@ export interface MovementDeps {
   announce(channelId: string, message: string): Promise<void>;
   schedule(userId: string, delayMs: number, run: () => void): void;
   cancel(userId: string): void;
+  /** Optional: immediately refresh a location's "who is here" roster. */
+  refreshPresence?(locationId: string): Promise<void>;
 }
 
 export type TravelMethodTuple = readonly ['walk', 'bike', 'vehicle'];
@@ -148,6 +150,8 @@ export interface TransitDeps {
   grantView(userId: string, channelId: string): Promise<void>;
   revokeView(userId: string, channelId: string): Promise<void>;
   announce(channelId: string, message: string): Promise<void>;
+  /** Optional: immediately refresh a location's "who is here" roster. */
+  refreshPresence?(locationId: string): Promise<void>;
 }
 
 export interface ItemDefRow {

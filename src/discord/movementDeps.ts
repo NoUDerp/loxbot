@@ -1,6 +1,7 @@
 import type { Client } from 'discord.js';
 import type { Db, MovementDeps } from '../types.js';
 import { makeVisibilityFns } from './visibility.js';
+import { refreshPresence } from './presenceDisplay.js';
 
 const timers = new Map<string, NodeJS.Timeout>();
 
@@ -37,6 +38,9 @@ export function buildMovementDeps(client: Client, db: Db): MovementDeps {
         clearTimeout(t);
         timers.delete(userId);
       }
+    },
+    async refreshPresence(locationId) {
+      await refreshPresence(client, db, locationId);
     },
   };
 }

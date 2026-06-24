@@ -36,6 +36,7 @@ export async function startTransit(
     const where = getLocation(db, toId)?.name ?? 'parts unknown';
     await deps.announce(fromId, `*${who} departs ${travelPhrase(method)}, heading to ${where}.*`);
     await deps.revokeView(userId, fromId);
+    await deps.refreshPresence?.(fromId);
   }
   db.transaction(() => {
     setPlayerLocation(db, userId, null);
@@ -96,6 +97,7 @@ export async function completeTransit(
   }
   await deps.grantView(userId, transit.to_id);
   await deps.announce(transit.to_id, `*${who} arrives.*`);
+  await deps.refreshPresence?.(transit.to_id);
 }
 
 /** Rebuild timers from the DB after a restart. */

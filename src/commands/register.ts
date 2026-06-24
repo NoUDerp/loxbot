@@ -3,6 +3,7 @@ import { getDb } from '../db/connection.js';
 import { createPlayer, getPlayer } from '../db/repositories/players.js';
 import { speciesExists } from '../db/repositories/species.js';
 import { makeVisibilityFns } from '../discord/visibility.js';
+import { refreshPresence } from '../discord/presenceDisplay.js';
 import { recordDiscovery } from '../world/discovery.js';
 import { startingPlacement } from '../world/prison.js';
 import type { Command, Db } from '../types.js';
@@ -59,6 +60,7 @@ const register: Command = {
     } catch (error) {
       console.error('recordDiscovery (register) failed:', error);
     }
+    await refreshPresence(interaction.client, db, result.spawnId).catch(() => {});
     await interaction.reply({ content: result.message, ephemeral: true });
   },
 };

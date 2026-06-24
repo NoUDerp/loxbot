@@ -79,6 +79,7 @@ async function departFlight(deps: TransitDeps, route: TransitRouteRow, flight: F
   } catch (error) {
     console.error(`transit depart announce failed for ${route.id}:`, error);
   }
+  await deps.refreshPresence?.(route.hub_location_id);
 }
 
 async function arriveFlight(deps: TransitDeps, route: TransitRouteRow): Promise<void> {
@@ -100,6 +101,7 @@ async function arriveFlight(deps: TransitDeps, route: TransitRouteRow): Promise<
     } catch (error) {
       console.error(`transit arrive announce failed for ${route.id}:`, error);
     }
+    await deps.refreshPresence?.(route.dest_location_id);
   }
   clearPassengers(db, route.id);
   deleteFlight(db, route.id);

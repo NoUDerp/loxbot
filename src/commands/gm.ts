@@ -611,6 +611,8 @@ const gm: Command = {
           } catch (error) {
             console.error('gm move announce failed:', error);
           }
+          if (oldLocation) await deps.refreshPresence?.(oldLocation);
+          await deps.refreshPresence?.(destId);
           message = `Moved ${player.character_name} to <#${destId}>.`;
         }
       } else if (sub === 'kill') {
@@ -622,6 +624,8 @@ const gm: Command = {
           const deps = buildMovementDeps(interaction.client, db);
           if (result.fromLocationId) await deps.revokeView(target.id, result.fromLocationId);
           if (result.respawnLocationId) await deps.grantView(target.id, result.respawnLocationId);
+          if (result.fromLocationId) await deps.refreshPresence?.(result.fromLocationId);
+          if (result.respawnLocationId) await deps.refreshPresence?.(result.respawnLocationId);
           message = `${target} has died. Their corpse lies where they fell.`;
         }
       } else if (sub === 'grant') {

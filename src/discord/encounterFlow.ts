@@ -21,6 +21,8 @@ async function resolveAndReport(interaction: ChatInputCommandInteraction, method
   await deps.revokeView(userId, out.fromLocationId);
   await deps.grantView(userId, out.respawnLocationId);
   await deps.announce(out.fromLocationId, `💀 ${interaction.user} is slain by ${name}. Their corpse remains.`);
+  await deps.refreshPresence?.(out.fromLocationId);
+  await deps.refreshPresence?.(out.respawnLocationId);
   return 'You are slain. You awaken at the respawn point — your corpse lies where you fell.';
 }
 

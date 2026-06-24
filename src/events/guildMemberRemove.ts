@@ -1,6 +1,7 @@
 import { Events, type GuildMember, type PartialGuildMember } from 'discord.js';
 import { getDb } from '../db/connection.js';
 import { buildMovementDeps } from '../discord/movementDeps.js';
+import { refreshPresence } from '../discord/presenceDisplay.js';
 import { getPlayer, retirePlayer } from '../db/repositories/players.js';
 import { deleteTransit, getTransit } from '../db/repositories/transits.js';
 import { deleteSession } from '../db/repositories/miningSessions.js';
@@ -11,7 +12,9 @@ const guildMemberRemove: BotEvent = {
   async execute(...args: unknown[]) {
     const member = args[0] as GuildMember | PartialGuildMember;
     const db = getDb();
-    if (!getPlayer(db, member.id)) return;
+    const player = getPlayer(db, member.id);
+    if (!player) return;
+    const lastLocation = player.current_location_id;
     if (getTransit(db, member.id)) {
       try {
         buildMovementDeps(member.client, db).cancel(member.id);
@@ -22,6 +25,7 @@ const guildMemberRemove: BotEvent = {
     }
     deleteSession(db, member.id);
     retirePlayer(db, member.id);
+    if (lastLocation) await refreshPresence(member.client, db, lastLocation).catch(() => {});
   },
 };
 

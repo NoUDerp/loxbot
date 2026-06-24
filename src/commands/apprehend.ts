@@ -26,6 +26,8 @@ const apprehendCmd: Command = {
     if (interaction.guild) await setMemberWantedRole(interaction.guild, db, target.id, false);
     const name = getPlayer(db, target.id)?.character_name ?? target.username;
     await deps.announce(res.fromLocationId!, `⚖️ ${interaction.user} apprehends the wanted ${name}. Their corpse remains where they fell.`);
+    await deps.refreshPresence?.(res.fromLocationId!);
+    await deps.refreshPresence?.(res.respawnLocationId!);
     await interaction.reply({ content: `You apprehend ${name}. Justice is served.`, ephemeral: true });
   },
 };
