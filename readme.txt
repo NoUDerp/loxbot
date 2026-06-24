@@ -22,16 +22,29 @@ with `docker` / `docker compose` (swap the command name).
 3. On "General Information", copy the APPLICATION ID -> goes in CLIENT_ID.
 4. Under Bot > Privileged Gateway Intents, enable:
       - SERVER MEMBERS INTENT   (required: member tracking, wanted role)
-   (The bot also uses the Guilds and Message Reactions intents. For react-to-board
-   shuttles it needs the "Add Reactions" and "Manage Messages" permissions.)
-5. Invite the bot to your server with an OAuth2 URL that includes BOTH scopes:
-      scopes:       bot   applications.commands
-   and grant it at least these bot permissions:
-      - Manage Channels      (location visibility via per-user overwrites)
-      - Manage Roles         (applies the temporary "wanted" role)
-      - View Channels, Send Messages, Embed Links, Read Message History
-   IMPORTANT: for the wanted role to work, the bot's own highest role must sit
-   ABOVE the role you later configure as the wanted role.
+   (The bot also uses the Guilds and Message Reactions intents — those are
+   non-privileged and need no toggle.)
+5. Invite the bot with an OAuth2 URL (Developer Portal > OAuth2 > URL Generator)
+   that includes BOTH scopes:
+      scopes:  bot  applications.commands
+   (applications.commands is what makes the slash commands appear — it's a scope,
+   not a permission.)
+
+   Bot PERMISSIONS — grant exactly these seven (do NOT grant Administrator):
+      - View Channels        see/fetch the channels it manages and posts in
+      - Manage Roles         per-user channel visibility overwrites + wanted role
+      - Send Messages        departure/arrival/weather/boarding/error notices, roster
+      - Embed Links          weather + error embeds
+      - Read Message History fetch/edit its pinned messages + the boarding message
+      - Add Reactions        seed the boarding reaction
+      - Manage Messages      pin weather/roster messages; remove invalid boarding reacts
+   Shortcut: permissions integer = 268528704 (these seven). Not needed/avoided:
+   Administrator, Manage Server, Kick/Ban, Manage Webhooks, Manage Channels.
+
+   IMPORTANT after dropping Administrator:
+      - The bot's own highest role must sit ABOVE the configured "wanted" role.
+      - Its role must be able to View Channels in your world categories.
+   This is per server — each server you add the bot to grants its own permissions.
 
 
 ------------------------------------------------------------------------------
