@@ -11,7 +11,7 @@ const accuseCmd: Command = {
     .setDescription('Accuse a character present with you of a crime.')
     .addUserOption((o) => o.setName('player').setDescription('Whom do you accuse?').setRequired(true)),
   async execute(interaction) {
-    const db = getDb();
+    const db = getDb(interaction.guildId!);
     const target = interaction.options.getUser('player', true);
     const res = accuse(db, interaction.user.id, target.id, Date.now());
     if (res.ok && interaction.guild) await setMemberWantedRole(interaction.guild, db, target.id, true);

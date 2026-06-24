@@ -13,7 +13,7 @@ const apprehendCmd: Command = {
     .setDescription('Take down a wanted character present with you.')
     .addUserOption((o) => o.setName('player').setDescription('Whom do you apprehend?').setRequired(true)),
   async execute(interaction) {
-    const db = getDb();
+    const db = getDb(interaction.guildId!);
     const target = interaction.options.getUser('player', true);
     const res = apprehend(db, interaction.user.id, target.id, Date.now());
     if (!res.ok) {

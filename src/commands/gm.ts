@@ -420,7 +420,7 @@ const gm: Command = {
         .addSubcommand((s) => s.setName('clear-wanted').setDescription("Clear a player's wanted status")
           .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true)))),
   async execute(interaction) {
-    const db = getDb();
+    const db = getDb(interaction.guildId!);
     const member = interaction.member as GuildMember | null;
     if (!member || !isGm(member, db)) {
       await interaction.reply({ content: 'GM only.', ephemeral: true });

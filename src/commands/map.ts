@@ -8,7 +8,7 @@ import type { Command } from '../types.js';
 const map: Command = {
   data: new SlashCommandBuilder().setName('map').setDescription('View your private map of the world.'),
   async execute(interaction) {
-    const db = getDb();
+    const db = getDb(interaction.guildId!);
     const userId = interaction.user.id;
     const player = getPlayer(db, userId);
     if (!player || player.state !== 'active') {

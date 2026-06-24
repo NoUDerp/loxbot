@@ -11,7 +11,7 @@ const guildMemberRemove: BotEvent = {
   name: Events.GuildMemberRemove,
   async execute(...args: unknown[]) {
     const member = args[0] as GuildMember | PartialGuildMember;
-    const db = getDb();
+    const db = getDb(member.guild.id);
     const player = getPlayer(db, member.id);
     if (!player) return;
     const lastLocation = player.current_location_id;

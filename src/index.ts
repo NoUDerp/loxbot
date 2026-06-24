@@ -7,7 +7,7 @@ import { loadEvents } from './lib/loadEvents.js';
 import type { BotClient } from './types.js';
 
 async function main(): Promise<void> {
-  const db = initDb(env.DATABASE_PATH);
+  initDb(env.DATABASE_DIR);
 
   const client = new Client({
     intents: [
@@ -22,7 +22,7 @@ async function main(): Promise<void> {
   }
 
   await loadEvents(client);
-  installGlobalHandlers(client, db);
+  installGlobalHandlers(client);
   await client.login(env.DISCORD_TOKEN);
 }
 

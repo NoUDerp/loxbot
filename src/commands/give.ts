@@ -10,7 +10,7 @@ const give: Command = {
   data: new SlashCommandBuilder().setName('give').setDescription('Give an item to someone at your location.')
     .addUserOption((o) => o.setName('to').setDescription('Who to give to').setRequired(true)),
   async execute(interaction) {
-    const db = getDb();
+    const db = getDb(interaction.guildId!);
     const userId = interaction.user.id;
     const target = interaction.options.getUser('to', true);
     const player = getPlayer(db, userId);

@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { dirname } from 'node:path';
 
 /** Read a required environment variable, throwing a clear error if missing. */
 function required(name: string): string {
@@ -27,5 +28,11 @@ export const env = {
   DISCORD_TOKEN: required('DISCORD_TOKEN'),
   CLIENT_ID: required('CLIENT_ID'),
   GUILD_ID: optionalSnowflake('GUILD_ID'),
-  DATABASE_PATH: process.env.DATABASE_PATH ?? 'data/world.db',
+  /**
+   * Directory holding one SQLite file per guild (data/guild-<id>.db). Falls back
+   * to the directory of a legacy DATABASE_PATH if only that is set.
+   */
+  DATABASE_DIR:
+    process.env.DATABASE_DIR ??
+    (process.env.DATABASE_PATH ? dirname(process.env.DATABASE_PATH) : 'data'),
 };

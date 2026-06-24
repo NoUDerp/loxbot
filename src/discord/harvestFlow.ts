@@ -20,7 +20,7 @@ function begin(db: ReturnType<typeof getDb>, userId: string, method: string, ite
 }
 
 export async function runHarvest(interaction: ChatInputCommandInteraction, method: string): Promise<void> {
-  const db = getDb();
+  const db = getDb(interaction.guildId!);
   const userId = interaction.user.id;
   const player = getPlayer(db, userId);
   if (!player || player.state !== 'active' || !player.current_location_id) {

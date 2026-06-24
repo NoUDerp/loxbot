@@ -9,18 +9,27 @@ const interactionCreate: BotEvent = {
   async execute(...args: unknown[]) {
     const interaction = args[0] as Interaction;
     if (interaction.isAutocomplete()) {
-      if (interaction.commandName === 'register') {
+      if (interaction.commandName === 'register' && interaction.guildId) {
         const focused = String(interaction.options.getFocused()).toLowerCase();
-        const choices = listSpecies(getDb())
+        const choices = listSpecies(getDb(interaction.guildId))
           .filter((s) => s.includes(focused))
           .slice(0, 25)
           .map((s) => ({ name: s, value: s }));
         await interaction.respond(choices);
+      } else {
+        await interaction.respond([]);
       }
       return;
     }
 
     if (!interaction.isChatInputCommand()) return;
+
+    // Every command operates on a guild's world; reject DM usage so commands can
+    // safely resolve their guild database via interaction.guildId.
+    if (!interaction.guildId) {
+      await interaction.reply({ content: 'This command can only be used in a server.', ephemeral: true });
+      return;
+    }
 
     const client = interaction.client as BotClient;
     const command = client.commands.get(interaction.commandName);

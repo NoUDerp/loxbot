@@ -9,7 +9,7 @@ import type { Command } from '../types.js';
 const charter: Command = {
   data: new SlashCommandBuilder().setName('charter').setDescription('Charter your own ship to fly a route on demand.'),
   async execute(interaction) {
-    const db = getDb();
+    const db = getDb(interaction.guildId!);
     const userId = interaction.user.id;
     const player = getPlayer(db, userId);
     if (!player || player.state !== 'active' || !player.current_location_id) {

@@ -16,7 +16,7 @@ function summarise(db: ReturnType<typeof getDb>, recipeId: string): string {
 const craftCommand: Command = {
   data: new SlashCommandBuilder().setName('craft').setDescription('Craft an item from a recipe at your location.'),
   async execute(interaction) {
-    const db = getDb();
+    const db = getDb(interaction.guildId!);
     const userId = interaction.user.id;
     const player = getPlayer(db, userId);
     if (!player || player.state !== 'active' || !player.current_location_id) {

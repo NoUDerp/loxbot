@@ -10,7 +10,7 @@ const channelDelete: BotEvent = {
   async execute(...args: unknown[]) {
     const channel = args[0] as GuildChannel;
     if (channel.type !== ChannelType.GuildText) return;
-    const db = getDb();
+    const db = getDb(channel.guildId);
     if (!getLocation(db, channel.id)) return;
     const { evacuated } = syncChannelDeleted(db, channel.id);
     await reportError(

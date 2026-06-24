@@ -31,16 +31,14 @@ export async function reportError(
   }
 }
 
-/** Keep the process alive on operational errors; report them. */
-export function installGlobalHandlers(client: Client, db: Db): void {
-  process.on('unhandledRejection', (reason) => {
-    void reportError(client, db, 'unhandledRejection', reason);
-  });
-  process.on('uncaughtException', (error) => {
-    void reportError(client, db, 'uncaughtException', error);
-  });
-  client.on('error', (error) => {
-    void reportError(client, db, 'client.error', error);
-  });
+/**
+ * Keep the process alive on operational errors. Process-level errors aren't
+ * tied to any one guild's database, so they go to the container logs; per-guild,
+ * context-rich errors are reported to that guild's error channel via reportError.
+ */
+export function installGlobalHandlers(client: Client): void {
+  process.on('unhandledRejection', (reason) => console.error('[unhandledRejection]', reason));
+  process.on('uncaughtException', (error) => console.error('[uncaughtException]', error));
+  client.on('error', (error) => console.error('[client.error]', error));
   client.on('warn', (info) => console.warn('[client.warn]', info));
 }

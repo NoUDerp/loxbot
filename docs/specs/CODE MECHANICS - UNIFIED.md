@@ -36,10 +36,10 @@ this is the map a new engineer reads before touching the code.
 - **Command routing:** `src/events/interactionCreate.ts` looks the incoming
   command up in `client.commands` and calls `execute`, with centralized error
   handling.
-- **Startup wiring (`src/index.ts`):** `initDb(env.DATABASE_PATH)` → create
-  `Client` (intents **Guilds**, **GuildMembers**) cast to `BotClient` (adds a
-  `commands` Collection) → load commands + events → `installGlobalHandlers` →
-  `client.login`.
+- **Startup wiring (`src/index.ts`):** `initDb(env.DATABASE_DIR)` (sets the
+  per-guild DB directory) → create `Client` (intents **Guilds**,
+  **GuildMembers**) cast to `BotClient` (adds a `commands` Collection) → load
+  commands + events → `installGlobalHandlers(client)` → `client.login`.
 - **Command registration is separate:** `src/deploy-commands.ts` is a one-shot
   that pushes command definitions to Discord's REST API. It is **not** part of the
   running bot and is compiled to `dist/deploy-commands.js`.
@@ -48,17 +48,33 @@ this is the map a new engineer reads before touching the code.
 
 ## 2. Persistence & database
 
-- **Engine:** better-sqlite3 (synchronous). Single file on disk; trivial to
-  back up/copy.
+- **Engine:** better-sqlite3 (synchronous). **One database file per Discord
+  guild** (`<dir>/guild-<guildId>.db`), so each server is an isolated world;
+  trivial to back up/copy.
 - **`src/db/connection.ts`:**
   - `openDb(path)` — creates parent dirs (`mkdirSync … { recursive: true }`)
     unless `:memory:`, opens the DB, sets `journal_mode = WAL` and
     `foreign_keys = ON`, runs `applySchema`, returns it.
-  - `initDb(path)` — opens and stores the process-wide singleton.
-  - `getDb()` — returns the singleton (throws if `initDb` wasn't called).
+  - `initDb(dir)` — sets the base directory for per-guild files (called once at
+    startup); creates the directory.
+  - `getDb(guildId)` — lazily opens (and caches in a pool) that guild's DB.
+  - `guildDbPath(guildId)` / `migrateLegacyDb(guildId)` — path helper, and a
+    one-time adoption of a legacy `<dir>/world.db` into a guild's file (used at
+    startup only when the bot is in a single guild).
   - Tests open their own `:memory:` DB via `applySchema`.
-- **DB path:** `env.DATABASE_PATH`, default **`data/world.db`** (relative to the
-  working directory). In containers this is set to the mounted volume.
+- **Resolving the guild DB:** commands use `getDb(interaction.guildId)` (the
+  router rejects DM use so `guildId` is present); events use the channel/member's
+  guild id; the `ready`/`guildCreate` setup uses each `guild.id`. Slash-command
+  registration is application-level, so its hash lives in a reserved
+  `getDb('_meta')` database.
+- **DB directory:** `env.DATABASE_DIR`, default **`data`** (falls back to the
+  directory of a legacy `DATABASE_PATH`). In containers this is the mounted
+  volume.
+- **Per-guild lifecycle:** `src/discord/guildSetup.ts` `setupGuild(guild)`
+  reconciles one guild's world (locations, movement, weather, transit, mining,
+  wanted role, presence) against its DB. `ready` runs it for every current guild
+  and starts one timer per background concern that loops all guilds;
+  `guildCreate` runs it when the bot joins a new server.
 - **Schema bootstrap (`src/db/schema.ts`):** `applySchema(db)` runs the full
   `SCHEMA` (all `CREATE TABLE IF NOT EXISTS`, idempotent) and then a few
   **additive `ALTER TABLE` migrations** for older DBs (`locations.biome`;
@@ -473,7 +489,8 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `@types/*`.
 - **Environment (`src/lib/env.ts`, via `dotenv/config`):** `DISCORD_TOKEN`
   (required), `CLIENT_ID` (required), `GUILD_ID` (optional — guild-scoped instant
-  command registration), `DATABASE_PATH` (optional, default `data/world.db`).
+  command registration; leave empty for global/multi-server), `DATABASE_DIR`
+  (optional, default `data`; falls back to the dir of a legacy `DATABASE_PATH`).
   Missing required vars throw at import.
 - **Command registration:** run the one-shot `deploy` (`tsx src/deploy-commands.ts`
   in dev, or `node dist/deploy-commands.js` from a build) once before first use

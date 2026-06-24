@@ -8,7 +8,7 @@ import type { Command } from '../types.js';
 const payfine: Command = {
   data: new SlashCommandBuilder().setName('payfine').setDescription('Pay off your wanted status for a lower crime.'),
   async execute(interaction) {
-    const db = getDb();
+    const db = getDb(interaction.guildId!);
     const res = payFine(db, interaction.user.id, Date.now());
     if (res.ok && interaction.guild) await setMemberWantedRole(interaction.guild, db, interaction.user.id, false);
     await interaction.reply({

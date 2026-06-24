@@ -7,7 +7,7 @@ import type { Command } from '../types.js';
 const pickup: Command = {
   data: new SlashCommandBuilder().setName('pickup').setDescription('Pick up an item at your current location.'),
   async execute(interaction) {
-    const db = getDb();
+    const db = getDb(interaction.guildId!);
     const userId = interaction.user.id;
     const player = getPlayer(db, userId);
     if (!player || player.state !== 'active' || !player.current_location_id) {

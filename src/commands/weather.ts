@@ -25,7 +25,7 @@ export function weatherSummary(db: Db, userId: string): { ok: boolean; message: 
 const weather: Command = {
   data: new SlashCommandBuilder().setName('weather').setDescription('Check the weather where you are.'),
   async execute(interaction) {
-    const result = weatherSummary(getDb(), interaction.user.id);
+    const result = weatherSummary(getDb(interaction.guildId!), interaction.user.id);
     await interaction.reply({ content: result.message, ephemeral: true });
   },
 };

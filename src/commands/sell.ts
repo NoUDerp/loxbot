@@ -8,7 +8,7 @@ import type { Command } from '../types.js';
 const sellCommand: Command = {
   data: new SlashCommandBuilder().setName('sell').setDescription('Sell an item to the shop at your location.'),
   async execute(interaction) {
-    const db = getDb();
+    const db = getDb(interaction.guildId!);
     const userId = interaction.user.id;
     const player = getPlayer(db, userId);
     if (!player || player.state !== 'active' || !player.current_location_id) {

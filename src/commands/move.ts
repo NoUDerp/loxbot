@@ -21,7 +21,7 @@ const move: Command = {
     .setName('move')
     .setDescription('Travel to a connected location.'),
   async execute(interaction) {
-    const db = getDb();
+    const db = getDb(interaction.guildId!);
     const aboard = aboardFlight(db, interaction.user.id);
     if (aboard) {
       const destName = getLocation(db, aboard.route.dest_location_id)?.name ?? 'your destination';

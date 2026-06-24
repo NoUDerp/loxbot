@@ -1,5 +1,5 @@
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { existsSync, mkdirSync, renameSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import Database from 'better-sqlite3';
 import type { Db } from '../types.js';
 import { applySchema } from './schema.js';
@@ -14,16 +14,44 @@ export function openDb(path: string): Db {
   return db;
 }
 
-let instance: Db | undefined;
+// One database file per Discord guild, kept under a base directory.
+let baseDir = 'data';
+const pool = new Map<string, Db>();
 
-/** Initialize the process-wide database. Call once at startup. */
-export function initDb(path: string): Db {
-  instance = openDb(path);
-  return instance;
+/** Set the directory that holds the per-guild database files. Call once at startup. */
+export function initDb(dir: string): void {
+  baseDir = dir;
+  mkdirSync(dir, { recursive: true });
 }
 
-/** Get the initialized database, or throw if init was skipped. */
-export function getDb(): Db {
-  if (!instance) throw new Error('Database not initialized. Call initDb() first.');
-  return instance;
+/** Filesystem path of a guild's database file. */
+export function guildDbPath(guildId: string): string {
+  return join(baseDir, `guild-${guildId}.db`);
+}
+
+/** Get (opening + caching on first use) the database for a specific guild. */
+export function getDb(guildId: string): Db {
+  let db = pool.get(guildId);
+  if (!db) {
+    db = openDb(guildDbPath(guildId));
+    pool.set(guildId, db);
+  }
+  return db;
+}
+
+/**
+ * One-time upgrade for installs that predate per-guild databases: if a legacy
+ * single-world file (`<dir>/world.db`) exists and the guild has no database yet,
+ * adopt it as that guild's database (including its WAL/SHM sidecars). Safe to
+ * call before the guild's getDb(); a no-op once migrated.
+ */
+export function migrateLegacyDb(guildId: string): void {
+  const legacy = join(baseDir, 'world.db');
+  const target = guildDbPath(guildId);
+  if (!existsSync(legacy) || existsSync(target)) return;
+  renameSync(legacy, target);
+  for (const ext of ['-wal', '-shm']) {
+    if (existsSync(legacy + ext)) renameSync(legacy + ext, target + ext);
+  }
+  console.log(`Migrated legacy ${legacy} -> ${target}.`);
 }

@@ -20,8 +20,9 @@ services:
       # older podman-compose doesn't expand the ${VAR:-default} form. A blank or
       # unresolved value is ignored by the app and falls back to global.)
       GUILD_ID: ${GUILD_ID}
-      # Keep the SQLite file on the persistent volume regardless of .env.
-      DATABASE_PATH: /app/data/world.db
+      # Directory for the per-guild SQLite files (data/guild-<id>.db), on the
+      # persistent volume regardless of .env.
+      DATABASE_DIR: /app/data
     volumes:
       - ./data:/app/data
     restart: unless-stopped

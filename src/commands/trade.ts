@@ -13,7 +13,7 @@ const trade: Command = {
     .addIntegerOption((o) => o.setName('want-qty').setDescription('How many you want').setRequired(true))
     .addIntegerOption((o) => o.setName('offer-qty').setDescription('Quantity to offer (for a stack; default 1)')),
   async execute(interaction) {
-    const db = getDb();
+    const db = getDb(interaction.guildId!);
     const userId = interaction.user.id;
     const target = interaction.options.getUser('with', true);
     const wantItem = interaction.options.getString('want-item', true);

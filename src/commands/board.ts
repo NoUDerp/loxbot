@@ -11,7 +11,7 @@ import type { Command } from '../types.js';
 const board: Command = {
   data: new SlashCommandBuilder().setName('board').setDescription('Board a departing flight from your current hub.'),
   async execute(interaction) {
-    const db = getDb();
+    const db = getDb(interaction.guildId!);
     const player = getPlayer(db, interaction.user.id);
     if (!player || player.state !== 'active' || !player.current_location_id) {
       await interaction.reply({ content: 'You must be at a departure hub to board.', ephemeral: true });

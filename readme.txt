@@ -44,11 +44,12 @@ Edit .env:
    DISCORD_TOKEN  = (required) the bot token from step 1
    CLIENT_ID      = (required) the application id from step 1
    GUILD_ID       = (optional) a server id. If set, slash commands register to
-                    that one server INSTANTLY. Leave empty to register globally
-                    (can take up to ~1 hour to propagate). Use a GUILD_ID while
-                    setting things up.
-   DATABASE_PATH  = leave as-is. Under compose it is overridden to
-                    /app/data/world.db automatically (persistent volume).
+                    that one server INSTANTLY (good for setting up on ONE
+                    server). For MULTIPLE servers leave it EMPTY so commands
+                    register globally in every server (up to ~1 hour to appear).
+   DATABASE_DIR   = leave as-is. The bot keeps ONE database file per server
+                    (data/guild-<id>.db) so each Discord server is a separate,
+                    isolated world. Under compose this is /app/data (volume).
 
 Never commit your real .env (it is git-ignored).
 
@@ -137,12 +138,17 @@ shop margins, wanted duration/fine, etc.).
 ------------------------------------------------------------------------------
  6. Data & backups
 ------------------------------------------------------------------------------
-All state lives in one SQLite file at /app/data/world.db inside the container,
-bind-mounted to the ./data folder on the host, so it survives restarts and
-rebuilds. Back it up by copying ./data/world.db. A GM can also snapshot it
-in-Discord with /gm player backup.
+Each Discord server has its OWN database file: data/guild-<server-id>.db, in the
+./data folder on the host (bind-mounted to /app/data), so worlds are isolated
+and survive restarts/rebuilds. Back up by copying the ./data folder. A GM can
+also snapshot their server's database in-Discord with /gm player backup.
 (SELinux note: if the container can't write to ./data, change the mount in
 docker-compose.yaml to "./data:/app/data:Z".)
+
+Upgrading from a single-world build: if you have an old ./data/world.db, the bot
+adopts it automatically as your server's database on first startup, but ONLY
+when the bot is in exactly one server. If it's in several, rename world.db to
+data/guild-<your-server-id>.db yourself before starting.
 
 
 ------------------------------------------------------------------------------

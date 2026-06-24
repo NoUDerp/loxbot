@@ -6,7 +6,7 @@ import type { Command } from '../types.js';
 const balance: Command = {
   data: new SlashCommandBuilder().setName('balance').setDescription('Show your credit balance.'),
   async execute(interaction) {
-    const db = getDb();
+    const db = getDb(interaction.guildId!);
     const player = getPlayer(db, interaction.user.id);
     if (!player || player.state !== 'active') {
       await interaction.reply({ content: 'You need to register a character first.', ephemeral: true });

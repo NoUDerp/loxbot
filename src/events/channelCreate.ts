@@ -22,7 +22,7 @@ const channelCreate: BotEvent = {
   async execute(...args: unknown[]) {
     const channel = args[0] as GuildChannel;
     if (channel.type !== ChannelType.GuildText) return;
-    const db = getDb();
+    const db = getDb(channel.guildId);
     const planetName = await parentName(channel);
     const res = syncChannelCreated(db, {
       id: channel.id,

@@ -11,7 +11,7 @@ const steal: Command = {
   data: new SlashCommandBuilder().setName('steal').setDescription('Attempt to steal from someone at your location.')
     .addUserOption((o) => o.setName('from').setDescription('Who to steal from').setRequired(true)),
   async execute(interaction) {
-    const db = getDb();
+    const db = getDb(interaction.guildId!);
     const userId = interaction.user.id;
     const victim = interaction.options.getUser('from', true);
     const outcome = attemptSteal(db, userId, victim.id, Date.now(), Math.random);

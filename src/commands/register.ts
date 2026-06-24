@@ -45,7 +45,7 @@ const register: Command = {
     .addStringOption((o) => o.setName('name').setDescription('Your character name').setRequired(true))
     .addStringOption((o) => o.setName('species').setDescription('Your species').setRequired(true).setAutocomplete(true)),
   async execute(interaction) {
-    const db = getDb();
+    const db = getDb(interaction.guildId!);
     const name = interaction.options.getString('name', true);
     const species = interaction.options.getString('species', true);
     const result = registerCharacter(db, { userId: interaction.user.id, name, species, now: Date.now() }, Math.random);

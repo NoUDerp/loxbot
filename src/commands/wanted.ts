@@ -17,7 +17,7 @@ const wanted: Command = {
     .setDescription('See who is wanted, or inspect one character.')
     .addUserOption((o) => o.setName('player').setDescription('Inspect a specific character')),
   async execute(interaction) {
-    const db = getDb();
+    const db = getDb(interaction.guildId!);
     const now = Date.now();
     const target = interaction.options.getUser('player');
     if (target) {

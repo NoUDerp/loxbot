@@ -7,7 +7,7 @@ import { buildMovementDeps } from './movementDeps.js';
 import { availableEncounters, resolveEncounter } from '../world/encounters.js';
 
 async function resolveAndReport(interaction: ChatInputCommandInteraction, method: string, encounterId: string, name: string): Promise<string> {
-  const db = getDb();
+  const db = getDb(interaction.guildId!);
   const userId = interaction.user.id;
   const out = resolveEncounter(db, userId, method, encounterId, Date.now(), Math.random);
   if (out.outcome === 'rejected') return out.reason;
@@ -27,7 +27,7 @@ async function resolveAndReport(interaction: ChatInputCommandInteraction, method
 }
 
 export async function runEncounter(interaction: ChatInputCommandInteraction, method: string): Promise<void> {
-  const db = getDb();
+  const db = getDb(interaction.guildId!);
   const userId = interaction.user.id;
   const player = getPlayer(db, userId);
   if (!player || player.state !== 'active' || !player.current_location_id) {

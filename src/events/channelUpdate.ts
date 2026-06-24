@@ -28,7 +28,7 @@ const channelUpdate: BotEvent = {
   async execute(...args: unknown[]) {
     const prev = args[0] as GuildChannel | undefined;
     const next = args[1] as GuildChannel;
-    const db = getDb();
+    const db = getDb(next.guildId);
 
     // Renaming a planet (category) re-plans every location inside it and
     // migrates the name-keyed settings, so nothing it was configured for breaks.
