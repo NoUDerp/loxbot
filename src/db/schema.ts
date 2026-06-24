@@ -239,6 +239,11 @@ CREATE TABLE IF NOT EXISTS accusations (
   target_id TEXT NOT NULL,
   at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS presence (
+  location_id TEXT PRIMARY KEY,
+  message_id TEXT,
+  roster TEXT NOT NULL DEFAULT ''
+);
 `;
 
 /** Create all tables if they do not exist. Safe to call repeatedly. */
