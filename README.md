@@ -153,33 +153,38 @@ Weather affects how clearly you can read a place: a location whose current weath
 a low `discovery_modifier` shows as "conditions unknown" until conditions improve. GMs
 tune the cutoff with `/gm map detail-threshold value:<0..1>` (default 0.5).
 
-### Off-world Transit (Phase 2C)
+### Off-world Transit — Starports (Phase 2C)
 
-Long trips use scheduled group **flights** instead of `/move`. Each route runs a
-perpetual timetable on its own **vehicle channel**:
+Long trips use scheduled **shuttles** instead of `/move`. Mark a location as a
+**starport** and its shuttle automatically serves **all other starports** — no
+routes to define. Each departure the shuttle goes to the next starport in
+rotation, so over time it connects everywhere.
 
-1. `/move` to a **departure hub**.
-2. When a flight is boarding, run **`/board`** (a select menu appears if the hub serves
-   several routes). **Note:** if you `/move` away after boarding (before departure), you
-   forfeit your seat — only players still at the hub when the flight leaves are taken aboard.
-3. At departure, everyone who boarded (and is still at the hub) is sealed into the
-   vehicle channel for the flight — roleplay en route.
-4. On arrival the bot moves you to the destination.
+1. `/move` to a **starport**.
+2. When a shuttle is boarding, a message appears in the channel naming the
+   destination with a 🚀 reaction — **react to board, remove your reaction to get
+   off**. (You forfeit your seat if you `/move` away before departure.)
+3. At departure, everyone still at the starport who reacted is sealed into the
+   shuttle channel — roleplay en route.
+4. On arrival the bot moves you to the destination starport.
 
 Empty departures are silent. While aboard, `/map` shows your flight and `/move` is
-disabled. Flights are restart-safe.
+disabled. Shuttles are restart-safe. Want to skip the wait? `/charter` your own
+ship straight to any other starport (Phase 3F).
 
-**GM setup:** `/gm transit route add hub:<loc> destination:<loc> vehicle:<channel>
-duration:<sec> interval:<sec> boarding-window:<sec>` (interval must exceed
-duration + boarding-window). Also `/gm transit list`, `/gm transit remove route:<id>`,
-and `/gm transit depart route:<id>` (force a departure for testing/events). The bot
-checks transit schedules every `transit_tick_seconds` (config, default 15).
+**GM setup:** `/gm starport add location:<chan> vehicle:<channel> [duration:<sec>]
+[interval:<sec>] [boarding-window:<sec>]` (interval must exceed duration +
+boarding-window; defaults 60/300/60). Also `/gm starport list`,
+`/gm starport remove location:<chan>`, `/gm starport cost location:<chan> fuel:<n>`
+(charter fuel cost from there), and `/gm starport depart location:<chan>` (open
+boarding now, for testing). The bot needs **Add Reactions** + **Manage Messages**
+to run react-to-board.
 
 ### Starting & Prison (Phase 2D)
 
 New characters begin **imprisoned**: `/register` drops them in a random **cell** on the
 **prison planet**. While imprisoned they can `/move` only within the prison planet and
-can't `/board` off-world flights. A GM frees a character with `/gm player release player:<user>`,
+can't board shuttles. A GM frees a character with `/gm player release player:<user>`,
 opening the full world. With no prison configured, characters start at the single free
 spawn instead.
 
@@ -256,17 +261,17 @@ must be fungible). `/gm shop list location:<chan>`, `/gm shop remove location:<c
 
 ### Starships & Charter (Phase 3F)
 
-Own a starship and carry fuel, and you don't have to wait for the scheduled shuttle. From a
-spaceport, `/charter` flies your own ship along a route on demand — pick a destination (and
-which ship, if you have several) and it departs immediately, burning fuel scaled by your
-ship's efficiency and arriving sooner the faster your ship. The public shuttle is still free;
-only flying your own ship costs fuel.
+Own a starship and carry fuel, and you don't have to wait for the rotating shuttle. From a
+starport, `/charter` flies your own ship straight to **any other starport** on demand — pick a
+destination (and which ship, if you have several) and it departs immediately, burning fuel
+scaled by your ship's efficiency and arriving sooner the faster your ship. The public shuttle
+is still free; only flying your own ship costs fuel.
 
 **GM setup:** define ship types with `/gm ship spec item:<id> fuel-mult:<n> speed-mult:<n>`
 (the item must be `kind=ship`; `/gm ship list` shows them); set the fuel item with
-`/gm charter fuel-item item:<id>`; set a route's base cost with `/gm charter cost
-route:<hub:dest> fuel:<n>`. Ships and fuel are ordinary items — sell them in shops, craft
-them, or trade them.
+`/gm charter fuel-item item:<id>`; set a starport's base charter cost with
+`/gm starport cost location:<chan> fuel:<n>`. Ships and fuel are ordinary items — sell them in
+shops, craft them, or trade them.
 
 ### Death & Corpses (Phase 4A-1)
 
@@ -298,7 +303,7 @@ respawn`) so death works.
 
 Crime has consequences. Getting **caught stealing** marks you **wanted**, and any
 co-located player can **`/accuse`** another of a crime. While wanted you can't
-`/board` scheduled flights and shops refuse to deal with you (but you can still
+board shuttles and shops refuse to deal with you (but you can still
 `/charter` your own ship to flee). Any co-located player may **`/apprehend`** a
 wanted character — a lawful kill that sends them to a corpse + respawn without
 flagging the apprehender. Clear your name by waiting out the timer, being

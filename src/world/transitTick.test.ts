@@ -7,15 +7,21 @@ import { getFlight, listPassengers } from '../db/repositories/flights.js';
 import type { TransitDeps, TransitRouteRow } from '../types.js';
 import { boardFlight, tickTransit } from './transit.js';
 
-const route: TransitRouteRow = {
-  id: 'hub:dest', hub_location_id: 'hub', dest_location_id: 'dest', vehicle_channel_id: 'veh',
+// Two starports; the hub's shuttle rotates to the only other starport ("dest").
+const hub: TransitRouteRow = {
+  id: 'hub', hub_location_id: 'hub', dest_location_id: '', vehicle_channel_id: 'veh',
   flight_duration: 60, departure_interval: 300, boarding_window: 30, next_departure_at: 1000,
+};
+const dest: TransitRouteRow = {
+  id: 'dest', hub_location_id: 'dest', dest_location_id: '', vehicle_channel_id: 'veh2',
+  flight_duration: 60, departure_interval: 300, boarding_window: 30, next_departure_at: 9_000_000, // far future: stays idle
 };
 
 function makeDeps(now: number): TransitDeps & { calls: string[] } {
   const db = new Database(':memory:');
   applySchema(db);
-  createRoute(db, route);
+  createRoute(db, hub);
+  createRoute(db, dest);
   createPlayer(db, { userId: 'u1', characterName: 'Lox', species: 's', locationId: 'hub', now: 1 });
   const calls: string[] = [];
   let current = now;
@@ -25,29 +31,29 @@ function makeDeps(now: number): TransitDeps & { calls: string[] } {
     grantView: vi.fn(async (u, c) => void calls.push(`grant:${u}:${c}`)),
     revokeView: vi.fn(async (u, c) => void calls.push(`revoke:${u}:${c}`)),
     announce: vi.fn(async (c, m) => void calls.push(`announce:${c}:${m}`)),
-    // helper to advance the clock between ticks in tests:
     _set: (t: number) => { current = t; },
   } as never;
 }
 
-describe('tickTransit', () => {
-  it('opens boarding when within the boarding window', async () => {
-    const deps = makeDeps(1000 - 30); // boarding opens at next_departure_at - boarding_window = 970
+describe('tickTransit (starports)', () => {
+  it('opens a boarding shuttle to the next starport within the window', async () => {
+    const deps = makeDeps(1000 - 30); // boarding opens at 970
     await tickTransit(deps);
-    expect(getFlight(deps.db, 'hub:dest')?.phase).toBe('boarding');
+    expect(getFlight(deps.db, 'hub')?.phase).toBe('boarding');
+    expect(getRoute(deps.db, 'hub')?.dest_location_id).toBe('dest'); // rotation picked the other starport
   });
 
   it('departs boarded hub players into the vehicle and advances the schedule', async () => {
     const deps = makeDeps(970);
-    await tickTransit(deps);                 // boarding opens
-    boardFlight(deps.db, 'u1', 'hub:dest', 1000);  // u1 boards
-    (deps as never as { _set: (t: number) => void })._set(1000); // departure time
+    await tickTransit(deps);                          // boarding opens (dest = "dest")
+    boardFlight(deps.db, 'u1', 'hub', 1000);          // u1 boards
+    (deps as never as { _set: (t: number) => void })._set(1000);
     await tickTransit(deps);
     expect(getPlayer(deps.db, 'u1')?.current_location_id).toBeNull();
-    expect(getFlight(deps.db, 'hub:dest')?.phase).toBe('in_flight');
-    expect(deps.calls).toContain('revoke:u1:hub');   // left the hub
-    expect(deps.calls).toContain('grant:u1:veh');     // aboard the vehicle
-    expect(getRoute(deps.db, 'hub:dest')?.next_departure_at).toBe(1300); // +interval
+    expect(getFlight(deps.db, 'hub')?.phase).toBe('in_flight');
+    expect(deps.calls).toContain('revoke:u1:hub');
+    expect(deps.calls).toContain('grant:u1:veh');
+    expect(getRoute(deps.db, 'hub')?.next_departure_at).toBe(1300);
     expect(deps.calls.some((c) => /^announce:veh:Departing — arriving in \d+s\.$/.test(c))).toBe(true);
     expect(deps.calls.some((c) => /^announce:hub:The shuttle to .* departs\.$/.test(c))).toBe(true);
   });
@@ -55,33 +61,33 @@ describe('tickTransit', () => {
   it('drops a manifested player who left the hub before departure', async () => {
     const deps = makeDeps(970);
     await tickTransit(deps);
-    boardFlight(deps.db, 'u1', 'hub:dest', 1000);
-    setPlayerLocation(deps.db, 'u1', 'elsewhere'); // wandered off
+    boardFlight(deps.db, 'u1', 'hub', 1000);
+    setPlayerLocation(deps.db, 'u1', 'elsewhere');
     (deps as never as { _set: (t: number) => void })._set(1000);
     await tickTransit(deps);
-    expect(listPassengers(deps.db, 'hub:dest')).toEqual([]); // dropped, did not fly
+    expect(listPassengers(deps.db, 'hub')).toEqual([]);
   });
 
   it('is a silent no-op when nobody boarded (still advances schedule, clears flight)', async () => {
     const deps = makeDeps(970);
-    await tickTransit(deps);             // boarding opens, nobody boards
+    await tickTransit(deps);
     (deps as never as { _set: (t: number) => void })._set(1000);
     await tickTransit(deps);
-    expect(getFlight(deps.db, 'hub:dest')).toBeUndefined();
-    expect(getRoute(deps.db, 'hub:dest')?.next_departure_at).toBe(1300);
+    expect(getFlight(deps.db, 'hub')).toBeUndefined();
+    expect(getRoute(deps.db, 'hub')?.next_departure_at).toBe(1300);
     expect(deps.calls.some((c) => c.startsWith('announce:veh:'))).toBe(false);
   });
 
-  it('arrives passengers at the destination and revokes the vehicle', async () => {
+  it('arrives passengers at the destination starport and revokes the vehicle', async () => {
     const deps = makeDeps(970);
     await tickTransit(deps);
-    boardFlight(deps.db, 'u1', 'hub:dest', 1000);
+    boardFlight(deps.db, 'u1', 'hub', 1000);
     (deps as never as { _set: (t: number) => void })._set(1000);
     await tickTransit(deps);             // depart
     (deps as never as { _set: (t: number) => void })._set(1060); // arrive_at
     await tickTransit(deps);             // arrive
     expect(getPlayer(deps.db, 'u1')?.current_location_id).toBe('dest');
-    expect(getFlight(deps.db, 'hub:dest')).toBeUndefined();
+    expect(getFlight(deps.db, 'hub')).toBeUndefined();
     expect(deps.calls).toContain('grant:u1:dest');
     expect(deps.calls).toContain('revoke:u1:veh');
     expect(deps.calls.some((c) => c.startsWith('announce:dest:') && c.includes('Lox'))).toBe(true);

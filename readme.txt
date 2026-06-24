@@ -22,7 +22,8 @@ with `docker` / `docker compose` (swap the command name).
 3. On "General Information", copy the APPLICATION ID -> goes in CLIENT_ID.
 4. Under Bot > Privileged Gateway Intents, enable:
       - SERVER MEMBERS INTENT   (required: member tracking, wanted role)
-   (The bot also uses the standard Guilds intent.)
+   (The bot also uses the Guilds and Message Reactions intents. For react-to-board
+   shuttles it needs the "Add Reactions" and "Manage Messages" permissions.)
 5. Invite the bot to your server with an OAuth2 URL that includes BOTH scopes:
       scopes:       bot   applications.commands
    and grant it at least these bot permissions:

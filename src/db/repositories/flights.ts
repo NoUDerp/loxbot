@@ -2,12 +2,21 @@ import type { Db, FlightRow } from '../../types.js';
 
 export function createFlight(db: Db, row: FlightRow): void {
   db.prepare(
-    `INSERT INTO flights (route_id, kind, phase, depart_at, arrive_at)
-     VALUES (@route_id, @kind, @phase, @depart_at, @arrive_at)
+    `INSERT INTO flights (route_id, kind, phase, depart_at, arrive_at, message_id)
+     VALUES (@route_id, @kind, @phase, @depart_at, @arrive_at, @message_id)
      ON CONFLICT(route_id) DO UPDATE SET
        kind = excluded.kind, phase = excluded.phase,
-       depart_at = excluded.depart_at, arrive_at = excluded.arrive_at`,
-  ).run(row);
+       depart_at = excluded.depart_at, arrive_at = excluded.arrive_at,
+       message_id = excluded.message_id`,
+  ).run({ message_id: null, ...row });
+}
+
+export function setFlightMessage(db: Db, routeId: string, messageId: string): void {
+  db.prepare('UPDATE flights SET message_id = ? WHERE route_id = ?').run(messageId, routeId);
+}
+
+export function getFlightByMessageId(db: Db, messageId: string): FlightRow | undefined {
+  return db.prepare('SELECT * FROM flights WHERE message_id = ?').get(messageId) as FlightRow | undefined;
 }
 
 export function getFlight(db: Db, routeId: string): FlightRow | undefined {

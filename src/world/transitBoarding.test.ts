@@ -9,7 +9,7 @@ import { setBiomeResource } from '../db/repositories/biomeResources.js';
 import { upsertNode } from '../db/repositories/resourceNodes.js';
 import { insertSession, getSession } from '../db/repositories/miningSessions.js';
 import { defineItem } from '../db/repositories/itemDefs.js';
-import { aboardFlight, boardFlight, boardingFlightForRoute, routesFromHub } from './transit.js';
+import { aboardFlight, boardFlight, boardingFlightForRoute } from './transit.js';
 import { markWanted } from './law.js';
 import type { TransitRouteRow } from '../types.js';
 
@@ -61,10 +61,6 @@ describe('boardFlight', () => {
 });
 
 describe('helpers', () => {
-  it('routesFromHub lists routes departing a hub', () => {
-    const db = world();
-    expect(routesFromHub(db, 'hub').map((r) => r.id)).toEqual(['hub:dest']);
-  });
   it('boardingFlightForRoute returns only boarding-phase flights', () => {
     const db = world();
     expect(boardingFlightForRoute(db, 'hub:dest')).toBeUndefined();

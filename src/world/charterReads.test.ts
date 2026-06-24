@@ -8,7 +8,7 @@ import { createInstance } from '../db/repositories/itemInstances.js';
 import { setShipSpec } from '../db/repositories/shipSpecs.js';
 import { createRoute } from '../db/repositories/transitRoutes.js';
 import type { TransitRouteRow } from '../types.js';
-import { charterCost, charterableRoutes, ownedShips } from './charter.js';
+import { charterCost, charterableDestinations, ownedShips } from './charter.js';
 
 function world() {
   const db = new Database(':memory:');
@@ -39,12 +39,17 @@ describe('ownedShips', () => {
   });
 });
 
-describe('charterableRoutes', () => {
-  it('lists routes departing the player current hub', () => {
+describe('charterableDestinations', () => {
+  it('lists other starports when the player is at a starport', () => {
     const db = world();
-    createRoute(db, { id: 'hub:dest', hub_location_id: 'hub', dest_location_id: 'dest', vehicle_channel_id: 'veh', flight_duration: 60000, departure_interval: 600000, boarding_window: 60000, next_departure_at: 0 });
-    createRoute(db, { id: 'far:dest', hub_location_id: 'far', dest_location_id: 'dest', vehicle_channel_id: 'veh2', flight_duration: 60000, departure_interval: 600000, boarding_window: 60000, next_departure_at: 0 });
-    expect(charterableRoutes(db, 'u1').map((r) => r.id)).toEqual(['hub:dest']);
+    createRoute(db, { id: 'hub', hub_location_id: 'hub', dest_location_id: '', vehicle_channel_id: 'veh', flight_duration: 60000, departure_interval: 600000, boarding_window: 60000, next_departure_at: 0 });
+    createRoute(db, { id: 'far', hub_location_id: 'far', dest_location_id: '', vehicle_channel_id: 'veh2', flight_duration: 60000, departure_interval: 600000, boarding_window: 60000, next_departure_at: 0 });
+    expect(charterableDestinations(db, 'u1').map((r) => r.id)).toEqual(['far']);
+  });
+  it('is empty when the player is not at a starport', () => {
+    const db = world();
+    createRoute(db, { id: 'far', hub_location_id: 'far', dest_location_id: '', vehicle_channel_id: 'veh2', flight_duration: 60000, departure_interval: 600000, boarding_window: 60000, next_departure_at: 0 });
+    expect(charterableDestinations(db, 'u1')).toEqual([]);
   });
 });
 

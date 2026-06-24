@@ -117,20 +117,24 @@ location you currently occupy.
 
 ---
 
-## 7. Off-world transit (scheduled flights)
+## 7. Off-world transit (starports & shuttles)
 
-- GMs define **routes**: a **hub** (departure location) → **destination**, a
-  **vehicle channel**, a **flight duration**, a **departure interval**, and a
-  **boarding window**. Routes run on a perpetual timetable; a departure with
+- A GM marks a location as a **starport** (with a **shuttle/vehicle channel**,
+  **flight duration**, **departure interval**, **boarding window**). No routes are
+  defined by hand — a starport's shuttle automatically serves **all other
+  starports**, visiting a different one each departure (a rotation), so over time
+  it connects to every starport.
+- **Boarding is by reaction.** When a shuttle is boarding, the starport channel
+  gets a message naming the destination with a 🚀 reaction; **react to board**,
+  **remove your reaction to get off** the manifest. (You must be present, active,
+  not imprisoned, and not wanted; an invalid react is removed automatically.)
+- At departure, everyone still at the starport who's reacted is sealed into the
+  **shuttle channel** (no location, roleplay en route); wanderers are dropped. At
+  arrival, passengers are moved to the destination starport. A departure with
   nobody aboard is silent.
-- **`/board`** (at the hub, during the boarding window) puts you on the next
-  flight. At departure, everyone still at the hub is sealed into the **vehicle
-  channel** (you have no location and can roleplay en route); anyone who wandered
-  off is dropped silently. At arrival, passengers are moved to the destination and
-  the vehicle view is revoked.
-- Off-world routes do **not** appear in the local `/move` list. Scheduled flights
-  are **free** (no fuel).
-- **Crash-safe:** in-flight flights complete on schedule (or immediately if
+- Starports are **not** in the local `/move` list. Scheduled shuttles are
+  **free** (no fuel) — only your own ship costs fuel ([Ch. 14](#14-starships-fuel--charter)).
+- **Crash-safe:** in-flight shuttles complete on schedule (or immediately if
   overdue) on restart; missed empty departures roll forward.
 
 ---
@@ -140,7 +144,7 @@ location you currently occupy.
 - When a **prison planet** and **cells** are configured, new characters spawn
   **imprisoned at a random cell**.
 - While imprisoned you may `/move` **only within the prison planet**, and you
-  **cannot `/board`** scheduled flights **nor `/charter`** your own ship.
+  **cannot board** shuttles **nor `/charter`** your own ship.
 - **`/gm player release`** frees a character (clears the imprisoned flag and
   charge). This release path is a reusable hook for future "earned release."
 - If no prison is configured, registration uses the single free spawn and
@@ -241,11 +245,11 @@ All three require both characters to be **co-located, active, and not in transit
 - A **ship** is a unique item of kind `ship` with per-type **stats**: a **fuel
   multiplier** and a **speed multiplier**.
 - **Fuel** is a single GM-designated item.
-- **`/charter`** flies an off-world route **from your current hub, solo, on
-  demand**, burning fuel:
-  - **Fuel cost** = `ceil(route base fuel cost × ship fuel multiplier)`.
-  - **Flight time** = `round(route flight duration × ship speed multiplier)`.
-  - Rejected if you're not at a hub, own no ship, or lack fuel.
+- **`/charter`** flies **from your current starport to any other starport**,
+  solo, on demand, burning fuel (no waiting for the shuttle rotation):
+  - **Fuel cost** = `ceil(source starport's base fuel cost × ship fuel multiplier)`.
+  - **Flight time** = `round(source starport's flight duration × ship speed multiplier)`.
+  - Rejected if you're not at a starport, own no ship, or lack fuel.
 - Scheduled shuttles remain free; only your own ship burns fuel.
 - **Wanted characters may charter** (their own ship is their escape); **imprisoned
   characters may not** (see [Ch. 8](#8-prison--starting-state)).
@@ -293,7 +297,7 @@ All three require both characters to be **co-located, active, and not in transit
     fine is paid entirely to the public purse.
 - **Expiry:** wanted lasts **1 hour by default** and lapses on its own (no timers
   — it's evaluated lazily). A new crime resets the timer.
-- **Restrictions while wanted:** you **cannot `/board`** scheduled flights and
+- **Restrictions while wanted:** you **cannot board** shuttles and
   **shops refuse** to `/buy` or `/sell` with you. You **can still `/charter`**
   your own ship to flee.
 - **`/apprehend @user`** — any co-located character may lawfully take down a
@@ -319,8 +323,8 @@ All three require both characters to be **co-located, active, and not in transit
 | `/move` | Travel to a reachable location (pick method) |
 | `/map` | Your fog-of-war map (DM) |
 | `/weather` | Current weather where you stand |
-| `/board` | Board the next scheduled flight at your hub |
-| `/charter` | Fly a route solo on your own ship (burns fuel) |
+| (react 🚀) | Board a boarding shuttle by reacting to its message |
+| `/charter` | Fly solo to another starport on your own ship (burns fuel) |
 | `/inventory` `/drop` `/pickup` | Manage items / ground items |
 | `/mine` `/gather` | Start a harvesting session |
 | `/craft` | Craft a recipe available here |
@@ -346,7 +350,7 @@ All three require both characters to be **co-located, active, and not in transit
 | `/gm planet` | `climate` |
 | `/gm weather` | `terraform`, `terraform-planet`, `set`, `interval`, `announce-ttl`, `seed-defaults` |
 | `/gm map` | `detail-threshold` |
-| `/gm transit` | `route add`, `route remove`, `list`, `depart` |
+| `/gm starport` | `add`, `remove`, `list`, `cost`, `depart` |
 | `/gm prison` | `planet`, `cell-add`, `cell-remove`, `list` |
 | `/gm item` | `define`, `remove`, `list`, `give`, `take` |
 | `/gm resource` | `set`, `remove`, `list` |
@@ -355,7 +359,7 @@ All three require both characters to be **co-located, active, and not in transit
 | `/gm shop` | `set`, `remove`, `list`, `markup`, `payout` |
 | `/gm steal` | `chance`, `cooldown` |
 | `/gm ship` | `spec`, `list` |
-| `/gm charter` | `fuel-item`, `cost` |
+| `/gm charter` | `fuel-item` |
 | `/gm encounter` | `set`, `loot`, `remove`, `list` |
 | `/gm spawn` | `set` |
 

@@ -2,7 +2,7 @@ import { getPlayer } from '../db/repositories/players.js';
 import { listInstances } from '../db/repositories/itemInstances.js';
 import { getItemDef } from '../db/repositories/itemDefs.js';
 import { getShipSpec } from '../db/repositories/shipSpecs.js';
-import { getRoute, listRoutesFromHub } from '../db/repositories/transitRoutes.js';
+import { getRoute, listStarports } from '../db/repositories/transitRoutes.js';
 import { getTransit } from '../db/repositories/transits.js';
 import { getStack } from '../db/repositories/inventoryStacks.js';
 import { getFuelItemId } from '../db/repositories/config.js';
@@ -31,41 +31,45 @@ export function ownedShips(db: Db, userId: string): OwnedShip[] {
   return ships;
 }
 
-export function charterableRoutes(db: Db, userId: string): TransitRouteRow[] {
+/** Starports you can charter to from where you stand (all others, if you're at a starport). */
+export function charterableDestinations(db: Db, userId: string): TransitRouteRow[] {
   const player = getPlayer(db, userId);
   if (!player || player.state !== 'active' || !player.current_location_id) return [];
-  return listRoutesFromHub(db, player.current_location_id);
+  if (!getRoute(db, player.current_location_id)) return []; // not at a starport
+  return listStarports(db).filter((s) => s.id !== player.current_location_id);
 }
 
-export function charterCost(route: TransitRouteRow, ship: OwnedShip): { fuel: number; durationMs: number } {
+/** Cost from the source starport (the player's current location). */
+export function charterCost(source: TransitRouteRow, ship: OwnedShip): { fuel: number; durationMs: number } {
   return {
-    fuel: Math.ceil((route.charter_fuel_cost ?? 0) * ship.fuelMultiplier),
-    durationMs: Math.round(route.flight_duration * ship.speedMultiplier),
+    fuel: Math.ceil((source.charter_fuel_cost ?? 0) * ship.fuelMultiplier),
+    durationMs: Math.round(source.flight_duration * ship.speedMultiplier),
   };
 }
 
 export async function beginCharter(
   deps: MovementDeps,
   userId: string,
-  routeId: string,
+  destLocationId: string,
   shipInstanceId: number,
 ): Promise<{ ok: boolean; reason?: string; arriveAt?: number }> {
   const { db } = deps;
   const player = getPlayer(db, userId);
   if (!player || player.state !== 'active' || !player.current_location_id) {
-    return { ok: false, reason: 'You must be at a spaceport to charter.' };
+    return { ok: false, reason: 'You must be at a starport to charter.' };
   }
   if (!canBoardTransit(db, userId)) return { ok: false, reason: "You can't charter a flight while imprisoned." };
   if (getTransit(db, userId)) return { ok: false, reason: 'You are already traveling.' };
 
-  const route = getRoute(db, routeId);
-  if (!route || route.hub_location_id !== player.current_location_id) {
-    return { ok: false, reason: 'No such route departs from here.' };
-  }
+  const source = getRoute(db, player.current_location_id);
+  if (!source) return { ok: false, reason: 'You are not at a starport.' };
+  const dest = getRoute(db, destLocationId);
+  if (!dest || dest.id === source.id) return { ok: false, reason: 'That is not another starport.' };
+
   const ship = ownedShips(db, userId).find((s) => s.instanceId === shipInstanceId);
   if (!ship) return { ok: false, reason: 'You do not own that ship.' };
 
-  const cost = charterCost(route, ship);
+  const cost = charterCost(source, ship);
   if (cost.fuel > 0) {
     const fuelItem = getFuelItemId(db);
     if (!fuelItem) return { ok: false, reason: 'Charter fuel is not configured.' };
@@ -75,6 +79,6 @@ export async function beginCharter(
     if (!taken.ok) return { ok: false, reason: taken.reason ?? 'Could not consume fuel.' };
   }
 
-  const arriveAt = await startTransit(deps, userId, player.current_location_id, route.dest_location_id, 'charter', cost.durationMs);
+  const arriveAt = await startTransit(deps, userId, player.current_location_id, destLocationId, 'charter', cost.durationMs);
   return { ok: true, arriveAt };
 }

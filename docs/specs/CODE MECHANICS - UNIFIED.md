@@ -37,9 +37,10 @@ this is the map a new engineer reads before touching the code.
   command up in `client.commands` and calls `execute`, with centralized error
   handling.
 - **Startup wiring (`src/index.ts`):** `initDb(env.DATABASE_DIR)` (sets the
-  per-guild DB directory) → create `Client` (intents **Guilds**,
-  **GuildMembers**) cast to `BotClient` (adds a `commands` Collection) → load
-  commands + events → `installGlobalHandlers(client)` → `client.login`.
+  per-guild DB directory) → create `Client` (intents **Guilds**, **GuildMembers**,
+  **GuildMessageReactions**; partials **Message/Reaction/Channel** for react-to-board)
+  cast to `BotClient` (adds a `commands` Collection) → load commands + events →
+  `installGlobalHandlers(client)` → `client.login`.
 - **Command registration:** the bot **auto-registers** commands on the `ready`
   event via `src/discord/commandSync.ts` (only when the set/scope changed).
   `src/deploy-commands.ts` remains as an optional manual one-shot (compiled to
@@ -163,15 +164,19 @@ player_discoveries(user_id TEXT, location_id TEXT, discovered_at INTEGER,
                    PK(user_id,location_id))
 ```
 
-### Off-world transit (2C)
+### Off-world transit (2C) — starports
+Every `transit_routes` row IS a starport (id = its location); its shuttle rotates
+through all other starports. `dest_location_id` holds the current cycle's
+destination; `rotation` advances each arrival.
 ```sql
 transit_routes(id TEXT PK, hub_location_id TEXT, dest_location_id TEXT,
                vehicle_channel_id TEXT, flight_duration INTEGER,
                departure_interval INTEGER, boarding_window INTEGER,
-               next_departure_at INTEGER, charter_fuel_cost INTEGER=0)
+               next_departure_at INTEGER, charter_fuel_cost INTEGER=0,
+               rotation INTEGER=0)
 flights(route_id TEXT PK, kind TEXT='scheduled', phase TEXT,
-        depart_at INTEGER, arrive_at INTEGER)
-flight_passengers(route_id TEXT, user_id TEXT, PK(route_id,user_id))
+        depart_at INTEGER, arrive_at INTEGER, message_id TEXT)  -- message_id = boarding message (reaction target)
+flight_passengers(route_id TEXT, user_id TEXT, PK(route_id,user_id))  -- manifest = reactors
 ```
 
 ### Items (3A) — holder-keyed
@@ -317,12 +322,13 @@ Each file is the only SQL gateway for its table(s); functions take `db` first.
 - **locationWeather.ts** — `setLocationWeather`, `getLocationWeather`,
   `setPinnedMessageId`, `listLocationWeather`.
 - **playerDiscoveries.ts** — `addDiscovery`, `hasDiscovery`, `listDiscoveries`.
-- **transitRoutes.ts** — `createRoute`, `getRoute`, `listRoutes`,
-  `listRoutesFromHub`, `removeRoute`, `setNextDeparture`,
-  `setRouteCharterFuelCost`.
-- **flights.ts** — `createFlight`, `getFlight`, `setFlightPhase`, `deleteFlight`,
-  `listFlights`, `addPassenger`, `removePassenger`, `listPassengers`,
-  `clearPassengers`, `findPassengerRoute`.
+- **transitRoutes.ts** (each row is a starport) — `createRoute`, `getRoute`,
+  `listStarports`, `removeRoute`, `setNextDeparture`, `setRouteDest`,
+  `setRotation`, `setRouteCharterFuelCost`.
+- **flights.ts** — `createFlight`, `getFlight`, `setFlightPhase`,
+  `setFlightMessage`, `getFlightByMessageId`, `deleteFlight`, `listFlights`,
+  `addPassenger`, `removePassenger`, `listPassengers`, `clearPassengers`,
+  `findPassengerRoute`.
 - **itemDefs.ts** — `defineItem`, `getItemDef`, `listItemDefs`, `removeItemDef`.
 - **inventoryStacks.ts** — `getStack`, `listStacks`, `setStackQuantity`.
 - **itemInstances.ts** — `createInstance`, `getInstance`, `listInstances`,
@@ -408,16 +414,20 @@ Pure; `now`/`rng` injected; no discord.js.
   (re-validate + atomic swap), `stealItem`, `attemptSteal(db,thief,victim,now,
   rng)` (`success = rng() < steal_chance`; logs `caught = success ? 0 : 1`; on
   `!success` calls `markWanted(crime:'theft')`).
-- **charter.ts** — `ownedShips`, `charterableRoutes`,
-  `charterCost(route,ship) = { fuel: ceil(base × fuelMult), durationMs:
-  round(flight × speedMult) }`, `beginCharter(deps,userId,routeId,shipInstanceId,
-  now)` (validate active / not travelling / route-from-hub / owns ship / fuel via
-  `canBoardTransit` for imprisonment; atomic `takeItem` fuel + `startTransit`).
-- **transit.ts** — `routesFromHub`, `boardingFlightForRoute`, `aboardFlight`,
-  `boardFlight(db,userId,routeId,now)` (rejects if imprisoned via caller, if
-  `isWanted`, or outside the window), `tickTransit(deps)`
-  (boarding/departure/arrival per route; announces boarding + hub departure +
-  named-passenger arrival, refreshes presence), `reconcileTransit(deps)`.
+- **charter.ts** — `ownedShips`, `charterableDestinations(db,userId)` (other
+  starports, if you're at one), `charterCost(source,ship) = { fuel: ceil(base ×
+  fuelMult), durationMs: round(flight × speedMult) }` (from the source starport),
+  `beginCharter(deps,userId,destLocationId,shipInstanceId)` (validate at a
+  starport / not travelling / dest is another starport / owns ship / fuel; atomic
+  `takeItem` fuel + `startTransit`).
+- **transit.ts** — every `transit_routes` row is a **starport**.
+  `BOARDING_EMOJI`, `otherStarports`, `nextDestination(db,starport)` (rotation),
+  `boardingFlightForRoute`, `aboardFlight`, `boardFlight(db,userId,routeId,now)`
+  (validate present / not imprisoned / not wanted), `unboardFlight`,
+  `tickTransit(deps)` (per starport: open a boarding shuttle to the next
+  destination via `deps.openBoarding` — posts the reaction message; depart present
+  reactors; arrive + advance rotation; announces boarding/departure/named arrival,
+  refreshes presence), `reconcileTransit(deps)`.
 - **locationSync.ts** — `syncChannelCreated` / `syncChannelRenamed` (planet =
   slugified category name, place = slugified channel name; any channel in a
   marked category is a location — no naming format), `syncChannelDeleted`
@@ -458,7 +468,12 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `buildMovementDeps(client,db)`, `buildTransitDeps`, `buildMiningDeps`,
   `buildWeatherDeps`. Movement/Transit deps also expose an optional
   `refreshPresence(locationId)` (wired to presenceDisplay) so location changes
-  update the roster instantly.
+  update the roster instantly. Transit deps also expose `openBoarding(channelId,
+  text)` — posts the boarding message and seeds the `BOARDING_EMOJI` reaction.
+- **boardingReactions.ts** — `handleBoardingReaction(reaction, user, boarding)`:
+  maps a 🚀 react/unreact on a shuttle's boarding message to `boardFlight`/
+  `unboardFlight` (ignores the bot's own seed reaction; removes a react it can't
+  honor). Fetches partials.
 - **weatherDisplay.ts** — `updatePinned` (create/edit pinned embed),
   `announceChange` (transient, auto-deleted; TTL `weather_announcement_ttl_seconds`).
 - **presenceDisplay.ts** — `refreshPresence(client,db,locationId)` (edit/create +
@@ -491,7 +506,8 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
 - **Commands (`src/commands/`, 28):** `accuse`, `apprehend`, `balance`, `board`,
   `buy`, `charter`, `craft`, `drop`, `gather`, `give`, `gm`, `help`, `hunt`,
   `inventory`, `loot`, `map`, `mine`, `move`, `payfine`, `pickup`, `pillage`,
-  `ping`, `register`, `sell`, `steal`, `trade`, `wanted`, `weather`. `gm` is one
+  `ping`, `register`, `sell`, `steal`, `trade`, `wanted`, `weather` (no `/board`
+  — shuttle boarding is by reaction). `gm` is one
   command with many subcommand groups (see the game-mechanics quick reference);
   it is gated by the configured GM role and kept within Discord's **25
   top-level-option** limit (hence admin actions grouped under `/gm player` and
@@ -502,7 +518,8 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   (location auto-sync via `locationSync`, scoped to the channel's guild DB),
   `guildMemberRemove` (cancel transit, retire player, refresh presence),
   `guildCreate` (set up + start schedules for a newly joined server),
-  `guildDelete` (stop that guild's schedules), `interactionCreate` (command
+  `guildDelete` (stop that guild's schedules), `messageReactionAdd` /
+  `messageReactionRemove` (react-to-board shuttles), `interactionCreate` (command
   router + DM guard + error handling), `ready`.
 - **`ready` (once):** registers commands via `syncCommands` (meta DB); then for
   every current guild: `migrateLegacyDb` (single-guild only) → `setupGuild(guild)`

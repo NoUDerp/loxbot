@@ -134,6 +134,7 @@ export interface TransitRouteRow {
   boarding_window: number;
   next_departure_at: number;
   charter_fuel_cost?: number;
+  rotation?: number;
 }
 
 export interface FlightRow {
@@ -142,6 +143,7 @@ export interface FlightRow {
   phase: 'boarding' | 'in_flight';
   depart_at: number;
   arrive_at: number;
+  message_id?: string | null;
 }
 
 export interface TransitDeps {
@@ -152,6 +154,11 @@ export interface TransitDeps {
   announce(channelId: string, message: string): Promise<void>;
   /** Optional: immediately refresh a location's "who is here" roster. */
   refreshPresence?(locationId: string): Promise<void>;
+  /**
+   * Optional: post a boarding message in a channel and seed it with the boarding
+   * reaction so players can react to board. Returns the message id (or null).
+   */
+  openBoarding?(channelId: string, message: string): Promise<string | null>;
 }
 
 export interface ItemDefRow {

@@ -55,8 +55,8 @@ import { addBalance, getPlayer, setPlayerLocation } from '../db/repositories/pla
 import { setRouteDuration, setRouteState } from '../db/repositories/routes.js';
 import { addSpecies, removeSpecies } from '../db/repositories/species.js';
 import { deleteTransit } from '../db/repositories/transits.js';
-import { createRoute, getRoute, listRoutes, removeRoute, setNextDeparture, setRouteCharterFuelCost } from '../db/repositories/transitRoutes.js';
-import { getFlight } from '../db/repositories/flights.js';
+import { createRoute, getRoute, listStarports, removeRoute, setNextDeparture, setRouteCharterFuelCost } from '../db/repositories/transitRoutes.js';
+import { clearPassengers, deleteFlight, getFlight } from '../db/repositories/flights.js';
 import { buildTransitDeps } from '../discord/transitDeps.js';
 import { tickTransit } from '../world/transit.js';
 import { hideChannel, grantRoleView } from '../discord/visibility.js';
@@ -250,19 +250,21 @@ const gm: Command = {
         .addSubcommand((s) => s.setName('detail-threshold').setDescription('Set the weather detail threshold (0..1)')
           .addNumberOption((o) => o.setName('value').setDescription('0..1').setRequired(true))))
     .addSubcommandGroup((g) =>
-      g.setName('transit').setDescription('Off-world transit routes')
-        .addSubcommand((s) => s.setName('add').setDescription('Create/replace a scheduled route')
-          .addChannelOption((o) => o.setName('hub').setDescription('Departure location').setRequired(true))
-          .addChannelOption((o) => o.setName('destination').setDescription('Arrival location').setRequired(true))
-          .addChannelOption((o) => o.setName('vehicle').setDescription('Vehicle channel').setRequired(true))
-          .addIntegerOption((o) => o.setName('duration').setDescription('Flight seconds').setRequired(true))
-          .addIntegerOption((o) => o.setName('interval').setDescription('Seconds between departures').setRequired(true))
-          .addIntegerOption((o) => o.setName('boarding-window').setDescription('Boarding window seconds').setRequired(true)))
-        .addSubcommand((s) => s.setName('remove').setDescription('Remove a route')
-          .addStringOption((o) => o.setName('route').setDescription('Route id (hub:dest)').setRequired(true)))
-        .addSubcommand((s) => s.setName('list').setDescription('List routes'))
-        .addSubcommand((s) => s.setName('depart').setDescription('Force the next departure now (testing)')
-          .addStringOption((o) => o.setName('route').setDescription('Route id (hub:dest)').setRequired(true))))
+      g.setName('starport').setDescription('Starports (shuttle service between all starports)')
+        .addSubcommand((s) => s.setName('add').setDescription('Make a location a starport (shuttles to all other starports)')
+          .addChannelOption((o) => o.setName('location').setDescription('The starport location').setRequired(true))
+          .addChannelOption((o) => o.setName('vehicle').setDescription('Shuttle (in-flight) channel').setRequired(true))
+          .addIntegerOption((o) => o.setName('duration').setDescription('Flight seconds (default 60)'))
+          .addIntegerOption((o) => o.setName('interval').setDescription('Seconds between departures (default 300)'))
+          .addIntegerOption((o) => o.setName('boarding-window').setDescription('Boarding window seconds (default 60)')))
+        .addSubcommand((s) => s.setName('remove').setDescription('Remove a starport')
+          .addChannelOption((o) => o.setName('location').setDescription('The starport location').setRequired(true)))
+        .addSubcommand((s) => s.setName('list').setDescription('List starports'))
+        .addSubcommand((s) => s.setName('cost').setDescription("Set a starport's charter fuel cost")
+          .addChannelOption((o) => o.setName('location').setDescription('The starport location').setRequired(true))
+          .addIntegerOption((o) => o.setName('fuel').setDescription('Base fuel cost').setRequired(true)))
+        .addSubcommand((s) => s.setName('depart').setDescription('Open boarding now (testing)')
+          .addChannelOption((o) => o.setName('location').setDescription('The starport location').setRequired(true))))
     .addSubcommandGroup((g) =>
       g.setName('prison').setDescription('Prison configuration')
         .addSubcommand((s) => s.setName('planet').setDescription('Set the prison planet')
@@ -365,12 +367,9 @@ const gm: Command = {
           .addNumberOption((o) => o.setName('speed-mult').setDescription('Speed multiplier').setRequired(true)))
         .addSubcommand((s) => s.setName('list').setDescription('List ship types')))
     .addSubcommandGroup((g) =>
-      g.setName('charter').setDescription('Charter fuel & costs')
+      g.setName('charter').setDescription('Charter fuel')
         .addSubcommand((s) => s.setName('fuel-item').setDescription('Set the fuel item')
-          .addStringOption((o) => o.setName('item').setDescription('Item id').setRequired(true)))
-        .addSubcommand((s) => s.setName('cost').setDescription('Set a route\'s base charter fuel cost')
-          .addStringOption((o) => o.setName('route').setDescription('Route id (hub:dest)').setRequired(true))
-          .addIntegerOption((o) => o.setName('fuel').setDescription('Base fuel units').setRequired(true))))
+          .addStringOption((o) => o.setName('item').setDescription('Item id').setRequired(true))))
     .addSubcommandGroup((g) =>
       g.setName('encounter').setDescription('Monsters & ruins')
         .addSubcommand((s) => s.setName('set').setDescription('Create/update an encounter')
@@ -663,52 +662,53 @@ const gm: Command = {
         setConfig(db, 'map_detail_threshold', String(value));
         message = `Map detail threshold set to ${value}.`;
       }
-    } else if (group === 'transit') {
+    } else if (group === 'starport') {
       if (sub === 'add') {
-        const hub = interaction.options.getChannel('hub', true).id;
-        const dest = interaction.options.getChannel('destination', true).id;
+        const location = interaction.options.getChannel('location', true).id;
         const vehicle = interaction.options.getChannel('vehicle', true);
-        const duration = interaction.options.getInteger('duration', true);
-        const interval = interaction.options.getInteger('interval', true);
-        const window = interaction.options.getInteger('boarding-window', true);
+        // GM enters seconds; store durations in MILLISECONDS (schedule math is ms epochs).
+        const duration = (interaction.options.getInteger('duration') ?? 60) * 1000;
+        const interval = (interaction.options.getInteger('interval') ?? 300) * 1000;
+        const window = (interaction.options.getInteger('boarding-window') ?? 60) * 1000;
         if (interval <= duration + window) {
           message = 'interval must be greater than duration + boarding-window.';
         } else {
           createRoute(db, {
-            id: makeRouteId(hub, dest), hub_location_id: hub, dest_location_id: dest,
+            id: location, hub_location_id: location, dest_location_id: '',
             vehicle_channel_id: vehicle.id,
-            // GM enters seconds; store durations in MILLISECONDS so all transit math
-            // is plain ms addition (next_departure_at/depart_at/arrive_at are ms epochs).
-            flight_duration: duration * 1000, departure_interval: interval * 1000,
-            boarding_window: window * 1000, next_departure_at: Date.now() + interval * 1000,
+            flight_duration: duration, departure_interval: interval,
+            boarding_window: window, next_departure_at: Date.now() + interval,
           });
           if (vehicle.type === ChannelType.GuildText) {
             await hideChannel(vehicle as GuildChannel);
             const gmRoleId = getGmRoleId(db);
             if (gmRoleId) await grantRoleView(vehicle as GuildChannel, gmRoleId);
           }
-          message = `Route ${makeRouteId(hub, dest)} created.`;
+          message = `Starport registered at <#${location}> — shuttles now serve all other starports.`;
         }
       } else if (sub === 'remove') {
-        removeRoute(db, interaction.options.getString('route', true));
-        message = 'Route removed.';
+        const location = interaction.options.getChannel('location', true).id;
+        deleteFlight(db, location);
+        clearPassengers(db, location);
+        removeRoute(db, location);
+        message = 'Starport removed.';
       } else if (sub === 'list') {
-        const routes = listRoutes(db);
-        message = routes.length
-          ? routes.map((r) => `${r.id} — every ${r.departure_interval / 1000}s, ${r.flight_duration / 1000}s flight`).join('\n')
-          : 'No transit routes.';
+        const ports = listStarports(db);
+        message = ports.length
+          ? ports.map((p) => `<#${p.id}> — every ${p.departure_interval / 1000}s, ${p.flight_duration / 1000}s flight`).join('\n')
+          : 'No starports. Add one with /gm starport add.';
+      } else if (sub === 'cost') {
+        setRouteCharterFuelCost(db, interaction.options.getChannel('location', true).id, interaction.options.getInteger('fuel', true));
+        message = 'Charter fuel cost set.';
       } else {
-        const routeId = interaction.options.getString('route', true);
-        const route = getRoute(db, routeId);
-        if (!route) {
-          message = 'No such route.';
+        // depart: open boarding now (testing)
+        const location = interaction.options.getChannel('location', true).id;
+        if (!getRoute(db, location)) {
+          message = 'No such starport.';
         } else {
-          // bring the next departure forward to now so the next tick boards+departs promptly
-          setNextDeparture(db, routeId, Date.now());
-          if (!getFlight(db, routeId)) {
-            await tickTransit(buildTransitDeps(interaction.client, db));
-          }
-          message = `Forced departure for ${routeId}.`;
+          setNextDeparture(db, location, Date.now());
+          if (!getFlight(db, location)) await tickTransit(buildTransitDeps(interaction.client, db));
+          message = `Opened boarding for <#${location}>.`;
         }
       }
     } else if (group === 'item') {
@@ -869,15 +869,10 @@ const gm: Command = {
         message = rows.length ? rows.map((r) => `${r.item_id} — fuel ×${r.fuel_multiplier}, speed ×${r.speed_multiplier}`).join('\n') : 'No ship types defined.';
       }
     } else if (group === 'charter') {
-      if (sub === 'fuel-item') {
-        const itemId = interaction.options.getString('item', true);
-        if (!getItemDef(db, itemId)) message = `No such item "${itemId}".`;
-        else { setFuelItemId(db, itemId); message = 'Fuel item set.'; }
-      } else {
-        const routeId = interaction.options.getString('route', true);
-        if (!getRoute(db, routeId)) message = `No such route "${routeId}".`;
-        else { setRouteCharterFuelCost(db, routeId, interaction.options.getInteger('fuel', true)); message = 'Charter cost set.'; }
-      }
+      // fuel-item only; per-starport cost lives under /gm starport cost.
+      const itemId = interaction.options.getString('item', true);
+      if (!getItemDef(db, itemId)) message = `No such item "${itemId}".`;
+      else { setFuelItemId(db, itemId); message = 'Fuel item set.'; }
     } else if (group === 'encounter') {
       if (sub === 'set') {
         setBiomeEncounter(db, {

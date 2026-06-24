@@ -39,3 +39,16 @@ export function setNextDeparture(db: Db, id: string, ts: number): void {
 export function setRouteCharterFuelCost(db: Db, routeId: string, cost: number): void {
   db.prepare('UPDATE transit_routes SET charter_fuel_cost = ? WHERE id = ?').run(cost, routeId);
 }
+
+/** Every transit_routes row is a starport (it auto-serves all others by rotation). */
+export function listStarports(db: Db): TransitRouteRow[] {
+  return db.prepare('SELECT * FROM transit_routes ORDER BY id').all() as TransitRouteRow[];
+}
+
+export function setRouteDest(db: Db, id: string, destId: string): void {
+  db.prepare('UPDATE transit_routes SET dest_location_id = ? WHERE id = ?').run(destId, id);
+}
+
+export function setRotation(db: Db, id: string, rotation: number): void {
+  db.prepare('UPDATE transit_routes SET rotation = ? WHERE id = ?').run(rotation, id);
+}
