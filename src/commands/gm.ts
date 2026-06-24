@@ -47,6 +47,7 @@ import {
 import { removeCondition, upsertCondition } from '../db/repositories/weatherConditions.js';
 import { getPlanetClimate, setPlanetClimate } from '../db/repositories/planetClimates.js';
 import { syncChannelCreated } from '../world/locationSync.js';
+import { startGuildSchedules } from '../discord/guildSchedules.js';
 import { getLocationWeather, setLocationWeather } from '../db/repositories/locationWeather.js';
 import { getLocation, setLocationBiome, listActiveLocations, listActiveLocationsByPlanet, restoreLocation } from '../db/repositories/locations.js';
 import { initialCondition } from '../world/weather.js';
@@ -555,7 +556,8 @@ const gm: Command = {
         message = 'Planet climate set.';
       } else if (sub === 'interval') {
         setConfig(db, 'weather_interval_seconds', String(interaction.options.getInteger('seconds', true)));
-        message = 'Weather interval updated (applies on next bot restart).';
+        if (interaction.guild) startGuildSchedules(interaction.guild);
+        message = 'Weather interval updated.';
       } else if (sub === 'announce-ttl') {
         setConfig(db, 'weather_announcement_ttl_seconds', String(interaction.options.getInteger('seconds', true)));
         message = 'Weather announcement TTL updated.';

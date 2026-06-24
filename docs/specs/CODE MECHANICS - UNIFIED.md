@@ -72,9 +72,13 @@ this is the map a new engineer reads before touching the code.
   volume.
 - **Per-guild lifecycle:** `src/discord/guildSetup.ts` `setupGuild(guild)`
   reconciles one guild's world (locations, movement, weather, transit, mining,
-  wanted role, presence) against its DB. `ready` runs it for every current guild
-  and starts one timer per background concern that loops all guilds;
-  `guildCreate` runs it when the bot joins a new server.
+  wanted role, presence) against its DB. `src/discord/guildSchedules.ts`
+  `startGuildSchedules(guild)` runs that guild's background ticks on its **own**
+  configured cadences (weather/transit/mining/presence/wanted-sweep);
+  `stopGuildSchedules(guildId)` clears them. `ready` does setup + start for every
+  current guild; `guildCreate` does it when the bot joins a server;
+  `guildDelete` stops a left guild's timers. `/gm weather interval` restarts the
+  guild's schedules so a new cadence applies immediately.
 - **Schema bootstrap (`src/db/schema.ts`):** `applySchema(db)` runs the full
   `SCHEMA` (all `CREATE TABLE IF NOT EXISTS`, idempotent) and then a few
   **additive `ALTER TABLE` migrations** for older DBs (`locations.biome`;
