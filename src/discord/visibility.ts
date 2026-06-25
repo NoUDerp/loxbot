@@ -13,6 +13,15 @@ export async function hideChannel(channel: GuildChannel): Promise<void> {
   await channel.permissionOverwrites.edit(channel.guild.roles.everyone, {
     ViewChannel: false,
   });
+  // Keep the bot's own access to channels it manages, so it doesn't need
+  // Administrator to see/post/pin/react in hidden locations. (The @everyone deny
+  // above would otherwise hide the channel from the bot too.)
+  const botId = channel.client.user?.id;
+  if (botId) {
+    await channel.permissionOverwrites.edit(botId, { ViewChannel: true }).catch((err) => {
+      console.warn(`could not grant bot view on ${channel.id}:`, err);
+    });
+  }
 }
 
 export async function grantRoleView(
