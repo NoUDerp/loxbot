@@ -1,9 +1,7 @@
 import type { Db } from '../../types.js';
 
-export type TravelMethod = 'walk' | 'bike' | 'vehicle';
-export type TravelDurations = Record<TravelMethod, number>;
-
-const DEFAULT_DURATIONS: TravelDurations = { walk: 60, bike: 30, vehicle: 10 };
+/** Default travel time (seconds) for a timed (cross-planet) hop. */
+const DEFAULT_TRAVEL_SECONDS = 60;
 
 export function getConfig(db: Db, key: string): string | undefined {
   const row = db.prepare('SELECT value FROM config WHERE key = ?').get(key) as
@@ -48,20 +46,15 @@ export function removeWorldCategory(db: Db, id: string): void {
   setConfig(db, 'world_category_ids', JSON.stringify(current.filter((c) => c !== id)));
 }
 
-export function getTravelDurations(db: Db): TravelDurations {
-  const raw = getConfig(db, 'travel_durations');
-  return raw
-    ? { ...DEFAULT_DURATIONS, ...(JSON.parse(raw) as Partial<TravelDurations>) }
-    : { ...DEFAULT_DURATIONS };
+/** Travel time (seconds) for a timed (cross-planet) hop; same-planet hops are instant. */
+export function getTravelSeconds(db: Db): number {
+  const raw = getConfig(db, 'travel_seconds');
+  const n = raw != null ? Number(raw) : NaN;
+  return Number.isFinite(n) && n >= 0 ? n : DEFAULT_TRAVEL_SECONDS;
 }
 
-export function setTravelDuration(
-  db: Db,
-  method: TravelMethod,
-  seconds: number,
-): void {
-  const next = { ...getTravelDurations(db), [method]: seconds };
-  setConfig(db, 'travel_durations', JSON.stringify(next));
+export function setTravelSeconds(db: Db, seconds: number): void {
+  setConfig(db, 'travel_seconds', String(seconds));
 }
 
 export const getPrisonPlanet = (db: Db) => getConfig(db, 'prison_planet');

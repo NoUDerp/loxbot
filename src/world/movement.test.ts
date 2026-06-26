@@ -4,6 +4,7 @@ import { applySchema } from '../db/schema.js';
 import { upsertLocation } from '../db/repositories/locations.js';
 import { createPlayer, getPlayer, setPlayerLocation } from '../db/repositories/players.js';
 import { createTransit, getTransit } from '../db/repositories/transits.js';
+import { setRouteState } from '../db/repositories/routes.js';
 import type { MovementDeps } from '../types.js';
 import { beginTransit, completeTransit, reconcile } from './movement.js';
 
@@ -12,6 +13,7 @@ function makeDeps(now = 1000): MovementDeps & { calls: string[] } {
   applySchema(db);
   upsertLocation(db, { id: '1', planet: 'abrogate', place: 'tavern', name: 'abrogate-tavern', now: 1 });
   upsertLocation(db, { id: '2', planet: 'abrogate', place: 'mine', name: 'abrogate-mine', now: 1 });
+  upsertLocation(db, { id: '9', planet: 'kepler', place: 'dock', name: 'kepler-dock', now: 1 });
   createPlayer(db, { userId: 'u1', characterName: 'Loxen', species: 's', locationId: '1', now: 1 });
   const calls: string[] = [];
   return {
@@ -30,24 +32,37 @@ function makeDeps(now = 1000): MovementDeps & { calls: string[] } {
 describe('beginTransit', () => {
   it('rejects a move to an unreachable location', async () => {
     const deps = makeDeps();
-    const res = await beginTransit(deps, 'u1', 'nope', 'walk');
+    const res = await beginTransit(deps, 'u1', 'nope');
     expect(res.ok).toBe(false);
     expect(getTransit(deps.db, 'u1')).toBeUndefined();
   });
 
   it('rejects a move while already in transit', async () => {
     const deps = makeDeps();
-    createTransit(deps.db, { user_id: 'u1', from_id: '1', to_id: '2', method: 'walk', depart_at: 1, arrive_at: 2 });
-    const res = await beginTransit(deps, 'u1', '2', 'walk');
+    createTransit(deps.db, { user_id: 'u1', from_id: '1', to_id: '2', method: 'travel', depart_at: 1, arrive_at: 2 });
+    const res = await beginTransit(deps, 'u1', '2');
     expect(res.ok).toBe(false);
   });
 
-  it('revokes the origin view, nulls location, writes transit, DMs, and schedules', async () => {
+  it('moves instantly within the same planet — no transit row, DM, or timer', async () => {
     const deps = makeDeps(1000);
-    const res = await beginTransit(deps, 'u1', '2', 'walk');
-    expect(res).toMatchObject({ ok: true, arriveAt: 1000 + 60 * 1000 });
+    const res = await beginTransit(deps, 'u1', '2');
+    expect(res).toMatchObject({ ok: true, instant: true, arriveAt: 1000 });
+    expect(getPlayer(deps.db, 'u1')?.current_location_id).toBe('2');
+    expect(getTransit(deps.db, 'u1')).toBeUndefined();
+    expect(deps.calls).toContain('revoke:u1:1');
+    expect(deps.calls).toContain('grant:u1:2');
+    expect(deps.calls).not.toContain('dm:u1');
+    expect(deps.schedule).not.toHaveBeenCalled();
+  });
+
+  it('schedules a timed trip across planets via an open route', async () => {
+    const deps = makeDeps(1000);
+    setRouteState(deps.db, '1', '9', 'open');
+    const res = await beginTransit(deps, 'u1', '9');
+    expect(res).toMatchObject({ ok: true, instant: false, arriveAt: 1000 + 60 * 1000 });
     expect(getPlayer(deps.db, 'u1')?.current_location_id).toBeNull();
-    expect(getTransit(deps.db, 'u1')?.to_id).toBe('2');
+    expect(getTransit(deps.db, 'u1')?.to_id).toBe('9');
     expect(deps.calls).toContain('revoke:u1:1');
     expect(deps.calls).toContain('dm:u1');
     expect(deps.calls.indexOf('revoke:u1:1')).toBeLessThan(deps.calls.indexOf('dm:u1'));

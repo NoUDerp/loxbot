@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { applySchema } from '../schema.js';
 import {
   addWorldCategory,
-  getTravelDurations,
+  getTravelSeconds,
   getWorldCategoryIds,
   removeWorldCategory,
   setSpawnLocationId,
   getSpawnLocationId,
-  setTravelDuration,
+  setTravelSeconds,
   getWantedRoleId,
   setWantedRoleId,
   getWantedDurationMs,
@@ -41,11 +41,11 @@ describe('config repo', () => {
     expect(getWorldCategoryIds(db).sort()).toEqual(['cat1', 'cat2']);
   });
 
-  it('returns default travel durations then overrides one', () => {
+  it('returns the default cross-planet travel seconds then round-trips an override', () => {
     const db = freshDb();
-    expect(getTravelDurations(db)).toEqual({ walk: 60, bike: 30, vehicle: 10 });
-    setTravelDuration(db, 'walk', 90);
-    expect(getTravelDurations(db).walk).toBe(90);
+    expect(getTravelSeconds(db)).toBe(60);
+    setTravelSeconds(db, 90);
+    expect(getTravelSeconds(db)).toBe(90);
   });
 
   it('removes a world category', () => {

@@ -1,4 +1,3 @@
-import type { TravelMethod } from '../db/repositories/config.js';
 import { getLocation } from '../db/repositories/locations.js';
 import { getPlayer, setPlayerLocation } from '../db/repositories/players.js';
 import {
@@ -11,13 +10,9 @@ import type { MovementDeps } from '../types.js';
 import { recordDiscovery } from './discovery.js';
 import { computeDuration, getReachable } from './graph.js';
 
-/** Human-readable phrasing for how someone is traveling. */
+/** Human-readable phrasing for a timed departure ('' for a generic hop). */
 function travelPhrase(method: string): string {
-  if (method === 'walk') return 'on foot';
-  if (method === 'bike') return 'by bike';
-  if (method === 'vehicle') return 'by vehicle';
-  if (method === 'charter') return 'by ship';
-  return `by ${method}`;
+  return method === 'charter' ? 'by ship' : '';
 }
 
 export async function startTransit(
@@ -31,10 +26,11 @@ export async function startTransit(
   const { db } = deps;
   const departAt = deps.now();
   const arriveAt = departAt + durationMs;
+  const where = getLocation(db, toId)?.name ?? 'parts unknown';
   if (fromId) {
     const who = getPlayer(db, userId)?.character_name ?? 'Someone';
-    const where = getLocation(db, toId)?.name ?? 'parts unknown';
-    await deps.announce(fromId, `*${who} departs ${travelPhrase(method)}, heading to ${where}.*`);
+    const phrase = travelPhrase(method);
+    await deps.announce(fromId, `*${who} departs${phrase ? ' ' + phrase : ''}, heading to ${where}.*`);
     await deps.revokeView(userId, fromId);
     await deps.refreshPresence?.(fromId);
   }
@@ -42,7 +38,7 @@ export async function startTransit(
     setPlayerLocation(db, userId, null);
     createTransit(db, { user_id: userId, from_id: fromId, to_id: toId, method, depart_at: departAt, arrive_at: arriveAt });
   })();
-  await deps.dmUser(userId, `Traveling by ${method}. You will arrive in ${Math.round(durationMs / 1000)}s.`);
+  await deps.dmUser(userId, `Traveling to ${where}. You will arrive in ${Math.round(durationMs / 1000)}s.`);
   deps.schedule(userId, durationMs, () => {
     void completeTransit(deps, userId);
   });
@@ -53,8 +49,7 @@ export async function beginTransit(
   deps: MovementDeps,
   userId: string,
   toId: string,
-  method: TravelMethod,
-): Promise<{ ok: boolean; reason?: string; arriveAt?: number }> {
+): Promise<{ ok: boolean; reason?: string; arriveAt?: number; instant?: boolean }> {
   const { db } = deps;
   const player = getPlayer(db, userId);
   if (!player || player.state !== 'active') {
@@ -72,9 +67,48 @@ export async function beginTransit(
     return { ok: false, reason: 'You cannot reach that place from here.' };
   }
 
-  const seconds = computeDuration(db, fromId, toId, method);
-  const arriveAt = await startTransit(deps, userId, fromId, toId, method, seconds * 1000);
-  return { ok: true, arriveAt };
+  const seconds = computeDuration(db, fromId, toId);
+  if (seconds <= 0) {
+    await arriveInstantly(deps, userId, fromId, toId);
+    return { ok: true, arriveAt: deps.now(), instant: true };
+  }
+  const arriveAt = await startTransit(deps, userId, fromId, toId, 'travel', seconds * 1000);
+  return { ok: true, arriveAt, instant: false };
+}
+
+/** Same-planet (or override-0) hop: move immediately — no transit row, DM, or timer. */
+async function arriveInstantly(
+  deps: MovementDeps,
+  userId: string,
+  fromId: string,
+  toId: string,
+): Promise<void> {
+  const { db } = deps;
+  const who = getPlayer(db, userId)?.character_name ?? 'Someone';
+  const where = getLocation(db, toId)?.name ?? 'parts unknown';
+  await deps.announce(fromId, `*${who} departs for ${where}.*`);
+  await deps.revokeView(userId, fromId);
+  await deps.refreshPresence?.(fromId);
+  setPlayerLocation(db, userId, toId);
+  await announceArrival(deps, userId, toId);
+}
+
+/** Reveal `toId` to the player and announce arrival (player location already set). */
+async function announceArrival(
+  deps: MovementDeps,
+  userId: string,
+  toId: string,
+): Promise<void> {
+  const { db } = deps;
+  const who = getPlayer(db, userId)?.character_name ?? 'Someone';
+  try {
+    recordDiscovery(db, userId, toId, deps.now());
+  } catch (error) {
+    console.error('recordDiscovery (arrival) failed:', error);
+  }
+  await deps.grantView(userId, toId);
+  await deps.announce(toId, `*${who} arrives.*`);
+  await deps.refreshPresence?.(toId);
 }
 
 export async function completeTransit(
@@ -84,20 +118,11 @@ export async function completeTransit(
   const { db } = deps;
   const transit = getTransit(db, userId);
   if (!transit) return;
-  const player = getPlayer(db, userId);
-  const who = player?.character_name ?? 'Someone';
   db.transaction(() => {
     setPlayerLocation(db, userId, transit.to_id);
     deleteTransit(db, userId);
   })();
-  try {
-    recordDiscovery(db, userId, transit.to_id, deps.now());
-  } catch (error) {
-    console.error('recordDiscovery (arrival) failed:', error);
-  }
-  await deps.grantView(userId, transit.to_id);
-  await deps.announce(transit.to_id, `*${who} arrives.*`);
-  await deps.refreshPresence?.(transit.to_id);
+  await announceArrival(deps, userId, transit.to_id);
 }
 
 /** Rebuild timers from the DB after a restart. */

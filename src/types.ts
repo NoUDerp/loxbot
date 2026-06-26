@@ -79,8 +79,6 @@ export interface MovementDeps {
   refreshPresence?(locationId: string): Promise<void>;
 }
 
-export type TravelMethodTuple = readonly ['walk', 'bike', 'vehicle'];
-
 export interface WeatherConditionRow {
   name: string;
   emoji: string;
@@ -116,7 +114,8 @@ export interface MapEntry {
   isCurrent: boolean;
   detail: 'clear' | 'murky';
   weather: { name: string; emoji: string } | null;
-  travel: { method: string; seconds: number }[] | 'blocked' | null;
+  /** Seconds to reach this neighbor (0 = instant), 'blocked' by weather, or null if not adjacent. */
+  travel: number | 'blocked' | null;
 }
 export interface MapPlanet {
   planet: string;

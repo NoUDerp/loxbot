@@ -38,7 +38,7 @@ describe('startTransit', () => {
     expect(calls).toContain('schedule:30000');
   });
 
-  it('announces a public departure notice in the origin channel (who/how/where)', async () => {
+  it('announces a generic public departure notice in the origin channel (who/where)', async () => {
     const db = new Database(':memory:');
     applySchema(db);
     upsertLocation(db, { id: 'A', planet: 'P', place: 'a', name: 'A', now: 0 });
@@ -55,11 +55,18 @@ describe('startTransit', () => {
       schedule: () => {},
       cancel: () => {},
     };
-    await startTransit(deps, 'u1', 'A', 'B', 'walk', 1000);
+    await startTransit(deps, 'u1', 'A', 'B', 'travel', 1000);
     expect(announces).toHaveLength(1);
     expect(announces[0].channel).toBe('A');
     expect(announces[0].msg).toContain('Vael');
-    expect(announces[0].msg).toContain('on foot');
     expect(announces[0].msg).toContain('the-surface');
+  });
+
+  it('keeps the "by ship" phrasing for a charter', async () => {
+    const { deps, calls } = setup();
+    const announces: string[] = [];
+    deps.announce = async (_c, msg) => { announces.push(msg); calls.push('announce'); };
+    await startTransit(deps, 'u1', 'A', 'B', 'charter', 1000);
+    expect(announces[0]).toContain('by ship');
   });
 });

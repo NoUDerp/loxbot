@@ -12,9 +12,7 @@ import { beginTransit } from '../world/movement.js';
 import { reachableForPlayer } from '../world/prison.js';
 import { aboardFlight } from '../world/transit.js';
 import { cancelSession } from '../world/mining.js';
-import type { Command, TravelMethodTuple } from '../types.js';
-
-const METHODS: TravelMethodTuple = ['walk', 'bike', 'vehicle'];
+import type { Command } from '../types.js';
 
 const move: Command = {
   data: new SlashCommandBuilder()
@@ -45,22 +43,16 @@ const move: Command = {
       .setCustomId('move:dest')
       .setPlaceholder('Where to?')
       .addOptions(reachable.map((l) => ({ label: l.name, value: l.id })));
-    const methodSelect = new StringSelectMenuBuilder()
-      .setCustomId('move:method')
-      .setPlaceholder('How?')
-      .addOptions(METHODS.map((m) => ({ label: m, value: m })));
 
     await interaction.editReply({
-      content: 'Choose a destination and a travel method:',
-            components: [
+      content: 'Where to?',
+      components: [
         new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(destSelect),
-        new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(methodSelect),
       ],
     });
 
     const reply = await interaction.fetchReply();
     let destId: string | undefined;
-    let method: (typeof METHODS)[number] | undefined;
 
     const collector = reply.createMessageComponentCollector({
       componentType: ComponentType.StringSelect,
@@ -70,14 +62,13 @@ const move: Command = {
 
     collector.on('collect', async (i) => {
       if (i.customId === 'move:dest') destId = i.values[0];
-      if (i.customId === 'move:method') method = i.values[0] as typeof method;
       await i.deferUpdate();
-      if (destId && method) collector.stop('ready');
+      if (destId) collector.stop('ready');
     });
 
     collector.on('end', async (_collected, reason) => {
       try {
-        if (reason !== 'ready' || !destId || !method) {
+        if (reason !== 'ready' || !destId) {
           await interaction.editReply({ content: 'Move cancelled (timed out).', components: [] });
           return;
         }
@@ -89,12 +80,14 @@ const move: Command = {
         // End any active harvest before departing (deposits the partial haul).
         const harvested = cancelSession(db, interaction.user.id, Date.now());
         const harvestNote = harvested && harvested.deposited > 0 ? ` You stop harvesting and pocket ${harvested.deposited}.` : '';
+        const destName = getLocation(db, destId)?.name ?? 'your destination';
         const deps = buildMovementDeps(interaction.client, db);
-        const result = await beginTransit(deps, interaction.user.id, destId, method);
-        await interaction.editReply({
-          content: result.ok ? `You set off on your journey…${harvestNote}` : `Cannot move: ${result.reason}`,
-          components: [],
-        });
+        const result = await beginTransit(deps, interaction.user.id, destId);
+        let content: string;
+        if (!result.ok) content = `Cannot move: ${result.reason}`;
+        else if (result.instant) content = `You arrive at ${destName}.${harvestNote}`;
+        else content = `You set off for ${destName}…${harvestNote}`;
+        await interaction.editReply({ content, components: [] });
       } catch {
         await interaction.editReply({ content: 'Something went wrong starting your journey.', components: [] }).catch(() => {});
       }

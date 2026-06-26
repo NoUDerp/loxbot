@@ -37,13 +37,13 @@ describe('weather-aware getReachable', () => {
 });
 
 describe('weather-aware computeDuration', () => {
-  it('multiplies by the worst-of-endpoints multiplier', () => {
+  it('adds a flat weather delay on top of an instant same-planet hop', () => {
     const db = world();
-    setLocationWeather(db, '2', 'storm', 1); // dest 2x
-    expect(computeDuration(db, '1', '2', 'walk')).toBe(120); // walk default 60 * 2
+    setLocationWeather(db, '2', 'storm', 1); // 2.0x multiplier -> +30s flat delay
+    expect(computeDuration(db, '1', '2')).toBe(30);
   });
-  it('is unchanged with no weather', () => {
+  it('is instant with no adverse weather', () => {
     const db = world();
-    expect(computeDuration(db, '1', '2', 'walk')).toBe(60);
+    expect(computeDuration(db, '1', '2')).toBe(0);
   });
 });

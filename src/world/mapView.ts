@@ -1,5 +1,4 @@
 import { getConfig } from '../db/repositories/config.js';
-import type { TravelMethod } from '../db/repositories/config.js';
 import { getLocation } from '../db/repositories/locations.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { listDiscoveries } from '../db/repositories/playerDiscoveries.js';
@@ -9,7 +8,6 @@ import { computeDuration, getNeighbors } from './graph.js';
 import { aboardFlight } from './transit.js';
 import { conditionFor, locationBlocks } from './weatherEffects.js';
 
-const METHODS: TravelMethod[] = ['walk', 'bike', 'vehicle'];
 const DEFAULT_THRESHOLD = 0.5;
 
 export function buildMapModel(db: Db, userId: string, now: number): MapModel | null {
@@ -37,7 +35,7 @@ export function buildMapModel(db: Db, userId: string, now: number): MapModel | n
       travel =
         locationBlocks(db, current) || locationBlocks(db, id)
           ? 'blocked'
-          : METHODS.map((method) => ({ method, seconds: computeDuration(db, current, id, method) }));
+          : computeDuration(db, current, id);
     }
 
     const entry: MapEntry = { id, place: loc.place, name: loc.name, isCurrent, detail, weather, travel };
@@ -66,10 +64,10 @@ export function buildMapModel(db: Db, userId: string, now: number): MapModel | n
 }
 
 function renderEntry(e: MapEntry): string {
-  const marker = e.isCurrent ? '📍' : e.travel ? '•' : ' ';
+  const marker = e.isCurrent ? '📍' : e.travel != null ? '•' : ' ';
   const parts: string[] = [`${marker} ${e.place}${e.isCurrent ? ' (you)' : ''}`];
   if (e.travel === 'blocked') parts.push('blocked by weather');
-  else if (e.travel) parts.push(e.travel.map((t) => `${t.method} ${t.seconds}s`).join(' · '));
+  else if (typeof e.travel === 'number') parts.push(e.travel === 0 ? 'instant' : `${e.travel}s`);
   if (e.detail === 'murky') parts.push('conditions unknown');
   else if (e.weather) parts.push(`${e.weather.emoji} ${e.weather.name}`.trim());
   return parts.join(' — ');

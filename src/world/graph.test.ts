@@ -43,14 +43,19 @@ describe('getReachable', () => {
 });
 
 describe('computeDuration', () => {
-  it('uses the method default when no override', () => {
+  it('is instant (0s) for a same-planet hop with no override', () => {
     const db = world();
-    expect(computeDuration(db, '1', '2', 'walk')).toBe(60);
+    expect(computeDuration(db, '1', '2')).toBe(0);
+  });
+
+  it('uses the cross-planet default for a different-planet hop', () => {
+    const db = world();
+    expect(computeDuration(db, '1', '9')).toBe(60); // getTravelSeconds default
   });
 
   it('uses a route override when present', () => {
     const db = world();
     setRouteDuration(db, '1', '2', 5);
-    expect(computeDuration(db, '1', '2', 'walk')).toBe(5);
+    expect(computeDuration(db, '1', '2')).toBe(5);
   });
 });

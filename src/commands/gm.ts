@@ -28,13 +28,12 @@ import {
   setRespawnLocationId,
   setShopBuyMarkup,
   setShopSellPayout,
-  setTravelDuration,
+  setTravelSeconds,
   setWantedRoleId,
   setWantedDurationMs,
   setWantedFine,
   setWantedRestitutionPct,
   getWantedFine,
-  type TravelMethod,
 } from '../db/repositories/config.js';
 import { getShopItem, listShopItems, removeShopItem, upsertShopItem } from '../db/repositories/shopItems.js';
 import { releasePlayer } from '../world/prison.js';
@@ -192,10 +191,8 @@ const gm: Command = {
         .setName('travel')
         .setDescription('Travel tuning')
         .addSubcommand((s) =>
-          s.setName('set-duration').setDescription('Set base seconds for a method')
-            .addStringOption((o) => o.setName('method').setDescription('Method').setRequired(true)
-              .addChoices({ name: 'walk', value: 'walk' }, { name: 'bike', value: 'bike' }, { name: 'vehicle', value: 'vehicle' }))
-            .addIntegerOption((o) => o.setName('seconds').setDescription('Seconds').setRequired(true))),
+          s.setName('seconds').setDescription('Set the cross-planet travel time (same-planet hops are instant)')
+            .addIntegerOption((o) => o.setName('seconds').setDescription('Seconds').setRequired(true).setMinValue(0))),
     )
     .addSubcommandGroup((g) =>
       g.setName('condition').setDescription('Weather condition catalog')
@@ -493,8 +490,8 @@ const gm: Command = {
       const name = interaction.options.getString('name', true);
       if (sub === 'add') addSpecies(db, name);
       else removeSpecies(db, name);
-    } else if (group === 'travel' && sub === 'set-duration') {
-      setTravelDuration(db, interaction.options.getString('method', true) as TravelMethod, interaction.options.getInteger('seconds', true));
+    } else if (group === 'travel' && sub === 'seconds') {
+      setTravelSeconds(db, interaction.options.getInteger('seconds', true));
     } else if (group === 'condition') {
       if (sub === 'add') {
         upsertCondition(db, {

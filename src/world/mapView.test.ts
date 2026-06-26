@@ -35,10 +35,9 @@ describe('buildMapModel', () => {
     expect(model.currentLocationName).toBe('abrogate-tavern');
     const abrogate = model.planets.find((p) => p.planet === 'abrogate')!;
     expect(abrogate.entries.find((e) => e.id === 't')!.isCurrent).toBe(true);
-    // mine is a same-planet neighbor → has travel times, default walk 60
+    // mine is a same-planet neighbor → instant (0s)
     const mine = abrogate.entries.find((e) => e.id === 'm')!;
-    expect(Array.isArray(mine.travel)).toBe(true);
-    expect((mine.travel as { method: string; seconds: number }[]).some((t) => t.method === 'walk' && t.seconds === 60)).toBe(true);
+    expect(mine.travel).toBe(0);
     // kepler-dock is far (different planet, not a neighbor) → no travel
     const dock = model.planets.find((p) => p.planet === 'kepler')!.entries.find((e) => e.id === 'k')!;
     expect(dock.travel).toBeNull();
