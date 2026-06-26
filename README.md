@@ -105,14 +105,14 @@ characters present, and tracks players moving between them.
 
 ### Playing
 - `/register name:<name> species:<species>` — create your character at spawn.
-- `/move` — pick a connected destination and a travel method; you "travel" for a
-  time, then the destination channel appears for you. A public notice posts in
-  the place you leave (who's departing, how, and where) and in the place you
-  arrive. Each occupied location keeps a pinned **"who is here"** roster that
-  updates as people come and go.
+- `/move` — pick a connected destination. Hops on the same planet are **instant**;
+  crossing planets via an open route takes time (and bad weather can block or add a
+  flat delay). The destination channel appears for you on arrival. A public notice
+  posts in the place you leave and the place you arrive. Each occupied location
+  keeps a pinned **"who is here"** roster that updates as people come and go.
 
 ### GM tools
-`/gm route cut|open|duration`, `/gm travel set-duration`, `/gm species add|remove`,
+`/gm route cut|open|duration`, `/gm travel seconds`, `/gm species add|remove`,
 `/gm player restore`, `/gm player backup`.
 
 ### Weather (Phase 2A)

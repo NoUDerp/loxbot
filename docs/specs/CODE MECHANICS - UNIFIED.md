@@ -273,7 +273,7 @@ Stored as strings; typed accessors coerce and supply defaults.
 | `error_channel_id` | get/setErrorChannelId | — |
 | `gm_role_id` | get/setGmRoleId | — |
 | `world_category_ids` | get/add/removeWorldCategory (JSON array) | `[]` |
-| `travel_durations` | get/setTravelDuration (JSON) | `{walk:60,bike:30,vehicle:10}` |
+| `travel_seconds` | get/setTravelSeconds | 60 (cross-planet; same-planet hops instant) |
 | `weather_interval_seconds` | read in guildSchedules (per guild) | 900 |
 | `weather_announcement_ttl_seconds` | read in weatherDisplay | 600 |
 | `map_detail_threshold` | read in mapView | 0.5 |
@@ -368,8 +368,9 @@ Pure; `now`/`rng` injected; no discord.js.
 
 - **graph.ts** — `getNeighbors(db,fromId)` (topology only: same-planet active +
   open routes, cuts removed); `getReachable(db,fromId)` (neighbors minus
-  weather-blocked); `computeDuration(db,fromId,toId,method)` (base × worst-of
-  weather multiplier, route override respected).
+  weather-blocked); `computeDuration(db,fromId,toId)` (base = 0 same-planet /
+  `getTravelSeconds` cross-planet / route override; plus a flat weather delay =
+  `WEATHER_DELAY_UNIT_SECONDS × (worstMultiplier − 1)`).
 - **weather.ts** — `initialCondition(db,biome,rng)` (weighted base pick),
   `nextCondition(db,biome,current,rng)` (weighted transition, else base),
   `initWeather(deps)` (seed locations with a biome but no weather),
@@ -383,8 +384,10 @@ Pure; `now`/`rng` injected; no discord.js.
   detail tier via `discovery_modifier ≥ threshold`, current always clear,
   neighbor travel times weather-adjusted), `renderMapText(model)`.
 - **movement.ts** — `startTransit(deps,userId,fromId,toId,method,durationMs)`
-  (shared transit engine; posts a public **departure** notice in the origin and
-  refreshes its presence roster), `beginTransit(...)` (graph-validate + duration +
+  (shared timed-transit engine; posts a public **departure** notice in the origin
+  and refreshes its presence roster; `method` is `'charter'` → "by ship", else a
+  generic label), `beginTransit(deps,userId,toId)` (graph-validate + duration;
+  duration 0 ⇒ **instant** arrival with no transit row/DM/timer, else
   `startTransit`), `completeTransit(...)` (relocate + `recordDiscovery` +
   **arrival** announce + presence refresh), `reconcile(deps)` (startup: finish
   overdue, reschedule rest).

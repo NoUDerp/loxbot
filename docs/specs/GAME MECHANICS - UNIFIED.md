@@ -60,21 +60,27 @@ location you currently occupy.
 
 ## 4. Movement & travel
 
-- **`/move`** lists the destinations reachable from where you stand and lets you
-  pick a **travel method**.
-- **Methods & base times:** **walk 60s, bike 30s, vehicle 10s** (per-method,
-  GM-configurable). All methods are available to everyone — no item gating.
+- **`/move`** lists the destinations reachable from where you stand and you just
+  pick one — there's no travel-method choice.
+- **Same planet = instant:** hopping between locations on the same planet is
+  immediate (assumed very fast local transport): you're placed at the destination
+  right away, no ETA, no waiting.
+- **Cross-planet = timed:** moving across planets via an **open** route takes a
+  GM-configurable default time (`/gm travel seconds`); a per-route **override**
+  wins over it.
 - **Connections:** two active locations **on the same planet** are connected by
   default. GMs can **cut** a default connection, **add** a cross-planet route, or
   **override** a route's duration. All routes are bidirectional.
-- **In transit:** you have no location, can't be seen, and receive an **ETA by
-  DM**. `/move` is rejected while traveling. On arrival you're placed at the
-  destination with a flavor message, and the location (plus its neighbors) is
-  added to your map.
-- **Public notices:** when you set out, the place you leave gets a message saying
-  who's departing, how, and where to; when you arrive, the destination gets an
-  arrival notice — so others see comings and goings. (Same for `/charter`,
-  scheduled flights, and GM teleports.)
+- **Weather:** a **blizzard** (blocking weather) still prevents leaving or
+  entering. Other adverse weather (e.g. storms) adds a **flat delay** on top of
+  the base time — so it can slow even an otherwise-instant same-planet hop.
+- **In transit (timed trips only):** you have no location, can't be seen, and
+  receive an **ETA by DM**. `/move` is rejected while traveling. On arrival you're
+  placed at the destination with a flavor message, and the location (plus its
+  neighbors) is added to your map.
+- **Public notices:** when you set out, the place you leave gets a departure
+  message and the destination gets an arrival notice — so others see comings and
+  goings. (Same for `/charter`, scheduled flights, and GM teleports.)
 - **Who is here:** every occupied location keeps a pinned **roster** of the
   characters present, updated as people arrive and leave.
 - **Crash-safe:** on restart, overdue arrivals complete immediately and pending
@@ -320,7 +326,7 @@ All three require both characters to be **co-located, active, and not in transit
 | Command | Effect |
 |---|---|
 | `/register name species` | Create your character at the start location |
-| `/move` | Travel to a reachable location (pick method) |
+| `/move` | Travel to a reachable location (instant within a planet) |
 | `/map` | Your fog-of-war map (DM) |
 | `/weather` | Current weather where you stand |
 | (react 🚀) | Board a boarding shuttle by reacting to its message |
@@ -343,7 +349,7 @@ All three require both characters to be **co-located, active, and not in transit
 | `/gm config` | `spawn`, `respawn`, `error-channel`, `gm-role`, `wanted-role`, `wanted-duration`, `wanted-fine`, `restitution-pct` |
 | `/gm route` | `cut`, `open`, `duration` |
 | `/gm species` | `add`, `remove` |
-| `/gm travel` | `set-duration` |
+| `/gm travel` | `seconds` (cross-planet travel time) |
 | `/gm player` | `move`, `release`, `restore`, `backup`, `kill`, `grant`, `set-wanted`, `clear-wanted` |
 | `/gm condition` | `add`, `remove` |
 | `/gm biome` | `add`, `remove`, `condition`, `transition` |
@@ -371,7 +377,8 @@ All three require both characters to be **co-located, active, and not in transit
 
 | Setting | Default | Notes |
 |---|---|---|
-| Travel: walk / bike / vehicle | 60 / 30 / 10 s | per method |
+| Cross-planet travel time | 60 s | same-planet hops are instant; per-route override wins |
+| Weather travel-delay unit | 30 s | flat delay = unit × (worst multiplier − 1) |
 | Weather change interval | 900 s | |
 | Weather announcement TTL | 600 s | |
 | Map detail threshold | 0.5 | discovery_modifier ≥ this ⇒ full detail |
