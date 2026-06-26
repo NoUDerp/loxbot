@@ -12,18 +12,18 @@ const sellCommand: Command = {
     const userId = interaction.user.id;
     const player = getPlayer(db, userId);
     if (!player || player.state !== 'active' || !player.current_location_id) {
-      await interaction.reply({ content: 'You must be at a shop to sell.', ephemeral: true });
+      await interaction.editReply({ content: 'You must be at a shop to sell.' });
       return;
     }
     const buying = new Map(shopListing(db, player.current_location_id, Date.now()).filter((e) => e.sellAvailable).map((e) => [e.itemId, e]));
     const held = holderContents(db, { type: 'player', id: userId }).stacks.filter((s) => buying.has(s.itemId));
     if (held.length === 0) {
-      await interaction.reply({ content: 'You have nothing this shop will buy.', ephemeral: true });
+      await interaction.editReply({ content: 'You have nothing this shop will buy.' });
       return;
     }
     const select = new StringSelectMenuBuilder().setCustomId('sell:item').setPlaceholder('Sell what?')
       .addOptions(held.slice(0, 25).map((s) => ({ label: `${s.name} (×${s.quantity})`, description: `+${buying.get(s.itemId)!.sellPrice}cr each`.slice(0, 100), value: s.itemId })));
-    await interaction.reply({ content: 'Choose an item to sell:', ephemeral: true, components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)] });
+    await interaction.editReply({ content: 'Choose an item to sell:', components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)] });
     const reply = await interaction.fetchReply();
     const collector = reply.createMessageComponentCollector({ componentType: ComponentType.StringSelect, time: 60_000, filter: (i) => i.user.id === userId });
     collector.on('collect', async (i) => {

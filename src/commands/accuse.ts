@@ -14,11 +14,16 @@ const accuseCmd: Command = {
     const db = getDb(interaction.guildId!);
     const target = interaction.options.getUser('player', true);
     const res = accuse(db, interaction.user.id, target.id, Date.now());
-    if (res.ok && interaction.guild) await setMemberWantedRole(interaction.guild, db, target.id, true);
-    await interaction.reply({
-      content: res.ok ? `You accuse ${target}. They are now WANTED.` : `Cannot accuse: ${res.reason}`,
-      ephemeral: !res.ok,
-    });
+    if (!res.ok) {
+      // Failures stay private (the deferred reply is ephemeral).
+      await interaction.editReply({ content: `Cannot accuse: ${res.reason}` });
+      return;
+    }
+    if (interaction.guild) await setMemberWantedRole(interaction.guild, db, target.id, true);
+    // Confirm privately, then announce publicly so everyone present sees it
+    // (mirrors the old public-on-success behaviour).
+    await interaction.editReply({ content: `You accuse ${target}. They are now WANTED.` });
+    await interaction.followUp({ content: `${interaction.user} accuses ${target} — they are now WANTED.` });
   },
 };
 export default accuseCmd;

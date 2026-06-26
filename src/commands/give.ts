@@ -15,11 +15,11 @@ const give: Command = {
     const target = interaction.options.getUser('to', true);
     const player = getPlayer(db, userId);
     if (!player || player.state !== 'active' || !player.current_location_id) {
-      await interaction.reply({ content: 'You must be at a location to give items.', ephemeral: true });
+      await interaction.editReply({ content: 'You must be at a location to give items.' });
       return;
     }
     if (target.id === userId) {
-      await interaction.reply({ content: "You can't give to yourself.", ephemeral: true });
+      await interaction.editReply({ content: "You can't give to yourself." });
       return;
     }
     const { stacks, instances } = holderContents(db, { type: 'player', id: userId });
@@ -28,11 +28,11 @@ const give: Command = {
       ...instances.map((i) => ({ label: `${i.name} (unique)`, value: `instance:${i.instanceId}` })),
     ];
     if (options.length === 0) {
-      await interaction.reply({ content: 'You have nothing to give.', ephemeral: true });
+      await interaction.editReply({ content: 'You have nothing to give.' });
       return;
     }
     const select = new StringSelectMenuBuilder().setCustomId('give:item').setPlaceholder('Give what?').addOptions(options.slice(0, 25));
-    await interaction.reply({ content: `Choose an item to give to ${target}:`, ephemeral: true, components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)] });
+    await interaction.editReply({ content: `Choose an item to give to ${target}:`, components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)] });
     const reply = await interaction.fetchReply();
     const collector = reply.createMessageComponentCollector({ componentType: ComponentType.StringSelect, time: 60_000, filter: (i) => i.user.id === userId });
     collector.on('collect', async (i) => {

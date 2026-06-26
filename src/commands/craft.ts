@@ -20,12 +20,12 @@ const craftCommand: Command = {
     const userId = interaction.user.id;
     const player = getPlayer(db, userId);
     if (!player || player.state !== 'active' || !player.current_location_id) {
-      await interaction.reply({ content: 'You must be at a location to craft.', ephemeral: true });
+      await interaction.editReply({ content: 'You must be at a location to craft.' });
       return;
     }
     const recipes = availableRecipes(db, userId);
     if (recipes.length === 0) {
-      await interaction.reply({ content: 'Nothing can be crafted here.', ephemeral: true });
+      await interaction.editReply({ content: 'Nothing can be crafted here.' });
       return;
     }
     const options = recipes.slice(0, 25).map((r) => {
@@ -33,7 +33,7 @@ const craftCommand: Command = {
       return { label: `${r.name}${affordable ? '' : ' (missing items)'}`, description: summarise(db, r.id), value: r.id };
     });
     const select = new StringSelectMenuBuilder().setCustomId('craft:recipe').setPlaceholder('Craft what?').addOptions(options);
-    await interaction.reply({ content: 'Choose a recipe:', ephemeral: true, components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)] });
+    await interaction.editReply({ content: 'Choose a recipe:', components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)] });
     const reply = await interaction.fetchReply();
     const collector = reply.createMessageComponentCollector({ componentType: ComponentType.StringSelect, time: 60_000, filter: (i) => i.user.id === userId });
     collector.on('collect', async (i) => {

@@ -1,4 +1,4 @@
-import { Events, type Interaction } from 'discord.js';
+import { Events, MessageFlags, type Interaction } from 'discord.js';
 import type { BotEvent } from '../lib/loadEvents.js';
 import type { BotClient } from '../types.js';
 import { getDb } from '../db/connection.js';
@@ -27,7 +27,7 @@ const interactionCreate: BotEvent = {
     // Every command operates on a guild's world; reject DM usage so commands can
     // safely resolve their guild database via interaction.guildId.
     if (!interaction.guildId) {
-      await interaction.reply({ content: 'This command can only be used in a server.', ephemeral: true });
+      await interaction.reply({ content: 'This command can only be used in a server.', flags: MessageFlags.Ephemeral });
       return;
     }
 
@@ -38,18 +38,27 @@ const interactionCreate: BotEvent = {
       return;
     }
 
+    // Acknowledge within Discord's 3-second window BEFORE running the handler,
+    // which may make several Discord API calls (channel visibility, role edits,
+    // DMs) that can take longer and otherwise expire the interaction token
+    // ("Unknown interaction", 10062). Handlers respond via interaction.editReply.
+    // Ephemeral by default; a command can opt into a public reply with
+    // `ephemeral: false`.
+    await interaction.deferReply(
+      command.ephemeral === false ? {} : { flags: MessageFlags.Ephemeral },
+    );
+
     try {
       await command.execute(interaction);
     } catch (error) {
       console.error(`Error running /${interaction.commandName}:`, error);
-      const reply = {
-        content: 'Something went wrong running that command.',
-        ephemeral: true,
-      };
-      if (interaction.replied || interaction.deferred) {
-        await interaction.followUp(reply);
+      const content = 'Something went wrong running that command.';
+      // We always defer above, so the reply already exists — edit it. Fall back
+      // to followUp only if the handler somehow fully consumed the reply.
+      if (interaction.replied) {
+        await interaction.followUp({ content, flags: MessageFlags.Ephemeral }).catch(() => {});
       } else {
-        await interaction.reply(reply);
+        await interaction.editReply({ content }).catch(() => {});
       }
     }
   },

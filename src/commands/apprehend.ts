@@ -17,7 +17,7 @@ const apprehendCmd: Command = {
     const target = interaction.options.getUser('player', true);
     const res = apprehend(db, interaction.user.id, target.id, Date.now());
     if (!res.ok) {
-      await interaction.reply({ content: `Cannot apprehend: ${res.reason}`, ephemeral: true });
+      await interaction.editReply({ content: `Cannot apprehend: ${res.reason}` });
       return;
     }
     const deps = buildMovementDeps(interaction.client, db);
@@ -28,7 +28,7 @@ const apprehendCmd: Command = {
     await deps.announce(res.fromLocationId!, `⚖️ ${interaction.user} apprehends the wanted ${name}. Their corpse remains where they fell.`);
     await deps.refreshPresence?.(res.fromLocationId!);
     await deps.refreshPresence?.(res.respawnLocationId!);
-    await interaction.reply({ content: `You apprehend ${name}. Justice is served.`, ephemeral: true });
+    await interaction.editReply({ content: `You apprehend ${name}. Justice is served.` });
   },
 };
 export default apprehendCmd;

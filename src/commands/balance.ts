@@ -9,10 +9,10 @@ const balance: Command = {
     const db = getDb(interaction.guildId!);
     const player = getPlayer(db, interaction.user.id);
     if (!player || player.state !== 'active') {
-      await interaction.reply({ content: 'You need to register a character first.', ephemeral: true });
+      await interaction.editReply({ content: 'You need to register a character first.' });
       return;
     }
-    await interaction.reply({ content: `💳 You have ${getBalance(db, interaction.user.id)} credits.`, ephemeral: true });
+    await interaction.editReply({ content: `💳 You have ${getBalance(db, interaction.user.id)} credits.` });
   },
 };
 

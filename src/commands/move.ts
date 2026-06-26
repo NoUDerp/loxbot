@@ -25,20 +25,19 @@ const move: Command = {
     const aboard = aboardFlight(db, interaction.user.id);
     if (aboard) {
       const destName = getLocation(db, aboard.route.dest_location_id)?.name ?? 'your destination';
-      await interaction.reply({ content: `You're aboard a flight to ${destName}.`, ephemeral: true });
+      await interaction.editReply({ content: `You're aboard a flight to ${destName}.` });
       return;
     }
     const player = getPlayer(db, interaction.user.id);
     if (!player || player.state !== 'active' || !player.current_location_id) {
-      await interaction.reply({
+      await interaction.editReply({
         content: 'You must /register and be at a location to move.',
-        ephemeral: true,
-      });
+              });
       return;
     }
     const reachable = reachableForPlayer(db, interaction.user.id);
     if (reachable.length === 0) {
-      await interaction.reply({ content: 'There is nowhere to go from here.', ephemeral: true });
+      await interaction.editReply({ content: 'There is nowhere to go from here.' });
       return;
     }
 
@@ -51,10 +50,9 @@ const move: Command = {
       .setPlaceholder('How?')
       .addOptions(METHODS.map((m) => ({ label: m, value: m })));
 
-    await interaction.reply({
+    await interaction.editReply({
       content: 'Choose a destination and a travel method:',
-      ephemeral: true,
-      components: [
+            components: [
         new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(destSelect),
         new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(methodSelect),
       ],

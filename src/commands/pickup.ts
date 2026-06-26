@@ -11,7 +11,7 @@ const pickup: Command = {
     const userId = interaction.user.id;
     const player = getPlayer(db, userId);
     if (!player || player.state !== 'active' || !player.current_location_id) {
-      await interaction.reply({ content: 'You must be at a location to pick up items.', ephemeral: true });
+      await interaction.editReply({ content: 'You must be at a location to pick up items.' });
       return;
     }
     const { stacks, instances } = holderContents(db, { type: 'location', id: player.current_location_id });
@@ -20,11 +20,11 @@ const pickup: Command = {
       ...instances.map((i) => ({ label: `${i.name} (unique)`, value: `instance:${i.instanceId}` })),
     ];
     if (options.length === 0) {
-      await interaction.reply({ content: 'There is nothing here to pick up.', ephemeral: true });
+      await interaction.editReply({ content: 'There is nothing here to pick up.' });
       return;
     }
     const select = new StringSelectMenuBuilder().setCustomId('pickup:item').setPlaceholder('Pick up what?').addOptions(options.slice(0, 25));
-    await interaction.reply({ content: 'Choose an item to pick up:', ephemeral: true, components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)] });
+    await interaction.editReply({ content: 'Choose an item to pick up:', components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)] });
     const reply = await interaction.fetchReply();
     const collector = reply.createMessageComponentCollector({ componentType: ComponentType.StringSelect, time: 60_000, filter: (i) => i.user.id === userId });
     collector.on('collect', async (i) => {

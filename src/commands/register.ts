@@ -50,7 +50,7 @@ const register: Command = {
     const species = interaction.options.getString('species', true);
     const result = registerCharacter(db, { userId: interaction.user.id, name, species, now: Date.now() }, Math.random);
     if (!result.ok || !result.spawnId) {
-      await interaction.reply({ content: result.message, ephemeral: true });
+      await interaction.editReply({ content: result.message });
       return;
     }
     const { grantView } = makeVisibilityFns(interaction.client);
@@ -61,7 +61,7 @@ const register: Command = {
       console.error('recordDiscovery (register) failed:', error);
     }
     await refreshPresence(interaction.client, db, result.spawnId).catch(() => {});
-    await interaction.reply({ content: result.message, ephemeral: true });
+    await interaction.editReply({ content: result.message });
   },
 };
 

@@ -17,15 +17,15 @@ const steal: Command = {
     const outcome = attemptSteal(db, userId, victim.id, Date.now(), Math.random);
 
     if (outcome.outcome === 'rejected') {
-      await interaction.reply({ content: outcome.reason, ephemeral: true });
+      await interaction.editReply({ content: outcome.reason });
       return;
     }
     if (outcome.outcome === 'empty') {
-      await interaction.reply({ content: 'They have nothing worth taking.', ephemeral: true });
+      await interaction.editReply({ content: 'They have nothing worth taking.' });
       return;
     }
     if (outcome.outcome === 'caught') {
-      await interaction.reply({ content: 'You were caught in the act!', ephemeral: true });
+      await interaction.editReply({ content: 'You were caught in the act!' });
       if (interaction.guild) await setMemberWantedRole(interaction.guild, db, userId, true);
       const player = getPlayer(db, userId);
       if (player?.current_location_id) {
@@ -44,11 +44,11 @@ const steal: Command = {
       ...instances.map((i) => ({ label: `${i.name} (unique)`, value: `instance:${i.instanceId}` })),
     ];
     if (options.length === 0) {
-      await interaction.reply({ content: 'Their pockets turned out empty.', ephemeral: true });
+      await interaction.editReply({ content: 'Their pockets turned out empty.' });
       return;
     }
     const select = new StringSelectMenuBuilder().setCustomId('steal:item').setPlaceholder('Take what?').addOptions(options.slice(0, 25));
-    await interaction.reply({ content: `You slip a hand into ${victim}'s belongings — take what?`, ephemeral: true, components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)] });
+    await interaction.editReply({ content: `You slip a hand into ${victim}'s belongings — take what?`, components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)] });
     const reply = await interaction.fetchReply();
     const collector = reply.createMessageComponentCollector({ componentType: ComponentType.StringSelect, time: 60_000, filter: (i) => i.user.id === userId });
     collector.on('collect', async (i) => {

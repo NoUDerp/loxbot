@@ -11,10 +11,9 @@ const help: Command = {
       .map((cmd) => `**/${cmd.data.name}** — ${cmd.data.description}`)
       .sort();
 
-    await interaction.reply({
+    await interaction.editReply({
       content: ['Here is what I can do:', '', ...lines].join('\n'),
-      ephemeral: true,
-    });
+          });
   },
 };
 

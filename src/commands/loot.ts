@@ -12,17 +12,17 @@ const loot: Command = {
     const userId = interaction.user.id;
     const player = getPlayer(db, userId);
     if (!player || player.state !== 'active' || !player.current_location_id) {
-      await interaction.reply({ content: 'You must be at a location to loot.', ephemeral: true });
+      await interaction.editReply({ content: 'You must be at a location to loot.' });
       return;
     }
     const corpses = listCorpsesAt(db, player.current_location_id);
     if (corpses.length === 0) {
-      await interaction.reply({ content: 'There is nothing to loot here.', ephemeral: true });
+      await interaction.editReply({ content: 'There is nothing to loot here.' });
       return;
     }
     const corpseSelect = new StringSelectMenuBuilder().setCustomId('loot:corpse').setPlaceholder('Loot which remains?')
       .addOptions(corpses.slice(0, 25).map((c) => ({ label: `Remains of ${getPlayer(db, c.owner_id)?.character_name ?? c.owner_id}`, value: String(c.id) })));
-    await interaction.reply({ content: 'Choose a corpse:', ephemeral: true, components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(corpseSelect)] });
+    await interaction.editReply({ content: 'Choose a corpse:', components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(corpseSelect)] });
     const reply = await interaction.fetchReply();
     const corpsePick = await reply.awaitMessageComponent({ componentType: ComponentType.StringSelect, time: 60_000, filter: (i) => i.user.id === userId }).catch(() => null);
     if (!corpsePick) { await interaction.editReply({ content: 'Looting cancelled (timed out).', components: [] }).catch(() => {}); return; }

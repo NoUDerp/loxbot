@@ -11,12 +11,11 @@ const payfine: Command = {
     const db = getDb(interaction.guildId!);
     const res = payFine(db, interaction.user.id, Date.now());
     if (res.ok && interaction.guild) await setMemberWantedRole(interaction.guild, db, interaction.user.id, false);
-    await interaction.reply({
+    await interaction.editReply({
       content: res.ok
         ? `Fine paid. ${res.paidVictim ? `${res.paidVictim} in restitution, ` : ''}${res.paidSink} to the state. You are no longer wanted.`
         : `Cannot pay fine: ${res.reason}`,
-      ephemeral: true,
-    });
+          });
   },
 };
 export default payfine;

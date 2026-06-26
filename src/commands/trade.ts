@@ -21,15 +21,15 @@ const trade: Command = {
     const offerQty = interaction.options.getInteger('offer-qty') ?? 1;
 
     if (!sharedLocation(db, userId, target.id)) {
-      await interaction.reply({ content: 'You must both be active and at the same location.', ephemeral: true });
+      await interaction.editReply({ content: 'You must both be active and at the same location.' });
       return;
     }
     if (wantQty <= 0 || offerQty <= 0) {
-      await interaction.reply({ content: 'Quantities must be positive.', ephemeral: true });
+      await interaction.editReply({ content: 'Quantities must be positive.' });
       return;
     }
     if (!getItemDef(db, wantItem)) {
-      await interaction.reply({ content: `No such item "${wantItem}".`, ephemeral: true });
+      await interaction.editReply({ content: `No such item "${wantItem}".` });
       return;
     }
     const { stacks, instances } = holderContents(db, { type: 'player', id: userId });
@@ -38,11 +38,11 @@ const trade: Command = {
       ...instances.map((i) => ({ label: `${i.name} (unique)`, value: `instance:${i.instanceId}` })),
     ];
     if (options.length === 0) {
-      await interaction.reply({ content: 'You have nothing to offer.', ephemeral: true });
+      await interaction.editReply({ content: 'You have nothing to offer.' });
       return;
     }
     const select = new StringSelectMenuBuilder().setCustomId('trade:offer').setPlaceholder('Offer what?').addOptions(options.slice(0, 25));
-    await interaction.reply({ content: 'Choose the item you offer:', ephemeral: true, components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)] });
+    await interaction.editReply({ content: 'Choose the item you offer:', components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)] });
     const reply = await interaction.fetchReply();
     const offer = await reply.awaitMessageComponent({ componentType: ComponentType.StringSelect, time: 60_000, filter: (i) => i.user.id === userId }).catch(() => null);
     if (!offer) {
@@ -59,10 +59,11 @@ const trade: Command = {
 
     const accept = new ButtonBuilder().setCustomId('trade:accept').setLabel('Accept').setStyle(ButtonStyle.Success);
     const decline = new ButtonBuilder().setCustomId('trade:decline').setLabel('Decline').setStyle(ButtonStyle.Danger);
+    // Public (followUp's default) so the target can see and click the buttons —
+    // the command's own deferred reply is ephemeral to the initiator.
     const proposal = await interaction.followUp({
       content: `${target}, ${interaction.user} offers **${giveLabel}** for your **${wantLabel}**. Accept?`,
       components: [new ActionRowBuilder<ButtonBuilder>().addComponents(accept, decline)],
-      ephemeral: false, // MUST be public so the target can see and click the buttons
     });
     const decision = await proposal.awaitMessageComponent({ componentType: ComponentType.Button, time: 120_000, filter: (i) => i.user.id === target.id }).catch(() => null);
     if (!decision) {

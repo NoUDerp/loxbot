@@ -11,6 +11,13 @@ import type DatabaseConstructor from 'better-sqlite3';
 /** A single slash command: its definition plus the handler that runs it. */
 export interface Command {
   data: SlashCommandBuilder | SlashCommandOptionsOnlyBuilder | SlashCommandSubcommandsOnlyBuilder;
+  /**
+   * The router defers every command's reply up front (within Discord's 3-second
+   * window), so handlers must respond with interaction.editReply (never
+   * interaction.reply / deferReply). The deferral is ephemeral by default; set
+   * `ephemeral: false` for a command whose reply should be public.
+   */
+  ephemeral?: boolean;
   execute: (interaction: ChatInputCommandInteraction) => Promise<void> | void;
 }
 

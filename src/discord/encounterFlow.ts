@@ -31,22 +31,22 @@ export async function runEncounter(interaction: ChatInputCommandInteraction, met
   const userId = interaction.user.id;
   const player = getPlayer(db, userId);
   if (!player || player.state !== 'active' || !player.current_location_id) {
-    await interaction.reply({ content: 'You must be at a location to do that.', ephemeral: true });
+    await interaction.editReply({ content: 'You must be at a location to do that.' });
     return;
   }
   const verb = method === 'monster' ? 'hunt' : 'pillage';
   const options = availableEncounters(db, userId, method, Date.now());
   if (options.length === 0) {
-    await interaction.reply({ content: `There is nothing to ${verb} here.`, ephemeral: true });
+    await interaction.editReply({ content: `There is nothing to ${verb} here.` });
     return;
   }
   if (options.length === 1) {
-    await interaction.reply({ content: await resolveAndReport(interaction, method, options[0].id, options[0].name), ephemeral: true });
+    await interaction.editReply({ content: await resolveAndReport(interaction, method, options[0].id, options[0].name) });
     return;
   }
   const select = new StringSelectMenuBuilder().setCustomId('encounter:pick').setPlaceholder(`What to ${verb}?`)
     .addOptions(options.slice(0, 25).map((e) => ({ label: e.name, value: e.id })));
-  await interaction.reply({ content: `Choose your target:`, ephemeral: true, components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)] });
+  await interaction.editReply({ content: `Choose your target:`, components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)] });
   const reply = await interaction.fetchReply();
   const collector = reply.createMessageComponentCollector({ componentType: ComponentType.StringSelect, time: 60_000, filter: (i) => i.user.id === userId });
   collector.on('collect', async (i) => {

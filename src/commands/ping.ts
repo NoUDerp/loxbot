@@ -5,14 +5,10 @@ const ping: Command = {
   data: new SlashCommandBuilder()
     .setName('ping')
     .setDescription('Check that the bot is alive and see its latency.'),
+  ephemeral: false,
   async execute(interaction) {
-    const sent = await interaction.reply({
-      content: 'Pinging…',
-      withResponse: true,
-    });
-    const roundtrip =
-      (sent.resource?.message?.createdTimestamp ?? Date.now()) -
-      interaction.createdTimestamp;
+    const sent = await interaction.editReply({ content: 'Pinging…' });
+    const roundtrip = sent.createdTimestamp - interaction.createdTimestamp;
     await interaction.editReply(
       `🏓 Pong! Roundtrip: ${roundtrip}ms · WebSocket: ${interaction.client.ws.ping}ms`,
     );

@@ -423,7 +423,7 @@ const gm: Command = {
     const db = getDb(interaction.guildId!);
     const member = interaction.member as GuildMember | null;
     if (!member || !isGm(member, db)) {
-      await interaction.reply({ content: 'GM only.', ephemeral: true });
+      await interaction.editReply({ content: 'GM only.' });
       return;
     }
     const group = interaction.options.getSubcommandGroup(false);
@@ -479,10 +479,10 @@ const gm: Command = {
       else if (sub === 'error-channel') setErrorChannelId(db, interaction.options.getChannel('channel', true).id);
       else if (sub === 'respawn') setRespawnLocationId(db, interaction.options.getChannel('location', true).id);
       else if (sub === 'gm-role') setGmRoleId(db, interaction.options.getRole('role', true).id);
-      else if (sub === 'wanted-role') { setWantedRoleId(db, interaction.options.getRole('role', true).id); await interaction.reply({ content: 'Wanted role set.', ephemeral: true }); return; }
-      else if (sub === 'wanted-duration') { setWantedDurationMs(db, interaction.options.getInteger('ms', true)); await interaction.reply({ content: 'Wanted duration set.', ephemeral: true }); return; }
-      else if (sub === 'wanted-fine') { setWantedFine(db, interaction.options.getInteger('credits', true)); await interaction.reply({ content: 'Wanted fine set.', ephemeral: true }); return; }
-      else if (sub === 'restitution-pct') { setWantedRestitutionPct(db, interaction.options.getInteger('pct', true)); await interaction.reply({ content: 'Restitution percent set.', ephemeral: true }); return; }
+      else if (sub === 'wanted-role') { setWantedRoleId(db, interaction.options.getRole('role', true).id); await interaction.editReply({ content: 'Wanted role set.' }); return; }
+      else if (sub === 'wanted-duration') { setWantedDurationMs(db, interaction.options.getInteger('ms', true)); await interaction.editReply({ content: 'Wanted duration set.' }); return; }
+      else if (sub === 'wanted-fine') { setWantedFine(db, interaction.options.getInteger('credits', true)); await interaction.editReply({ content: 'Wanted fine set.' }); return; }
+      else if (sub === 'restitution-pct') { setWantedRestitutionPct(db, interaction.options.getInteger('pct', true)); await interaction.editReply({ content: 'Restitution percent set.' }); return; }
     } else if (group === 'route') {
       const a = interaction.options.getChannel('a', true).id;
       const b = interaction.options.getChannel('b', true).id;
@@ -645,13 +645,13 @@ const gm: Command = {
           victimId: null,
         }, Date.now());
         if (interaction.guild) await setMemberWantedRole(interaction.guild, db, p.id, true);
-        await interaction.reply({ content: `${p} is now wanted.`, ephemeral: true });
+        await interaction.editReply({ content: `${p} is now wanted.` });
         return;
       } else if (sub === 'clear-wanted') {
         const p = interaction.options.getUser('player', true);
         clearWanted(db, p.id);
         if (interaction.guild) await setMemberWantedRole(interaction.guild, db, p.id, false);
-        await interaction.reply({ content: `${p} is no longer wanted.`, ephemeral: true });
+        await interaction.editReply({ content: `${p} is no longer wanted.` });
         return;
       }
     } else if (group === 'map') {
@@ -908,7 +908,7 @@ const gm: Command = {
       message = 'Spawn pool set.';
     }
 
-    await interaction.reply({ content: message, ephemeral: true });
+    await interaction.editReply({ content: message });
   },
 };
 

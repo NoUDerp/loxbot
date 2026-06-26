@@ -14,18 +14,18 @@ const charter: Command = {
     const userId = interaction.user.id;
     const player = getPlayer(db, userId);
     if (!player || player.state !== 'active' || !player.current_location_id) {
-      await interaction.reply({ content: 'You must be at a starport to charter.', ephemeral: true });
+      await interaction.editReply({ content: 'You must be at a starport to charter.' });
       return;
     }
     const destinations = charterableDestinations(db, userId);
     const ships = ownedShips(db, userId);
-    if (destinations.length === 0) { await interaction.reply({ content: 'You must be at a starport, and there must be another starport to fly to.', ephemeral: true }); return; }
-    if (ships.length === 0) { await interaction.reply({ content: 'You do not own a ship.', ephemeral: true }); return; }
+    if (destinations.length === 0) { await interaction.editReply({ content: 'You must be at a starport, and there must be another starport to fly to.' }); return; }
+    if (ships.length === 0) { await interaction.editReply({ content: 'You do not own a ship.' }); return; }
     const source = getRoute(db, player.current_location_id);
 
     const destSelect = new StringSelectMenuBuilder().setCustomId('charter:dest').setPlaceholder('Charter to which starport?')
       .addOptions(destinations.slice(0, 25).map((d) => ({ label: getLocation(db, d.id)?.name ?? d.id, value: d.id })));
-    await interaction.reply({ content: 'Choose a destination starport:', ephemeral: true, components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(destSelect)] });
+    await interaction.editReply({ content: 'Choose a destination starport:', components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(destSelect)] });
     const reply = await interaction.fetchReply();
     const destPick = await reply.awaitMessageComponent({ componentType: ComponentType.StringSelect, time: 60_000, filter: (i) => i.user.id === userId }).catch(() => null);
     if (!destPick) { await interaction.editReply({ content: 'Charter cancelled (timed out).', components: [] }).catch(() => {}); return; }

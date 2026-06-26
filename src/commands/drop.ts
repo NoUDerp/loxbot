@@ -11,7 +11,7 @@ const drop: Command = {
     const userId = interaction.user.id;
     const player = getPlayer(db, userId);
     if (!player || player.state !== 'active' || !player.current_location_id) {
-      await interaction.reply({ content: 'You must be at a location to drop items.', ephemeral: true });
+      await interaction.editReply({ content: 'You must be at a location to drop items.' });
       return;
     }
     const { stacks, instances } = holderContents(db, { type: 'player', id: userId });
@@ -20,11 +20,11 @@ const drop: Command = {
       ...instances.map((i) => ({ label: `${i.name} (unique)`, value: `instance:${i.instanceId}` })),
     ];
     if (options.length === 0) {
-      await interaction.reply({ content: 'You have nothing to drop.', ephemeral: true });
+      await interaction.editReply({ content: 'You have nothing to drop.' });
       return;
     }
     const select = new StringSelectMenuBuilder().setCustomId('drop:item').setPlaceholder('Drop what?').addOptions(options.slice(0, 25));
-    await interaction.reply({ content: 'Choose an item to drop:', ephemeral: true, components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)] });
+    await interaction.editReply({ content: 'Choose an item to drop:', components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)] });
     const reply = await interaction.fetchReply();
     const collector = reply.createMessageComponentCollector({ componentType: ComponentType.StringSelect, time: 60_000, filter: (i) => i.user.id === userId });
     collector.on('collect', async (i) => {
