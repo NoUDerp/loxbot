@@ -32,6 +32,8 @@ import {
   getDripAmount, setDripAmount, getDripCapPerWindow, setDripCapPerWindow,
   getDripWindowSeconds, setDripWindowSeconds,
   getGamblingLocationIds, addGamblingLocation, removeGamblingLocation, isGamblingLocation,
+  getWorldAiName, setWorldAiName, getMudAiName, setMudAiName,
+  getModFeedChannelId, setModFeedChannelId, getVoiceName,
 } from './config.js';
 
 function freshDb() {
@@ -157,5 +159,35 @@ describe('economy config', () => {
     expect(isGamblingLocation(db, null)).toBe(false);
     removeGamblingLocation(db, 'orass-hall');
     expect(isGamblingLocation(db, 'orass-hall')).toBe(false);
+  });
+});
+
+describe('AI identity config', () => {
+  it('defaults world AI name to The Mesh and persists', () => {
+    const db = new Database(':memory:');
+    applySchema(db);
+    expect(getWorldAiName(db)).toBe('The Mesh');
+    setWorldAiName(db, 'Aletheia');
+    expect(getWorldAiName(db)).toBe('Aletheia');
+  });
+
+  it('mud name falls back to the world name until set', () => {
+    const db = new Database(':memory:');
+    applySchema(db);
+    setWorldAiName(db, 'Aletheia');
+    expect(getMudAiName(db)).toBe('Aletheia');   // fallback
+    expect(getVoiceName(db, 'mud')).toBe('Aletheia');
+    setMudAiName(db, 'Vox');
+    expect(getMudAiName(db)).toBe('Vox');
+    expect(getVoiceName(db, 'mud')).toBe('Vox');
+    expect(getVoiceName(db)).toBe('Aletheia');    // world default
+  });
+
+  it('mod feed channel is unset until configured', () => {
+    const db = new Database(':memory:');
+    applySchema(db);
+    expect(getModFeedChannelId(db)).toBeUndefined();
+    setModFeedChannelId(db, '123');
+    expect(getModFeedChannelId(db)).toBe('123');
   });
 });

@@ -238,3 +238,17 @@ export function removeGamblingLocation(db: Db, id: string): void {
 export function isGamblingLocation(db: Db, locationId: string | null | undefined): boolean {
   return locationId != null && getGamblingLocationIds(db).includes(locationId);
 }
+
+export const getWorldAiName = (db: Db): string => getConfig(db, 'world_ai_name') ?? 'The Mesh';
+export const setWorldAiName = (db: Db, name: string): void => setConfig(db, 'world_ai_name', name);
+
+/** The MUD voice name; falls back to the world voice until a distinct one is set. */
+export const getMudAiName = (db: Db): string => getConfig(db, 'mud_ai_name') ?? getWorldAiName(db);
+export const setMudAiName = (db: Db, name: string): void => setConfig(db, 'mud_ai_name', name);
+
+export const getModFeedChannelId = (db: Db): string | undefined => getConfig(db, 'mod_feed_channel_id');
+export const setModFeedChannelId = (db: Db, id: string): void => setConfig(db, 'mod_feed_channel_id', id);
+
+export function getVoiceName(db: Db, which: 'world' | 'mud' = 'world'): string {
+  return which === 'mud' ? getMudAiName(db) : getWorldAiName(db);
+}
