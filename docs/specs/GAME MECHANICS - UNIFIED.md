@@ -60,20 +60,25 @@ location you currently occupy.
 
 ## 4. Movement & travel
 
-- **`/move`** lists the destinations reachable from where you stand and you just
-  pick one — there's no travel-method choice.
-- **Same planet = instant:** hopping between locations on the same planet is
-  immediate (assumed very fast local transport): you're placed at the destination
-  right away, no ETA, no waiting.
-- **Cross-planet = timed:** moving across planets via an **open** route takes a
-  GM-configurable default time (`/gm travel seconds`); a per-route **override**
-  wins over it.
-- **Connections:** two active locations **on the same planet** are connected by
-  default. GMs can **cut** a default connection, **add** a cross-planet route, or
-  **override** a route's duration. All routes are bidirectional.
+- **`/move`** lists the destinations reachable from where you stand and you pick
+  one. If that connection allows vehicles, you then choose **walk** (free) or
+  **vehicle** (faster, costs a fare); otherwise you just walk.
+- **Explicit connections (edges):** there is **no** automatic same-planet
+  connectivity. Two locations are reachable from each other only if a GM has
+  **linked** them (`/gm link add`). This is deliberate — bridges, elevators, and
+  trails become real chokepoints you must route back through, because they're the
+  only edge between two areas. All edges are bidirectional.
+- **Per-edge travel:** each edge declares which **methods** it allows (walk, and
+  optionally vehicle), a **walk time**, a **vehicle time**, and a **vehicle
+  fare**. Walking is slow but free and allowed almost everywhere; vehicles are
+  fast but cost the fare and only work on edges that permit them (an elevator or
+  mountain trail typically won't). Unset times/fare fall back to world defaults.
+- **Time, not distance:** the only cost of moving is time (and, for vehicles,
+  money). An edge with a 0-second walk time arrives instantly; anything longer is
+  a timed trip.
 - **Weather:** a **blizzard** (blocking weather) still prevents leaving or
   entering. Other adverse weather (e.g. storms) adds a **flat delay** on top of
-  the base time — so it can slow even an otherwise-instant same-planet hop.
+  the edge's base time — so it can slow even an otherwise-instant hop.
 - **In transit (timed trips only):** you have no location, can't be seen, and
   receive an **ETA by DM**. `/move` is rejected while traveling. On arrival you're
   placed at the destination with a flavor message, and the location (plus its
@@ -326,7 +331,7 @@ All three require both characters to be **co-located, active, and not in transit
 | Command | Effect |
 |---|---|
 | `/register name species` | Create your character at the start location |
-| `/move` | Travel to a reachable location (instant within a planet) |
+| `/move` | Travel to a linked location; choose walk (free) or vehicle (fare) where allowed |
 | `/map` | Your fog-of-war map (DM) |
 | `/weather` | Current weather where you stand |
 | (react 🚀) | Board a boarding shuttle by reacting to its message |
@@ -347,9 +352,9 @@ All three require both characters to be **co-located, active, and not in transit
 |---|---|
 | `/gm world` | `add-planet`, `remove-planet`, `list` |
 | `/gm config` | `spawn`, `respawn`, `error-channel`, `gm-role`, `wanted-role`, `wanted-duration`, `wanted-fine`, `restitution-pct` |
-| `/gm route` | `cut`, `open`, `duration` |
+| `/gm link` | `add` (endpoints, allow-vehicle, walk/vehicle seconds, fare), `remove`, `list` |
 | `/gm species` | `add`, `remove` |
-| `/gm travel` | `seconds` (cross-planet travel time) |
+| `/gm travel` | `seconds` (default walk time for edges without an explicit walk time) |
 | `/gm player` | `move`, `release`, `restore`, `backup`, `kill`, `grant`, `set-wanted`, `clear-wanted` |
 | `/gm condition` | `add`, `remove` |
 | `/gm biome` | `add`, `remove`, `condition`, `transition` |
@@ -377,7 +382,9 @@ All three require both characters to be **co-located, active, and not in transit
 
 | Setting | Default | Notes |
 |---|---|---|
-| Cross-planet travel time | 60 s | same-planet hops are instant; per-route override wins |
+| Default walk time (edge) | 60 s | per-edge `walk` time wins; a 0 s edge is instant |
+| Default vehicle time (edge) | 10 s | per-edge `vehicle-seconds` wins |
+| Default vehicle fare (edge) | 25 cr | per-edge `fare` wins; walk is always free |
 | Weather travel-delay unit | 30 s | flat delay = unit × (worst multiplier − 1) |
 | Weather change interval | 900 s | |
 | Weather announcement TTL | 600 s | |

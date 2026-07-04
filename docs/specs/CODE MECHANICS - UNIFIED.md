@@ -133,7 +133,13 @@ species(name TEXT PK)
 locations(id TEXT PK, planet TEXT, place TEXT, name TEXT,
           state TEXT='active', biome TEXT NULL, created_at INTEGER)
 routes(a_id TEXT, b_id TEXT, state TEXT, duration_override INTEGER NULL,
-       PK(a_id,b_id))               -- endpoints in canonical (sorted) order
+       methods TEXT='walk',         -- comma set: 'walk' | 'walk,vehicle'
+       walk_seconds INTEGER NULL, vehicle_seconds INTEGER NULL,
+       vehicle_fare INTEGER NULL,
+       PK(a_id,b_id))               -- an EDGE: endpoints in canonical (sorted) order.
+                                    -- A row = an explicit link; there is no same-planet
+                                    -- auto-adjacency. duration_override kept for back-compat
+                                    -- (walk fallback: walk_seconds ?? duration_override ?? default).
 players(user_id TEXT PK, character_name TEXT, species TEXT,
         current_location_id TEXT NULL, state TEXT='active',
         imprisoned INTEGER=0, charge TEXT NULL, created_at INTEGER,
@@ -273,7 +279,9 @@ Stored as strings; typed accessors coerce and supply defaults.
 | `error_channel_id` | get/setErrorChannelId | — |
 | `gm_role_id` | get/setGmRoleId | — |
 | `world_category_ids` | get/add/removeWorldCategory (JSON array) | `[]` |
-| `travel_seconds` | get/setTravelSeconds | 60 (cross-planet; same-planet hops instant) |
+| `travel_seconds` | get/setTravelSeconds, aliased by getWalkSecondsDefault | 60 (default edge walk time) |
+| `vehicle_seconds_default` | get/setVehicleSecondsDefault | 10 (default edge vehicle time) |
+| `vehicle_fare_default` | get/setVehicleFareDefault | 25 (default edge vehicle fare) |
 | `weather_interval_seconds` | read in guildSchedules (per guild) | 900 |
 | `weather_announcement_ttl_seconds` | read in weatherDisplay | 600 |
 | `map_detail_threshold` | read in mapView | 0.5 |
@@ -307,8 +315,11 @@ Each file is the only SQL gateway for its table(s); functions take `db` first.
 - **locations.ts** — `upsertLocation`, `getLocation`, `listActiveLocations`,
   `listActiveLocationsByPlanet`, `retireLocation`, `restoreLocation`,
   `renameLocation`, `setLocationBiome`, `listActiveLocationsWithBiome`.
-- **routes.ts** — `getRoute`, `setRouteState`, `setRouteDuration`,
-  `listRoutesFor` (endpoints stored in canonical sorted order).
+- **routes.ts** — edge repo. `upsertEdge(db,x,y,{methods?,walkSeconds?,
+  vehicleSeconds?,vehicleFare?})` (writes an `'open'` edge), `deleteEdge`,
+  `listAllRoutes`, `edgeAllows(edge,method)` (no edge ⇒ only `'walk'`), `getRoute`,
+  `listRoutesFor`. `setRouteState`/`setRouteDuration` retained (legacy/back-compat,
+  no production callers). Endpoints stored in canonical sorted order (`canonicalPair`).
 - **players.ts** — `createPlayer({userId,characterName,species,locationId,now,
   imprisoned?,charge?})`, `setImprisoned`, `getPlayer`, `setPlayerLocation`,
   `retirePlayer`, `listActivePlayersAt`, `getBalance`, `addBalance`.
@@ -366,11 +377,12 @@ Each file is the only SQL gateway for its table(s); functions take `db` first.
 
 Pure; `now`/`rng` injected; no discord.js.
 
-- **graph.ts** — `getNeighbors(db,fromId)` (topology only: same-planet active +
-  open routes, cuts removed); `getReachable(db,fromId)` (neighbors minus
-  weather-blocked); `computeDuration(db,fromId,toId)` (base = 0 same-planet /
-  `getTravelSeconds` cross-planet / route override; plus a flat weather delay =
-  `WEATHER_DELAY_UNIT_SECONDS × (worstMultiplier − 1)`).
+- **graph.ts** — `getNeighbors(db,fromId)` (explicit edges only: locations joined
+  by an `'open'` edge — **no** same-planet auto-adjacency); `getReachable(db,fromId)`
+  (neighbors minus weather-blocked); `computeDuration(db,fromId,toId,method='walk')`
+  (base: vehicle ⇒ `edge.vehicle_seconds ?? getVehicleSecondsDefault`; else
+  `edge.walk_seconds ?? edge.duration_override ?? getWalkSecondsDefault`; plus a
+  flat weather delay = `WEATHER_DELAY_UNIT_SECONDS × (worstMultiplier − 1)`).
 - **weather.ts** — `initialCondition(db,biome,rng)` (weighted base pick),
   `nextCondition(db,biome,current,rng)` (weighted transition, else base),
   `initWeather(deps)` (seed locations with a biome but no weather),
@@ -386,9 +398,12 @@ Pure; `now`/`rng` injected; no discord.js.
 - **movement.ts** — `startTransit(deps,userId,fromId,toId,method,durationMs)`
   (shared timed-transit engine; posts a public **departure** notice in the origin
   and refreshes its presence roster; `method` is `'charter'` → "by ship", else a
-  generic label), `beginTransit(deps,userId,toId)` (graph-validate + duration;
-  duration 0 ⇒ **instant** arrival with no transit row/DM/timer, else
-  `startTransit`), `completeTransit(...)` (relocate + `recordDiscovery` +
+  generic label), `beginTransit(deps,userId,toId,method='walk')` (graph-validate;
+  for `'vehicle'` reject if the edge disallows it or the player can't afford
+  `edge.vehicle_fare ?? getVehicleFareDefault`, else charge the fare via
+  `addBalance` after all checks pass; compute per-method duration; returns
+  `{ok,reason?,instant?,arriveAt?,fare?}`; duration 0 ⇒ **instant** arrival with no
+  transit row/DM/timer, else `startTransit`), `completeTransit(...)` (relocate + `recordDiscovery` +
   **arrival** announce + presence refresh), `reconcile(deps)` (startup: finish
   overdue, reschedule rest).
 - **prison.ts** — `startingPlacement(db,rng)` (random prison cell, else free
