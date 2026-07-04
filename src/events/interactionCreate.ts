@@ -3,6 +3,8 @@ import type { BotEvent } from '../lib/loadEvents.js';
 import type { BotClient } from '../types.js';
 import { getDb } from '../db/connection.js';
 import { listSpecies } from '../db/repositories/species.js';
+import { getConsumableEffect } from '../db/repositories/mood.js';
+import { holderContents } from '../world/inventory.js';
 import { BEGIN_BUTTON_ID, runOrientation } from '../discord/orientation.js';
 
 const interactionCreate: BotEvent = {
@@ -16,6 +18,15 @@ const interactionCreate: BotEvent = {
           .filter((s) => s.includes(focused))
           .slice(0, 25)
           .map((s) => ({ name: s, value: s }));
+        await interaction.respond(choices);
+      } else if ((interaction.commandName === 'eat' || interaction.commandName === 'drink') && interaction.guildId) {
+        const db = getDb(interaction.guildId);
+        const focused = String(interaction.options.getFocused()).toLowerCase();
+        const choices = holderContents(db, { type: 'player', id: interaction.user.id }).stacks
+          .filter((s) => getConsumableEffect(db, s.itemId) !== undefined)
+          .filter((s) => s.name.toLowerCase().includes(focused) || s.itemId.toLowerCase().includes(focused))
+          .slice(0, 25)
+          .map((s) => ({ name: s.name, value: s.itemId }));
         await interaction.respond(choices);
       } else {
         await interaction.respond([]);
