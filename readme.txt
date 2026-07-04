@@ -30,19 +30,24 @@ with `docker` / `docker compose` (swap the command name).
    (applications.commands is what makes the slash commands appear — it's a scope,
    not a permission.)
 
-   Bot PERMISSIONS — grant exactly these seven (do NOT grant Administrator):
+   Bot PERMISSIONS — grant exactly these eight (do NOT grant Administrator):
       - View Channels        see/fetch the channels it manages and posts in
       - Manage Roles         per-user channel visibility overwrites + wanted role
       - Send Messages        departure/arrival/weather/boarding/error notices, roster
-      - Embed Links          weather + error embeds
+      - Embed Links          weather + error + character-sheet embeds
       - Read Message History fetch/edit its pinned messages + the boarding message
       - Add Reactions        seed the boarding reaction
       - Manage Messages      pin weather/roster messages; remove invalid boarding reacts
-   Shortcut: permissions integer = 268528704 (these seven). Not needed/avoided:
+      - Manage Nicknames     set a player's server nickname to their character name
+   Shortcut: permissions integer = 402746432 (these eight). Not needed/avoided:
    Administrator, Manage Server, Kick/Ban, Manage Webhooks, Manage Channels.
+   (Nickname sync is best-effort: without Manage Nicknames it silently no-ops and
+   registration still succeeds — so the game works, players just keep their names.)
 
    IMPORTANT after dropping Administrator:
-      - The bot's own highest role must sit ABOVE the configured "wanted" role.
+      - The bot's own highest role must sit ABOVE the configured "wanted" role,
+        and ABOVE any member whose nickname it sets (it cannot rename the server
+        owner — a Discord limitation — so the owner keeps their own nickname).
       - Its role must be able to View Channels in your world categories.
    This is per server — each server you add the bot to grants its own permissions.
 

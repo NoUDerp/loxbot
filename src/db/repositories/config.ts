@@ -163,3 +163,32 @@ export function getWantedRestitutionPct(db: Db): number {
 export function setWantedRestitutionPct(db: Db, value: number): void {
   setConfig(db, 'wanted_restitution_pct', String(value));
 }
+
+export function getStarterBalance(db: Db): number {
+  const v = getConfig(db, 'starter_balance');
+  const n = v != null ? Number(v) : NaN;
+  return Number.isFinite(n) && n >= 0 ? n : 1000;
+}
+export function setStarterBalance(db: Db, amount: number): void {
+  setConfig(db, 'starter_balance', String(amount));
+}
+
+export const getOrientationChannelId = (db: Db) => getConfig(db, 'orientation_channel_id');
+export const setOrientationChannelId = (db: Db, id: string) =>
+  setConfig(db, 'orientation_channel_id', id);
+
+const TRAIT_DEFAULTS: Record<'pronouns' | 'origin' | 'demeanor', string[]> = {
+  pronouns: ['they/them', 'she/her', 'he/him', 'it/its', 'any'],
+  origin: ['Orass-born', 'Stationer', 'Drifter', 'Corebred', 'Unknown'],
+  demeanor: ['Guarded', 'Warm', 'Brash', 'Aloof', 'Curious', 'Weary'],
+};
+
+export function getTraitOptions(db: Db, field: 'pronouns' | 'origin' | 'demeanor'): string[] {
+  const raw = getConfig(db, `trait_options_${field}`);
+  if (!raw) return TRAIT_DEFAULTS[field];
+  const parsed = JSON.parse(raw) as string[];
+  return parsed.length ? parsed : TRAIT_DEFAULTS[field];
+}
+export function setTraitOptions(db: Db, field: 'pronouns' | 'origin' | 'demeanor', options: string[]): void {
+  setConfig(db, `trait_options_${field}`, JSON.stringify(options));
+}

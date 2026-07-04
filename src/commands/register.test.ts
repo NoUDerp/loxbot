@@ -4,7 +4,7 @@ import { applySchema } from '../db/schema.js';
 import { addSpecies } from '../db/repositories/species.js';
 import { setSpawnLocationId, setPrisonPlanet, addPrisonCell } from '../db/repositories/config.js';
 import { upsertLocation, retireLocation } from '../db/repositories/locations.js';
-import { getPlayer } from '../db/repositories/players.js';
+import { getPlayer, getBalance, getCharacterProfile, retirePlayer, addBalance } from '../db/repositories/players.js';
 import { registerCharacter } from './register.js';
 
 function world() {
@@ -67,5 +67,38 @@ describe('registerCharacter', () => {
     const res = registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: 1 }, () => 0);
     expect(res).toMatchObject({ ok: true, spawnId: 'cell', imprisoned: true });
     expect(getPlayer(db, 'u1')).toMatchObject({ current_location_id: 'cell', imprisoned: 1 });
+  });
+});
+
+describe('registerCharacter profile + starter', () => {
+  it('grants the starter balance and stores profile fields', () => {
+    const db = world();
+    const res = registerCharacter(
+      db,
+      { userId: 'u1', name: 'Vael', species: 'vulpine', now: 1, profile: { bio: 'Hi', pronouns: 'they/them' } },
+      () => 0,
+    );
+    expect(res.ok).toBe(true);
+    expect(getBalance(db, 'u1')).toBe(1000);
+    expect(getCharacterProfile(db, 'u1')!.bio).toBe('Hi');
+    expect(getCharacterProfile(db, 'u1')!.pronouns).toBe('they/them');
+  });
+
+  it('resets balance to exactly the starter on re-registration after retirement (no accumulation)', () => {
+    const db = world();
+    registerCharacter(db, { userId: 'u1', name: 'Vael', species: 'vulpine', now: 1 }, () => 0);
+    expect(getBalance(db, 'u1')).toBe(1000);
+
+    // Simulate earnings while active.
+    addBalance(db, 'u1', 5000);
+    expect(getBalance(db, 'u1')).toBe(6000);
+
+    // Player leaves the guild -> retired, balance untouched.
+    retirePlayer(db, 'u1');
+
+    // Re-register (same species) after retirement.
+    const res = registerCharacter(db, { userId: 'u1', name: 'Vael', species: 'vulpine', now: 2 }, () => 0);
+    expect(res.ok).toBe(true);
+    expect(getBalance(db, 'u1')).toBe(1000);
   });
 });

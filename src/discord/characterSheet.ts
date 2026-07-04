@@ -1,0 +1,18 @@
+import { EmbedBuilder } from 'discord.js';
+import type { CharacterSheet } from '../types.js';
+
+export function characterEmbed(sheet: CharacterSheet): EmbedBuilder {
+  const embed = new EmbedBuilder()
+    .setTitle(sheet.name)
+    .setDescription(sheet.bio ?? '*No bio yet.*')
+    .addFields(
+      { name: 'Species', value: sheet.species, inline: true },
+      { name: 'Pronouns', value: sheet.pronouns ?? '—', inline: true },
+      { name: 'Origin', value: sheet.origin ?? '—', inline: true },
+      { name: 'Demeanor', value: sheet.demeanor ?? '—', inline: true },
+      { name: 'Credits', value: String(sheet.balance), inline: true },
+      { name: 'Location', value: sheet.locationName ?? 'In transit', inline: true },
+    );
+  if (sheet.portraitUrl) embed.setThumbnail(sheet.portraitUrl);
+  return embed;
+}

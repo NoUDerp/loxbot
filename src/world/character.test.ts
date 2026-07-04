@@ -1,0 +1,41 @@
+import Database from 'better-sqlite3';
+import { describe, expect, it } from 'vitest';
+import { applySchema } from '../db/schema.js';
+import { upsertLocation } from '../db/repositories/locations.js';
+import { createPlayer } from '../db/repositories/players.js';
+import { editCharacter, buildCharacterSheet } from './character.js';
+
+function setup() {
+  const db = new Database(':memory:');
+  applySchema(db);
+  upsertLocation(db, { id: 'L', planet: 'P', place: 'plaza', name: 'Plaza', now: 0 });
+  createPlayer(db, { userId: 'u1', characterName: 'Vael', species: 'thren', locationId: 'L', now: 0 });
+  return db;
+}
+
+describe('editCharacter', () => {
+  it('edits profile fields but never species', () => {
+    const db = setup();
+    const r = editCharacter(db, 'u1', { name: 'Vael Corr', bio: 'Dock-hand', demeanor: 'Guarded' });
+    expect(r.ok).toBe(true);
+    const sheet = buildCharacterSheet(db, 'u1')!;
+    expect(sheet.name).toBe('Vael Corr');
+    expect(sheet.bio).toBe('Dock-hand');
+    expect(sheet.demeanor).toBe('Guarded');
+    expect(sheet.species).toBe('thren'); // unchanged
+  });
+
+  it('rejects when there is no character', () => {
+    const db = setup();
+    expect(editCharacter(db, 'nobody', { bio: 'x' }).ok).toBe(false);
+  });
+});
+
+describe('buildCharacterSheet', () => {
+  it('returns null for an unknown user and a full sheet otherwise', () => {
+    const db = setup();
+    expect(buildCharacterSheet(db, 'nobody')).toBeNull();
+    const sheet = buildCharacterSheet(db, 'u1')!;
+    expect(sheet).toMatchObject({ name: 'Vael', species: 'thren', balance: 0, locationName: 'Plaza' });
+  });
+});

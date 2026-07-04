@@ -59,6 +59,11 @@ export interface PlayerRow {
   charge: string | null;
   created_at: number;
   balance: number;
+  bio: string | null;
+  pronouns: string | null;
+  origin: string | null;
+  demeanor: string | null;
+  portrait_url: string | null;
 }
 
 export interface TransitRow {
@@ -132,6 +137,18 @@ export interface MapModel {
   inTransitToName: string | null;
   arrivingInSeconds: number | null;
   planets: MapPlanet[];
+}
+
+export interface CharacterSheet {
+  name: string;
+  species: string;
+  pronouns: string | null;
+  origin: string | null;
+  demeanor: string | null;
+  bio: string | null;
+  portraitUrl: string | null;
+  balance: number;
+  locationName: string | null;
 }
 
 export interface TransitRouteRow {

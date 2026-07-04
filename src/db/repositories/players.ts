@@ -65,3 +65,37 @@ export function getBalance(db: Db, userId: string): number {
 export function addBalance(db: Db, userId: string, delta: number): void {
   db.prepare('UPDATE players SET balance = balance + ? WHERE user_id = ?').run(delta, userId);
 }
+
+export function setBalance(db: Db, userId: string, amount: number): void {
+  db.prepare('UPDATE players SET balance = ? WHERE user_id = ?').run(amount, userId);
+}
+
+export function getCharacterProfile(
+  db: Db,
+  userId: string,
+): { bio: string | null; pronouns: string | null; origin: string | null; demeanor: string | null; portrait_url: string | null } | undefined {
+  return db
+    .prepare('SELECT bio, pronouns, origin, demeanor, portrait_url FROM players WHERE user_id = ?')
+    .get(userId) as
+    | { bio: string | null; pronouns: string | null; origin: string | null; demeanor: string | null; portrait_url: string | null }
+    | undefined;
+}
+
+export function setCharacterProfile(
+  db: Db,
+  userId: string,
+  fields: { name?: string; bio?: string | null; pronouns?: string | null; origin?: string | null; demeanor?: string | null; portraitUrl?: string | null },
+): void {
+  const sets: string[] = [];
+  const vals: unknown[] = [];
+  const map: [keyof typeof fields, string][] = [
+    ['name', 'character_name'], ['bio', 'bio'], ['pronouns', 'pronouns'],
+    ['origin', 'origin'], ['demeanor', 'demeanor'], ['portraitUrl', 'portrait_url'],
+  ];
+  for (const [key, col] of map) {
+    if (fields[key] !== undefined) { sets.push(`${col} = ?`); vals.push(fields[key]); }
+  }
+  if (sets.length === 0) return;
+  vals.push(userId);
+  db.prepare(`UPDATE players SET ${sets.join(', ')} WHERE user_id = ?`).run(...vals);
+}

@@ -22,6 +22,12 @@ import {
   setVehicleSecondsDefault,
   getVehicleFareDefault,
   setVehicleFareDefault,
+  getStarterBalance,
+  setStarterBalance,
+  getOrientationChannelId,
+  setOrientationChannelId,
+  getTraitOptions,
+  setTraitOptions,
 } from './config.js';
 
 function freshDb() {
@@ -90,5 +96,32 @@ describe('vehicle-travel config defaults', () => {
     setVehicleFareDefault(db, 40);
     expect(getVehicleSecondsDefault(db)).toBe(5);
     expect(getVehicleFareDefault(db)).toBe(40);
+  });
+});
+
+describe('onboarding config', () => {
+  it('starter balance defaults to 1000 and persists', () => {
+    const db = new Database(':memory:');
+    applySchema(db);
+    expect(getStarterBalance(db)).toBe(1000);
+    setStarterBalance(db, 500);
+    expect(getStarterBalance(db)).toBe(500);
+  });
+
+  it('orientation channel is unset until configured', () => {
+    const db = new Database(':memory:');
+    applySchema(db);
+    expect(getOrientationChannelId(db)).toBeUndefined();
+    setOrientationChannelId(db, '123');
+    expect(getOrientationChannelId(db)).toBe('123');
+  });
+
+  it('trait options have defaults and persist overrides', () => {
+    const db = new Database(':memory:');
+    applySchema(db);
+    expect(getTraitOptions(db, 'pronouns')).toContain('they/them');
+    expect(getTraitOptions(db, 'demeanor').length).toBeGreaterThan(0);
+    setTraitOptions(db, 'origin', ['Voidborn', 'Terran']);
+    expect(getTraitOptions(db, 'origin')).toEqual(['Voidborn', 'Terran']);
   });
 });
