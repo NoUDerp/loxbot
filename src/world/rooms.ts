@@ -1,0 +1,20 @@
+import { hasRoomKey, setRoomsLockedForOwnerAt } from '../db/repositories/rooms.js';
+import type { Db, RoomRow } from '../types.js';
+
+export function lockOwnerRooms(db: Db, ownerId: string, locationId: string): void {
+  setRoomsLockedForOwnerAt(db, ownerId, locationId, true);
+}
+
+export function unlockOwnerRooms(db: Db, ownerId: string, locationId: string): void {
+  setRoomsLockedForOwnerAt(db, ownerId, locationId, false);
+}
+
+export function canEnterRoom(
+  db: Db, userId: string, room: RoomRow, userLocationId: string | null,
+): { ok: boolean; reason?: string } {
+  if (userLocationId !== room.location_id) return { ok: false, reason: "You must be at the room's location to enter." };
+  const isOwner = room.owner_id === userId;
+  if (!isOwner && !hasRoomKey(db, room.thread_id, userId)) return { ok: false, reason: "You don't have a key to that room." };
+  if (room.locked && !isOwner) return { ok: false, reason: 'The room is locked while its owner is away.' };
+  return { ok: true };
+}
