@@ -2,6 +2,7 @@ import { SlashCommandBuilder } from 'discord.js';
 import { getDb } from '../db/connection.js';
 import { createPlayer, getPlayer, setCharacterProfile, setBalance } from '../db/repositories/players.js';
 import { getStarterBalance } from '../db/repositories/config.js';
+import { upsertMood, setLastPlayAt } from '../db/repositories/mood.js';
 import { speciesExists } from '../db/repositories/species.js';
 import { makeVisibilityFns } from '../discord/visibility.js';
 import { refreshPresence } from '../discord/presenceDisplay.js';
@@ -43,6 +44,8 @@ export function registerCharacter(
     setCharacterProfile(db, input.userId, input.profile);
   }
   setBalance(db, input.userId, getStarterBalance(db));
+  upsertMood(db, input.userId, { happiness: 50, energy: 50, comfort: 50, sociability: 50 });
+  setLastPlayAt(db, input.userId, 0);
   const message = placement.imprisoned
     ? `Welcome, ${input.name}. You come to in a holding cell.`
     : `Welcome, ${input.name}.`;
