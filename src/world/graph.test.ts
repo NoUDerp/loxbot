@@ -1,9 +1,9 @@
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
-import { upsertLocation } from '../db/repositories/locations.js';
-import { upsertEdge } from '../db/repositories/routes.js';
-import { getNeighbors, computeDuration } from './graph.js';
+import { upsertLocation, retireLocation } from '../db/repositories/locations.js';
+import { upsertEdge, setRouteDuration } from '../db/repositories/routes.js';
+import { getNeighbors, computeDuration, getReachable } from './graph.js';
 
 function world() {
   const db = new Database(':memory:');
@@ -26,6 +26,16 @@ describe('getNeighbors', () => {
     expect(getNeighbors(db, 'plaza').map((l) => l.id)).toEqual(['market']);
     expect(getNeighbors(db, 'trail')).toHaveLength(0);
   });
+
+  it('returns empty for retired or unknown origin', () => {
+    const db = world();
+    upsertEdge(db, 'plaza', 'market', { methods: 'walk' });
+    expect(getNeighbors(db, 'plaza')).toHaveLength(1);
+    retireLocation(db, 'plaza');
+    expect(getNeighbors(db, 'plaza')).toHaveLength(0);
+    expect(getReachable(db, 'plaza')).toHaveLength(0);
+    expect(getNeighbors(db, 'nope')).toHaveLength(0);
+  });
 });
 
 describe('computeDuration', () => {
@@ -37,5 +47,11 @@ describe('computeDuration', () => {
     upsertEdge(db, 'plaza', 'trail', { methods: 'walk' }); // no explicit seconds
     expect(computeDuration(db, 'plaza', 'trail', 'walk')).toBe(60); // walk default
     expect(computeDuration(db, 'plaza', 'trail')).toBe(60); // method defaults to walk
+  });
+
+  it('uses duration_override when walk_seconds is not set', () => {
+    const db = world();
+    setRouteDuration(db, 'plaza', 'market', 5);
+    expect(computeDuration(db, 'plaza', 'market', 'walk')).toBe(5);
   });
 });
