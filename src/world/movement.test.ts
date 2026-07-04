@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import { describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { upsertLocation } from '../db/repositories/locations.js';
-import { createPlayer, getPlayer, setPlayerLocation } from '../db/repositories/players.js';
+import { createPlayer, getPlayer, setPlayerLocation, getBalance, addBalance } from '../db/repositories/players.js';
 import { createTransit, getTransit } from '../db/repositories/transits.js';
 import { setRouteState, upsertEdge } from '../db/repositories/routes.js';
 import type { MovementDeps } from '../types.js';
@@ -98,5 +98,57 @@ describe('reconcile', () => {
     expect(u2Call).toBeDefined();
     await u2Call![2]();
     expect(getPlayer(deps.db, 'u2')?.current_location_id).toBe('2');
+  });
+});
+
+function deps(db: Database.Database): MovementDeps {
+  return {
+    db,
+    now: () => 1000,
+    grantView: async () => {},
+    revokeView: async () => {},
+    dmUser: async () => {},
+    announce: async () => {},
+    schedule: () => {},
+    cancel: () => {},
+    refreshPresence: async () => {},
+  };
+}
+
+function setup() {
+  const db = new Database(':memory:');
+  applySchema(db);
+  upsertLocation(db, { id: 'plaza', planet: 'P', place: 'plaza', name: 'Plaza', now: 0 });
+  upsertLocation(db, { id: 'market', planet: 'P', place: 'market', name: 'Market', now: 0 });
+  createPlayer(db, { userId: 'u1', characterName: 'Vael', species: 's', locationId: 'plaza', now: 0 });
+  return db;
+}
+
+describe('beginTransit method + fare', () => {
+  it('rejects vehicle on a walk-only edge', async () => {
+    const db = setup();
+    upsertEdge(db, 'plaza', 'market', { methods: 'walk', walkSeconds: 30 });
+    const r = await beginTransit(deps(db), 'u1', 'market', 'vehicle');
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/vehicle/i);
+  });
+
+  it('rejects vehicle the player cannot afford', async () => {
+    const db = setup();
+    upsertEdge(db, 'plaza', 'market', { methods: 'walk,vehicle', vehicleSeconds: 10, vehicleFare: 40 });
+    const r = await beginTransit(deps(db), 'u1', 'market', 'vehicle'); // balance 0
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/afford|fare/i);
+    expect(getBalance(db, 'u1')).toBe(0);
+  });
+
+  it('charges the fare and travels on a valid vehicle hop', async () => {
+    const db = setup();
+    upsertEdge(db, 'plaza', 'market', { methods: 'walk,vehicle', vehicleSeconds: 10, vehicleFare: 40 });
+    addBalance(db, 'u1', 100);
+    const r = await beginTransit(deps(db), 'u1', 'market', 'vehicle');
+    expect(r.ok).toBe(true);
+    expect(r.fare).toBe(40);
+    expect(getBalance(db, 'u1')).toBe(60);
   });
 });

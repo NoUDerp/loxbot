@@ -1,5 +1,7 @@
 import { getLocation } from '../db/repositories/locations.js';
-import { getPlayer, setPlayerLocation } from '../db/repositories/players.js';
+import { getPlayer, setPlayerLocation, getBalance, addBalance } from '../db/repositories/players.js';
+import { getRoute, edgeAllows } from '../db/repositories/routes.js';
+import { getVehicleFareDefault } from '../db/repositories/config.js';
 import {
   createTransit,
   deleteTransit,
@@ -49,7 +51,8 @@ export async function beginTransit(
   deps: MovementDeps,
   userId: string,
   toId: string,
-): Promise<{ ok: boolean; reason?: string; arriveAt?: number; instant?: boolean }> {
+  method = 'walk',
+): Promise<{ ok: boolean; reason?: string; arriveAt?: number; instant?: boolean; fare?: number }> {
   const { db } = deps;
   const player = getPlayer(db, userId);
   if (!player || player.state !== 'active') {
@@ -67,13 +70,27 @@ export async function beginTransit(
     return { ok: false, reason: 'You cannot reach that place from here.' };
   }
 
-  const seconds = computeDuration(db, fromId, toId);
+  const edge = getRoute(db, fromId, toId);
+  let fare = 0;
+  if (method === 'vehicle') {
+    if (!edgeAllows(edge, 'vehicle')) {
+      return { ok: false, reason: 'That route does not allow vehicles.' };
+    }
+    fare = edge?.vehicle_fare ?? getVehicleFareDefault(db);
+    if (getBalance(db, userId) < fare) {
+      return { ok: false, reason: `You cannot afford the fare (${fare}).` };
+    }
+  }
+
+  const seconds = computeDuration(db, fromId, toId, method);
+  if (fare > 0) addBalance(db, userId, -fare);
+
   if (seconds <= 0) {
     await arriveInstantly(deps, userId, fromId, toId);
-    return { ok: true, arriveAt: deps.now(), instant: true };
+    return { ok: true, arriveAt: deps.now(), instant: true, fare };
   }
-  const arriveAt = await startTransit(deps, userId, fromId, toId, 'travel', seconds * 1000);
-  return { ok: true, arriveAt, instant: false };
+  const arriveAt = await startTransit(deps, userId, fromId, toId, method, seconds * 1000);
+  return { ok: true, arriveAt, instant: false, fare };
 }
 
 /** Same-planet (or override-0) hop: move immediately — no transit row, DM, or timer. */
