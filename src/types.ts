@@ -289,3 +289,25 @@ export interface WantedRow {
   wanted_until: number;
   since: number;
 }
+
+export interface MoodRow {
+  user_id: string;
+  happiness: number;
+  energy: number;
+  comfort: number;
+  sociability: number;
+  last_play_at: number;
+}
+export interface Mood {
+  happiness: number;
+  energy: number;
+  comfort: number;
+  sociability: number;
+}
+export interface ConsumableEffectRow {
+  item_id: string;
+  d_happiness: number;
+  d_energy: number;
+  d_comfort: number;
+  d_sociability: number;
+}
