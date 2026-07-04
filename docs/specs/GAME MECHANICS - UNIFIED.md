@@ -3,7 +3,7 @@
 The complete, player-facing rules of the loxbot world, consolidated from every
 phase spec and **verified against the live code**. Numbers here are the actual
 defaults in the implementation; GMs can retune most of them (see
-[Ch. 18](#18-quick-reference)). Where the original specs and the code diverged,
+[Ch. 19](#19-quick-reference)). Where the original specs and the code diverged,
 the code wins and the difference is called out in a **▸ Spec/code note**.
 
 ---
@@ -338,7 +338,33 @@ All three require both characters to be **co-located, active, and not in transit
 
 ---
 
-## 18. Quick reference
+## 18. Mood, food & play
+
+- Every character has four **mood bars** — **Happiness**, **Energy**, **Comfort**,
+  **Sociability** — each 0–100, shown on your `/character` sheet. They start at
+  **50** and are **sticky**: they change only when you *do* something (eat, drink,
+  play, or an event), never by simply passing time. You can't starve or "run
+  down" — mood is about thriving, not surviving.
+- **Mood shapes the MUD loop.** A blend of **Happiness + Energy** becomes a
+  multiplier from **0.85 to 1.15** (1.0 at the default 50/50) that nudges your
+  **hunt/pillage success** and your **mining/gathering haul** — a buoyant
+  character fights and gathers a little better, a glum one a little worse.
+  Comfort and Sociability are shown and roleplay-relevant but don't yet feed the
+  mechanics (a later pass wires them into social/economy effects).
+- **Food & drink.** A GM marks items with a mood effect (`/gm item consumable`).
+  `/eat <item>` and `/drink <item>` consume **one** from your inventory and apply
+  its effect — you can only eat the lemonade you actually hold. Effects can be
+  positive or negative on any bar (e.g. ale lifts spirits but costs energy).
+- **`/play <rest|socialize|game>`** raises mood on a short **cooldown** (default
+  300 s): *rest* restores energy/comfort, *socialize* lifts sociability/happiness,
+  *game* lifts happiness/energy. (Orass gambling will also lift mood once it
+  lands.)
+- Registering (or re-registering after leaving) starts you at a clean
+  **50/50/50/50** with no cooldown.
+
+---
+
+## 19. Quick reference
 
 ### Player commands
 
@@ -354,6 +380,8 @@ All three require both characters to be **co-located, active, and not in transit
 | `/charter` | Fly solo to another starport on your own ship (burns fuel) |
 | `/inventory` `/drop` `/pickup` | Manage items / ground items |
 | `/mine` `/gather` | Start a harvesting session |
+| `/eat` `/drink` | Consume a food/drink item to change your mood |
+| `/play rest\|socialize\|game` | Raise mood (on a cooldown) |
 | `/craft` | Craft a recipe available here |
 | `/balance` `/buy` `/sell` | Credits and shop trade |
 | `/give` `/trade` `/steal` | Transfer, barter, or rob a co-located player |
@@ -380,7 +408,7 @@ All three require both characters to be **co-located, active, and not in transit
 | `/gm map` | `detail-threshold` |
 | `/gm starport` | `add`, `remove`, `list`, `cost`, `depart` |
 | `/gm prison` | `planet`, `cell-add`, `cell-remove`, `list` |
-| `/gm item` | `define`, `remove`, `list`, `give`, `take` |
+| `/gm item` | `define`, `remove`, `list`, `give`, `take`, `consumable` (set food/drink mood effect) |
 | `/gm resource` | `set`, `remove`, `list` |
 | `/gm node` | `set` |
 | `/gm recipe` | `set`, `add-input`, `add-output`, `remove`, `list` |
@@ -411,6 +439,8 @@ All three require both characters to be **co-located, active, and not in transit
 | Wanted-role sweep | 60 s | strips expired roles |
 | Steal success chance | 0.5 | |
 | Steal cooldown | 300 s | per thief |
+| Play cooldown | 300 s | between `/play` actions |
+| Mood factor range | 0.85–1.15 | from (Happiness+Energy); 1.0 at 50/50 |
 | Shop buy markup / sell payout | 1.0 / 0.5 | × item value |
 | Wanted duration | 3,600,000 ms (1 h) | |
 | Wanted fine | 100 credits | |

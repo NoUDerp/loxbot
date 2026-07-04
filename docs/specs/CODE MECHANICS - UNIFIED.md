@@ -268,6 +268,16 @@ accusations(accuser_id TEXT, target_id TEXT, at INTEGER)  -- append-only, cooldo
 presence(location_id TEXT PK, message_id TEXT, roster TEXT)  -- pinned "who is here"
 ```
 
+### Mood (Phase 3)
+```sql
+player_mood(user_id TEXT PK, happiness INTEGER=50, energy INTEGER=50,
+            comfort INTEGER=50, sociability INTEGER=50, last_play_at INTEGER=0)
+consumable_effects(item_id TEXT PK, d_happiness INTEGER=0, d_energy INTEGER=0,
+                   d_comfort INTEGER=0, d_sociability INTEGER=0)
+-- Both are CREATE TABLE IF NOT EXISTS in the SCHEMA string (bootstrap, no ALTER).
+-- Mood rows are lazy: a read of an absent user returns all-50 without inserting.
+```
+
 ---
 
 ## 5. Config keys & defaults
@@ -290,6 +300,7 @@ Stored as strings; typed accessors coerce and supply defaults.
 | `trait_options_pronouns` | get/setTraitOptions(db,'pronouns') (JSON) | they/them, she/her, he/him, it/its, any |
 | `trait_options_origin` | get/setTraitOptions(db,'origin') (JSON) | Orass-born, Stationer, Drifter, Corebred, Unknown |
 | `trait_options_demeanor` | get/setTraitOptions(db,'demeanor') (JSON) | Guarded, Warm, Brash, Aloof, Curious, Weary |
+| `play_cooldown_seconds` | get/setPlayCooldownSeconds | 300 (between `/play` actions) |
 | `weather_interval_seconds` | read in guildSchedules (per guild) | 900 |
 | `weather_announcement_ttl_seconds` | read in weatherDisplay | 600 |
 | `map_detail_threshold` | read in mapView | 0.5 |
@@ -379,6 +390,9 @@ Each file is the only SQL gateway for its table(s); functions take `db` first.
   (active), `listExpiredWanted`, `recordAccusation`, `lastAccusedAt`.
 - **presence.ts** — `getPresence`, `upsertPresence` (the pinned "who is here"
   message id + last-rendered roster per location).
+- **mood.ts** — `getMoodRow` (lazy all-50 default, no insert), `upsertMood`
+  (four bars), `getLastPlayAt`/`setLastPlayAt`, `getConsumableEffect`/
+  `setConsumableEffect`.
 
 `src/db/connection.ts` (not a repo) provides `openDb`, `initDb(dir)`,
 `getDb(guildId)`, `guildDbPath`, `migrateLegacyDb` — the per-guild database pool.
@@ -407,8 +421,16 @@ Pure; `now`/`rng` injected; no discord.js.
 - **character.ts** — `editCharacter(db,userId,fields)` (reject if no active
   character; applies profile via `setCharacterProfile`; species not an accepted
   field, so it can never change); `buildCharacterSheet(db,userId): CharacterSheet
-  | null` (name/species/traits/bio/portrait + `getBalance` + current location
-  name, or null when in transit).
+  | null` (name/species/traits/bio/portrait + `getBalance` + `getMood` + current
+  location name, or null when in transit).
+- **mood.ts** — `getMood(db,userId)` (four bars, lazy-default 50), `adjustMood(db,
+  userId,deltas)` (add + clamp each to [0,100] + persist), `moodFactorFor(db,
+  userId) = clamp(1 + ((happiness+energy)/2 − 50)×0.003, 0.85, 1.15)` (1.0 at
+  50/50), `consumeForMood(db,userId,itemId)` (validate holds + has an effect,
+  `takeItem` one, apply deltas), `playAction(db,userId,activity,now)` (cooldown-
+  gated, applies `PLAY_ACTIVITIES[activity]`, stores `last_play_at`). The factor
+  multiplies into `resolveEncounter` effective success and `mining` haul only —
+  at the default mood it is 1.0, so it changes nothing until mood moves.
 - **mapView.ts** — `buildMapModel(db,userId,now)` (status + planets + per-entry
   detail tier via `discovery_modifier ≥ threshold`, current always clear,
   neighbor travel times weather-adjusted), `renderMapText(model)`.
@@ -544,20 +566,28 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `recordDiscovery` + `refreshPresence` + `setCharacterNickname` → sheet embed.
   Timeout-guarded; post-submit errors reply honestly (not disguised as timeouts).
 - **characterSheet.ts** — `characterEmbed(sheet)`: the shared `CharacterSheet`
-  embed, reused by `/character` and the orientation success reply.
+  embed (includes the mood bars), reused by `/character` and the orientation
+  success reply.
+- **consumeFlow.ts / playFlow.ts** — `runConsume(interaction, 'eat'|'drink')` and
+  `runPlay(interaction)`: resolve the guild DB, call `consumeForMood`/`playAction`,
+  and reply with the mood change (or the cooldown / reject reason).
+- **moodFormat.ts** — `formatDeltas(applied)` + `MOOD_EMOJI`: the shared
+  mood-delta rendering (😊 ⚡ 🛋 💬), used by both flows.
 
 ---
 
 ## 9. Commands & events
 
-- **Commands (`src/commands/`, 28):** `accuse`, `apprehend`, `balance`,
-  `buy`, `character`, `charter`, `craft`, `drop`, `gather`, `give`, `gm`, `help`,
-  `hunt`, `inventory`, `loot`, `map`, `mine`, `move`, `payfine`, `pickup`,
-  `pillage`, `ping`, `register`, `sell`, `steal`, `trade`, `wanted`, `weather`
+- **Commands (`src/commands/`, 31):** `accuse`, `apprehend`, `balance`,
+  `buy`, `character`, `charter`, `craft`, `drink`, `drop`, `eat`, `gather`,
+  `give`, `gm`, `help`, `hunt`, `inventory`, `loot`, `map`, `mine`, `move`,
+  `payfine`, `pickup`, `pillage`, `ping`, `play`, `register`, `sell`, `steal`,
+  `trade`, `wanted`, `weather`
   (no `/board` — shuttle boarding is by reaction). `register` still exists as a
   fallback but its `registerCharacter(db,{...,profile?},rng)` now also stores the
-  profile and `setBalance`s the starter; the orientation wizard is the primary
-  path. `character` shows the sheet + Edit modal. `gm` is one
+  profile, `setBalance`s the starter, and resets mood; the orientation wizard is
+  the primary path. `character` shows the sheet + Edit modal. `eat`/`drink`
+  consume an item for its mood effect; `play` raises mood on a cooldown. `gm` is one
   command with many subcommand groups (see the game-mechanics quick reference);
   it is gated by the configured GM role and kept within Discord's **25
   top-level-option** limit (hence admin actions grouped under `/gm player` and
@@ -571,8 +601,9 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   refresh presence), `guildCreate` (set up + start schedules for a newly joined
   server), `guildDelete` (stop that guild's schedules), `messageReactionAdd` /
   `messageReactionRemove` (react-to-board shuttles), `interactionCreate`
-  (autocomplete + the persistent `orientation:begin` button → `runOrientation`,
-  then the command router + DM guard + error handling), `ready`.
+  (autocomplete — species for `register`, held consumables for `eat`/`drink` —
+  plus the persistent `orientation:begin` button → `runOrientation`, then the
+  command router + DM guard + error handling), `ready`.
 - **`ready` (once):** registers commands via `syncCommands` (meta DB); then for
   every current guild: `migrateLegacyDb` (single-guild only) → `setupGuild(guild)`
   (reconcile movement/weather/transit/mining/locations/wanted/presence against
