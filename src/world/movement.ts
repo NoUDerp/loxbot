@@ -13,6 +13,7 @@ import { hasDiscovery } from '../db/repositories/playerDiscoveries.js';
 import { recordDiscovery } from './discovery.js';
 import { grantDrip } from './drip.js';
 import { computeDuration, getReachable } from './graph.js';
+import { lockOwnerRooms, unlockOwnerRooms } from './rooms.js';
 
 /** Human-readable phrasing for a timed departure ('' for a generic hop). */
 function travelPhrase(method: string): string {
@@ -36,6 +37,7 @@ export async function startTransit(
     const phrase = travelPhrase(method);
     await deps.announce(fromId, `*${who} departs${phrase ? ' ' + phrase : ''}, heading to ${where}.*`);
     await deps.revokeView(userId, fromId);
+    lockOwnerRooms(db, userId, fromId);
     await deps.refreshPresence?.(fromId);
   }
   db.transaction(() => {
@@ -107,6 +109,7 @@ async function arriveInstantly(
   const where = getLocation(db, toId)?.name ?? 'parts unknown';
   await deps.announce(fromId, `*${who} departs for ${where}.*`);
   await deps.revokeView(userId, fromId);
+  lockOwnerRooms(db, userId, fromId);
   await deps.refreshPresence?.(fromId);
   setPlayerLocation(db, userId, toId);
   await announceArrival(deps, userId, toId);
@@ -128,6 +131,7 @@ async function announceArrival(
   }
   if (firstVisit) grantDrip(db, userId, deps.now());
   await deps.grantView(userId, toId);
+  unlockOwnerRooms(db, userId, toId);
   await deps.announce(toId, `*${who} arrives.*`);
   await deps.refreshPresence?.(toId);
 }
