@@ -187,66 +187,74 @@ export async function runOrientation(interaction: ButtonInteraction): Promise<vo
     await c.showModal(modal);
 
     const sub = await c.awaitModalSubmit({
-      filter: (i) => i.user.id === interaction.user.id,
+      filter: (i) => i.user.id === interaction.user.id && i.customId === 'orientation:modal',
       time: 300_000,
     });
 
-    const name = sub.fields.getTextInputValue('name');
-    const bio = sub.fields.getTextInputValue('bio');
-    const portrait = sub.fields.getTextInputValue('portrait');
-
-    const res = registerCharacter(
-      db,
-      {
-        userId: interaction.user.id,
-        name,
-        species: species!,
-        now: Date.now(),
-        profile: {
-          bio: bio || null,
-          pronouns,
-          origin,
-          demeanor,
-          portraitUrl: portrait || null,
-        },
-      },
-      Math.random,
-    );
-
-    if (!res.ok || !res.spawnId) {
-      await sub.reply({ content: res.message, flags: MessageFlags.Ephemeral });
-      return;
-    }
-
-    const { grantView } = makeVisibilityFns(interaction.client);
-    await grantView(interaction.user.id, res.spawnId);
     try {
-      recordDiscovery(db, interaction.user.id, res.spawnId, Date.now());
-    } catch (error) {
-      console.error('recordDiscovery (orientation) failed:', error);
-    }
-    await refreshPresence(interaction.client, db, res.spawnId).catch(() => {});
-    await setCharacterNickname(member, name);
+      const name = sub.fields.getTextInputValue('name');
+      const bio = sub.fields.getTextInputValue('bio');
+      const portrait = sub.fields.getTextInputValue('portrait');
 
-    const sheet = buildCharacterSheet(db, interaction.user.id)!;
-    const embed = new EmbedBuilder()
-      .setTitle(sheet.name)
-      .addFields(
-        { name: 'Species', value: sheet.species, inline: true },
-        { name: 'Pronouns', value: sheet.pronouns ?? '—', inline: true },
-        { name: 'Origin', value: sheet.origin ?? '—', inline: true },
-        { name: 'Demeanor', value: sheet.demeanor ?? '—', inline: true },
-        { name: 'Credits', value: String(sheet.balance), inline: true },
-        { name: 'Location', value: sheet.locationName ?? '—', inline: true },
+      const res = registerCharacter(
+        db,
+        {
+          userId: interaction.user.id,
+          name,
+          species: species!,
+          now: Date.now(),
+          profile: {
+            bio: bio || null,
+            pronouns,
+            origin,
+            demeanor,
+            portraitUrl: portrait || null,
+          },
+        },
+        Math.random,
       );
-    if (sheet.portraitUrl) embed.setThumbnail(sheet.portraitUrl);
 
-    await sub.reply({
-      content: res.message,
-      embeds: [embed],
-      flags: MessageFlags.Ephemeral,
-    });
-  } catch {
+      if (!res.ok || !res.spawnId) {
+        await sub.reply({ content: res.message, flags: MessageFlags.Ephemeral });
+        return;
+      }
+
+      const { grantView } = makeVisibilityFns(interaction.client);
+      await grantView(interaction.user.id, res.spawnId);
+      try {
+        recordDiscovery(db, interaction.user.id, res.spawnId, Date.now());
+      } catch (error) {
+        console.error('recordDiscovery (orientation) failed:', error);
+      }
+      await refreshPresence(interaction.client, db, res.spawnId).catch(() => {});
+      await setCharacterNickname(member, name);
+
+      const sheet = buildCharacterSheet(db, interaction.user.id)!;
+      const embed = new EmbedBuilder()
+        .setTitle(sheet.name)
+        .addFields(
+          { name: 'Species', value: sheet.species, inline: true },
+          { name: 'Pronouns', value: sheet.pronouns ?? '—', inline: true },
+          { name: 'Origin', value: sheet.origin ?? '—', inline: true },
+          { name: 'Demeanor', value: sheet.demeanor ?? '—', inline: true },
+          { name: 'Credits', value: String(sheet.balance), inline: true },
+          { name: 'Location', value: sheet.locationName ?? '—', inline: true },
+        );
+      if (sheet.portraitUrl) embed.setThumbnail(sheet.portraitUrl);
+
+      await sub.reply({
+        content: res.message,
+        embeds: [embed],
+        flags: MessageFlags.Ephemeral,
+      });
+    } catch (error) {
+      console.error('orientation: character creation failed', error);
+      const content = 'Something went wrong creating your character. Please try again.';
+      await sub.reply({ content, flags: MessageFlags.Ephemeral })
+        .catch(() => sub.followUp({ content, flags: MessageFlags.Ephemeral }).catch(() => {}));
+    }
+  } catch (err) {
+    console.error('orientation: wizard aborted', err);
     await interaction.editReply({ content: TIMEOUT_TEXT, components: [] }).catch(() => {});
   }
 }

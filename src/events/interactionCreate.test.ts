@@ -17,6 +17,7 @@ function fakeInteraction(opts: {
     deferred: false,
     isAutocomplete: () => false,
     isChatInputCommand: () => true,
+    isButton: () => false,
     client: { commands },
     deferReply: vi.fn(async function (this: typeof interaction) {
       this.deferred = true;

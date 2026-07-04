@@ -23,8 +23,7 @@ const interactionCreate: BotEvent = {
       return;
     }
 
-    if (typeof interaction.isButton === 'function' && interaction.isButton()
-      && interaction.customId === BEGIN_BUTTON_ID && interaction.guildId) {
+    if (interaction.isButton() && interaction.customId === BEGIN_BUTTON_ID && interaction.guildId) {
       await runOrientation(interaction);
       return;
     }
