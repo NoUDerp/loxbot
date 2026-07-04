@@ -278,6 +278,13 @@ consumable_effects(item_id TEXT PK, d_happiness INTEGER=0, d_energy INTEGER=0,
 -- Mood rows are lazy: a read of an absent user returns all-50 without inserting.
 ```
 
+### Economy drip (Phase 4)
+```sql
+player_drip(user_id TEXT PK, window_start INTEGER=0, earned INTEGER=0)
+-- CREATE IF NOT EXISTS; lazy (absent read → {window_start:0, earned:0}).
+-- Tracks the rolling-window engagement drip cap per player.
+```
+
 ---
 
 ## 5. Config keys & defaults
@@ -301,6 +308,11 @@ Stored as strings; typed accessors coerce and supply defaults.
 | `trait_options_origin` | get/setTraitOptions(db,'origin') (JSON) | Orass-born, Stationer, Drifter, Corebred, Unknown |
 | `trait_options_demeanor` | get/setTraitOptions(db,'demeanor') (JSON) | Guarded, Warm, Brash, Aloof, Curious, Weary |
 | `play_cooldown_seconds` | get/setPlayCooldownSeconds | 300 (between `/play` actions) |
+| `house_edge` | get/setHouseEdge | 0.05 (gambling payout edge) |
+| `drip_amount` | get/setDripAmount | 5 (credits per drip action) |
+| `drip_cap_per_window` | get/setDripCapPerWindow | 50 (max drip per window) |
+| `drip_window_seconds` | get/setDripWindowSeconds | 3600 (drip window length) |
+| `gambling_location_ids` | get/add/removeGamblingLocation (JSON) + isGamblingLocation | `[]` |
 | `weather_interval_seconds` | read in guildSchedules (per guild) | 900 |
 | `weather_announcement_ttl_seconds` | read in weatherDisplay | 600 |
 | `map_detail_threshold` | read in mapView | 0.5 |
@@ -393,6 +405,8 @@ Each file is the only SQL gateway for its table(s); functions take `db` first.
 - **mood.ts** — `getMoodRow` (lazy all-50 default, no insert), `upsertMood`
   (four bars), `getLastPlayAt`/`setLastPlayAt`, `getConsumableEffect`/
   `setConsumableEffect`.
+- **drip.ts** — `getDripRow` (lazy `{window_start:0, earned:0}`, no insert),
+  `upsertDrip` — the per-player rolling-window engagement-drip state.
 
 `src/db/connection.ts` (not a repo) provides `openDb`, `initDb(dir)`,
 `getDb(guildId)`, `guildDbPath`, `migrateLegacyDb` — the per-guild database pool.
@@ -431,6 +445,17 @@ Pure; `now`/`rng` injected; no discord.js.
   gated, applies `PLAY_ACTIVITIES[activity]`, stores `last_play_at`). The factor
   multiplies into `resolveEncounter` effective success and `mining` haul only —
   at the default mood it is 1.0, so it changes nothing until mood moves.
+- **drip.ts** — `grantDrip(db,userId,now): number` — grants up to `drip_amount`,
+  never exceeding `drip_cap_per_window` within a rolling `drip_window_seconds×1000`
+  ms window (resets when elapsed), via `addBalance`. Hooked into `movement.ts`
+  `announceArrival` (only on a location's **first-ever discovery** — captured with
+  `hasDiscovery` before `recordDiscovery`), `mining.ts` `completeSession`
+  (`deposited > 0`, not cancel), and `encounters.ts` on a `'won'` outcome.
+- **gambling.ts** — `GAMBLE_GAMES` (coinflip `pWin 1/2`, dice `pWin 1/6` win-on-6)
+  and `resolveGamble(db,userId,game,bet,now,rng): GambleOutcome` — rejects if not
+  active / not at a gambling location / bad bet / can't afford; else rolls and pays
+  `profit = max(0, floor(bet × (1 − pWin − edge)/pWin))` on a win (`addBalance` +
+  mood lift) or forfeits `bet` on a loss. EV = −edge × bet for every game.
 - **mapView.ts** — `buildMapModel(db,userId,now)` (status + planets + per-entry
   detail tier via `discovery_modifier ≥ threshold`, current always clear,
   neighbor travel times weather-adjusted), `renderMapText(model)`.
@@ -569,10 +594,12 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   embed (includes the mood bars), reused by `/character` and the orientation
   success reply.
 - **consumeFlow.ts / playFlow.ts** — `runConsume(interaction, 'eat'|'drink')` and
-  `runPlay(interaction)`: resolve the guild DB, call `consumeForMood`/`playAction`,
-  and reply with the mood change (or the cooldown / reject reason).
+  `runPlay(interaction, activity)`: resolve the guild DB, call `consumeForMood`/
+  `playAction`, and reply with the mood change (or the cooldown / reject reason).
+- **gambleFlow.ts** — `runGamble(interaction, 'coinflip'|'dice')`: reads the `bet`,
+  calls `resolveGamble(...Math.random)`, replies with the win/loss/reject outcome.
 - **moodFormat.ts** — `formatDeltas(applied)` + `MOOD_EMOJI`: the shared
-  mood-delta rendering (😊 ⚡ 🛋 💬), used by both flows.
+  mood-delta rendering (😊 ⚡ 🛋 💬), used by both mood flows.
 
 ---
 
@@ -587,11 +614,13 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   fallback but its `registerCharacter(db,{...,profile?},rng)` now also stores the
   profile, `setBalance`s the starter, and resets mood; the orientation wizard is
   the primary path. `character` shows the sheet + Edit modal. `eat`/`drink`
-  consume an item for its mood effect; `play` raises mood on a cooldown. `gm` is one
+  consume an item for its mood effect. `play` is a **subcommand group**:
+  `rest`/`socialize`/`game` raise mood (via `runPlay`), while `coinflip`/`dice`
+  gamble credits at a gambling location (via `runGamble`). `gm` is one
   command with many subcommand groups (see the game-mechanics quick reference);
   it is gated by the configured GM role and kept within Discord's **25
-  top-level-option** limit (hence admin actions grouped under `/gm player` and
-  keys under `/gm config`).
+  top-level-option** limit (currently **24** groups — admin actions grouped under
+  `/gm player`, keys under `/gm config`, and gambling/tuning under `/gm economy`).
   Each command resolves its guild DB via `getDb(interaction.guildId)`; the router
   rejects DM use so `guildId` is always present.
 - **Events (`src/events/`):** `channelCreate`, `channelUpdate`, `channelDelete`

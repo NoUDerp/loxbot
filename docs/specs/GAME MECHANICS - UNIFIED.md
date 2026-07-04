@@ -246,6 +246,15 @@ windows.
 - **`/buy`** and **`/sell`** act one unit at a time (repeatable). Shop credit is
   effectively unlimited.
 
+**Where money comes from.** Characters start with **1000** credits. Beyond
+selling hauls at shops and player-to-player trade, two systems mint credits:
+- **Engagement drip:** small automatic credits for *genuine world actions* —
+  arriving at a location **for the first time ever**, or finishing a mining/
+  hunting session. It's **hard-capped per rolling window** (default 5 credits
+  each, up to 50 per hour) and is **never** tied to chatting, so it rewards
+  playing rather than idling and can't be farmed by repetition.
+- **Gambling** on Orass (§18) — a source for the lucky, a net sink via the house edge.
+
 ---
 
 ## 13. Trade, gifting & theft
@@ -357,10 +366,20 @@ All three require both characters to be **co-located, active, and not in transit
   positive or negative on any bar (e.g. ale lifts spirits but costs energy).
 - **`/play <rest|socialize|game>`** raises mood on a short **cooldown** (default
   300 s): *rest* restores energy/comfort, *socialize* lifts sociability/happiness,
-  *game* lifts happiness/energy. (Orass gambling will also lift mood once it
-  lands.)
+  *game* lifts happiness/energy.
 - Registering (or re-registering after leaving) starts you at a clean
   **50/50/50/50** with no cooldown.
+
+### Gambling on Orass
+
+- At a GM-flagged **gambling location** you can wager credits with
+  **`/play coinflip bet:<n>`** or **`/play dice bet:<n>`** (both refused
+  anywhere else). A **win lifts your mood**.
+- **Coinflip** is an even 50/50; **dice** pays a jackpot only on a **6** (rarer,
+  so a bigger payout). Both carry the same **house edge** (default **5%**),
+  applied to the payout — so on average you lose the edge over time (the house
+  always wins in the long run), but any single win pays out. A win never pays
+  negative even if a GM sets an extreme edge.
 
 ---
 
@@ -382,6 +401,7 @@ All three require both characters to be **co-located, active, and not in transit
 | `/mine` `/gather` | Start a harvesting session |
 | `/eat` `/drink` | Consume a food/drink item to change your mood |
 | `/play rest\|socialize\|game` | Raise mood (on a cooldown) |
+| `/play coinflip\|dice bet:<n>` | Gamble credits at an Orass gambling location |
 | `/craft` | Craft a recipe available here |
 | `/balance` `/buy` `/sell` | Credits and shop trade |
 | `/give` `/trade` `/steal` | Transfer, barter, or rob a co-located player |
@@ -397,6 +417,7 @@ All three require both characters to be **co-located, active, and not in transit
 | `/gm world` | `add-planet`, `remove-planet`, `list` |
 | `/gm config` | `spawn`, `respawn`, `error-channel`, `gm-role`, `orientation-channel`, `wanted-role`, `wanted-duration`, `wanted-fine`, `restitution-pct` |
 | `/gm traits` | `set` (pronouns/origin/demeanor option lists), `list` |
+| `/gm economy` | `gambling-add`, `gambling-remove`, `gambling-list`, `house-edge`, `drip` |
 | `/gm link` | `add` (endpoints, allow-vehicle, walk/vehicle seconds, fare), `remove`, `list` |
 | `/gm species` | `add`, `remove` |
 | `/gm travel` | `seconds` (default walk time for edges without an explicit walk time) |
@@ -440,6 +461,8 @@ All three require both characters to be **co-located, active, and not in transit
 | Steal success chance | 0.5 | |
 | Steal cooldown | 300 s | per thief |
 | Play cooldown | 300 s | between `/play` actions |
+| Gambling house edge | 0.05 | applied to payouts; EV = −edge × bet |
+| Engagement drip | 5 / 50 / 3600 s | per action / cap per window / window length |
 | Mood factor range | 0.85–1.15 | from (Happiness+Energy); 1.0 at 50/50 |
 | Shop buy markup / sell payout | 1.0 / 0.5 | × item value |
 | Wanted duration | 3,600,000 ms (1 h) | |
