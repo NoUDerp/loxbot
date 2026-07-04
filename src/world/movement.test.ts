@@ -4,7 +4,7 @@ import { applySchema } from '../db/schema.js';
 import { upsertLocation } from '../db/repositories/locations.js';
 import { createPlayer, getPlayer, setPlayerLocation } from '../db/repositories/players.js';
 import { createTransit, getTransit } from '../db/repositories/transits.js';
-import { setRouteState } from '../db/repositories/routes.js';
+import { setRouteState, upsertEdge } from '../db/repositories/routes.js';
 import type { MovementDeps } from '../types.js';
 import { beginTransit, completeTransit, reconcile } from './movement.js';
 
@@ -46,6 +46,8 @@ describe('beginTransit', () => {
 
   it('moves instantly within the same planet — no transit row, DM, or timer', async () => {
     const deps = makeDeps(1000);
+    // explicit open edge with 0s base walk time, preserving the "instant same-planet hop" intent
+    upsertEdge(deps.db, '1', '2', { methods: 'walk', walkSeconds: 0 });
     const res = await beginTransit(deps, 'u1', '2');
     expect(res).toMatchObject({ ok: true, instant: true, arriveAt: 1000 });
     expect(getPlayer(deps.db, 'u1')?.current_location_id).toBe('2');

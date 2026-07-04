@@ -1,61 +1,41 @@
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
-import { upsertLocation, retireLocation } from '../db/repositories/locations.js';
-import { setRouteDuration, setRouteState } from '../db/repositories/routes.js';
-import { computeDuration, getReachable } from './graph.js';
+import { upsertLocation } from '../db/repositories/locations.js';
+import { upsertEdge } from '../db/repositories/routes.js';
+import { getNeighbors, computeDuration } from './graph.js';
 
 function world() {
   const db = new Database(':memory:');
   applySchema(db);
-  upsertLocation(db, { id: '1', planet: 'abrogate', place: 'tavern', name: 'abrogate-tavern', now: 1 });
-  upsertLocation(db, { id: '2', planet: 'abrogate', place: 'mine', name: 'abrogate-mine', now: 1 });
-  upsertLocation(db, { id: '3', planet: 'abrogate', place: 'shop', name: 'abrogate-shop', now: 1 });
-  upsertLocation(db, { id: '9', planet: 'kepler', place: 'dock', name: 'kepler-dock', now: 1 });
+  upsertLocation(db, { id: 'plaza', planet: 'P', place: 'plaza', name: 'Plaza', now: 0 });
+  upsertLocation(db, { id: 'market', planet: 'P', place: 'market', name: 'Market', now: 0 });
+  upsertLocation(db, { id: 'trail', planet: 'P', place: 'trail', name: 'Trail', now: 0 });
   return db;
 }
 
-describe('getReachable', () => {
-  it('connects same-planet active locations by default', () => {
+describe('getNeighbors', () => {
+  it('returns nothing without explicit edges (no same-planet auto-adjacency)', () => {
     const db = world();
-    expect(getReachable(db, '1').map((l) => l.id).sort()).toEqual(['2', '3']);
+    expect(getNeighbors(db, 'plaza')).toHaveLength(0);
   });
 
-  it('excludes cut routes and retired locations', () => {
+  it('returns only locations joined by an open edge', () => {
     const db = world();
-    setRouteState(db, '1', '2', 'cut');
-    retireLocation(db, '3');
-    expect(getReachable(db, '1').map((l) => l.id)).toEqual([]);
-  });
-
-  it('includes explicit open cross-planet routes', () => {
-    const db = world();
-    setRouteState(db, '1', '9', 'open');
-    expect(getReachable(db, '1').map((l) => l.id).sort()).toEqual(['2', '3', '9']);
-  });
-
-  it('returns nothing from a retired or unknown origin', () => {
-    const db = world();
-    retireLocation(db, '1');
-    expect(getReachable(db, '1')).toEqual([]);
-    expect(getReachable(db, 'nope')).toEqual([]);
+    upsertEdge(db, 'plaza', 'market', { methods: 'walk,vehicle' });
+    expect(getNeighbors(db, 'plaza').map((l) => l.id)).toEqual(['market']);
+    expect(getNeighbors(db, 'trail')).toHaveLength(0);
   });
 });
 
 describe('computeDuration', () => {
-  it('is instant (0s) for a same-planet hop with no override', () => {
+  it('uses per-method edge seconds, falling back to config defaults', () => {
     const db = world();
-    expect(computeDuration(db, '1', '2')).toBe(0);
-  });
-
-  it('uses the cross-planet default for a different-planet hop', () => {
-    const db = world();
-    expect(computeDuration(db, '1', '9')).toBe(60); // getTravelSeconds default
-  });
-
-  it('uses a route override when present', () => {
-    const db = world();
-    setRouteDuration(db, '1', '2', 5);
-    expect(computeDuration(db, '1', '2')).toBe(5);
+    upsertEdge(db, 'plaza', 'market', { methods: 'walk,vehicle', walkSeconds: 90, vehicleSeconds: 12 });
+    expect(computeDuration(db, 'plaza', 'market', 'walk')).toBe(90);
+    expect(computeDuration(db, 'plaza', 'market', 'vehicle')).toBe(12);
+    upsertEdge(db, 'plaza', 'trail', { methods: 'walk' }); // no explicit seconds
+    expect(computeDuration(db, 'plaza', 'trail', 'walk')).toBe(60); // walk default
+    expect(computeDuration(db, 'plaza', 'trail')).toBe(60); // method defaults to walk
   });
 });

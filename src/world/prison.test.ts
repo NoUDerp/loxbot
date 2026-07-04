@@ -4,7 +4,7 @@ import { applySchema } from '../db/schema.js';
 import { upsertLocation, retireLocation } from '../db/repositories/locations.js';
 import { createPlayer, getPlayer } from '../db/repositories/players.js';
 import { addPrisonCell, setPrisonPlanet, setSpawnLocationId } from '../db/repositories/config.js';
-import { setRouteState } from '../db/repositories/routes.js';
+import { setRouteState, upsertEdge } from '../db/repositories/routes.js';
 import { canBoardTransit, isImprisoned, reachableForPlayer, releasePlayer, startingPlacement } from './prison.js';
 
 function world() {
@@ -15,6 +15,9 @@ function world() {
   upsertLocation(db, { id: 'cellB', planet: 'penal', place: 'cell-b', name: 'penal-cell_b', now: 1 });
   upsertLocation(db, { id: 'yard', planet: 'penal', place: 'yard', name: 'penal-yard', now: 1 });
   upsertLocation(db, { id: 'town', planet: 'free', place: 'town', name: 'free-town', now: 1 });
+  // explicit open edges from yard to its cells (no same-planet auto-adjacency)
+  upsertEdge(db, 'yard', 'cellA', { methods: 'walk' });
+  upsertEdge(db, 'yard', 'cellB', { methods: 'walk' });
   setRouteState(db, 'yard', 'town', 'open'); // off-planet escape route
   setPrisonPlanet(db, 'penal');
   addPrisonCell(db, 'cellA');
@@ -57,7 +60,7 @@ describe('containment', () => {
   it('imprisoned players reach only prison-planet locations', () => {
     const db = world();
     createPlayer(db, { userId: 'u1', characterName: 'P', species: 's', locationId: 'yard', now: 1, imprisoned: true });
-    // yard neighbors: cellA, cellB (same planet) + town (open route, off-planet)
+    // yard neighbors: cellA, cellB (explicit edges) + town (open route, off-planet)
     expect(reachableForPlayer(db, 'u1').map((l) => l.id).sort()).toEqual(['cellA', 'cellB']);
     expect(isImprisoned(db, 'u1')).toBe(true);
     expect(canBoardTransit(db, 'u1')).toBe(false);
