@@ -1,5 +1,6 @@
-import { getMoodRow, upsertMood } from '../db/repositories/mood.js';
+import { getMoodRow, upsertMood, getConsumableEffect } from '../db/repositories/mood.js';
 import type { Db, Mood } from '../types.js';
+import { holderContents, takeItem } from './inventory.js';
 
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
@@ -24,4 +25,23 @@ export function adjustMood(db: Db, userId: string, deltas: Partial<Mood>): Mood 
 export function moodFactorFor(db: Db, userId: string): number {
   const { happiness, energy } = getMood(db, userId);
   return clamp(1 + ((happiness + energy) / 2 - 50) * 0.003, 0.85, 1.15);
+}
+
+export function consumeForMood(
+  db: Db,
+  userId: string,
+  itemId: string,
+): { ok: boolean; reason?: string; applied?: Partial<Mood> } {
+  const effect = getConsumableEffect(db, itemId);
+  if (!effect) return { ok: false, reason: "You can't consume that." };
+  const holds = holderContents(db, { type: 'player', id: userId }).stacks.some((s) => s.itemId === itemId);
+  if (!holds) return { ok: false, reason: "You don't have that." };
+  const taken = takeItem(db, { type: 'player', id: userId }, itemId, 1);
+  if (!taken.ok) return { ok: false, reason: taken.reason ?? "You don't have that." };
+  const applied: Partial<Mood> = {
+    happiness: effect.d_happiness, energy: effect.d_energy,
+    comfort: effect.d_comfort, sociability: effect.d_sociability,
+  };
+  adjustMood(db, userId, applied);
+  return { ok: true, applied };
 }
