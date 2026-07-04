@@ -201,3 +201,40 @@ export function getPlayCooldownSeconds(db: Db): number {
 export function setPlayCooldownSeconds(db: Db, seconds: number): void {
   setConfig(db, 'play_cooldown_seconds', String(seconds));
 }
+
+export function getHouseEdge(db: Db): number {
+  const v = getConfig(db, 'house_edge');
+  return v === undefined ? 0.05 : Number(v);
+}
+export function setHouseEdge(db: Db, value: number): void {
+  setConfig(db, 'house_edge', String(value));
+}
+
+function intConfig(db: Db, key: string, def: number): number {
+  const v = getConfig(db, key);
+  const n = v != null ? Number(v) : NaN;
+  return Number.isFinite(n) && n >= 0 ? n : def;
+}
+export const getDripAmount = (db: Db) => intConfig(db, 'drip_amount', 5);
+export const setDripAmount = (db: Db, v: number) => setConfig(db, 'drip_amount', String(v));
+export const getDripCapPerWindow = (db: Db) => intConfig(db, 'drip_cap_per_window', 50);
+export const setDripCapPerWindow = (db: Db, v: number) => setConfig(db, 'drip_cap_per_window', String(v));
+export const getDripWindowSeconds = (db: Db) => intConfig(db, 'drip_window_seconds', 3600);
+export const setDripWindowSeconds = (db: Db, v: number) => setConfig(db, 'drip_window_seconds', String(v));
+
+export function getGamblingLocationIds(db: Db): string[] {
+  const raw = getConfig(db, 'gambling_location_ids');
+  return raw ? (JSON.parse(raw) as string[]) : [];
+}
+export function addGamblingLocation(db: Db, id: string): void {
+  const set = new Set(getGamblingLocationIds(db));
+  set.add(id);
+  setConfig(db, 'gambling_location_ids', JSON.stringify([...set]));
+}
+export function removeGamblingLocation(db: Db, id: string): void {
+  const next = getGamblingLocationIds(db).filter((x) => x !== id);
+  setConfig(db, 'gambling_location_ids', JSON.stringify(next));
+}
+export function isGamblingLocation(db: Db, locationId: string | null | undefined): boolean {
+  return locationId != null && getGamblingLocationIds(db).includes(locationId);
+}

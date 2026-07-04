@@ -28,6 +28,10 @@ import {
   setOrientationChannelId,
   getTraitOptions,
   setTraitOptions,
+  getHouseEdge, setHouseEdge,
+  getDripAmount, setDripAmount, getDripCapPerWindow, setDripCapPerWindow,
+  getDripWindowSeconds, setDripWindowSeconds,
+  getGamblingLocationIds, addGamblingLocation, removeGamblingLocation, isGamblingLocation,
 } from './config.js';
 
 function freshDb() {
@@ -123,5 +127,35 @@ describe('onboarding config', () => {
     expect(getTraitOptions(db, 'demeanor').length).toBeGreaterThan(0);
     setTraitOptions(db, 'origin', ['Voidborn', 'Terran']);
     expect(getTraitOptions(db, 'origin')).toEqual(['Voidborn', 'Terran']);
+  });
+});
+
+describe('economy config', () => {
+  it('defaults and persists the numeric knobs', () => {
+    const db = new Database(':memory:');
+    applySchema(db);
+    expect(getHouseEdge(db)).toBe(0.05);
+    expect(getDripAmount(db)).toBe(5);
+    expect(getDripCapPerWindow(db)).toBe(50);
+    expect(getDripWindowSeconds(db)).toBe(3600);
+    setHouseEdge(db, 0.1); setDripAmount(db, 3); setDripCapPerWindow(db, 30); setDripWindowSeconds(db, 600);
+    expect(getHouseEdge(db)).toBe(0.1);
+    expect(getDripAmount(db)).toBe(3);
+    expect(getDripCapPerWindow(db)).toBe(30);
+    expect(getDripWindowSeconds(db)).toBe(600);
+  });
+
+  it('manages the gambling location list', () => {
+    const db = new Database(':memory:');
+    applySchema(db);
+    expect(getGamblingLocationIds(db)).toEqual([]);
+    expect(isGamblingLocation(db, 'orass-hall')).toBe(false);
+    addGamblingLocation(db, 'orass-hall');
+    addGamblingLocation(db, 'orass-hall'); // dedupe
+    expect(getGamblingLocationIds(db)).toEqual(['orass-hall']);
+    expect(isGamblingLocation(db, 'orass-hall')).toBe(true);
+    expect(isGamblingLocation(db, null)).toBe(false);
+    removeGamblingLocation(db, 'orass-hall');
+    expect(isGamblingLocation(db, 'orass-hall')).toBe(false);
   });
 });
