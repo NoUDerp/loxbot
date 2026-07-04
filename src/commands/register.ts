@@ -1,6 +1,7 @@
 import { SlashCommandBuilder } from 'discord.js';
 import { getDb } from '../db/connection.js';
-import { createPlayer, getPlayer } from '../db/repositories/players.js';
+import { createPlayer, getPlayer, setCharacterProfile, addBalance } from '../db/repositories/players.js';
+import { getStarterBalance } from '../db/repositories/config.js';
 import { speciesExists } from '../db/repositories/species.js';
 import { makeVisibilityFns } from '../discord/visibility.js';
 import { refreshPresence } from '../discord/presenceDisplay.js';
@@ -10,7 +11,13 @@ import type { Command, Db } from '../types.js';
 
 export function registerCharacter(
   db: Db,
-  input: { userId: string; name: string; species: string; now: number },
+  input: {
+    userId: string;
+    name: string;
+    species: string;
+    now: number;
+    profile?: { bio?: string | null; pronouns?: string | null; origin?: string | null; demeanor?: string | null; portraitUrl?: string | null };
+  },
   rng: () => number,
 ): { ok: boolean; message: string; spawnId?: string; imprisoned?: boolean } {
   const existing = getPlayer(db, input.userId);
@@ -32,6 +39,10 @@ export function registerCharacter(
     imprisoned: placement.imprisoned,
     now: input.now,
   });
+  if (input.profile) {
+    setCharacterProfile(db, input.userId, input.profile);
+  }
+  addBalance(db, input.userId, getStarterBalance(db));
   const message = placement.imprisoned
     ? `Welcome, ${input.name}. You come to in a holding cell.`
     : `Welcome, ${input.name}.`;
