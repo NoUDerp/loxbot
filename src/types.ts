@@ -59,6 +59,11 @@ export interface PlayerRow {
   charge: string | null;
   created_at: number;
   balance: number;
+  bio: string | null;
+  pronouns: string | null;
+  origin: string | null;
+  demeanor: string | null;
+  portrait_url: string | null;
 }
 
 export interface TransitRow {
