@@ -96,19 +96,19 @@ export async function runOrientation(interaction: ButtonInteraction): Promise<vo
     const speciesSelect = new StringSelectMenuBuilder()
       .setCustomId('orientation:species')
       .setPlaceholder('Species')
-      .addOptions(speciesOptions.map((value) => ({ label: value, value })));
+      .addOptions(speciesOptions.slice(0, 25).map((value) => ({ label: value, value })));
     const pronounsSelect = new StringSelectMenuBuilder()
       .setCustomId('orientation:pronouns')
       .setPlaceholder('Pronouns')
-      .addOptions(getTraitOptions(db, 'pronouns').map((value) => ({ label: value, value })));
+      .addOptions(getTraitOptions(db, 'pronouns').slice(0, 25).map((value) => ({ label: value, value })));
     const originSelect = new StringSelectMenuBuilder()
       .setCustomId('orientation:origin')
       .setPlaceholder('Origin')
-      .addOptions(getTraitOptions(db, 'origin').map((value) => ({ label: value, value })));
+      .addOptions(getTraitOptions(db, 'origin').slice(0, 25).map((value) => ({ label: value, value })));
     const demeanorSelect = new StringSelectMenuBuilder()
       .setCustomId('orientation:demeanor')
       .setPlaceholder('Demeanor')
-      .addOptions(getTraitOptions(db, 'demeanor').map((value) => ({ label: value, value })));
+      .addOptions(getTraitOptions(db, 'demeanor').slice(0, 25).map((value) => ({ label: value, value })));
     const continueButton = new ButtonBuilder()
       .setCustomId('orientation:continue')
       .setLabel('Continue')
