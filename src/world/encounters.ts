@@ -6,6 +6,7 @@ import { conditionFor } from './weatherEffects.js';
 import { listEncounterLoot } from '../db/repositories/encounterLoot.js';
 import { giveItem } from './inventory.js';
 import { killPlayer } from './death.js';
+import { moodFactorFor } from './mood.js';
 import type { BiomeEncounterRow, Db, EncounterOutcome } from '../types.js';
 
 const MS_PER_MIN = 60000;
@@ -53,7 +54,7 @@ export function resolveEncounter(db: Db, userId: string, method: string, encount
   if (!spawn || spawn.count < 1) return { outcome: 'rejected', reason: 'There are none left here right now.' };
 
   const combatMod = conditionFor(db, loc)?.combat_modifier ?? 1.0;
-  const effSuccess = Math.min(1, enc.success_chance / combatMod);
+  const effSuccess = Math.min(1, (enc.success_chance / combatMod) * moodFactorFor(db, userId));
   if (rng() < effSuccess) {
     const drops: { itemId: string; qty: number }[] = [];
     db.transaction(() => {

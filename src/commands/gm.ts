@@ -76,6 +76,7 @@ import { upsertNode } from '../db/repositories/resourceNodes.js';
 import { giveItem, takeItem } from '../world/inventory.js';
 import { listShipSpecs, setShipSpec } from '../db/repositories/shipSpecs.js';
 import { cancelSession } from '../world/mining.js';
+import { setConsumableEffect } from '../db/repositories/mood.js';
 import type { Command, Db } from '../types.js';
 
 export function makeRouteId(hubId: string, destId: string): string {
@@ -307,7 +308,13 @@ const gm: Command = {
         .addSubcommand((s) => s.setName('take').setDescription('Take items from a player')
           .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true))
           .addStringOption((o) => o.setName('item').setDescription('Item id').setRequired(true))
-          .addIntegerOption((o) => o.setName('qty').setDescription('Quantity (default 1)'))))
+          .addIntegerOption((o) => o.setName('qty').setDescription('Quantity (default 1)')))
+        .addSubcommand((s) => s.setName('consumable').setDescription("Set an item's food/drink mood effect")
+          .addStringOption((o) => o.setName('item').setDescription('Item id').setRequired(true))
+          .addIntegerOption((o) => o.setName('happiness').setDescription('Δ happiness'))
+          .addIntegerOption((o) => o.setName('energy').setDescription('Δ energy'))
+          .addIntegerOption((o) => o.setName('comfort').setDescription('Δ comfort'))
+          .addIntegerOption((o) => o.setName('sociability').setDescription('Δ sociability'))))
     .addSubcommandGroup((g) =>
       g.setName('resource').setDescription('Biome resource templates')
         .addSubcommand((s) => s.setName('set').setDescription('Define/update a biome resource')
@@ -783,6 +790,16 @@ const gm: Command = {
         const result = giveItem(db, { type: 'player', id: interaction.options.getUser('player', true).id },
           interaction.options.getString('item', true), interaction.options.getInteger('qty') ?? 1, Date.now());
         message = result.ok ? 'Item given.' : `Cannot give: ${result.reason}`;
+      } else if (sub === 'consumable') {
+        const itemId = interaction.options.getString('item', true);
+        setConsumableEffect(db, itemId, {
+          d_happiness: interaction.options.getInteger('happiness') ?? 0,
+          d_energy: interaction.options.getInteger('energy') ?? 0,
+          d_comfort: interaction.options.getInteger('comfort') ?? 0,
+          d_sociability: interaction.options.getInteger('sociability') ?? 0,
+        });
+        await interaction.editReply({ content: `Set consumable effect for ${itemId}.` });
+        return;
       } else {
         const result = takeItem(db, { type: 'player', id: interaction.options.getUser('player', true).id },
           interaction.options.getString('item', true), interaction.options.getInteger('qty') ?? 1);

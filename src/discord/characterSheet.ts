@@ -12,6 +12,7 @@ export function characterEmbed(sheet: CharacterSheet): EmbedBuilder {
       { name: 'Demeanor', value: sheet.demeanor ?? '—', inline: true },
       { name: 'Credits', value: String(sheet.balance), inline: true },
       { name: 'Location', value: sheet.locationName ?? 'In transit', inline: true },
+      { name: 'Mood', value: `😊 ${sheet.mood.happiness}  ⚡ ${sheet.mood.energy}  🛋 ${sheet.mood.comfort}  💬 ${sheet.mood.sociability}`, inline: false },
     );
   if (sheet.portraitUrl) embed.setThumbnail(sheet.portraitUrl);
   return embed;

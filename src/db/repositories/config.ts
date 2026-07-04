@@ -192,3 +192,12 @@ export function getTraitOptions(db: Db, field: 'pronouns' | 'origin' | 'demeanor
 export function setTraitOptions(db: Db, field: 'pronouns' | 'origin' | 'demeanor', options: string[]): void {
   setConfig(db, `trait_options_${field}`, JSON.stringify(options));
 }
+
+export function getPlayCooldownSeconds(db: Db): number {
+  const v = getConfig(db, 'play_cooldown_seconds');
+  const n = v != null ? Number(v) : NaN;
+  return Number.isFinite(n) && n >= 0 ? n : 300;
+}
+export function setPlayCooldownSeconds(db: Db, seconds: number): void {
+  setConfig(db, 'play_cooldown_seconds', String(seconds));
+}

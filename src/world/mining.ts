@@ -6,6 +6,7 @@ import { getPlayer } from '../db/repositories/players.js';
 import { conditionFor } from './weatherEffects.js';
 import { giveItem } from './inventory.js';
 import { getItemDef } from '../db/repositories/itemDefs.js';
+import { moodFactorFor } from './mood.js';
 import type { BiomeResourceRow, Db, MiningDeps } from '../types.js';
 
 const MS_PER_MIN = 60000;
@@ -85,7 +86,7 @@ function settleAndDeposit(db: Db, userId: string, now: number): HarvestResult | 
     const settled = getSession(db, userId);
     const accrued = settled ? settled.accrued : 0;
     const mod = conditionFor(db, s.location_id)?.loot_modifier ?? 1.0;
-    deposited = Math.floor(accrued * mod);
+    deposited = Math.floor(accrued * mod * moodFactorFor(db, userId));
     if (deposited > 0) giveItem(db, { type: 'player', id: userId }, s.item_id, deposited, now);
     deleteSession(db, userId);
   })();

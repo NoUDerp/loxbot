@@ -5,6 +5,8 @@ import { addSpecies } from '../db/repositories/species.js';
 import { setSpawnLocationId, setPrisonPlanet, addPrisonCell } from '../db/repositories/config.js';
 import { upsertLocation, retireLocation } from '../db/repositories/locations.js';
 import { getPlayer, getBalance, getCharacterProfile, retirePlayer, addBalance } from '../db/repositories/players.js';
+import { getLastPlayAt } from '../db/repositories/mood.js';
+import { adjustMood, getMood, playAction } from '../world/mood.js';
 import { registerCharacter } from './register.js';
 
 function world() {
@@ -100,5 +102,25 @@ describe('registerCharacter profile + starter', () => {
     const res = registerCharacter(db, { userId: 'u1', name: 'Vael', species: 'vulpine', now: 2 }, () => 0);
     expect(res.ok).toBe(true);
     expect(getBalance(db, 'u1')).toBe(1000);
+  });
+
+  it('resets mood and play-cooldown to defaults on re-registration after retirement', () => {
+    const db = world();
+    registerCharacter(db, { userId: 'u1', name: 'Vael', species: 'vulpine', now: 1 }, () => 0);
+
+    // Simulate mood changes and a play action while active.
+    adjustMood(db, 'u1', { happiness: 40, energy: 40 });
+    expect(getMood(db, 'u1')).toMatchObject({ happiness: 90, energy: 90 });
+    playAction(db, 'u1', 'game', 1000);
+    expect(getLastPlayAt(db, 'u1')).not.toBe(0);
+
+    // Player leaves the guild -> retired.
+    retirePlayer(db, 'u1');
+
+    // Re-register (same species) after retirement.
+    const res = registerCharacter(db, { userId: 'u1', name: 'Vael', species: 'vulpine', now: 2 }, () => 0);
+    expect(res.ok).toBe(true);
+    expect(getMood(db, 'u1')).toEqual({ happiness: 50, energy: 50, comfort: 50, sociability: 50 });
+    expect(getLastPlayAt(db, 'u1')).toBe(0);
   });
 });

@@ -1,5 +1,6 @@
 import { getLocation } from '../db/repositories/locations.js';
 import { getBalance, getCharacterProfile, getPlayer, setCharacterProfile } from '../db/repositories/players.js';
+import { getMood } from './mood.js';
 import type { CharacterSheet, Db } from '../types.js';
 
 export function editCharacter(
@@ -32,5 +33,6 @@ export function buildCharacterSheet(db: Db, userId: string): CharacterSheet | nu
     portraitUrl: prof?.portrait_url ?? null,
     balance: getBalance(db, userId),
     locationName,
+    mood: getMood(db, userId),
   };
 }

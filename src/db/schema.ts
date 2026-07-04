@@ -255,6 +255,21 @@ CREATE TABLE IF NOT EXISTS presence (
   message_id TEXT,
   roster TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS player_mood (
+  user_id TEXT PRIMARY KEY,
+  happiness INTEGER NOT NULL DEFAULT 50,
+  energy INTEGER NOT NULL DEFAULT 50,
+  comfort INTEGER NOT NULL DEFAULT 50,
+  sociability INTEGER NOT NULL DEFAULT 50,
+  last_play_at INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS consumable_effects (
+  item_id TEXT PRIMARY KEY,
+  d_happiness INTEGER NOT NULL DEFAULT 0,
+  d_energy INTEGER NOT NULL DEFAULT 0,
+  d_comfort INTEGER NOT NULL DEFAULT 0,
+  d_sociability INTEGER NOT NULL DEFAULT 0
+);
 `;
 
 /** Create all tables if they do not exist. Safe to call repeatedly. */
