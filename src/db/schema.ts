@@ -263,6 +263,11 @@ CREATE TABLE IF NOT EXISTS player_mood (
   sociability INTEGER NOT NULL DEFAULT 50,
   last_play_at INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS player_drip (
+  user_id TEXT PRIMARY KEY,
+  window_start INTEGER NOT NULL DEFAULT 0,
+  earned INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS consumable_effects (
   item_id TEXT PRIMARY KEY,
   d_happiness INTEGER NOT NULL DEFAULT 0,

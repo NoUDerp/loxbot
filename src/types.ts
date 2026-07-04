@@ -305,6 +305,7 @@ export interface Mood {
   comfort: number;
   sociability: number;
 }
+export interface PlayerDripRow { user_id: string; window_start: number; earned: number; }
 export interface ConsumableEffectRow {
   item_id: string;
   d_happiness: number;
