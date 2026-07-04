@@ -21,7 +21,7 @@ export function resolveGamble(
   const edge = getHouseEdge(db);
   const { win, face } = spec.roll(rng);
   if (win) {
-    const profit = Math.floor(bet * ((1 - spec.pWin - edge) / spec.pWin));
+    const profit = Math.max(0, Math.floor(bet * ((1 - spec.pWin - edge) / spec.pWin)));
     addBalance(db, userId, profit);
     adjustMood(db, userId, { happiness: 6 });
     return { outcome: 'won', profit, balance: getBalance(db, userId), face };

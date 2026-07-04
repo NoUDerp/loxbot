@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { createPlayer, addBalance, getBalance } from '../db/repositories/players.js';
-import { addGamblingLocation } from '../db/repositories/config.js';
+import { addGamblingLocation, setHouseEdge } from '../db/repositories/config.js';
 import { getMood } from './mood.js';
 import { resolveGamble } from './gambling.js';
 
@@ -49,5 +49,16 @@ describe('resolveGamble', () => {
     const r = resolveGamble(db, 'u1', 'dice', 10, 0, () => 0.95); // floor(0.95×6)+1 = 6 → win
     expect(r).toMatchObject({ outcome: 'won', profit: 47 });
     expect(getBalance(db, 'u1')).toBe(147);
+  });
+
+  it('extreme house edge (0.9) cannot produce negative profit on coinflip win', () => {
+    const db = setup();
+    setHouseEdge(db, 0.9);
+    // At edge 0.9, raw formula: floor(100 × ((1 - 0.5 - 0.9) / 0.5)) = floor(100 × -0.8) = -80
+    // But profit should floor at 0, so win adds 0 credits
+    const r = resolveGamble(db, 'u1', 'coinflip', 100, 0, () => 0.1); // < 0.5 → win
+    expect(r.outcome).toBe('won');
+    expect(r.profit).toBe(0); // Should NOT be negative
+    expect(getBalance(db, 'u1')).toBe(100); // Balance unchanged: started at 100, won 0
   });
 });
