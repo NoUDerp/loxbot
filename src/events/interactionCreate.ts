@@ -3,6 +3,7 @@ import type { BotEvent } from '../lib/loadEvents.js';
 import type { BotClient } from '../types.js';
 import { getDb } from '../db/connection.js';
 import { listSpecies } from '../db/repositories/species.js';
+import { BEGIN_BUTTON_ID, runOrientation } from '../discord/orientation.js';
 
 const interactionCreate: BotEvent = {
   name: Events.InteractionCreate,
@@ -19,6 +20,12 @@ const interactionCreate: BotEvent = {
       } else {
         await interaction.respond([]);
       }
+      return;
+    }
+
+    if (typeof interaction.isButton === 'function' && interaction.isButton()
+      && interaction.customId === BEGIN_BUTTON_ID && interaction.guildId) {
+      await runOrientation(interaction);
       return;
     }
 
