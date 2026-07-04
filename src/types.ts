@@ -43,6 +43,10 @@ export interface RouteRow {
   b_id: string;
   state: 'open' | 'cut';
   duration_override: number | null;
+  methods: string;
+  walk_seconds: number | null;
+  vehicle_seconds: number | null;
+  vehicle_fare: number | null;
 }
 
 export interface PlayerRow {

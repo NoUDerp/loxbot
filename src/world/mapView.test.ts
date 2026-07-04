@@ -2,6 +2,7 @@ import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { upsertLocation } from '../db/repositories/locations.js';
+import { upsertEdge } from '../db/repositories/routes.js';
 import { createPlayer } from '../db/repositories/players.js';
 import { upsertCondition } from '../db/repositories/weatherConditions.js';
 import { setLocationWeather } from '../db/repositories/locationWeather.js';
@@ -14,6 +15,8 @@ function world() {
   upsertLocation(db, { id: 't', planet: 'abrogate', place: 'tavern', name: 'abrogate-tavern', now: 1 });
   upsertLocation(db, { id: 'm', planet: 'abrogate', place: 'mine', name: 'abrogate-mine', now: 1 });
   upsertLocation(db, { id: 'k', planet: 'kepler', place: 'dock', name: 'kepler-dock', now: 1 });
+  // explicit open edge with 0s base walk time, preserving the "instant same-planet neighbor" intent
+  upsertEdge(db, 't', 'm', { methods: 'walk', walkSeconds: 0 });
   createPlayer(db, { userId: 'u1', characterName: 'Loxen', species: 'vulpine', locationId: 't', now: 1 });
   // discovered: tavern (current), mine (neighbor same planet), dock (far)
   addDiscovery(db, 'u1', 't', 1);

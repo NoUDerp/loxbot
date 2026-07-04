@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { upsertLocation } from '../db/repositories/locations.js';
-import { setRouteState } from '../db/repositories/routes.js';
+import { setRouteState, upsertEdge } from '../db/repositories/routes.js';
 import { listDiscoveries } from '../db/repositories/playerDiscoveries.js';
 import { recordDiscovery } from './discovery.js';
 
@@ -12,6 +12,8 @@ function world() {
   upsertLocation(db, { id: '1', planet: 'p', place: 'a', name: 'p-a', now: 1 });
   upsertLocation(db, { id: '2', planet: 'p', place: 'b', name: 'p-b', now: 1 });
   upsertLocation(db, { id: '3', planet: 'p', place: 'c', name: 'p-c', now: 1 });
+  upsertEdge(db, '1', '2', { methods: 'walk' });
+  upsertEdge(db, '1', '3', { methods: 'walk' });
   return db;
 }
 

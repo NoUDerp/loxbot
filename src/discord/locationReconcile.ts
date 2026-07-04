@@ -8,6 +8,7 @@ import {
 } from '../db/repositories/config.js';
 import { getLocation, listActiveLocations, setLocationBiome } from '../db/repositories/locations.js';
 import { getPlanetClimate } from '../db/repositories/planetClimates.js';
+import { listAllRoutes } from '../db/repositories/routes.js';
 import { syncChannelCreated, syncChannelDeleted } from '../world/locationSync.js';
 import { grantRoleView, hideChannel } from './visibility.js';
 import type { Db } from '../types.js';
@@ -82,5 +83,19 @@ export async function reconcileLocations(client: Client, db: Db): Promise<void> 
         break;
       }
     }
+  }
+
+  // Warn about planets whose active locations have no travel edges (post-migration hint).
+  const edges = listAllRoutes(db).filter((r) => r.state === 'open');
+  const linked = new Set<string>();
+  for (const e of edges) { linked.add(e.a_id); linked.add(e.b_id); }
+  const planetsWithoutEdges = new Map<string, number>();
+  for (const loc of listActiveLocations(db)) {
+    if (!linked.has(loc.id)) {
+      planetsWithoutEdges.set(loc.planet, (planetsWithoutEdges.get(loc.planet) ?? 0) + 1);
+    }
+  }
+  for (const [planet, count] of planetsWithoutEdges) {
+    console.warn(`[locations] ${count} location(s) on planet "${planet}" have no travel edges — add them with /gm link add.`);
   }
 }

@@ -22,6 +22,10 @@ CREATE TABLE IF NOT EXISTS routes (
   b_id TEXT NOT NULL,
   state TEXT NOT NULL,
   duration_override INTEGER,
+  methods TEXT NOT NULL DEFAULT 'walk',
+  walk_seconds INTEGER,
+  vehicle_seconds INTEGER,
+  vehicle_fare INTEGER,
   PRIMARY KEY (a_id, b_id)
 );
 CREATE TABLE IF NOT EXISTS players (
@@ -267,4 +271,10 @@ export function applySchema(db: Db): void {
   // Additive migration: add flights.message_id if an older DB predates it.
   const flightCols = (db.prepare('PRAGMA table_info(flights)').all() as { name: string }[]).map((c) => c.name);
   if (!flightCols.includes('message_id')) db.exec('ALTER TABLE flights ADD COLUMN message_id TEXT');
+  // Additive migration: edge columns on routes (methods/walk/vehicle/fare).
+  const routeEdgeCols = (db.prepare('PRAGMA table_info(routes)').all() as { name: string }[]).map((c) => c.name);
+  if (!routeEdgeCols.includes('methods')) db.exec("ALTER TABLE routes ADD COLUMN methods TEXT NOT NULL DEFAULT 'walk'");
+  if (!routeEdgeCols.includes('walk_seconds')) db.exec('ALTER TABLE routes ADD COLUMN walk_seconds INTEGER');
+  if (!routeEdgeCols.includes('vehicle_seconds')) db.exec('ALTER TABLE routes ADD COLUMN vehicle_seconds INTEGER');
+  if (!routeEdgeCols.includes('vehicle_fare')) db.exec('ALTER TABLE routes ADD COLUMN vehicle_fare INTEGER');
 }

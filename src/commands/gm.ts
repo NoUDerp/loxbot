@@ -51,7 +51,7 @@ import { getLocationWeather, setLocationWeather } from '../db/repositories/locat
 import { getLocation, setLocationBiome, listActiveLocations, listActiveLocationsByPlanet, restoreLocation } from '../db/repositories/locations.js';
 import { initialCondition } from '../world/weather.js';
 import { addBalance, getPlayer, setPlayerLocation } from '../db/repositories/players.js';
-import { setRouteDuration, setRouteState } from '../db/repositories/routes.js';
+import { upsertEdge, deleteEdge, listAllRoutes } from '../db/repositories/routes.js';
 import { addSpecies, removeSpecies } from '../db/repositories/species.js';
 import { deleteTransit } from '../db/repositories/transits.js';
 import { createRoute, getRoute, listStarports, removeRoute, setNextDeparture, setRouteCharterFuelCost } from '../db/repositories/transitRoutes.js';
@@ -159,21 +159,21 @@ const gm: Command = {
     )
     .addSubcommandGroup((g) =>
       g
-        .setName('route')
-        .setDescription('Route overrides')
+        .setName('link')
+        .setDescription('Travel edges between locations')
         .addSubcommand((s) =>
-          s.setName('cut').setDescription('Cut a connection')
-            .addChannelOption((o) => o.setName('a').setDescription('Location A').setRequired(true))
-            .addChannelOption((o) => o.setName('b').setDescription('Location B').setRequired(true)))
-        .addSubcommand((s) =>
-          s.setName('open').setDescription('Open a special connection')
-            .addChannelOption((o) => o.setName('a').setDescription('Location A').setRequired(true))
-            .addChannelOption((o) => o.setName('b').setDescription('Location B').setRequired(true)))
-        .addSubcommand((s) =>
-          s.setName('duration').setDescription('Override travel seconds for a route')
+          s.setName('add').setDescription('Create/update a travel edge')
             .addChannelOption((o) => o.setName('a').setDescription('Location A').setRequired(true))
             .addChannelOption((o) => o.setName('b').setDescription('Location B').setRequired(true))
-            .addIntegerOption((o) => o.setName('seconds').setDescription('Seconds').setRequired(true))),
+            .addBooleanOption((o) => o.setName('vehicle').setDescription('Allow vehicles on this edge (default no)'))
+            .addIntegerOption((o) => o.setName('walk').setDescription('Walk seconds (default: world default)'))
+            .addIntegerOption((o) => o.setName('vehicle-seconds').setDescription('Vehicle seconds (default: world default)'))
+            .addIntegerOption((o) => o.setName('fare').setDescription('Vehicle fare in credits (default: world default)')))
+        .addSubcommand((s) =>
+          s.setName('remove').setDescription('Delete a travel edge')
+            .addChannelOption((o) => o.setName('a').setDescription('Location A').setRequired(true))
+            .addChannelOption((o) => o.setName('b').setDescription('Location B').setRequired(true)))
+        .addSubcommand((s) => s.setName('list').setDescription('List all travel edges')),
     )
     .addSubcommandGroup((g) =>
       g
@@ -480,12 +480,35 @@ const gm: Command = {
       else if (sub === 'wanted-duration') { setWantedDurationMs(db, interaction.options.getInteger('ms', true)); await interaction.editReply({ content: 'Wanted duration set.' }); return; }
       else if (sub === 'wanted-fine') { setWantedFine(db, interaction.options.getInteger('credits', true)); await interaction.editReply({ content: 'Wanted fine set.' }); return; }
       else if (sub === 'restitution-pct') { setWantedRestitutionPct(db, interaction.options.getInteger('pct', true)); await interaction.editReply({ content: 'Restitution percent set.' }); return; }
-    } else if (group === 'route') {
+    } else if (group === 'link') {
+      if (sub === 'list') {
+        const rows = listAllRoutes(db).filter((r) => r.state === 'open');
+        const lines = rows.map((r) => {
+          const an = getLocation(db, r.a_id)?.name ?? r.a_id;
+          const bn = getLocation(db, r.b_id)?.name ?? r.b_id;
+          return `• ${an} ↔ ${bn} — methods ${r.methods}` +
+            (r.vehicle_fare != null ? ` (fare ${r.vehicle_fare})` : '');
+        });
+        await interaction.editReply({ content: lines.length ? lines.join('\n') : 'No travel edges yet.' });
+        return;
+      }
       const a = interaction.options.getChannel('a', true).id;
       const b = interaction.options.getChannel('b', true).id;
-      if (sub === 'cut') setRouteState(db, a, b, 'cut');
-      else if (sub === 'open') setRouteState(db, a, b, 'open');
-      else setRouteDuration(db, a, b, interaction.options.getInteger('seconds', true));
+      if (sub === 'remove') {
+        deleteEdge(db, a, b);
+        await interaction.editReply({ content: 'Edge removed.' });
+        return;
+      }
+      // sub === 'add'
+      const vehicle = interaction.options.getBoolean('vehicle') ?? false;
+      upsertEdge(db, a, b, {
+        methods: vehicle ? 'walk,vehicle' : 'walk',
+        walkSeconds: interaction.options.getInteger('walk'),
+        vehicleSeconds: interaction.options.getInteger('vehicle-seconds'),
+        vehicleFare: interaction.options.getInteger('fare'),
+      });
+      await interaction.editReply({ content: 'Edge saved.' });
+      return;
     } else if (group === 'species') {
       const name = interaction.options.getString('name', true);
       if (sub === 'add') addSpecies(db, name);
