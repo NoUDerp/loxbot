@@ -1,6 +1,6 @@
 import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, ComponentType,
-  EmbedBuilder, MessageFlags, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder,
+  MessageFlags, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder,
   TextInputStyle,
   type ButtonInteraction, type GuildMember,
 } from 'discord.js';
@@ -14,6 +14,7 @@ import { refreshPresence } from './presenceDisplay.js';
 import { recordDiscovery } from '../world/discovery.js';
 import { setCharacterNickname } from './identity.js';
 import { buildCharacterSheet } from '../world/character.js';
+import { characterEmbed } from './characterSheet.js';
 
 export const BEGIN_BUTTON_ID = 'orientation:begin';
 
@@ -230,21 +231,10 @@ export async function runOrientation(interaction: ButtonInteraction): Promise<vo
       await setCharacterNickname(member, name);
 
       const sheet = buildCharacterSheet(db, interaction.user.id)!;
-      const embed = new EmbedBuilder()
-        .setTitle(sheet.name)
-        .addFields(
-          { name: 'Species', value: sheet.species, inline: true },
-          { name: 'Pronouns', value: sheet.pronouns ?? '—', inline: true },
-          { name: 'Origin', value: sheet.origin ?? '—', inline: true },
-          { name: 'Demeanor', value: sheet.demeanor ?? '—', inline: true },
-          { name: 'Credits', value: String(sheet.balance), inline: true },
-          { name: 'Location', value: sheet.locationName ?? '—', inline: true },
-        );
-      if (sheet.portraitUrl) embed.setThumbnail(sheet.portraitUrl);
 
       await sub.reply({
         content: res.message,
-        embeds: [embed],
+        embeds: [characterEmbed(sheet)],
         flags: MessageFlags.Ephemeral,
       });
     } catch (error) {
