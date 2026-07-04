@@ -40,4 +40,16 @@ describe('routes repo', () => {
     setRouteState(db, '4', '5', 'open');
     expect(listRoutesFor(db, '1').length).toBe(2);
   });
+
+  it('has the edge columns with a walk-only default', () => {
+    const db = freshDb();
+    db.prepare("INSERT INTO routes (a_id, b_id, state) VALUES ('a','b','open')").run();
+    const row = db.prepare("SELECT * FROM routes WHERE a_id='a' AND b_id='b'").get() as {
+      methods: string; walk_seconds: number | null; vehicle_seconds: number | null; vehicle_fare: number | null;
+    };
+    expect(row.methods).toBe('walk');
+    expect(row.walk_seconds).toBeNull();
+    expect(row.vehicle_seconds).toBeNull();
+    expect(row.vehicle_fare).toBeNull();
+  });
 });
