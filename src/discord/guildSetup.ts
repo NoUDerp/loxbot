@@ -1,6 +1,7 @@
 import { ChannelType, type Guild } from 'discord.js';
 import { getDb } from '../db/connection.js';
 import { getGmRoleId } from '../db/repositories/config.js';
+import { syncBotNickname } from './aiIdentity.js';
 import { listStarports } from '../db/repositories/transitRoutes.js';
 import { buildMovementDeps } from './movementDeps.js';
 import { buildMiningDeps } from './miningDeps.js';
@@ -36,6 +37,7 @@ async function rehideStarportVehicles(guild: Guild, db: Db): Promise<void> {
 export async function setupGuild(guild: Guild): Promise<void> {
   const client = guild.client;
   const db = getDb(guild.id);
+  await syncBotNickname(guild, db);
   await reconcileLocations(client, db);
   await reconcile(buildMovementDeps(client, db));
   await initWeather(buildWeatherDeps(client, db));
