@@ -17,6 +17,11 @@ import {
   setWantedFine,
   getWantedRestitutionPct,
   setWantedRestitutionPct,
+  getWalkSecondsDefault,
+  getVehicleSecondsDefault,
+  setVehicleSecondsDefault,
+  getVehicleFareDefault,
+  setVehicleFareDefault,
 } from './config.js';
 
 function freshDb() {
@@ -72,5 +77,18 @@ describe('wanted config', () => {
     expect(getWantedDurationMs(db)).toBe(1800000);
     expect(getWantedFine(db)).toBe(250);
     expect(getWantedRestitutionPct(db)).toBe(70);
+  });
+});
+
+describe('vehicle-travel config defaults', () => {
+  it('returns sane defaults and persists overrides', () => {
+    const db = freshDb();
+    expect(getWalkSecondsDefault(db)).toBe(60);
+    expect(getVehicleSecondsDefault(db)).toBe(10);
+    expect(getVehicleFareDefault(db)).toBe(25);
+    setVehicleSecondsDefault(db, 5);
+    setVehicleFareDefault(db, 40);
+    expect(getVehicleSecondsDefault(db)).toBe(5);
+    expect(getVehicleFareDefault(db)).toBe(40);
   });
 });

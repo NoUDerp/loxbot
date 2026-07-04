@@ -57,6 +57,29 @@ export function setTravelSeconds(db: Db, seconds: number): void {
   setConfig(db, 'travel_seconds', String(seconds));
 }
 
+/** Default walk time (seconds) for an edge with no explicit walk_seconds. Reuses `travel_seconds`. */
+export function getWalkSecondsDefault(db: Db): number {
+  return getTravelSeconds(db);
+}
+
+export function getVehicleSecondsDefault(db: Db): number {
+  const v = getConfig(db, 'vehicle_seconds_default');
+  const n = v != null ? Number(v) : NaN;
+  return Number.isFinite(n) && n >= 0 ? n : 10;
+}
+export function setVehicleSecondsDefault(db: Db, seconds: number): void {
+  setConfig(db, 'vehicle_seconds_default', String(seconds));
+}
+
+export function getVehicleFareDefault(db: Db): number {
+  const v = getConfig(db, 'vehicle_fare_default');
+  const n = v != null ? Number(v) : NaN;
+  return Number.isFinite(n) && n >= 0 ? n : 25;
+}
+export function setVehicleFareDefault(db: Db, fare: number): void {
+  setConfig(db, 'vehicle_fare_default', String(fare));
+}
+
 export const getPrisonPlanet = (db: Db) => getConfig(db, 'prison_planet');
 export const setPrisonPlanet = (db: Db, planet: string) => setConfig(db, 'prison_planet', planet);
 
