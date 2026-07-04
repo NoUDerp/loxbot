@@ -143,7 +143,10 @@ routes(a_id TEXT, b_id TEXT, state TEXT, duration_override INTEGER NULL,
 players(user_id TEXT PK, character_name TEXT, species TEXT,
         current_location_id TEXT NULL, state TEXT='active',
         imprisoned INTEGER=0, charge TEXT NULL, created_at INTEGER,
-        balance INTEGER=0)
+        balance INTEGER=0,
+        -- character profile (Phase 2), all nullable:
+        bio TEXT NULL, pronouns TEXT NULL, origin TEXT NULL,
+        demeanor TEXT NULL, portrait_url TEXT NULL)
 transits(user_id TEXT PK, from_id TEXT NULL, to_id TEXT, method TEXT,
          depart_at INTEGER, arrive_at INTEGER)
 ```
@@ -282,6 +285,11 @@ Stored as strings; typed accessors coerce and supply defaults.
 | `travel_seconds` | get/setTravelSeconds, aliased by getWalkSecondsDefault | 60 (default edge walk time) |
 | `vehicle_seconds_default` | get/setVehicleSecondsDefault | 10 (default edge vehicle time) |
 | `vehicle_fare_default` | get/setVehicleFareDefault | 25 (default edge vehicle fare) |
+| `starter_balance` | get/setStarterBalance | 1000 (granted at registration) |
+| `orientation_channel_id` | get/setOrientationChannelId | — (greeter no-ops if unset) |
+| `trait_options_pronouns` | get/setTraitOptions(db,'pronouns') (JSON) | they/them, she/her, he/him, it/its, any |
+| `trait_options_origin` | get/setTraitOptions(db,'origin') (JSON) | Orass-born, Stationer, Drifter, Corebred, Unknown |
+| `trait_options_demeanor` | get/setTraitOptions(db,'demeanor') (JSON) | Guarded, Warm, Brash, Aloof, Curious, Weary |
 | `weather_interval_seconds` | read in guildSchedules (per guild) | 900 |
 | `weather_announcement_ttl_seconds` | read in weatherDisplay | 600 |
 | `map_detail_threshold` | read in mapView | 0.5 |
@@ -322,7 +330,11 @@ Each file is the only SQL gateway for its table(s); functions take `db` first.
   no production callers). Endpoints stored in canonical sorted order (`canonicalPair`).
 - **players.ts** — `createPlayer({userId,characterName,species,locationId,now,
   imprisoned?,charge?})`, `setImprisoned`, `getPlayer`, `setPlayerLocation`,
-  `retirePlayer`, `listActivePlayersAt`, `getBalance`, `addBalance`.
+  `retirePlayer`, `listActivePlayersAt`, `getBalance`, `addBalance`, `setBalance`
+  (registration sets balance to the starter, so re-registration can't accumulate),
+  `getCharacterProfile`, `setCharacterProfile(db,userId,{name?,bio?,pronouns?,
+  origin?,demeanor?,portraitUrl?})` (partial update from a hardcoded column
+  whitelist; never writes `species`).
 - **transits.ts** — `createTransit`, `getTransit`, `deleteTransit`, `listTransits`.
 - **weatherConditions.ts** — `upsertCondition`, `getCondition`, `listConditions`,
   `removeCondition`.
@@ -392,6 +404,11 @@ Pure; `now`/`rng` injected; no discord.js.
   `worstMultiplier(from,to) = max(fromMult, toMult)`.
 - **discovery.ts** — `recordDiscovery(db,userId,locationId,now)` (location + its
   `getNeighbors`, idempotent).
+- **character.ts** — `editCharacter(db,userId,fields)` (reject if no active
+  character; applies profile via `setCharacterProfile`; species not an accepted
+  field, so it can never change); `buildCharacterSheet(db,userId): CharacterSheet
+  | null` (name/species/traits/bio/portrait + `getBalance` + current location
+  name, or null when in transit).
 - **mapView.ts** — `buildMapModel(db,userId,now)` (status + planets + per-entry
   detail tier via `discovery_modifier ≥ threshold`, current always clear,
   neighbor travel times weather-adjusted), `renderMapText(model)`.
@@ -516,16 +533,31 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
 - **errorReporter.ts** — `formatErrorEmbed`, `reportError(client,db,…)` (posts to
   that guild's error channel), `installGlobalHandlers(client)` (process-level
   errors → logs; keeps the process alive).
+- **identity.ts** — `setCharacterNickname(member,name)`: best-effort server
+  nickname sync (32-char cap; swallows missing-permission / hierarchy /
+  guild-owner failures so registration never fails).
+- **orientation.ts** — `BEGIN_BUTTON_ID`, `greetNewMember(member)` (posts the
+  Begin button in the configured `orientation_channel_id`), and
+  `runOrientation(interaction)` — the ephemeral wizard: rules → age → four
+  string-selects (species + traits, each capped at Discord's 25 options) →
+  Continue → modal (name/bio/portrait) → `registerCharacter` → grantView +
+  `recordDiscovery` + `refreshPresence` + `setCharacterNickname` → sheet embed.
+  Timeout-guarded; post-submit errors reply honestly (not disguised as timeouts).
+- **characterSheet.ts** — `characterEmbed(sheet)`: the shared `CharacterSheet`
+  embed, reused by `/character` and the orientation success reply.
 
 ---
 
 ## 9. Commands & events
 
-- **Commands (`src/commands/`, 28):** `accuse`, `apprehend`, `balance`, `board`,
-  `buy`, `charter`, `craft`, `drop`, `gather`, `give`, `gm`, `help`, `hunt`,
-  `inventory`, `loot`, `map`, `mine`, `move`, `payfine`, `pickup`, `pillage`,
-  `ping`, `register`, `sell`, `steal`, `trade`, `wanted`, `weather` (no `/board`
-  — shuttle boarding is by reaction). `gm` is one
+- **Commands (`src/commands/`, 28):** `accuse`, `apprehend`, `balance`,
+  `buy`, `character`, `charter`, `craft`, `drop`, `gather`, `give`, `gm`, `help`,
+  `hunt`, `inventory`, `loot`, `map`, `mine`, `move`, `payfine`, `pickup`,
+  `pillage`, `ping`, `register`, `sell`, `steal`, `trade`, `wanted`, `weather`
+  (no `/board` — shuttle boarding is by reaction). `register` still exists as a
+  fallback but its `registerCharacter(db,{...,profile?},rng)` now also stores the
+  profile and `setBalance`s the starter; the orientation wizard is the primary
+  path. `character` shows the sheet + Edit modal. `gm` is one
   command with many subcommand groups (see the game-mechanics quick reference);
   it is gated by the configured GM role and kept within Discord's **25
   top-level-option** limit (hence admin actions grouped under `/gm player` and
@@ -534,11 +566,13 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   rejects DM use so `guildId` is always present.
 - **Events (`src/events/`):** `channelCreate`, `channelUpdate`, `channelDelete`
   (location auto-sync via `locationSync`, scoped to the channel's guild DB),
-  `guildMemberRemove` (cancel transit, retire player, refresh presence),
-  `guildCreate` (set up + start schedules for a newly joined server),
-  `guildDelete` (stop that guild's schedules), `messageReactionAdd` /
-  `messageReactionRemove` (react-to-board shuttles), `interactionCreate` (command
-  router + DM guard + error handling), `ready`.
+  `guildMemberAdd` (greet a joiner via `greetNewMember` — needs the GuildMembers
+  intent, which is enabled), `guildMemberRemove` (cancel transit, retire player,
+  refresh presence), `guildCreate` (set up + start schedules for a newly joined
+  server), `guildDelete` (stop that guild's schedules), `messageReactionAdd` /
+  `messageReactionRemove` (react-to-board shuttles), `interactionCreate`
+  (autocomplete + the persistent `orientation:begin` button → `runOrientation`,
+  then the command router + DM guard + error handling), `ready`.
 - **`ready` (once):** registers commands via `syncCommands` (meta DB); then for
   every current guild: `migrateLegacyDb` (single-guild only) → `setupGuild(guild)`
   (reconcile movement/weather/transit/mining/locations/wanted/presence against

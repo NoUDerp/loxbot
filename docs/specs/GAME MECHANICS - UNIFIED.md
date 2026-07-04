@@ -31,12 +31,26 @@ location you currently occupy.
 
 ## 2. Characters & registration
 
-- **`/register name:<text> species:<choice>`** creates your character at the
-  starting location. Species is chosen from a GM-managed list and is cosmetic.
-- Registration **fails** if no starting location is configured (and no prison —
-  see [Ch. 8](#8-prison--starting-state)).
+- **Orientation wizard.** When you join the server the bot greets you in the
+  configured **`#orientation`** channel with a **Begin Orientation** button. It
+  opens a private (ephemeral) step-by-step wizard: agree to the **rules**,
+  confirm **age**, then fill the **registry** — pick your **species** and
+  multiple-choice **traits** (pronouns, origin, demeanor), then a short form for
+  your **name**, a freeform **bio**, and a **portrait image URL**.
+- On finishing you're created at the starting location, granted a **1000-credit
+  starter**, and the bot sets your **server nickname** to your character name
+  (best-effort — it silently skips if it lacks permission or you're the server
+  owner). Registration **fails** only if no starting location is configured (and
+  no prison — see [Ch. 8](#8-prison--starting-state)).
+- **One character per person.** Renaming/editing is still the *same* character —
+  history stays coherent. **Species is locked** after registration.
+- **`/character`** shows your character sheet (portrait, species, traits, bio,
+  credits, location) with an **Edit** button to change your name, bio, and
+  portrait anytime. (`/register name species` remains as a bare-bones fallback:
+  it grants the starter but collects no bio/traits and sets no nickname.)
 - Leaving the Discord server **retires** your character and cancels any move in
-  progress.
+  progress. If you rejoin and register again it's a **fresh character** — your
+  balance resets to the 1000 starter (you don't keep old credits).
 
 ---
 
@@ -330,7 +344,9 @@ All three require both characters to be **co-located, active, and not in transit
 
 | Command | Effect |
 |---|---|
-| `/register name species` | Create your character at the start location |
+| (Begin Orientation button) | Run the orientation wizard to create your character |
+| `/character` | View your character sheet; Edit name/bio/portrait |
+| `/register name species` | Fallback character creation (no bio/traits/nickname) |
 | `/move` | Travel to a linked location; choose walk (free) or vehicle (fare) where allowed |
 | `/map` | Your fog-of-war map (DM) |
 | `/weather` | Current weather where you stand |
@@ -351,7 +367,8 @@ All three require both characters to be **co-located, active, and not in transit
 | Group | Subcommands |
 |---|---|
 | `/gm world` | `add-planet`, `remove-planet`, `list` |
-| `/gm config` | `spawn`, `respawn`, `error-channel`, `gm-role`, `wanted-role`, `wanted-duration`, `wanted-fine`, `restitution-pct` |
+| `/gm config` | `spawn`, `respawn`, `error-channel`, `gm-role`, `orientation-channel`, `wanted-role`, `wanted-duration`, `wanted-fine`, `restitution-pct` |
+| `/gm traits` | `set` (pronouns/origin/demeanor option lists), `list` |
 | `/gm link` | `add` (endpoints, allow-vehicle, walk/vehicle seconds, fare), `remove`, `list` |
 | `/gm species` | `add`, `remove` |
 | `/gm travel` | `seconds` (default walk time for edges without an explicit walk time) |
@@ -385,6 +402,7 @@ All three require both characters to be **co-located, active, and not in transit
 | Default walk time (edge) | 60 s | per-edge `walk` time wins; a 0 s edge is instant |
 | Default vehicle time (edge) | 10 s | per-edge `vehicle-seconds` wins |
 | Default vehicle fare (edge) | 25 cr | per-edge `fare` wins; walk is always free |
+| Starter balance | 1000 cr | granted at registration; re-registration resets to this |
 | Weather travel-delay unit | 30 s | flat delay = unit × (worst multiplier − 1) |
 | Weather change interval | 900 s | |
 | Weather announcement TTL | 600 s | |
