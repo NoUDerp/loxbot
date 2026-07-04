@@ -1,15 +1,17 @@
 import { type Client, EmbedBuilder } from 'discord.js';
-import { getErrorChannelId } from '../db/repositories/config.js';
+import { getErrorChannelId, getWorldAiName } from '../db/repositories/config.js';
 import type { Db } from '../types.js';
 
-export function formatErrorEmbed(context: string, error: unknown): EmbedBuilder {
+export function formatErrorEmbed(context: string, error: unknown, aiName?: string): EmbedBuilder {
   const message = error instanceof Error ? error.message : String(error);
   const stack = error instanceof Error ? error.stack ?? '' : '';
-  return new EmbedBuilder()
+  const embed = new EmbedBuilder()
     .setTitle(`⚠️ Error: ${context}`.slice(0, 256))
     .setColor(0xff5555)
     // 3800 leaves headroom under Discord's 4096 embed-description limit for the ``` code fence
     .setDescription(`\`\`\`\n${(stack || message).slice(0, 3800)}\n\`\`\``);
+  if (aiName) embed.setFooter({ text: aiName });
+  return embed;
 }
 
 export async function reportError(
@@ -24,7 +26,7 @@ export async function reportError(
   try {
     const channel = await client.channels.fetch(channelId).catch(() => null);
     if (channel && 'isSendable' in channel && channel.isSendable()) {
-      await channel.send({ embeds: [formatErrorEmbed(context, error)] });
+      await channel.send({ embeds: [formatErrorEmbed(context, error, getWorldAiName(db))] });
     }
   } catch (sendError) {
     console.error('Failed to report error to channel:', sendError);
