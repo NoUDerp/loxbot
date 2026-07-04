@@ -761,10 +761,9 @@ Add the imports at the top of the file:
 ```ts
 import { getRoute, edgeAllows } from '../db/repositories/routes.js';
 import { getVehicleFareDefault } from '../db/repositories/config.js';
-import { StringSelectMenuBuilder as _Menu } from 'discord.js'; // already imported; keep single import
 ```
 
-(Only add imports that are not already present — `StringSelectMenuBuilder`, `getPlayer`, `ActionRowBuilder`, and `ComponentType` are already imported.)
+`getPlayer` is already imported. `StringSelectMenuBuilder`, `ActionRowBuilder`, and `ComponentType` are already imported from `discord.js` — reuse them; do not add duplicate imports.
 
 Then change the `beginTransit` call to pass the method:
 
