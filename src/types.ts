@@ -149,6 +149,7 @@ export interface CharacterSheet {
   portraitUrl: string | null;
   balance: number;
   locationName: string | null;
+  mood: Mood;
 }
 
 export interface TransitRouteRow {

@@ -4,6 +4,7 @@ import { applySchema } from '../db/schema.js';
 import { upsertLocation } from '../db/repositories/locations.js';
 import { createPlayer } from '../db/repositories/players.js';
 import { editCharacter, buildCharacterSheet } from './character.js';
+import { adjustMood } from './mood.js';
 
 function setup() {
   const db = new Database(':memory:');
@@ -37,5 +38,14 @@ describe('buildCharacterSheet', () => {
     expect(buildCharacterSheet(db, 'nobody')).toBeNull();
     const sheet = buildCharacterSheet(db, 'u1')!;
     expect(sheet).toMatchObject({ name: 'Vael', species: 'thren', balance: 0, locationName: 'Plaza' });
+  });
+});
+
+describe('character sheet mood', () => {
+  it('includes the mood bars', () => {
+    const db = setup();
+    adjustMood(db, 'u1', { happiness: 20 }); // 70
+    const sheet = buildCharacterSheet(db, 'u1')!;
+    expect(sheet.mood).toMatchObject({ happiness: 70, energy: 50, comfort: 50, sociability: 50 });
   });
 });
