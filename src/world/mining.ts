@@ -7,6 +7,7 @@ import { conditionFor } from './weatherEffects.js';
 import { giveItem } from './inventory.js';
 import { getItemDef } from '../db/repositories/itemDefs.js';
 import { moodFactorFor } from './mood.js';
+import { grantDrip } from './drip.js';
 import type { BiomeResourceRow, Db, MiningDeps } from '../types.js';
 
 const MS_PER_MIN = 60000;
@@ -94,7 +95,9 @@ function settleAndDeposit(db: Db, userId: string, now: number): HarvestResult | 
 }
 
 export function completeSession(db: Db, userId: string, now: number): HarvestResult | null {
-  return settleAndDeposit(db, userId, now);
+  const result = settleAndDeposit(db, userId, now);
+  if (result && result.deposited > 0) grantDrip(db, userId, now);
+  return result;
 }
 
 export function cancelSession(db: Db, userId: string, now: number): HarvestResult | null {

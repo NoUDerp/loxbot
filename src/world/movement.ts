@@ -9,7 +9,9 @@ import {
   listTransits,
 } from '../db/repositories/transits.js';
 import type { MovementDeps } from '../types.js';
+import { hasDiscovery } from '../db/repositories/playerDiscoveries.js';
 import { recordDiscovery } from './discovery.js';
+import { grantDrip } from './drip.js';
 import { computeDuration, getReachable } from './graph.js';
 
 /** Human-readable phrasing for a timed departure ('' for a generic hop). */
@@ -118,11 +120,13 @@ async function announceArrival(
 ): Promise<void> {
   const { db } = deps;
   const who = getPlayer(db, userId)?.character_name ?? 'Someone';
+  const firstVisit = !hasDiscovery(db, userId, toId);
   try {
     recordDiscovery(db, userId, toId, deps.now());
   } catch (error) {
     console.error('recordDiscovery (arrival) failed:', error);
   }
+  if (firstVisit) grantDrip(db, userId, deps.now());
   await deps.grantView(userId, toId);
   await deps.announce(toId, `*${who} arrives.*`);
   await deps.refreshPresence?.(toId);

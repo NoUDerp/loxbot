@@ -305,6 +305,7 @@ export interface Mood {
   comfort: number;
   sociability: number;
 }
+export interface PlayerDripRow { user_id: string; window_start: number; earned: number; }
 export interface ConsumableEffectRow {
   item_id: string;
   d_happiness: number;
@@ -312,3 +313,8 @@ export interface ConsumableEffectRow {
   d_comfort: number;
   d_sociability: number;
 }
+
+export type GambleOutcome =
+  | { outcome: 'rejected'; reason: string }
+  | { outcome: 'won'; profit: number; balance: number; face: number }
+  | { outcome: 'lost'; loss: number; balance: number; face: number };

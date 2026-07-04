@@ -37,6 +37,13 @@ import {
   setOrientationChannelId,
   getTraitOptions,
   setTraitOptions,
+  getGamblingLocationIds,
+  addGamblingLocation,
+  removeGamblingLocation,
+  setHouseEdge,
+  setDripAmount,
+  setDripCapPerWindow,
+  setDripWindowSeconds,
 } from '../db/repositories/config.js';
 import { getShopItem, listShopItems, removeShopItem, upsertShopItem } from '../db/repositories/shopItems.js';
 import { releasePlayer } from '../world/prison.js';
@@ -191,6 +198,18 @@ const gm: Command = {
             .addChannelOption((o) => o.setName('b').setDescription('Location B').setRequired(true)))
         .addSubcommand((s) => s.setName('list').setDescription('List all travel edges')),
     )
+    .addSubcommandGroup((g) => g.setName('economy').setDescription('Economy & gambling tuning')
+      .addSubcommand((s) => s.setName('gambling-add').setDescription('Mark a location as a gambling spot')
+        .addChannelOption((o) => o.setName('location').setDescription('Location').setRequired(true)))
+      .addSubcommand((s) => s.setName('gambling-remove').setDescription('Unmark a gambling location')
+        .addChannelOption((o) => o.setName('location').setDescription('Location').setRequired(true)))
+      .addSubcommand((s) => s.setName('gambling-list').setDescription('List gambling locations'))
+      .addSubcommand((s) => s.setName('house-edge').setDescription('Set the gambling house edge (0-1)')
+        .addNumberOption((o) => o.setName('edge').setDescription('e.g. 0.05').setRequired(true).setMinValue(0).setMaxValue(1)))
+      .addSubcommand((s) => s.setName('drip').setDescription('Set the engagement drip (amount/cap/window seconds)')
+        .addIntegerOption((o) => o.setName('amount').setDescription('Per-action credits').setMinValue(0))
+        .addIntegerOption((o) => o.setName('cap').setDescription('Max per window').setMinValue(0))
+        .addIntegerOption((o) => o.setName('window').setDescription('Window seconds').setMinValue(1))))
     .addSubcommandGroup((g) =>
       g
         .setName('species')
@@ -542,6 +561,27 @@ const gm: Command = {
         vehicleFare: interaction.options.getInteger('fare'),
       });
       await interaction.editReply({ content: 'Edge saved.' });
+      return;
+    } else if (group === 'economy') {
+      if (sub === 'gambling-list') {
+        const ids = getGamblingLocationIds(db);
+        const names = ids.map((id) => getLocation(db, id)?.name ?? id);
+        await interaction.editReply({ content: names.length ? names.join('\n') : 'No gambling locations.' });
+        return;
+      }
+      if (sub === 'gambling-add' || sub === 'gambling-remove') {
+        const id = interaction.options.getChannel('location', true).id;
+        if (sub === 'gambling-add') addGamblingLocation(db, id); else removeGamblingLocation(db, id);
+        await interaction.editReply({ content: 'Done.' });
+        return;
+      }
+      if (sub === 'house-edge') { setHouseEdge(db, interaction.options.getNumber('edge', true)); }
+      else { // drip
+        const a = interaction.options.getInteger('amount'); if (a !== null) setDripAmount(db, a);
+        const c = interaction.options.getInteger('cap'); if (c !== null) setDripCapPerWindow(db, c);
+        const w = interaction.options.getInteger('window'); if (w !== null) setDripWindowSeconds(db, w);
+      }
+      await interaction.editReply({ content: 'Economy updated.' });
       return;
     } else if (group === 'species') {
       const name = interaction.options.getString('name', true);

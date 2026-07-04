@@ -7,6 +7,7 @@ import { listEncounterLoot } from '../db/repositories/encounterLoot.js';
 import { giveItem } from './inventory.js';
 import { killPlayer } from './death.js';
 import { moodFactorFor } from './mood.js';
+import { grantDrip } from './drip.js';
 import type { BiomeEncounterRow, Db, EncounterOutcome } from '../types.js';
 
 const MS_PER_MIN = 60000;
@@ -66,6 +67,7 @@ export function resolveEncounter(db: Db, userId: string, method: string, encount
         }
       }
     })();
+    grantDrip(db, userId, now);
     return { outcome: 'won', drops };
   }
   if (rng() < enc.death_chance) {
