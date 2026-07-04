@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
-import { getMood, adjustMood, moodFactorFor, consumeForMood } from './mood.js';
+import { getMood, adjustMood, moodFactorFor, consumeForMood, playAction, PLAY_ACTIVITIES } from './mood.js';
 import { defineItem } from '../db/repositories/itemDefs.js';
 import { giveItem } from './inventory.js';
 import { setConsumableEffect } from '../db/repositories/mood.js';
@@ -58,5 +58,20 @@ describe('consumeForMood', () => {
     expect(r.ok).toBe(true);
     expect(getStack(db, 'player', 'u1', 'ale')?.quantity).toBe(1); // consumed one
     expect(getMood(db, 'u1')).toMatchObject({ happiness: 56, energy: 45 });
+  });
+});
+
+describe('playAction', () => {
+  it('applies an activity and then enforces the cooldown', () => {
+    const db = db0();
+    const r = playAction(db, 'u1', 'game', 0);
+    expect(r.ok).toBe(true);
+    expect(r.applied).toEqual(PLAY_ACTIVITIES.game);
+    // immediately again -> cooldown (default 300s)
+    const r2 = playAction(db, 'u1', 'game', 1000);
+    expect(r2.ok).toBe(false);
+    expect(r2.retryAfter).toBeGreaterThan(0);
+    // after cooldown -> ok
+    expect(playAction(db, 'u1', 'game', 301_000).ok).toBe(true);
   });
 });

@@ -1,6 +1,7 @@
-import { getMoodRow, upsertMood, getConsumableEffect } from '../db/repositories/mood.js';
+import { getMoodRow, upsertMood, getConsumableEffect, getLastPlayAt, setLastPlayAt } from '../db/repositories/mood.js';
 import type { Db, Mood } from '../types.js';
 import { holderContents, takeItem } from './inventory.js';
+import { getPlayCooldownSeconds } from '../db/repositories/config.js';
 
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
@@ -43,5 +44,29 @@ export function consumeForMood(
     comfort: effect.d_comfort, sociability: effect.d_sociability,
   };
   adjustMood(db, userId, applied);
+  return { ok: true, applied };
+}
+
+export const PLAY_ACTIVITIES: Record<'rest' | 'socialize' | 'game', Partial<Mood>> = {
+  rest: { energy: 15, comfort: 10, sociability: -5 },
+  socialize: { sociability: 15, happiness: 10, energy: -5 },
+  game: { happiness: 15, energy: 5 },
+};
+
+export function playAction(
+  db: Db,
+  userId: string,
+  activity: 'rest' | 'socialize' | 'game',
+  now: number,
+): { ok: boolean; reason?: string; applied?: Partial<Mood>; retryAfter?: number } {
+  const cooldownMs = getPlayCooldownSeconds(db) * 1000;
+  const last = getLastPlayAt(db, userId);
+  const elapsed = now - last;
+  if (last > 0 && elapsed < cooldownMs) {
+    return { ok: false, reason: 'You need a moment before playing again.', retryAfter: Math.ceil((cooldownMs - elapsed) / 1000) };
+  }
+  const applied = PLAY_ACTIVITIES[activity];
+  adjustMood(db, userId, applied);
+  setLastPlayAt(db, userId, Math.max(1, now));
   return { ok: true, applied };
 }
