@@ -139,6 +139,18 @@ export interface MapModel {
   planets: MapPlanet[];
 }
 
+export interface CharacterSheet {
+  name: string;
+  species: string;
+  pronouns: string | null;
+  origin: string | null;
+  demeanor: string | null;
+  bio: string | null;
+  portraitUrl: string | null;
+  balance: number;
+  locationName: string | null;
+}
+
 export interface TransitRouteRow {
   id: string;
   hub_location_id: string;
