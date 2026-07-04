@@ -34,6 +34,9 @@ import {
   setWantedFine,
   setWantedRestitutionPct,
   getWantedFine,
+  setOrientationChannelId,
+  getTraitOptions,
+  setTraitOptions,
 } from '../db/repositories/config.js';
 import { getShopItem, listShopItems, removeShopItem, upsertShopItem } from '../db/repositories/shopItems.js';
 import { releasePlayer } from '../world/prison.js';
@@ -155,7 +158,19 @@ const gm: Command = {
         .addSubcommand((s) => s.setName('wanted-fine').setDescription('Set the base fine (credits)')
           .addIntegerOption((o) => o.setName('credits').setDescription('Fine in credits').setRequired(true).setMinValue(0)))
         .addSubcommand((s) => s.setName('restitution-pct').setDescription('Percent of a fine paid to the victim')
-          .addIntegerOption((o) => o.setName('pct').setDescription('0-100').setRequired(true).setMinValue(0).setMaxValue(100))),
+          .addIntegerOption((o) => o.setName('pct').setDescription('0-100').setRequired(true).setMinValue(0).setMaxValue(100)))
+        .addSubcommand((s) => s.setName('orientation-channel').setDescription('Set the #orientation channel')
+          .addChannelOption((o) => o.setName('channel').setDescription('Orientation channel').setRequired(true))),
+    )
+    .addSubcommandGroup((g) =>
+      g
+        .setName('traits')
+        .setDescription('Character trait option lists')
+        .addSubcommand((s) => s.setName('set').setDescription('Set a trait option list (comma-separated)')
+          .addStringOption((o) => o.setName('field').setDescription('pronouns | origin | demeanor').setRequired(true)
+            .addChoices({ name: 'pronouns', value: 'pronouns' }, { name: 'origin', value: 'origin' }, { name: 'demeanor', value: 'demeanor' }))
+          .addStringOption((o) => o.setName('options').setDescription('Comma-separated options').setRequired(true)))
+        .addSubcommand((s) => s.setName('list').setDescription('Show current trait option lists')),
     )
     .addSubcommandGroup((g) =>
       g
@@ -480,6 +495,18 @@ const gm: Command = {
       else if (sub === 'wanted-duration') { setWantedDurationMs(db, interaction.options.getInteger('ms', true)); await interaction.editReply({ content: 'Wanted duration set.' }); return; }
       else if (sub === 'wanted-fine') { setWantedFine(db, interaction.options.getInteger('credits', true)); await interaction.editReply({ content: 'Wanted fine set.' }); return; }
       else if (sub === 'restitution-pct') { setWantedRestitutionPct(db, interaction.options.getInteger('pct', true)); await interaction.editReply({ content: 'Restitution percent set.' }); return; }
+      else if (sub === 'orientation-channel') { setOrientationChannelId(db, interaction.options.getChannel('channel', true).id); await interaction.editReply({ content: 'Orientation channel set.' }); return; }
+    } else if (group === 'traits') {
+      if (sub === 'list') {
+        const lines = (['pronouns', 'origin', 'demeanor'] as const).map((f) => `**${f}**: ${getTraitOptions(db, f).join(', ')}`);
+        await interaction.editReply({ content: lines.join('\n') });
+        return;
+      }
+      const field = interaction.options.getString('field', true) as 'pronouns' | 'origin' | 'demeanor';
+      const options = interaction.options.getString('options', true).split(',').map((s) => s.trim()).filter(Boolean);
+      setTraitOptions(db, field, options);
+      await interaction.editReply({ content: `Set ${field} options.` });
+      return;
     } else if (group === 'link') {
       if (sub === 'list') {
         const rows = listAllRoutes(db).filter((r) => r.state === 'open');
