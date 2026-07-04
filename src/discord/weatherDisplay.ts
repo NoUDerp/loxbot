@@ -4,6 +4,7 @@ import { getLocationWeather, setPinnedMessageId } from '../db/repositories/locat
 import { listActivePlayersAt } from '../db/repositories/players.js';
 import { getCondition } from '../db/repositories/weatherConditions.js';
 import type { Db } from '../types.js';
+import { aiFooter } from './aiIdentity.js';
 
 const DEFAULT_TTL_SECONDS = 600;
 const deletionTimers = new Map<string, NodeJS.Timeout>();
@@ -22,7 +23,8 @@ function buildEmbed(db: Db, locationId: string, conditionName: string): EmbedBui
     .setTitle(`${emoji}${conditionName}`)
     .setDescription(cond?.description || 'Current conditions.')
     .addFields({ name: 'Effect', value: effect, inline: true })
-    .setColor(0x6699cc);
+    .setColor(0x6699cc)
+    .setFooter(aiFooter(db));
 }
 
 /** Create or edit the location's pinned weather embed. */

@@ -1,7 +1,7 @@
 import { EmbedBuilder } from 'discord.js';
 import type { CharacterSheet } from '../types.js';
 
-export function characterEmbed(sheet: CharacterSheet): EmbedBuilder {
+export function characterEmbed(sheet: CharacterSheet, aiName?: string): EmbedBuilder {
   const embed = new EmbedBuilder()
     .setTitle(sheet.name)
     .setDescription(sheet.bio ?? '*No bio yet.*')
@@ -15,5 +15,6 @@ export function characterEmbed(sheet: CharacterSheet): EmbedBuilder {
       { name: 'Mood', value: `😊 ${sheet.mood.happiness}  ⚡ ${sheet.mood.energy}  🛋 ${sheet.mood.comfort}  💬 ${sheet.mood.sociability}`, inline: false },
     );
   if (sheet.portraitUrl) embed.setThumbnail(sheet.portraitUrl);
+  if (aiName) embed.setFooter({ text: aiName });
   return embed;
 }

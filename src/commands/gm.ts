@@ -44,6 +44,9 @@ import {
   setDripAmount,
   setDripCapPerWindow,
   setDripWindowSeconds,
+  setWorldAiName,
+  setMudAiName,
+  setModFeedChannelId,
 } from '../db/repositories/config.js';
 import { getShopItem, listShopItems, removeShopItem, upsertShopItem } from '../db/repositories/shopItems.js';
 import { releasePlayer } from '../world/prison.js';
@@ -84,6 +87,7 @@ import { giveItem, takeItem } from '../world/inventory.js';
 import { listShipSpecs, setShipSpec } from '../db/repositories/shipSpecs.js';
 import { cancelSession } from '../world/mining.js';
 import { setConsumableEffect } from '../db/repositories/mood.js';
+import { syncBotNickname } from '../discord/aiIdentity.js';
 import type { Command, Db } from '../types.js';
 
 export function makeRouteId(hubId: string, destId: string): string {
@@ -168,7 +172,13 @@ const gm: Command = {
         .addSubcommand((s) => s.setName('restitution-pct').setDescription('Percent of a fine paid to the victim')
           .addIntegerOption((o) => o.setName('pct').setDescription('0-100').setRequired(true).setMinValue(0).setMaxValue(100)))
         .addSubcommand((s) => s.setName('orientation-channel').setDescription('Set the #orientation channel')
-          .addChannelOption((o) => o.setName('channel').setDescription('Orientation channel').setRequired(true))),
+          .addChannelOption((o) => o.setName('channel').setDescription('Orientation channel').setRequired(true)))
+        .addSubcommand((s) => s.setName('ai-name').setDescription("Set the bot's in-story AI name")
+          .addStringOption((o) => o.setName('name').setDescription('AI name').setRequired(true)))
+        .addSubcommand((s) => s.setName('mud-ai-name').setDescription('Set the reserved MUD voice name')
+          .addStringOption((o) => o.setName('name').setDescription('MUD AI name').setRequired(true)))
+        .addSubcommand((s) => s.setName('mod-feed-channel').setDescription('Set the private mod-feed channel')
+          .addChannelOption((o) => o.setName('channel').setDescription('Mod-feed channel').setRequired(true))),
     )
     .addSubcommandGroup((g) =>
       g
@@ -522,6 +532,22 @@ const gm: Command = {
       else if (sub === 'wanted-fine') { setWantedFine(db, interaction.options.getInteger('credits', true)); await interaction.editReply({ content: 'Wanted fine set.' }); return; }
       else if (sub === 'restitution-pct') { setWantedRestitutionPct(db, interaction.options.getInteger('pct', true)); await interaction.editReply({ content: 'Restitution percent set.' }); return; }
       else if (sub === 'orientation-channel') { setOrientationChannelId(db, interaction.options.getChannel('channel', true).id); await interaction.editReply({ content: 'Orientation channel set.' }); return; }
+      else if (sub === 'ai-name') {
+        setWorldAiName(db, interaction.options.getString('name', true));
+        if (interaction.guild) await syncBotNickname(interaction.guild, db);
+        await interaction.editReply({ content: 'AI name set.' });
+        return;
+      }
+      else if (sub === 'mud-ai-name') {
+        setMudAiName(db, interaction.options.getString('name', true));
+        await interaction.editReply({ content: 'MUD AI name set.' });
+        return;
+      }
+      else if (sub === 'mod-feed-channel') {
+        setModFeedChannelId(db, interaction.options.getChannel('channel', true).id);
+        await interaction.editReply({ content: 'Mod-feed channel set.' });
+        return;
+      }
     } else if (group === 'traits') {
       if (sub === 'list') {
         const lines = (['pronouns', 'origin', 'demeanor'] as const).map((f) => `**${f}**: ${getTraitOptions(db, f).join(', ')}`);

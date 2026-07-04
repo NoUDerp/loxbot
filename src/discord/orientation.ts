@@ -4,7 +4,7 @@ import {
   TextInputStyle,
   type ButtonInteraction, type GuildMember,
 } from 'discord.js';
-import { getOrientationChannelId, getTraitOptions } from '../db/repositories/config.js';
+import { getOrientationChannelId, getTraitOptions, getWorldAiName } from '../db/repositories/config.js';
 import { listSpecies } from '../db/repositories/species.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { getDb } from '../db/connection.js';
@@ -234,7 +234,7 @@ export async function runOrientation(interaction: ButtonInteraction): Promise<vo
 
       await sub.reply({
         content: res.message,
-        embeds: [characterEmbed(sheet)],
+        embeds: [characterEmbed(sheet, getWorldAiName(db))],
         flags: MessageFlags.Ephemeral,
       });
     } catch (error) {

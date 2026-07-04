@@ -5,6 +5,7 @@ import {
 import { getDb } from '../db/connection.js';
 import { buildCharacterSheet, editCharacter } from '../world/character.js';
 import { characterEmbed } from '../discord/characterSheet.js';
+import { getWorldAiName } from '../db/repositories/config.js';
 import type { Command } from '../types.js';
 
 const character: Command = {
@@ -23,7 +24,7 @@ const character: Command = {
       .setStyle(ButtonStyle.Secondary);
 
     await interaction.editReply({
-      embeds: [characterEmbed(sheet)],
+      embeds: [characterEmbed(sheet, getWorldAiName(db))],
       components: [new ActionRowBuilder<ButtonBuilder>().addComponents(editButton)],
     });
 
@@ -88,7 +89,7 @@ const character: Command = {
 
       if (!sub.isFromMessage()) throw new Error('modal submit did not originate from a message component');
       await sub.update({
-        embeds: [characterEmbed(buildCharacterSheet(db, interaction.user.id)!)],
+        embeds: [characterEmbed(buildCharacterSheet(db, interaction.user.id)!, getWorldAiName(db))],
         components: [],
       });
     } catch (err) {
