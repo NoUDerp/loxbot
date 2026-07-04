@@ -275,6 +275,18 @@ CREATE TABLE IF NOT EXISTS consumable_effects (
   d_comfort INTEGER NOT NULL DEFAULT 0,
   d_sociability INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS rooms (
+  thread_id TEXT PRIMARY KEY,
+  location_id TEXT NOT NULL,
+  owner_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  locked INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS room_keys (
+  thread_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  PRIMARY KEY (thread_id, user_id)
+);
 `;
 
 /** Create all tables if they do not exist. Safe to call repeatedly. */
