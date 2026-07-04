@@ -66,6 +66,10 @@ export function addBalance(db: Db, userId: string, delta: number): void {
   db.prepare('UPDATE players SET balance = balance + ? WHERE user_id = ?').run(delta, userId);
 }
 
+export function setBalance(db: Db, userId: string, amount: number): void {
+  db.prepare('UPDATE players SET balance = ? WHERE user_id = ?').run(amount, userId);
+}
+
 export function getCharacterProfile(
   db: Db,
   userId: string,
