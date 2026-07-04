@@ -26,6 +26,11 @@ location you currently occupy.
   deliver the private map.
 - **Channel budget:** keep non-roleplay channels minimal (≈2 staff + 1 welcome);
   everything else is a world location.
+- **The bot is an in-story AI.** It presents under a configurable AI name
+  (default **"The Mesh"**, set via `/gm config ai-name`): it wears that name as
+  its server nickname and signs its system embeds (weather, errors, character
+  sheets) with it. A reserved second (MUD) voice and an anonymous moderation
+  feed are designed for later.
 
 ---
 
@@ -415,7 +420,7 @@ All three require both characters to be **co-located, active, and not in transit
 | Group | Subcommands |
 |---|---|
 | `/gm world` | `add-planet`, `remove-planet`, `list` |
-| `/gm config` | `spawn`, `respawn`, `error-channel`, `gm-role`, `orientation-channel`, `wanted-role`, `wanted-duration`, `wanted-fine`, `restitution-pct` |
+| `/gm config` | `spawn`, `respawn`, `error-channel`, `gm-role`, `orientation-channel`, `ai-name`, `mud-ai-name`, `mod-feed-channel`, `wanted-role`, `wanted-duration`, `wanted-fine`, `restitution-pct` |
 | `/gm traits` | `set` (pronouns/origin/demeanor option lists), `list` |
 | `/gm economy` | `gambling-add`, `gambling-remove`, `gambling-list`, `house-edge`, `drip` |
 | `/gm link` | `add` (endpoints, allow-vehicle, walk/vehicle seconds, fare), `remove`, `list` |

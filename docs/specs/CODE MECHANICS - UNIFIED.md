@@ -313,6 +313,9 @@ Stored as strings; typed accessors coerce and supply defaults.
 | `drip_cap_per_window` | get/setDripCapPerWindow | 50 (max drip per window) |
 | `drip_window_seconds` | get/setDripWindowSeconds | 3600 (drip window length) |
 | `gambling_location_ids` | get/add/removeGamblingLocation (JSON) + isGamblingLocation | `[]` |
+| `world_ai_name` | get/setWorldAiName | 'The Mesh' (bot's in-story AI name) |
+| `mud_ai_name` | get/setMudAiName | falls back to `world_ai_name` (reserved MUD voice) |
+| `mod_feed_channel_id` | get/setModFeedChannelId | — (deferred anonymous mod-feed) |
 | `weather_interval_seconds` | read in guildSchedules (per guild) | 900 |
 | `weather_announcement_ttl_seconds` | read in weatherDisplay | 600 |
 | `map_detail_threshold` | read in mapView | 0.5 |
@@ -571,7 +574,13 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   channels added/renamed offline, re-plan after offline category renames, and
   retire locations whose channel was deleted (guarded against fetch failures).
 - **guildSetup.ts** — `setupGuild(guild)`: per-guild reconcile of locations,
-  movement, weather, transit, mining, wanted role, presence.
+  movement, weather, transit, mining, wanted role, presence; also
+  `syncBotNickname` (renames the bot to the AI name on startup + join).
+- **aiIdentity.ts** — `syncBotNickname(guild,db)` (best-effort: set the bot's OWN
+  server nickname to `getWorldAiName(db)`), `aiFooter(db)` (`{ text }` embed footer
+  with the AI name, added to the weather/error/character embeds), and
+  `postModFeed(client,db,text)` — the **deferred** anonymous-watcher seam (no-op
+  unless `mod_feed_channel_id` is set; wired to no events yet).
 - **guildSchedules.ts** — `startGuildSchedules(guild)` / `stopGuildSchedules(id)`:
   per-guild background timers on that guild's configured cadences.
 - **wantedRole.ts** — `wantedRoleActions` (pure diff), `setMemberWantedRole(
