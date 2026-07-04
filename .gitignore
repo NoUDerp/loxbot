@@ -8,6 +8,13 @@ dist/
 data/*
 !data/.gitkeep
 
+# Never track SQLite DB files anywhere, or stray data backup dirs
+*.db
+*.db-shm
+*.db-wal
+/data_old/
+/data_backup/
+
 # Local Claude Code / MCP state
 .claude/
 .mcp-memory/
