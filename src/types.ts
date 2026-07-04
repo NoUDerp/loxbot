@@ -313,3 +313,8 @@ export interface ConsumableEffectRow {
   d_comfort: number;
   d_sociability: number;
 }
+
+export type GambleOutcome =
+  | { outcome: 'rejected'; reason: string }
+  | { outcome: 'won'; profit: number; balance: number; face: number }
+  | { outcome: 'lost'; loss: number; balance: number; face: number };
