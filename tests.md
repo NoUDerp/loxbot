@@ -1,0 +1,123 @@
+# Manual / live-Discord QA checklist
+
+The automated Vitest suite (`npm test`) covers the pure-core logic and runs in CI.
+This file is the **manual playtest checklist** — the things that need a real bot
+connected to a real Discord server, which can't be automated here. Work top to
+bottom against a test guild.
+
+Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
+
+---
+
+## 0. One-time setup
+
+- [ ] **Invite the bot with the right permissions.** Permissions integer must be
+  **`361177846336`** (View Channels, Manage Roles, Send Messages, Embed Links,
+  Read Message History, Add Reactions, Manage Messages, Manage Nicknames, Create
+  Private Threads, Send Messages in Threads, Manage Threads). See `readme.txt`.
+- [ ] The bot's own role sits **above** the wanted role and above members it
+  renames (it can't rename the server owner — expected).
+- [ ] `.env` has `DISCORD_TOKEN` + `CLIENT_ID`; bot starts (`podman-compose up`),
+  logs "ready", and slash commands appear after a moment (auto-registration).
+- [ ] Configure the world: `/gm config gm-role`, `/gm world add-planet` for each
+  planet category, `/gm config spawn`, `/gm config error-channel`.
+- [ ] **Relink every planet** (Phase 1 removed same-planet auto-adjacency):
+  `/gm link add` between each pair of connected locations. On startup the console
+  **warns** about any planet whose locations have no edges — clear all warnings.
+- [ ] Onboarding: `/gm config orientation-channel`, and set `/gm traits` for
+  pronouns/origin/demeanor if you want non-default options.
+- [ ] Optional: `/gm config ai-name` (defaults "The Mesh"),
+  `/gm economy gambling-add` an Orass location, `/gm config mod-feed-channel`.
+
+---
+
+## 1. Movement topology & gated travel (Phase 1)
+
+- [ ] `/move` from a location lists only **linked** neighbours (not every
+  same-planet channel). An unlinked location is unreachable.
+- [ ] On a **walk-only** edge, `/move` walks (free) with the edge's walk time.
+- [ ] On a **walk+vehicle** edge, `/move` offers Walk (free) vs Vehicle (fare);
+  Vehicle deducts the fare (check `/balance` before/after) and is faster.
+- [ ] Insufficient funds → vehicle move refused with the fare message.
+- [ ] Departure notice in the origin channel, arrival notice + roster refresh in
+  the destination; a timed hop DMs an ETA; `/move` is refused mid-transit.
+- [ ] Blocking weather (blizzard) refuses departure/arrival; adverse weather adds
+  a delay.
+
+## 2. Orientation, registration & editable character (Phase 2)
+
+- [ ] Join with a **fresh account** → greeted in `#orientation` with a **Begin**
+  button.
+- [ ] Begin → ephemeral wizard: Rules → Age → species + trait selects → Continue
+  → modal (name/bio/portrait) → character created.
+- [ ] After finishing: `/balance` shows **1000**, your server **nickname** is the
+  character name, and you're placed at spawn.
+- [ ] `/character` shows the sheet (portrait, traits, bio, mood, credits,
+  location) with an **Edit** button; Edit changes name/bio/portrait; **species is
+  not editable**.
+- [ ] Re-run Begin → "You already have a character."
+- [ ] Let a wizard step sit >5 min → times out with a friendly message.
+- [ ] Leave the guild and rejoin + re-register → **balance resets to 1000**
+  (fresh character), and **mood resets to 50/50/50/50**.
+
+## 3. Mood (Phase 3)
+
+- [ ] `/gm item define` a food + `/gm item consumable` its mood effect; give it to
+  yourself; `/eat` (or `/drink`) it → stack drops by one and `/character` mood
+  shifts by the effect.
+- [ ] `/play rest|socialize|game` shifts mood; a second immediate `/play` reports
+  the cooldown.
+- [ ] A high Happiness+Energy character hunts/mines **measurably better** than a
+  low-mood one (compare `/hunt` success / `/mine` haul at 100/100 vs 0/0).
+
+## 4. Currency & Orass gambling (Phase 4)
+
+- [ ] At an Orass **gambling location**: `/play coinflip bet:50` and
+  `/play dice bet:10` win/lose credits (check `/balance`); a win nudges mood; the
+  house edge makes it a net loss over many plays.
+- [ ] **Away** from a gambling location, `/play coinflip` is refused.
+- [ ] Bet you can't afford, or bet 0 → refused.
+- [ ] **Engagement drip:** arriving at a **brand-new** location, finishing a
+  `/mine`, and winning a `/hunt` each bump `/balance` a little — but only up to
+  the per-hour cap, and a repeat arrival at an already-visited place gives nothing.
+- [ ] `/gm economy house-edge` and `/gm economy drip` retune the numbers.
+
+## 5. AI identity (Phase 5 + Phase 7 voice)
+
+- [ ] The bot's **server nickname** is the AI name ("The Mesh" or your
+  `/gm config ai-name`), set on startup.
+- [ ] `/gm config ai-name name:Aletheia` renames the bot **immediately**.
+- [ ] Weather / error / `/character` **embeds** show the AI name in the footer.
+- [ ] **(Phase 7) Every system announcement is signed** — arrivals, departures,
+  weather shifts, transit/boarding notices, and DMs read `**<AI name>** · …`.
+
+## 6. Threads-as-rooms (Phase 6 + Phase 7 eviction)
+
+- [ ] `/room create name:Booth` at a location → a **private thread** appears and
+  you're in it. A second `/room create` at the same place is refused.
+- [ ] `/room key user:@friend`, then **@friend** (co-located) `/room enter` → they
+  join the thread. `/room revoke user:@friend` removes them.
+- [ ] `/room enter` with several open rooms shows a **picker**; entering requires
+  being **at** the room's location.
+- [ ] **Lock on leave:** owner walks away → a new key-holder can't `/room enter`
+  ("locked while the owner is away"); anyone already inside stays. Owner returns
+  (walk **or** shuttle) → entry works again. The owner can always enter their own.
+- [ ] **(Phase 7) Guest eviction:** a **guest** who leaves the room's location is
+  **removed from the thread** (walk or shuttle); the **owner keeps** their room.
+- [ ] `/room disband` deletes the thread.
+
+## 7. Law & anonymous mod-feed (Phase 7)
+
+- [ ] With `/gm config mod-feed-channel` set, the private mod channel receives a
+  one-line notice for each of: a **caught theft**, an **apprehend**, an
+  **/accuse**, a **/payfine**, and `/gm player set-wanted` / `clear-wanted`.
+- [ ] With **no** mod-feed channel configured, all of the above still work and
+  post nothing (silent).
+
+---
+
+## Regression smoke (any release)
+
+- [ ] `npm test` green, `npm run build` + `npm run lint` clean.
+- [ ] Restart the bot: locations/weather/transit/rooms reconcile, timers resume,
+  no crash; the bot re-nicknames itself.
