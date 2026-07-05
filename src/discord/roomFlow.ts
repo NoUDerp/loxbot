@@ -129,7 +129,8 @@ export async function runRoomEnter(interaction: ChatInputCommandInteraction): Pr
         return;
       }
       const room = getRoom(db, threadId);
-      const check = room ? canEnterRoom(db, userId, room, player.current_location_id) : { ok: false, reason: 'That room no longer exists.' };
+      const fresh = getPlayer(db, interaction.user.id);
+      const check = room ? canEnterRoom(db, userId, room, fresh?.current_location_id ?? null) : { ok: false, reason: 'That room no longer exists.' };
       if (!room || !check.ok) {
         await interaction.editReply({ content: check.reason ?? "You can't enter that room.", components: [] });
         return;
