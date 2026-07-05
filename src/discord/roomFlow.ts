@@ -1,7 +1,22 @@
-import { ChannelType, type ChatInputCommandInteraction } from 'discord.js';
+import {
+  ActionRowBuilder,
+  ChannelType,
+  ComponentType,
+  StringSelectMenuBuilder,
+  type ChatInputCommandInteraction,
+} from 'discord.js';
 import { getDb } from '../db/connection.js';
 import { getPlayer } from '../db/repositories/players.js';
-import { addRoomKey, createRoom, deleteRoom, listRoomsOwnedAt, removeRoomKey } from '../db/repositories/rooms.js';
+import {
+  addRoomKey,
+  createRoom,
+  deleteRoom,
+  getRoom,
+  listRoomsAt,
+  listRoomsOwnedAt,
+  removeRoomKey,
+} from '../db/repositories/rooms.js';
+import { canEnterRoom } from '../world/rooms.js';
 import type { Db, RoomRow } from '../types.js';
 
 function resolveOwnedRoom(
@@ -46,8 +61,84 @@ export async function runRoomCreate(interaction: ChatInputCommandInteraction, na
   await interaction.editReply(`Created your room "${name}".`);
 }
 
+async function joinRoom(
+  interaction: ChatInputCommandInteraction,
+  room: RoomRow,
+  opts: { fromPicker: boolean },
+): Promise<void> {
+  const thread = await interaction.client.channels.fetch(room.thread_id).catch(() => null);
+  if (thread?.isThread()) {
+    await thread.members.add(interaction.user.id).catch(() => {});
+  }
+  await interaction.editReply({
+    content: `Entered "${room.name}".`,
+    ...(opts.fromPicker ? { components: [] } : {}),
+  });
+}
+
 export async function runRoomEnter(interaction: ChatInputCommandInteraction): Promise<void> {
-  await interaction.editReply({ content: 'Entering rooms is not available yet.' });
+  const db = getDb(interaction.guildId!);
+  const userId = interaction.user.id;
+  const player = getPlayer(db, userId);
+  if (!player || player.state !== 'active' || !player.current_location_id) {
+    await interaction.editReply('You must /register and be at a location.');
+    return;
+  }
+  const locationId = player.current_location_id;
+  const enterable = listRoomsAt(db, locationId).filter((r) => canEnterRoom(db, userId, r, locationId).ok);
+
+  if (enterable.length === 0) {
+    await interaction.editReply('There are no rooms here you can enter.');
+    return;
+  }
+
+  if (enterable.length === 1) {
+    await joinRoom(interaction, enterable[0], { fromPicker: false });
+    return;
+  }
+
+  const select = new StringSelectMenuBuilder()
+    .setCustomId('room:enter')
+    .setPlaceholder('Which room?')
+    .addOptions(enterable.map((r) => ({ label: r.name, value: r.thread_id })));
+
+  await interaction.editReply({
+    content: 'Which room do you want to enter?',
+    components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)],
+  });
+
+  const reply = await interaction.fetchReply();
+  let threadId: string | undefined;
+
+  const collector = reply.createMessageComponentCollector({
+    componentType: ComponentType.StringSelect,
+    time: 60_000,
+    filter: (i) => i.user.id === interaction.user.id,
+  });
+
+  collector.on('collect', async (i) => {
+    threadId = i.values[0];
+    await i.deferUpdate();
+    collector.stop('ready');
+  });
+
+  collector.on('end', async (_collected, reason) => {
+    try {
+      if (reason !== 'ready' || !threadId) {
+        await interaction.editReply({ content: 'Room entry cancelled (timed out).', components: [] });
+        return;
+      }
+      const room = getRoom(db, threadId);
+      const check = room ? canEnterRoom(db, userId, room, player.current_location_id) : { ok: false, reason: 'That room no longer exists.' };
+      if (!room || !check.ok) {
+        await interaction.editReply({ content: check.reason ?? "You can't enter that room.", components: [] });
+        return;
+      }
+      await joinRoom(interaction, room, { fromPicker: true });
+    } catch {
+      await interaction.editReply({ content: 'Something went wrong entering the room.', components: [] }).catch(() => {});
+    }
+  });
 }
 
 export async function runRoomDisband(interaction: ChatInputCommandInteraction): Promise<void> {
