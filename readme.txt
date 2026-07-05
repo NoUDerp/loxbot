@@ -30,7 +30,7 @@ with `docker` / `docker compose` (swap the command name).
    (applications.commands is what makes the slash commands appear — it's a scope,
    not a permission.)
 
-   Bot PERMISSIONS — grant exactly these eight (do NOT grant Administrator):
+   Bot PERMISSIONS — grant exactly these eleven (do NOT grant Administrator):
       - View Channels        see/fetch the channels it manages and posts in
       - Manage Roles         per-user channel visibility overwrites + wanted role
       - Send Messages        departure/arrival/weather/boarding/error notices, roster
@@ -39,7 +39,11 @@ with `docker` / `docker compose` (swap the command name).
       - Add Reactions        seed the boarding reaction
       - Manage Messages      pin weather/roster messages; remove invalid boarding reacts
       - Manage Nicknames     set a player's server nickname to their character name
-   Shortcut: permissions integer = 402746432 (these eight). Not needed/avoided:
+      - Create Private Threads  make private "room" threads in a location
+      - Send Messages in Threads  post inside room threads
+      - Manage Threads          add/remove room members, delete rooms
+   Shortcut: permissions integer = 361177846336 (these eleven).
+   Rooms are private threads; without these three the /room commands fail gracefully but rooms won't work. Not needed/avoided:
    Administrator, Manage Server, Kick/Ban, Manage Webhooks, Manage Channels.
    (Nickname sync is best-effort: without Manage Nicknames it silently no-ops and
    registration still succeeds — so the game works, players just keep their names.)
