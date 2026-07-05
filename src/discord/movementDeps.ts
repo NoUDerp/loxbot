@@ -2,6 +2,7 @@ import type { Client } from 'discord.js';
 import type { Db, MovementDeps } from '../types.js';
 import { makeVisibilityFns } from './visibility.js';
 import { refreshPresence } from './presenceDisplay.js';
+import { signAsAI } from './aiIdentity.js';
 
 const timers = new Map<string, NodeJS.Timeout>();
 
@@ -14,12 +15,12 @@ export function buildMovementDeps(client: Client, db: Db): MovementDeps {
     revokeView,
     async dmUser(userId, message) {
       const user = await client.users.fetch(userId).catch(() => null);
-      await user?.send(message).catch(() => {});
+      await user?.send(signAsAI(db, message)).catch(() => {});
     },
     async announce(channelId, message) {
       const channel = await client.channels.fetch(channelId).catch(() => null);
       if (channel && 'isSendable' in channel && channel.isSendable()) {
-        await channel.send(message).catch(() => {});
+        await channel.send(signAsAI(db, message)).catch(() => {});
       }
     },
     schedule(userId, delayMs, run) {

@@ -18,6 +18,11 @@ export function aiFooter(db: Db): { text: string } {
   return { text: getWorldAiName(db) };
 }
 
+/** Prefix a system message with the world AI name so it "speaks" as the AI. */
+export function signAsAI(db: Db, message: string): string {
+  return `**${getWorldAiName(db)}** · ${message}`;
+}
+
 /**
  * Deferred anonymous-watcher seam: mirror a flagged event into the private
  * mod-feed channel if one is configured. No-op until `mod_feed_channel_id` is
