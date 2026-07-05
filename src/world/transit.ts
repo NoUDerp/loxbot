@@ -10,6 +10,7 @@ import {
   getRoute, listStarports, setNextDeparture, setRotation, setRouteDest,
 } from '../db/repositories/transitRoutes.js';
 import { cancelSession } from './mining.js';
+import { lockOwnerRooms, unlockOwnerRooms } from './rooms.js';
 import type { Db, FlightRow, TransitDeps, TransitRouteRow } from '../types.js';
 
 /** The reaction players add to a boarding message to board the shuttle. */
@@ -78,6 +79,7 @@ async function departFlight(deps: TransitDeps, route: TransitRouteRow, flight: F
     setPlayerLocation(db, u, null);
     try {
       await deps.revokeView(u, route.hub_location_id);
+      lockOwnerRooms(db, u, route.hub_location_id);
       await deps.grantView(u, route.vehicle_channel_id);
     } catch (error) {
       console.error(`transit depart side-effect failed for ${u}:`, error);
@@ -106,6 +108,7 @@ async function arriveFlight(deps: TransitDeps, route: TransitRouteRow): Promise<
     setPlayerLocation(db, u, route.dest_location_id);
     try {
       await deps.grantView(u, route.dest_location_id);
+      unlockOwnerRooms(db, u, route.dest_location_id);
       await deps.revokeView(u, route.vehicle_channel_id);
     } catch (error) {
       console.error(`transit arrive side-effect failed for ${u}:`, error);

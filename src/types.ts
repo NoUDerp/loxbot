@@ -314,6 +314,9 @@ export interface ConsumableEffectRow {
   d_sociability: number;
 }
 
+export interface RoomRow { thread_id: string; location_id: string; owner_id: string; name: string; locked: 0 | 1; }
+export interface RoomKeyRow { thread_id: string; user_id: string; }
+
 export type GambleOutcome =
   | { outcome: 'rejected'; reason: string }
   | { outcome: 'won'; profit: number; balance: number; face: number }
