@@ -3,7 +3,7 @@
 The complete, player-facing rules of the loxbot world, consolidated from every
 phase spec and **verified against the live code**. Numbers here are the actual
 defaults in the implementation; GMs can retune most of them (see
-[Ch. 19](#19-quick-reference)). Where the original specs and the code diverged,
+[Ch. 20](#20-quick-reference)). Where the original specs and the code diverged,
 the code wins and the difference is called out in a **▸ Spec/code note**.
 
 ---
@@ -388,7 +388,26 @@ All three require both characters to be **co-located, active, and not in transit
 
 ---
 
-## 19. Quick reference
+## 19. Private rooms
+
+- **`/room create name:<text>`** opens a **private room** (a Discord thread) inside
+  your current location. You own it; you're the only one in it until you hand out
+  keys. One room per person per location.
+- **Keys are access grants.** **`/room key user:@someone`** gives that person the
+  right to enter; **`/room revoke user:@someone`** takes it back (and removes them
+  from the room). Granting a key doesn't drag them in — they choose to enter.
+- **`/room enter`** joins a room here that you own or hold a key for (a picker
+  appears if several are open to you). You must be **at the room's location** to
+  enter — you can't slip into a room from across the map.
+- **Rooms lock when the owner steps out.** While the owner is away from the
+  location, **no new people can enter** (anyone already inside stays and can
+  finish the scene); it **unlocks when the owner returns** — whether they walked
+  or arrived by shuttle. The owner can always enter their own room.
+- **`/room disband`** tears your room down.
+
+---
+
+## 20. Quick reference
 
 ### Player commands
 
@@ -407,6 +426,7 @@ All three require both characters to be **co-located, active, and not in transit
 | `/eat` `/drink` | Consume a food/drink item to change your mood |
 | `/play rest\|socialize\|game` | Raise mood (on a cooldown) |
 | `/play coinflip\|dice bet:<n>` | Gamble credits at an Orass gambling location |
+| `/room create\|enter\|key\|revoke\|disband` | Private rooms (threads) in your location |
 | `/craft` | Craft a recipe available here |
 | `/balance` `/buy` `/sell` | Credits and shop trade |
 | `/give` `/trade` `/steal` | Transfer, barter, or rob a co-located player |

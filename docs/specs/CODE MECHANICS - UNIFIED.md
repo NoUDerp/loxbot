@@ -285,6 +285,14 @@ player_drip(user_id TEXT PK, window_start INTEGER=0, earned INTEGER=0)
 -- Tracks the rolling-window engagement drip cap per player.
 ```
 
+### Rooms (Phase 6)
+```sql
+rooms(thread_id TEXT PK, location_id TEXT, owner_id TEXT, name TEXT, locked INTEGER=0)
+room_keys(thread_id TEXT, user_id TEXT, PRIMARY KEY(thread_id, user_id))
+-- A room is a private Discord thread; thread_id is its channel id, location_id
+-- is the parent location/channel. locked flips as the owner leaves/returns.
+```
+
 ---
 
 ## 5. Config keys & defaults
@@ -410,6 +418,10 @@ Each file is the only SQL gateway for its table(s); functions take `db` first.
   `setConsumableEffect`.
 - **drip.ts** — `getDripRow` (lazy `{window_start:0, earned:0}`, no insert),
   `upsertDrip` — the per-player rolling-window engagement-drip state.
+- **rooms.ts** — `createRoom`/`getRoom`/`listRoomsAt`/`listRoomsOwnedAt`/
+  `deleteRoom` (transactional, cascades keys)/`setRoomLocked`/
+  `setRoomsLockedForOwnerAt`, and `addRoomKey`/`removeRoomKey`/`hasRoomKey`/
+  `listRoomKeys`.
 
 `src/db/connection.ts` (not a repo) provides `openDb`, `initDb(dir)`,
 `getDb(guildId)`, `guildDbPath`, `migrateLegacyDb` — the per-guild database pool.
@@ -459,6 +471,12 @@ Pure; `now`/`rng` injected; no discord.js.
   active / not at a gambling location / bad bet / can't afford; else rolls and pays
   `profit = max(0, floor(bet × (1 − pWin − edge)/pWin))` on a win (`addBalance` +
   mood lift) or forfeits `bet` on a loss. EV = −edge × bet for every game.
+- **rooms.ts** — `lockOwnerRooms`/`unlockOwnerRooms(db, ownerId, locationId)` (flip
+  the `locked` flag for the owner's rooms at a location) and `canEnterRoom(db,
+  userId, room, userLocationId)` (co-location → owner-or-key → not-locked-unless-
+  owner). `lockOwnerRooms`/`unlockOwnerRooms` are called from `movement.ts` (walk
+  leave/arrive) and `transit.ts` (shuttle depart/arrive), so a room locks whenever
+  its owner leaves its location and unlocks when they return by any means.
 - **mapView.ts** — `buildMapModel(db,userId,now)` (status + planets + per-entry
   detail tier via `discovery_modifier ≥ threshold`, current always clear,
   neighbor travel times weather-adjusted), `renderMapText(model)`.
@@ -607,6 +625,10 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `playAction`, and reply with the mood change (or the cooldown / reject reason).
 - **gambleFlow.ts** — `runGamble(interaction, 'coinflip'|'dice')`: reads the `bet`,
   calls `resolveGamble(...Math.random)`, replies with the win/loss/reject outcome.
+- **roomFlow.ts** — `runRoomCreate`/`runRoomEnter`/`runRoomDisband`/`runRoomKey(
+  interaction, 'grant'|'revoke')`: create/delete private threads, add/remove thread
+  members, and enforce co-location + lock via `canEnterRoom`. All thread I/O is
+  best-effort (missing thread permissions → a friendly message, never a crash).
 - **moodFormat.ts** — `formatDeltas(applied)` + `MOOD_EMOJI`: the shared
   mood-delta rendering (😊 ⚡ 🛋 💬), used by both mood flows.
 
@@ -614,11 +636,11 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
 
 ## 9. Commands & events
 
-- **Commands (`src/commands/`, 31):** `accuse`, `apprehend`, `balance`,
+- **Commands (`src/commands/`, 32):** `accuse`, `apprehend`, `balance`,
   `buy`, `character`, `charter`, `craft`, `drink`, `drop`, `eat`, `gather`,
   `give`, `gm`, `help`, `hunt`, `inventory`, `loot`, `map`, `mine`, `move`,
-  `payfine`, `pickup`, `pillage`, `ping`, `play`, `register`, `sell`, `steal`,
-  `trade`, `wanted`, `weather`
+  `payfine`, `pickup`, `pillage`, `ping`, `play`, `register`, `room`, `sell`,
+  `steal`, `trade`, `wanted`, `weather`
   (no `/board` — shuttle boarding is by reaction). `register` still exists as a
   fallback but its `registerCharacter(db,{...,profile?},rng)` now also stores the
   profile, `setBalance`s the starter, and resets mood; the orientation wizard is
