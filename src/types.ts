@@ -86,6 +86,8 @@ export interface MovementDeps {
   cancel(userId: string): void;
   /** Optional: immediately refresh a location's "who is here" roster. */
   refreshPresence?(locationId: string): Promise<void>;
+  /** Optional: remove the user from any room threads they're a guest of at this location. */
+  evictFromRooms?(userId: string, locationId: string): Promise<void>;
 }
 
 export interface WeatherConditionRow {
@@ -187,6 +189,8 @@ export interface TransitDeps {
    * reaction so players can react to board. Returns the message id (or null).
    */
   openBoarding?(channelId: string, message: string): Promise<string | null>;
+  /** Optional: remove the user from any room threads they're a guest of at this location. */
+  evictFromRooms?(userId: string, locationId: string): Promise<void>;
 }
 
 export interface ItemDefRow {

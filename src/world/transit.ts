@@ -80,6 +80,7 @@ async function departFlight(deps: TransitDeps, route: TransitRouteRow, flight: F
     try {
       await deps.revokeView(u, route.hub_location_id);
       lockOwnerRooms(db, u, route.hub_location_id);
+      await deps.evictFromRooms?.(u, route.hub_location_id);
       await deps.grantView(u, route.vehicle_channel_id);
     } catch (error) {
       console.error(`transit depart side-effect failed for ${u}:`, error);
