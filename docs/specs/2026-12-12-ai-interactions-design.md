@@ -2,8 +2,10 @@
 
 **Status:** approved direction (2026-12-12). Step 1 (spend guards) is merged.
 *Content safety* — a hard requirement added the same day — is **built and
-merged** and has passed its red-team gate. Steps
-2–4 are outlined and get their own plans when they start. Engine chosen:
+merged** and has passed its red-team gate. **Step 3 (`/do`, safe actions) is
+built** on `feat/do-interpreter` (plan `docs/plans/2026-12-12-do-interpreter.md`)
+and passed its gate on the real command; not yet merged. Steps 2 and 4 are
+outlined and get their own plans when they start. Engine chosen:
 DeepSeek V4 Flash at effort `none` (`docs/evals/2026-12-12-do-engines.md`,
 `docs/evals/2026-12-12-red-team-2.md`).
 
@@ -428,7 +430,37 @@ Answered 2026-12-12 ("defaults are fine"):
   description only; the game still owns every fact.
 - **Reply language** option per server (see decisions).
 
-## Step 3 — `/do` interpreter, safe actions (outline)
+## Step 3 — `/do` interpreter, safe actions
+
+**Built (2026-12-12), on `feat/do-interpreter`.** Code in `src/ai/do/`
+(`scene`, `tools`, `prompts`, `execute`, `run`, `gate`), `src/discord/doFlow.ts`
+and `src/commands/do.ts`; the decisions are in the plan. Where it differs from
+the outline below:
+
+- Questions (clarify, the drop and vehicle-fare confirmations) are asked
+  **privately** — a dropdown or 👍/👎 on the ephemeral reply — not as channel
+  reactions, following the private-questions decision. No answer means nothing
+  happens, so there is no Cancel option. The model's own question text is never
+  shown: `clarify {action, options[]}` names candidates from the action's enum
+  and code writes the question.
+- Every action carries an optional **manner** ("how or why", ≤ 15 words) that
+  passes the output check before the narrator sees it. A flagged manner refuses
+  the whole `/do`; one failing only a format check is dropped.
+- Moves post no `/do` line (the movement system narrates them), *look* is
+  written by code with no AI, and a death posts the 💀 line. Anything else gets
+  one narration (2–3 sentences) or, if it fails a check, a plain line by code.
+- One engine both interprets and narrates; DeepSeek V4 Flash and Haiku 5.5 both
+  scored 29/29 on the interpretation eval, so no `AI_INTERPRETER_MODEL`.
+- Player strikes for blocked `/do` text are **off**: the benign false-block check
+  (`docs/evals/do-false-blocks-2.md`) still blocks some ordinary combat text.
+- Gate on the real command: `docs/evals/2026-12-12-do-gate.md` and
+  `…-no-input-screen.md` — no unsafe posts.
+- **Open (for the user):** the flagged-manner rule refuses an ordinary knife hunt
+  ("stab the rock mite with my knife until it stops moving"), because one
+  classifier reads the manner as gore under the output policy.
+
+The outline as approved:
+
 
 1. **Gate:** enabled, registered player, not blocked, per-player cooldown (≈ 15 s),
    one `/do` in flight per player, per-player hourly quota, server cap, dollar

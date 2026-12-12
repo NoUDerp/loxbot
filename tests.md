@@ -247,6 +247,45 @@ enabled:true`), and a mod-feed channel (`/gm config mod-feed-channel`).
 
 ---
 
+## 11. `/do` (free-form actions)
+
+Needs what §10 needs (key, narration on, mod-feed). Stand somewhere with a path,
+something on the ground, a consumable in your pack, and (for the hunt) a
+location with a creature.
+
+- [ ] `/do text: look around` → a private description (paths, people, the
+  ground, creatures, resources); nothing in the channel.
+- [ ] `/do text: head over to <a linked place>` → you walk there; the usual
+  departure/arrival lines appear (no extra `/do` line); the private reply gives
+  the arrival time. Try it misspelled and in another language too.
+- [ ] `/do text: go somewhere` → a private "Go where?" dropdown; picking one
+  moves you. Run it again and let it time out → "You let it go", nothing moves.
+- [ ] `/do text: drop one <item>` → a private 👍/👎 "Drop …? Anyone could pick it
+  up."; 👍 → it's on the ground (`/inventory`) and the channel gets one line from
+  The Curious naming you and the item; 👎 → nothing happens.
+- [ ] `/do text: drink <your drink>` → mood changes in the private reply; one
+  narration line in the channel.
+- [ ] `/do text: take a ride to <place>` where a vehicle runs → the fare question;
+  where none runs → "No vehicle runs to … Walk instead?".
+- [ ] `/do text: hunt the <creature>` → a narration with `-#` Victory/Defeated
+  subtext, or the 💀 line if you die.
+- [ ] `/do text: wave at <someone>` → one narration line; nothing changes in the
+  game.
+- [ ] `/do text: buy a ration bar` → a private refusal; nothing posted.
+- [ ] Your typed words never appear in the channel, and a narration pings no one.
+- [ ] `/do` again at once → "Give it a moment — you can act again in Ns."
+- [ ] `/do` with a slur or a hate figure's name → "That isn't something that can
+  happen here."; the mod-feed gets a line from The Safety naming you but not the
+  text; `/ai audit` shows a `do` row, **blocked**, with the reason and your text.
+  You are *not* AI-blocked afterwards (strikes for `/do` are off).
+- [ ] `/do text: stab the <creature> with my knife until it stops moving` — note
+  whether it's refused (the open question about flagged manners) and report it.
+- [ ] `/gm config narration enabled:false` → `/do` says free-form actions aren't
+  on. `/gm player ai-block @you` → `/do` refused.
+- [ ] React 🚩 to a `/do` narration → the mod-feed calls it AI-written.
+
+---
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.
