@@ -12,7 +12,7 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 ## 0. One-time setup
 
 - [ ] **Invite the bot with the right permissions.** Permissions integer must be
-  **`361177846336`** (View Channels, Manage Roles, Send Messages, Embed Links,
+  **`361179999296`** (View Channels, Manage Roles, Send Messages, Embed Links,
   Read Message History, Add Reactions, Manage Messages, Manage Nicknames, Create
   Private Threads, Send Messages in Threads, Manage Threads). See `readme.txt`.
 - [ ] The bot's own role sits **above** the wanted role and above members it

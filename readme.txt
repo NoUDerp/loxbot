@@ -42,7 +42,7 @@ with `docker` / `docker compose` (swap the command name).
       - Create Private Threads  make private "room" threads in a location
       - Send Messages in Threads  post inside room threads
       - Manage Threads          add/remove room members, delete rooms
-   Shortcut: permissions integer = 361177846336 (these eleven).
+   Shortcut: permissions integer = 361179999296 (these eleven).
    (Rooms are private threads; without the three thread permissions the /room
    commands fail gracefully but rooms won't work.)
    Not needed/avoided:
