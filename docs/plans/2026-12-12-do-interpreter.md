@@ -105,10 +105,11 @@ ever shown publicly, and every AI-written string passes the output pass first.
 - [x] **2. Budgeted tool calls.** `Completer.withTools(system, user, tools,
   toolChoice?)` → `{ calls, text, moderated }` through the same ledger, breaker
   and moderation handling as `detailed`. Tests with an injected fetch.
-- [ ] **3. Scene.** Move `sceneFor` to `src/ai/do/scene.ts`, adding name → id
+- [x] **3. Scene.** Move `sceneFor` to `src/ai/do/scene.ts`, adding name → id
   maps for places (reachable and elsewhere), ground items, held items,
   held consumables (items with a `consumable_effects` row), creatures and
-  resources. `doEval/world.ts` re-exports it. Tests on the in-memory world.
+  resources. Tests on the in-memory world.
+  *Done differently:* a new structured `buildDoScene` in `src/ai/do/scene.ts` (plus `sceneText`); the engine-comparison prototype keeps its own text scene, since it still runs the old tool set. Duplicate names get qualified ("Name (unique)", "Place (Planet)") because an enum can't hold a name twice.
 - [ ] **4. Tools and validation.** `doTools(scene)` (the enums of decision 5,
   optional `manner`, `quantity` where it applies, `clarify`, `roleplay`,
   `cannot_do`); `parseDoCall(call, scene)` → a `DoAction` union or `invalid`
