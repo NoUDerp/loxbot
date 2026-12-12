@@ -125,14 +125,14 @@ function setup() {
 }
 
 describe('narration hints', () => {
-  it('marks departures with the name and destination, and arrivals with the name', async () => {
+  it('marks departures with the name and destination, arrivals with the name, and both with the acting player', async () => {
     const deps = makeDeps(1000);
     upsertEdge(deps.db, '1', '2', { methods: 'walk', walkSeconds: 0 });
     await beginTransit(deps, 'u1', '2');
     const hints = vi.mocked(deps.announce).mock.calls.map(([channel, , hint]) => [channel, hint]);
     expect(hints).toEqual([
-      ['1', { kind: 'departure', keep: ['Loxen', 'abrogate-mine'] }],
-      ['2', { kind: 'arrival', keep: ['Loxen'] }],
+      ['1', { kind: 'departure', keep: ['Loxen', 'abrogate-mine'], actorId: 'u1' }],
+      ['2', { kind: 'arrival', keep: ['Loxen'], actorId: 'u1' }],
     ]);
   });
 });

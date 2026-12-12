@@ -21,6 +21,30 @@ export function getNarrationDailyCap(db: Db): number {
 export const setNarrationDailyCap = (db: Db, cap: number): void =>
   setConfig(db, 'narration_daily_cap', String(Math.max(0, Math.floor(cap))));
 
+const DEFAULT_PLAYER_HOURLY = 20;
+/** Narrated lines one player's actions may cause per rolling hour. Missing or corrupt → the default. */
+export function getNarrationPlayerHourly(db: Db): number {
+  const n = Number(getConfig(db, 'narration_player_hourly') ?? NaN);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : DEFAULT_PLAYER_HOURLY;
+}
+export const setNarrationPlayerHourly = (db: Db, n: number): void =>
+  setConfig(db, 'narration_player_hourly', String(Math.max(0, Math.floor(n))));
+
+/** Players a GM has cut off from the AI (their actions are never sent to the model). */
+export function getAiBlockedPlayers(db: Db): string[] {
+  try {
+    const list: unknown = JSON.parse(getConfig(db, 'ai_blocked_players') ?? '[]');
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+export const isAiBlocked = (db: Db, userId: string): boolean => getAiBlockedPlayers(db).includes(userId);
+export function setAiBlocked(db: Db, userId: string, blocked: boolean): void {
+  const others = getAiBlockedPlayers(db).filter((id) => id !== userId);
+  setConfig(db, 'ai_blocked_players', JSON.stringify(blocked ? [...others, userId] : others));
+}
+
 interface Usage { day: string; count: number }
 
 function readUsage(db: Db): Usage {

@@ -43,10 +43,15 @@ location you currently occupy.
   still decides everything — the AI only describes what already happened, must
   repeat the facts (names, destinations, the creature), never says where someone
   came from, and hunt loot is always listed by the game beneath the prose. If the
-  AI is slow, unsure, or unavailable, the ordinary line is posted instead. Each
-  server has a daily call cap (`daily-cap`, default 500); running
-  `/gm config narration` with no options shows status. The bot operator picks the
-  model (any model on OpenRouter). Character and place names are sent to
+  AI is slow, unsure, or unavailable, the ordinary line is posted instead.
+  Spending is capped at several levels: each player's actions are narrated at
+  most 20 times an hour (`player-hourly`), each server has a daily call cap
+  (`daily-cap`, default 500), and the whole bot stops calling the AI once its
+  daily dollar budget is spent (set by the operator; back to normal at 00:00 UTC).
+  Past any limit, lines simply post plain. A GM can take one player out of AI
+  narration entirely with `/gm player ai-block`. Running `/gm config narration`
+  with no options shows status, including today's bot-wide spend. The bot
+  operator picks the model (any model on OpenRouter). Character and place names are sent to
   OpenRouter and the model's provider while narration is on.
 
 ---
@@ -474,7 +479,7 @@ All three require both characters to be **co-located, active, and not in transit
 | `/gm link` | `add` (endpoints, allow-vehicle, walk/vehicle seconds, fare), `remove`, `list` |
 | `/gm species` | `add`, `remove` |
 | `/gm travel` | `seconds` (default walk time for edges without an explicit walk time) |
-| `/gm player` | `move`, `release`, `restore`, `backup`, `kill`, `grant`, `set-wanted`, `clear-wanted` |
+| `/gm player` | `move`, `release`, `restore`, `backup`, `kill`, `grant`, `set-wanted`, `clear-wanted`, `ai-block` |
 | `/gm condition` | `add`, `remove` |
 | `/gm biome` | `add`, `remove`, `condition`, `transition` |
 | `/gm planet` | `climate` |

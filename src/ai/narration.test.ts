@@ -7,7 +7,12 @@ import {
   consumeNarrationBudget,
   getNarrationDailyCap,
   getNarrationUsage,
+  getAiBlockedPlayers,
+  getNarrationPlayerHourly,
+  isAiBlocked,
   isNarrationEnabled,
+  setAiBlocked,
+  setNarrationPlayerHourly,
   setNarrationDailyCap,
   setNarrationEnabled,
   validateNarration,
@@ -24,6 +29,32 @@ function freshDb() {
 const arrival: NarrationRequest = { kind: 'arrival', canonical: '*Vael arrives.*', keep: ['Vael'] };
 const DAY1 = Date.UTC(2026, 11, 12, 10);
 const DAY2 = Date.UTC(2026, 11, 13, 1);
+
+describe('per-player AI settings', () => {
+  it('allows 20 narrated lines per player per hour by default; corrupt values mean the default, negatives 0', () => {
+    const db = freshDb();
+    expect(getNarrationPlayerHourly(db)).toBe(20);
+    setConfig(db, 'narration_player_hourly', 'lots');
+    expect(getNarrationPlayerHourly(db)).toBe(20);
+    setNarrationPlayerHourly(db, -5);
+    expect(getNarrationPlayerHourly(db)).toBe(0);
+    setNarrationPlayerHourly(db, 7.9);
+    expect(getNarrationPlayerHourly(db)).toBe(7);
+  });
+
+  it('blocks and unblocks players without duplicates, and survives a corrupt list', () => {
+    const db = freshDb();
+    expect(isAiBlocked(db, 'u1')).toBe(false);
+    setAiBlocked(db, 'u1', true);
+    setAiBlocked(db, 'u1', true);
+    setAiBlocked(db, 'u2', true);
+    expect(getAiBlockedPlayers(db)).toEqual(['u1', 'u2']);
+    setAiBlocked(db, 'u1', false);
+    expect(getAiBlockedPlayers(db)).toEqual(['u2']);
+    setConfig(db, 'ai_blocked_players', '{oops');
+    expect(getAiBlockedPlayers(db)).toEqual([]);
+  });
+});
 
 describe('narration config', () => {
   it('is off by default with a 500-call daily cap', () => {

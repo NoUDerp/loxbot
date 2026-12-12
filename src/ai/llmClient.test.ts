@@ -1,5 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
-import { OPENROUTER_URL, createCompleter, requestCompletion, type LlmOptions } from './llmClient.js';
+import Database from 'better-sqlite3';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { applySchema } from '../db/schema.js';
+import { OPENROUTER_URL, costOf, createCompleter, requestCompletion, type LlmOptions } from './llmClient.js';
+import { SPEND_HOLD_USD, createSpendLedger } from './spend.js';
+
+afterEach(() => vi.restoreAllMocks());
 
 function reply(status: number, body: unknown) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -137,7 +142,7 @@ describe('createCompleter', () => {
     quiet();
     let t = 1_000_000;
     const fetchImpl = vi.fn(async () => reply(402, { error: { code: 402, message: 'Insufficient credits' } }));
-    const client = createCompleter(opts(fetchImpl), () => t);
+    const client = createCompleter(opts(fetchImpl), { now: () => t });
     for (let i = 0; i < 3; i += 1) await client.complete('S', 'U');
     expect(client.status()).toBe('paused');
     expect(await client.complete('S', 'U')).toBeNull();
@@ -155,5 +160,54 @@ describe('createCompleter', () => {
     const client = createCompleter(opts(async () => replies.shift()!));
     for (let i = 0; i < 5; i += 1) await client.complete('S', 'U');
     expect(client.status()).toBe('ready');
+  });
+});
+
+describe('costOf', () => {
+  it('uses the reported cost, 0 for a 4xx rejection, and unknown for anything else', () => {
+    expect(costOf({ text: 'x', finishReason: 'stop', usage: { cost: 0.00006 }, ms: 1 })).toBe(0.00006);
+    for (const status of [400, 401, 402, 403]) {
+      expect(costOf({ text: null, finishReason: null, error: { status, message: '' }, ms: 1 })).toBe(0);
+    }
+    for (const status of [null, 200, 502]) {
+      expect(costOf({ text: null, finishReason: null, error: { status, message: '' }, ms: 1 })).toBeUndefined();
+    }
+    expect(costOf({ text: 'x', finishReason: 'stop', ms: 1 })).toBeUndefined(); // no usage reported
+  });
+});
+
+describe('createCompleter with a spend budget', () => {
+  const NOON = Date.parse('2026-12-12T12:00:00Z');
+  function ledger(budgetUsd: number) {
+    const db = new Database(':memory:');
+    applySchema(db);
+    return createSpendLedger(db, budgetUsd);
+  }
+
+  it('charges each call its reported cost', async () => {
+    const budget = ledger(1);
+    const { complete } = createCompleter(opts(async () => ok('Vael slips in.')), { now: () => NOON, budget });
+    await complete('S', 'U');
+    await complete('S', 'U');
+    expect(budget.today(NOON)).toMatchObject({ usd: 0.00004, calls: 2 });
+  });
+
+  it('charges a reply the caller may still discard (truncated), and estimates an unreported cost', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const budget = ledger(1);
+    const replies = [ok('Vael sl', 'length'), new Response('<html>', { status: 200 })];
+    const { complete } = createCompleter(opts(async () => replies.shift()!), { now: () => NOON, budget });
+    await complete('S', 'U');
+    await complete('S', 'U');
+    expect(budget.today(NOON).usd).toBeCloseTo(0.00002 + SPEND_HOLD_USD);
+  });
+
+  it('skips the call entirely when the budget is spent, and reports over-budget', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetchImpl = vi.fn(async () => ok('x'));
+    const client = createCompleter(opts(fetchImpl), { now: () => NOON, budget: ledger(0) });
+    expect(await client.complete('S', 'U')).toBeNull();
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(client.status()).toBe('over-budget');
   });
 });

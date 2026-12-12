@@ -3,6 +3,8 @@
  * OpenAI-compatible chat completions API — so the model is a config choice
  * (AI_MODEL), not a code change. Uses plain fetch; no SDK.
  */
+import { getDb } from '../db/connection.js';
+import { createSpendLedger, type SpendBudget, type SpendToday } from './spend.js';
 
 /** One prompt in, one line of text out — or null when there's nothing usable. */
 export type Completer = (system: string, user: string) => Promise<string | null>;
@@ -114,22 +116,42 @@ export async function requestCompletion(opts: LlmOptions, system: string, user: 
   }
 }
 
-export type ClientStatus = 'ready' | 'paused' | 'disabled';
+export type ClientStatus = 'ready' | 'paused' | 'disabled' | 'over-budget';
 
 /**
- * A completer with a circuit breaker. A rejected key (401) disables it until
- * restart. Three failed calls in a row (out of credits, rate limits, outages, a
- * bad model name, moderation blocks) pause it for 5 minutes, so lines don't each
- * wait out a timeout or spend the cap. A moderation block (403) is about the
- * content, not the key, so it never disables.
+ * What a finished call cost, as far as we know: OpenRouter's reported cost; 0 for
+ * an HTTP 4xx (rejected before anything was generated); otherwise unknown
+ * (timeouts, network errors, 5xx, mid-reply failures may still be billed).
  */
-export function createCompleter(opts: LlmOptions, now: () => number = Date.now) {
+export function costOf(res: CompletionResult): number | undefined {
+  if (typeof res.usage?.cost === 'number') return res.usage.cost;
+  const status = res.error?.status;
+  if (status != null && status >= 400 && status < 500) return 0;
+  return undefined;
+}
+
+/**
+ * A completer with a circuit breaker and, optionally, a spend budget. A rejected
+ * key (401) disables it until restart. Three failed calls in a row (out of
+ * credits, rate limits, outages, a bad model name, moderation blocks) pause it
+ * for 5 minutes, so lines don't each wait out a timeout or spend the cap. A
+ * moderation block (403) is about the content, not the key, so it never
+ * disables. With a budget, every call reserves a hold first and settles its cost
+ * after; when the budget can't cover a call, the call is skipped.
+ */
+export function createCompleter(
+  opts: LlmOptions,
+  deps: { now?: () => number; budget?: SpendBudget } = {},
+) {
+  const now = deps.now ?? Date.now;
+  const budget = deps.budget;
   let disabled = false;
   let failures = 0;
   let pausedUntil = 0;
 
   function status(): ClientStatus {
     if (disabled) return 'disabled';
+    if (budget?.isExhausted(now())) return 'over-budget';
     if (now() < pausedUntil) return 'paused';
     if (pausedUntil !== 0) {
       pausedUntil = 0;
@@ -140,7 +162,10 @@ export function createCompleter(opts: LlmOptions, now: () => number = Date.now) 
 
   const complete: Completer = async (system, user) => {
     if (status() !== 'ready') return null;
+    const hold = budget ? budget.tryReserve(now()) : 0;
+    if (hold === null) return null;
     const res = await requestCompletion(opts, system, user);
+    budget?.settle(hold, costOf(res), now());
     if (!res.error) {
       failures = 0;
       return res.text;
@@ -166,32 +191,54 @@ export function createCompleter(opts: LlmOptions, now: () => number = Date.now) 
   return { complete, status };
 }
 
-let shared: ReturnType<typeof createCompleter> | null | undefined;
+interface SharedClient {
+  client: ReturnType<typeof createCompleter>;
+  ledger: ReturnType<typeof createSpendLedger>;
+}
 
-async function sharedClient() {
+let shared: SharedClient | null | undefined;
+
+async function sharedClient(): Promise<SharedClient | null> {
   if (shared === undefined) {
     // Loaded lazily: env.ts throws at import without DISCORD_TOKEN, and the test
     // suite imports the adapters that reference this module.
     const { env } = await import('../lib/env.js');
-    shared = env.OPENROUTER_API_KEY
-      ? createCompleter({ apiKey: env.OPENROUTER_API_KEY, model: env.AI_MODEL, reasoningEffort: env.AI_REASONING_EFFORT })
-      : null;
+    if (!env.OPENROUTER_API_KEY) {
+      shared = null;
+    } else {
+      // The bot-wide ledger lives in the _meta database, so it spans every server
+      // and survives restarts.
+      const ledger = createSpendLedger(getDb('_meta'), env.AI_DAILY_BUDGET_USD);
+      shared = {
+        ledger,
+        client: createCompleter(
+          { apiKey: env.OPENROUTER_API_KEY, model: env.AI_MODEL, reasoningEffort: env.AI_REASONING_EFFORT },
+          { budget: ledger },
+        ),
+      };
+    }
   }
   return shared;
 }
 
-/** For GM status: whether narration can reach the model right now, and if not, why. */
+/** For GM status: whether the model can be reached right now, and if not, why. */
 export async function narrationClientStatus(): Promise<ClientStatus | 'no-key'> {
-  const client = await sharedClient();
-  return client ? client.status() : 'no-key';
+  const s = await sharedClient();
+  return s ? s.client.status() : 'no-key';
+}
+
+/** Bot-wide AI spend so far today (UTC), or null when no key is configured. */
+export async function aiSpendToday(now: number = Date.now()): Promise<SpendToday | null> {
+  const s = await sharedClient();
+  return s ? s.ledger.today(now) : null;
 }
 
 /**
- * The shared completer, or null when there's no key, the key was rejected, or
- * it's paused — so callers fall back to static text without spending the
- * daily cap.
+ * The shared completer, or null when there's no key, the key was rejected, the
+ * daily budget is spent, or it's paused — so callers fall back to static text
+ * without spending any server's daily cap.
  */
 export async function getCompleter(): Promise<Completer | null> {
-  const client = await sharedClient();
-  return client && client.status() === 'ready' ? client.complete : null;
+  const s = await sharedClient();
+  return s && s.client.status() === 'ready' ? s.client.complete : null;
 }

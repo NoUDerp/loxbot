@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { setWorldAiName } from '../db/repositories/config.js';
 import { upsertLocation } from '../db/repositories/locations.js';
-import { getNarrationUsage, setNarrationDailyCap, setNarrationEnabled, type NarrationRequest } from './narration.js';
+import {
+  getNarrationUsage,
+  setAiBlocked,
+  setNarrationDailyCap,
+  setNarrationEnabled,
+  setNarrationPlayerHourly,
+  type NarrationRequest,
+} from './narration.js';
 import { narrate, settingFor } from './narrator.js';
 import type { Completer } from './llmClient.js';
 
@@ -65,6 +72,58 @@ describe('narrate', () => {
   it('falls back instead of throwing when the completer throws', async () => {
     const boom: Completer = async () => { throw new Error('network down'); };
     expect(await narrate(freshDb(), arrival, boom, NOW)).toBeNull();
+  });
+});
+
+describe('narrate — per-player limits', () => {
+  const byVael: NarrationRequest = { ...arrival, actorId: 'u-vael' };
+  const byKor: NarrationRequest = { kind: 'arrival', canonical: '*Kor arrives.*', keep: ['Kor'], actorId: 'u-kor' };
+  const weather: NarrationRequest = { kind: 'weather', canonical: 'The weather shifts to **Rain**.', keep: ['Rain'] };
+
+  it("stops narrating a player's actions past their hourly limit, without spending the server cap", async () => {
+    const db = freshDb();
+    setNarrationPlayerHourly(db, 2);
+    const c = stub('Vael arrives in style.');
+    expect(await narrate(db, byVael, c, NOW)).not.toBeNull();
+    expect(await narrate(db, byVael, c, NOW + 1)).not.toBeNull();
+    expect(await narrate(db, byVael, c, NOW + 2)).toBeNull();
+    expect(c.calls).toHaveLength(2);
+    expect(getNarrationUsage(db, NOW).count).toBe(2);
+  });
+
+  it('limits each player separately, leaves unattributed lines (weather) alone, and resets after an hour', async () => {
+    const db = freshDb();
+    setNarrationPlayerHourly(db, 1);
+    await narrate(db, byVael, stub('Vael arrives in style.'), NOW);
+    expect(await narrate(db, byVael, stub('Vael arrives in style.'), NOW)).toBeNull();
+    expect(await narrate(db, byKor, stub('Kor arrives in style.'), NOW)).not.toBeNull();
+    expect(await narrate(db, weather, stub('Rain sweeps the street.'), NOW)).not.toBeNull();
+    expect(await narrate(db, byVael, stub('Vael arrives in style.'), NOW + 60 * 60_000)).not.toBeNull();
+  });
+
+  it('keeps limits per server: the same player id on another server has its own quota', async () => {
+    const a = freshDb();
+    const b = freshDb();
+    setNarrationPlayerHourly(a, 1);
+    setNarrationPlayerHourly(b, 1);
+    await narrate(a, byVael, stub('Vael arrives in style.'), NOW);
+    expect(await narrate(b, byVael, stub('Vael arrives in style.'), NOW)).not.toBeNull();
+  });
+
+  it('a limit of 0 never narrates player actions', async () => {
+    const db = freshDb();
+    setNarrationPlayerHourly(db, 0);
+    expect(await narrate(db, byVael, stub('Vael arrives in style.'), NOW)).toBeNull();
+  });
+
+  it("never sends a blocked player's actions to the model", async () => {
+    const db = freshDb();
+    setAiBlocked(db, 'u-vael', true);
+    const c = stub('Vael arrives in style.');
+    expect(await narrate(db, byVael, c, NOW)).toBeNull();
+    expect(c.calls).toHaveLength(0);
+    setAiBlocked(db, 'u-vael', false);
+    expect(await narrate(db, byVael, c, NOW)).not.toBeNull();
   });
 });
 

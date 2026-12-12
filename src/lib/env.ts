@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { dirname } from 'node:path';
+import { parseDailyBudget } from '../ai/spend.js';
 
 /** Read a required environment variable, throwing a clear error if missing. */
 function required(name: string): string {
@@ -41,4 +42,6 @@ export const env = {
   AI_MODEL: process.env.AI_MODEL || 'anthropic/claude-haiku-5.5',
   /** Optional OpenRouter reasoning effort; unset leaves the model's default. Supported values vary by model. */
   AI_REASONING_EFFORT: process.env.AI_REASONING_EFFORT || undefined,
+  /** Bot-wide AI spend ceiling per UTC day, in USD. Blank/invalid → 1.00; 0 turns AI off. */
+  AI_DAILY_BUDGET_USD: parseDailyBudget(process.env.AI_DAILY_BUDGET_USD),
 };
