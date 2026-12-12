@@ -78,7 +78,9 @@ You agree not to:
 - try to make the bot's AI write anything offensive or against Discord's rules
   (for example through your character's name, bio or actions, or by trying to
   override its instructions). Attempts are logged and the server's moderators
-  are told; they can block you from AI features.
+  are told; they can block you from AI features. (Ordinary fight and hunt
+  violence in `/do` isn't reported to them; graphic gore is simply left out of
+  what's posted.)
 
 **`/do`.** When a server turns AI features on, `/do` lets you describe what your
 character does in your own words. An AI picks the matching game action and

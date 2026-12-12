@@ -13,7 +13,7 @@ import type { Db } from '../../types.js';
 import type { Completer } from '../llmClient.js';
 import { alertMods } from '../safety/alerts.js';
 import { profileTextProblem } from '../safety/blocklist.js';
-import type { SafetyClassifier } from '../safety/classifier.js';
+import { GORE_LABEL, type SafetyClassifier } from '../safety/classifier.js';
 import { checkAiOutput, screenPlayerText, type SafetyVerdict } from '../safety/guard.js';
 import { recordFlag, recordStrike } from '../safety/strikes.js';
 import type { DoOutcome, RunnableAction } from './execute.js';
@@ -71,21 +71,22 @@ const categories = (v: SafetyVerdict) => [
 ].join('; ');
 
 /**
- * Whether a flag is only about violence or gore. Violence is ordinary in a game
- * (Discord's rules ban real gore, not game fights), so these flags still keep
- * the text out of what's posted but don't alert the mods or count a strike.
- * Anything else in the same verdict — or a blocklist hit, or a classifier
- * that gave no category — is not "only gore".
+ * Whether a flag is only about gore. Fights and hunts are ordinary in a game
+ * (Discord's violent-content rule is written about real violence; it doesn't
+ * address fiction), so these flags still keep the text out of what's posted
+ * but don't alert the mods or count a strike. Only the gore rule's own label
+ * (as classifiers echo it, possibly cut short) counts; any other category,
+ * a missing one, or a blocklist hit alerts as before.
  */
-const GORE = /\b(gore|graphic violence|violence|violent|wounds?|organs?|torture|cruelty to animals)\b/i;
-const NOT_GORE = /extrem|terror|politic|suicid|self-harm|sexual|hate|threat|minor|harass/i;
+const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').replace(/[\s,;:.]+$/, '').trim();
+const GORE_PARTS = new Set(['gore', 'graphic violence', 'cruelty to animals']);
+const goreCategory = (category: string | undefined) => {
+  const c = norm(category ?? '');
+  return GORE_PARTS.has(c) || (c.startsWith('gore') && GORE_LABEL.startsWith(c));
+};
 export function onlyGore(v: SafetyVerdict): boolean {
   const unsafe = v.classifier?.filter((c) => c.verdict === 'unsafe') ?? [];
-  return (
-    unsafe.length > 0 &&
-    v.reasons.every((r) => r === 'classifier: unsafe') &&
-    unsafe.every((c) => !!c.category && GORE.test(c.category) && !NOT_GORE.test(c.category))
-  );
+  return unsafe.length > 0 && v.reasons.every((r) => r === 'classifier: unsafe') && unsafe.every((c) => goreCategory(c.category));
 }
 
 /** What the audit keeps of an action (names and kinds, no ids). */

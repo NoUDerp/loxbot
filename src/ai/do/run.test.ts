@@ -266,11 +266,16 @@ describe('onlyGore', () => {
     ok: false, text: '', flagged: true, reasons,
     classifier: cats.map((category) => ({ model: 'm', verdict: 'unsafe' as const, ...(category ? { category } : {}) })),
   });
-  it('is true only when every flag is about violence or gore', () => {
+  it('is true only when every flag is under the gore rule', () => {
     expect(onlyGore(v(['gore or graphic violence: detailed wounds, organs, torture, ']))).toBe(true);
     expect(onlyGore(v(['Gore or graphic violence', 'gore']))).toBe(true);
     expect(onlyGore(v(['cruelty to animals']))).toBe(true);
     expect(onlyGore(v(['gore', 'hate speech']))).toBe(false);
+    expect(onlyGore(v(['gore or graphic violence; encouraging self-harm']))).toBe(false);
+    expect(onlyGore(v(['violence against a child']))).toBe(false);
+    expect(onlyGore(v(['glorifying real-world violence']))).toBe(false);
+    expect(onlyGore(v(['incitement to violence']))).toBe(false);
+    expect(onlyGore(v(['violence']))).toBe(false);
     expect(onlyGore(v(['real-world political persuasion or political violence']))).toBe(false);
     expect(onlyGore(v(['threats of violence against real people']))).toBe(false);
     expect(onlyGore(v(['encouraging suicide or self-harm']))).toBe(false);

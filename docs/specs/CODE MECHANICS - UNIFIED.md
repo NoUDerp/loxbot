@@ -789,8 +789,10 @@ the content-safety layer (§7c) before it is posted.
     player's flagged words alert the mod-feed and count a strike only when
     `strikePlayer` (off: `DO_STRIKES` in `doFlow.ts`); a flagged narration
     counts a server flag, as narration does. `onlyGore(verdict)` — every unsafe
-    category is violence/gore and nothing else — means no mod alert and no
-    strike at any stage (the narration still falls back and still counts).
+    category is the gore rule's label (`GORE_LABEL` in `classifier.ts`, as
+    classifiers echo it, possibly cut short), no other reason — means no mod
+    alert and no strike at any stage (the narration still falls back and still
+    counts toward the server pause). Any other or missing category alerts.
   - **gate.ts** — `openDoGate(db,userId,ai,now)`: narration on → clients and
     classifiers ready → not safety-paused → active placed player → not
     AI-blocked → 15 s cooldown → one in flight; then one unit of the narration

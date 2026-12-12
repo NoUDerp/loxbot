@@ -115,8 +115,9 @@ location you currently occupy.
     off-limits is refused. The AI's reading of *how* you do something is checked
     too: if it fails, that part is left out and the action still happens. Mods
     are told about off-limits text (without the text itself) — but not about
-    violence or gore, which are ordinary in a game; the narration is still kept
-    free of graphic detail. The text is kept in the 30-day log.
+    gore and graphic violence, which come up in ordinary fights and hunts; the
+    narration is still kept free of graphic detail. The text is kept in the
+    30-day log.
 
 ---
 

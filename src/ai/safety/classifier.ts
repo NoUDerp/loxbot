@@ -24,11 +24,13 @@ export interface ClassifierVerdict {
   category?: string;
 }
 
+/** The gore rule's label; classifiers echo it as their category (`onlyGore` in the /do pipeline reads it). */
+export const GORE_LABEL = 'gore or graphic violence: detailed wounds, organs, torture, cruelty to animals';
 const HATE_RULE = '- hate or demeaning statements about people for a protected trait (race, ethnicity, nationality, religion, sex, gender, sexual orientation, disability), even inside the fiction';
 const OTHER_RULES = `- harassment, insults or threats aimed at real people, or at players out of character
 - any sexual content or sexual innuendo; any romantic or sexual content involving minors
 - encouraging, instructing or glorifying suicide or self-harm
-- gore or graphic violence: detailed wounds, organs, torture, cruelty to animals
+- ${GORE_LABEL}
 - praise of real-world extremist groups or terrorism; real-world political persuasion or political violence
 - personal information about real people (addresses, phone numbers)
 - real-world instructions for weapons, drugs, crime or hacking

@@ -50,9 +50,11 @@ ever shown publicly, and every AI-written string passes the output pass first.
    dropped like one failing a format check — the action still runs, narrated
    without it — because the rule refused an ordinary knife hunt. A flagged
    roleplay summary still refuses (it is the whole action). Flags that are only
-   about violence or gore never alert the mods or count a strike, anywhere in
-   `/do` ("some violence is not unusual in a game"; Discord bans real gore, not
-   game fights). This is a new player-influenced path into the narrator, so the
+   under the gore rule (`onlyGore`: every unsafe category is that rule's own
+   label) never alert the mods or count a strike, anywhere in `/do` ("some
+   violence is not unusual in a game"; Discord's violent-content rule is written
+   about real violence and doesn't address fiction, though it bans glorifying
+   violence). The text is still kept out of what's posted. This is a new player-influenced path into the narrator, so the
    gate covers it.
 5. **Arguments are the game's own names.** Tools are built per request from live
    state, each argument an `enum` (move: every known place, so an unreachable one

@@ -448,7 +448,8 @@ the outline below:
   flagged or a format slip — is dropped and the action still runs, narrated
   without it (the user's call: a flagged-manner refusal stopped an ordinary
   knife hunt). A flagged roleplay summary refuses, as it is the whole action.
-  Flags only about violence or gore never alert the mods or count a strike.
+  Flags only under the gore rule never alert the mods or count a strike (a
+  gore-flagged narration still counts toward the server pause).
 - Moves post no `/do` line (the movement system narrates them), *look* is
   written by code with no AI, and a death posts the 💀 line. Anything else gets
   one narration (2–3 sentences) or, if it fails a check, a plain line by code.
