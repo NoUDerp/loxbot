@@ -44,6 +44,8 @@ location you currently occupy.
   repeat the facts (names, destinations, the creature), never says where someone
   came from, and hunt loot is always listed by the game beneath the prose. If the
   AI is slow, unsure, or unavailable, the ordinary line is posted instead.
+  Lines the AI may have written never ping anyone: a mention in them shows as a
+  name but sends no notification.
   Spending is capped at several levels: each player's actions are narrated at
   most 20 times an hour (`player-hourly`) and never use more than a quarter of the
   server's daily calls, each server has a daily call cap
