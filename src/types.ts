@@ -75,13 +75,25 @@ export interface TransitRow {
   arrive_at: number;
 }
 
+export type NarrationKind = 'arrival' | 'departure' | 'weather' | 'encounter';
+
+/**
+ * Marks a game line as eligible for AI narration. `keep` lists the facts the
+ * narration must repeat verbatim (names, destinations); lines without a hint are
+ * always posted as written.
+ */
+export interface NarrationHint {
+  kind: NarrationKind;
+  keep: string[];
+}
+
 export interface MovementDeps {
   db: Db;
   now(): number;
   grantView(userId: string, channelId: string): Promise<void>;
   revokeView(userId: string, channelId: string): Promise<void>;
   dmUser(userId: string, message: string): Promise<void>;
-  announce(channelId: string, message: string): Promise<void>;
+  announce(channelId: string, message: string, hint?: NarrationHint): Promise<void>;
   schedule(userId: string, delayMs: number, run: () => void): void;
   cancel(userId: string): void;
   /** Optional: immediately refresh a location's "who is here" roster. */

@@ -1,0 +1,64 @@
+import { getCompleter } from '../ai/llmClient.js';
+import { isNarrationEnabled } from '../ai/narration.js';
+import { narrate, settingFor } from '../ai/narrator.js';
+import type { Db, NarrationHint } from '../types.js';
+
+/**
+ * The AI voice's narration of a game line at a location, or null to post the
+ * static line. Skips the client entirely while narration is off. Never throws.
+ */
+export async function narrationFor(
+  db: Db,
+  locationId: string,
+  canonical: string,
+  hint: NarrationHint,
+): Promise<string | null> {
+  try {
+    if (!isNarrationEnabled(db)) return null;
+    return await narrate(db, { ...hint, canonical, setting: settingFor(db, locationId) }, await getCompleter());
+  } catch (err) {
+    console.warn('AI narration skipped:', err);
+    return null;
+  }
+}
+
+/** Narrated text in italics (so it reads as narration, like the static lines), else the static line. */
+export async function narratedOrStatic(
+  db: Db,
+  locationId: string,
+  canonical: string,
+  hint: NarrationHint,
+): Promise<string> {
+  const line = await narrationFor(db, locationId, canonical, hint);
+  return line ? `*${line}*` : canonical;
+}
+
+const channelQueues = new Map<string, Promise<void>>();
+
+/**
+ * Post a narratable line. With narration off this is a plain awaited send. With
+ * it on, the caller doesn't wait: narrations are generated concurrently but
+ * posted in call order per channel, so a slow line can't land after a newer one.
+ */
+export async function postNarrated(
+  db: Db,
+  channelId: string,
+  canonical: string,
+  hint: NarrationHint,
+  send: (text: string) => Promise<void>,
+  resolveText: typeof narratedOrStatic = narratedOrStatic,
+): Promise<void> {
+  if (!isNarrationEnabled(db)) {
+    await send(canonical);
+    return;
+  }
+  const text = resolveText(db, channelId, canonical, hint);
+  const next = (channelQueues.get(channelId) ?? Promise.resolve())
+    .then(() => text)
+    .then(send)
+    .catch(() => {});
+  channelQueues.set(channelId, next);
+  void next.then(() => {
+    if (channelQueues.get(channelId) === next) channelQueues.delete(channelId);
+  });
+}

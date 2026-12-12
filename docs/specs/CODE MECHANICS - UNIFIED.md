@@ -344,6 +344,9 @@ Stored as strings; typed accessors coerce and supply defaults.
 | `wanted_duration_ms` | get/setWantedDurationMs | 3600000 |
 | `wanted_fine` | get/setWantedFine | 100 |
 | `wanted_restitution_pct` | get/setWantedRestitutionPct | 50 |
+| `narration_enabled` | is/setNarrationEnabled (`src/ai/narration.ts`) | off (`'1'` = on) |
+| `narration_daily_cap` | get/setNarrationDailyCap | 500 (corrupt value → default, never unlimited) |
+| `narration_usage` | consumeNarrationBudget / getNarrationUsage (JSON `{day,count}`, UTC day) | — |
 
 `ACCUSE_COOLDOWN_MS = 300_000` is a constant in `src/world/law.ts` (not config).
 
@@ -566,6 +569,73 @@ Pure; `now`/`rng` injected; no discord.js.
 
 ---
 
+## 7b. AI narration (`src/ai/`)
+
+The model never decides outcomes: the game resolves every action deterministically
+and the AI only rewrites the line that describes it, with the static line as the
+fallback. Narration is off per guild until a GM enables it, and needs
+`OPENROUTER_API_KEY`. The model is whatever OpenRouter slug `AI_MODEL` names, so
+switching models is a config change.
+
+- **Hints from the core.** `NarrationHint { kind: 'arrival'|'departure'|'weather'|
+  'encounter'; keep: string[] }` (in `types.ts`, plain data) marks a line as
+  narratable; `keep` lists facts the narration must repeat verbatim.
+  `MovementDeps.announce(channelId, message, hint?)` takes it: departures pass
+  `keep: [name, destination]`, arrivals `keep: [name]`. Lines without a hint
+  (deaths, shuttles, mining, everything else) always post as written.
+- **narration.ts** (pure) — config (`isNarrationEnabled`, `get/setNarrationDailyCap`,
+  `getNarrationUsage`), `consumeNarrationBudget(db, now)` (reserves one call against
+  the per-guild UTC-day cap; counts attempts, so failures still bound spend),
+  `buildNarrationPrompt(voice, req)` (system prompt in the world AI's persona —
+  one sentence ≤35 words, keep facts, never invent outcomes/items/places or say
+  where anyone came from, keep point of view, names are data), and
+  `validateNarration(raw, req)` — strips markdown/quotes/newlines and rejects
+  anything empty, over 280 chars, missing a `keep` string, containing
+  `@everyone`/`@here` or a link, or containing a `<@…>`/`<#…>` token the canonical
+  line didn't have. `inspectNarration` is the same check returning
+  `{ line, reason? }` (used by the smoke script to say why a model's reply failed).
+- **narrator.ts** — `narrate(db, req, completer, now)`: enabled → budget → prompt →
+  completer → validate; returns the line or null; never throws.
+  `settingFor(db, locationId)` adds place, planet and current weather.
+- **llmClient.ts** — OpenRouter's OpenAI-compatible chat completions over plain
+  `fetch` (no SDK). `Completer = (system, user) => Promise<string | null>` is the
+  provider-neutral seam everything else uses.
+  - `requestCompletion(opts, system, user)` → `{ text, finishReason, error?, usage?,
+    ms }`; never throws. One POST to `/api/v1/chat/completions` with `Bearer` auth,
+    system + user messages, `max_tokens: 1024` (room for a reasoning model's
+    thinking), and `reasoning: { effort, exclude: true }` only when
+    `AI_REASONING_EFFORT` is set (accepted values differ per model). 6 s timeout
+    (`LIVE_TIMEOUT_MS`), no retries. Text is returned only for
+    `finish_reason: 'stop'` (string or array content); `length`/`content_filter` →
+    null. Errors include HTTP errors, a top-level `error` in a 200 body, a 200
+    with no `choices` or unparseable JSON, `finish_reason: 'error'`, network
+    failures and timeouts (including one that fires mid-body, after the headers).
+    `usage` carries tokens, reasoning tokens and OpenRouter's `cost`.
+  - `createCompleter(opts, now)` → `{ complete, status }` adds the breaker: 401
+    (bad key) disables until restart; every other error, including 402 (out of
+    credits) and 403 (moderation — about content, so never a disable), counts as
+    a failure, and three in a row pause it for 5 minutes.
+  - `getCompleter()` returns the shared instance's completer, or null with no key,
+    disabled or paused (so an outage doesn't spend the daily cap).
+    `narrationClientStatus()` → `'ready'|'paused'|'disabled'|'no-key'` for the GM
+    status line. Lazily imports `env.ts` on first use (it throws at import without
+    `DISCORD_TOKEN`, and tests import the adapters).
+- **Adapter:** `src/discord/narratedLine.ts` — `narrationFor(db, locationId,
+  canonical, hint)` (skips the client entirely while narration is off),
+  `narratedOrStatic(...)` (narration in italics, else the static line), and
+  `postNarrated(db, channelId, canonical, hint, send)`: with narration off, a plain
+  awaited send (unchanged behaviour); with it on, returns immediately, generates
+  the narration concurrently, and posts through a per-channel promise queue so
+  lines land in call order. `movementDeps.announce` and
+  `weatherDisplay.announceChange` use `postNarrated`; `encounterFlow` awaits
+  `narrationFor` for hunt/pillage won/escaped replies, where the model writes only
+  the flavor sentence and code appends `-# Victory · Loot: …` /
+  `-# Defeated · you escaped with your life.` as subtext.
+- **Smoke test:** `npm run narration:smoke` (`src/narration-smoke.ts`) makes three
+  live calls and prints static vs. raw vs. posted text.
+
+---
+
 ## 8. Discord adapters (`src/discord/`)
 
 Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
@@ -697,19 +767,25 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
 - **Scripts (`package.json`):** `dev` (`tsx watch src/index.ts`), `deploy`
   (`tsx src/deploy-commands.ts` — optional; the bot auto-registers on startup),
   `build` (`tsc`), `start` (`node dist/index.js`), `lint` (`eslint .`, ESLint 9
-  flat config in `eslint.config.js`), `test` (`vitest run`), `test:watch`.
+  flat config in `eslint.config.js`), `test` (`vitest run`), `test:watch`,
+  `narration:smoke` (`tsx src/narration-smoke.ts` — one live AI narration check).
 - **`tsconfig.json`:** target ES2022, module/resolution **NodeNext**,
   `outDir: dist`, `rootDir: src`, `strict`, `sourceMap`,
   **`exclude: ["node_modules","dist","**/*.test.ts"]`** (tests are not compiled
   into `dist`).
 - **Dependencies:** `better-sqlite3` (native — needs a C/C++ toolchain to build),
-  `discord.js`, `dotenv`. Dev: `typescript`, `tsx`, `vitest`, eslint stack,
+  `discord.js`, `dotenv` (AI narration uses plain `fetch`, no SDK). Dev: `typescript`, `tsx`, `vitest`, eslint stack,
   `@types/*`.
 - **Environment (`src/lib/env.ts`, via `dotenv/config`):** `DISCORD_TOKEN`
   (required), `CLIENT_ID` (required), `GUILD_ID` (optional — guild-scoped instant
   command registration; leave empty for global/multi-server), `DATABASE_DIR`
-  (optional, default `data`; falls back to the dir of a legacy `DATABASE_PATH`).
-  Missing required vars throw at import.
+  (optional, default `data`; falls back to the dir of a legacy `DATABASE_PATH`),
+  `OPENROUTER_API_KEY` (optional — enables AI narration), `AI_MODEL` (optional
+  OpenRouter slug, default `anthropic/claude-haiku-5.5`), `AI_REASONING_EFFORT`
+  (optional; omitted from requests when unset). Missing required vars throw at
+  import. `npm run narration:smoke -- <slug>[@effort] …` makes live calls per model
+  (30 s timeout, flagging any over the 6 s live limit) and prints latency, cost,
+  tokens, errors and why a reply was rejected, for choosing a model.
 - **Command registration:** automatic on startup via `commandSync` (re-registers
   only when the command set/scope changed). The `deploy` one-shot
   (`tsx src/deploy-commands.ts` / `node dist/deploy-commands.js`) is an optional

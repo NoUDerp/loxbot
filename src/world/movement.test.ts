@@ -124,6 +124,19 @@ function setup() {
   return db;
 }
 
+describe('narration hints', () => {
+  it('marks departures with the name and destination, and arrivals with the name', async () => {
+    const deps = makeDeps(1000);
+    upsertEdge(deps.db, '1', '2', { methods: 'walk', walkSeconds: 0 });
+    await beginTransit(deps, 'u1', '2');
+    const hints = vi.mocked(deps.announce).mock.calls.map(([channel, , hint]) => [channel, hint]);
+    expect(hints).toEqual([
+      ['1', { kind: 'departure', keep: ['Loxen', 'abrogate-mine'] }],
+      ['2', { kind: 'arrival', keep: ['Loxen'] }],
+    ]);
+  });
+});
+
 describe('evictFromRooms on leave', () => {
   it('calls evictFromRooms with (userId, fromId) when leaving a location', async () => {
     const deps = makeDeps(1000);

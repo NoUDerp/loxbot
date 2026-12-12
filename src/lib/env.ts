@@ -35,4 +35,10 @@ export const env = {
   DATABASE_DIR:
     process.env.DATABASE_DIR ??
     (process.env.DATABASE_PATH ? dirname(process.env.DATABASE_PATH) : 'data'),
+  /** Optional. Enables AI narration (via OpenRouter); without it every line stays static. */
+  OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY || undefined,
+  /** OpenRouter model slug for AI narration. */
+  AI_MODEL: process.env.AI_MODEL || 'anthropic/claude-haiku-5.5',
+  /** Optional OpenRouter reasoning effort; unset leaves the model's default. Supported values vary by model. */
+  AI_REASONING_EFFORT: process.env.AI_REASONING_EFFORT || undefined,
 };

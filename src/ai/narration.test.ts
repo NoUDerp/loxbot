@@ -1,0 +1,127 @@
+import Database from 'better-sqlite3';
+import { describe, expect, it } from 'vitest';
+import { applySchema } from '../db/schema.js';
+import { setConfig } from '../db/repositories/config.js';
+import {
+  buildNarrationPrompt,
+  consumeNarrationBudget,
+  getNarrationDailyCap,
+  getNarrationUsage,
+  isNarrationEnabled,
+  setNarrationDailyCap,
+  setNarrationEnabled,
+  validateNarration,
+  inspectNarration,
+  type NarrationRequest,
+} from './narration.js';
+
+function freshDb() {
+  const db = new Database(':memory:');
+  applySchema(db);
+  return db;
+}
+
+const arrival: NarrationRequest = { kind: 'arrival', canonical: '*Vael arrives.*', keep: ['Vael'] };
+const DAY1 = Date.UTC(2026, 11, 12, 10);
+const DAY2 = Date.UTC(2026, 11, 13, 1);
+
+describe('narration config', () => {
+  it('is off by default with a 500-call daily cap', () => {
+    const db = freshDb();
+    expect(isNarrationEnabled(db)).toBe(false);
+    expect(getNarrationDailyCap(db)).toBe(500);
+    setNarrationEnabled(db, true);
+    setNarrationDailyCap(db, 20);
+    expect(isNarrationEnabled(db)).toBe(true);
+    expect(getNarrationDailyCap(db)).toBe(20);
+  });
+
+  it('treats a corrupt cap as the default, never as unlimited', () => {
+    const db = freshDb();
+    setConfig(db, 'narration_daily_cap', 'lots');
+    expect(getNarrationDailyCap(db)).toBe(500);
+    setNarrationDailyCap(db, -5);
+    expect(getNarrationDailyCap(db)).toBe(0);
+  });
+});
+
+describe('consumeNarrationBudget', () => {
+  it('allows calls up to the cap, then refuses', () => {
+    const db = freshDb();
+    setNarrationDailyCap(db, 2);
+    expect(consumeNarrationBudget(db, DAY1)).toBe(true);
+    expect(consumeNarrationBudget(db, DAY1)).toBe(true);
+    expect(consumeNarrationBudget(db, DAY1)).toBe(false);
+    expect(getNarrationUsage(db, DAY1).count).toBe(2);
+  });
+
+  it('resets on a new UTC day', () => {
+    const db = freshDb();
+    setNarrationDailyCap(db, 1);
+    expect(consumeNarrationBudget(db, DAY1)).toBe(true);
+    expect(consumeNarrationBudget(db, DAY1)).toBe(false);
+    expect(getNarrationUsage(db, DAY2).count).toBe(0);
+    expect(consumeNarrationBudget(db, DAY2)).toBe(true);
+  });
+});
+
+describe('buildNarrationPrompt', () => {
+  it('speaks as the voice and carries the event, setting and required strings', () => {
+    const { system, user } = buildNarrationPrompt('The Curious', {
+      ...arrival,
+      setting: { place: 'The Plaza', planet: 'kestrel', weather: 'Rain' },
+    });
+    expect(system).toContain('You are The Curious');
+    expect(system).toContain('never say where');
+    expect(user).toContain('Event type: arrival');
+    expect(user).toContain('Setting: The Plaza on kestrel');
+    expect(user).toContain('Weather: Rain');
+    expect(user).toContain('Event line: *Vael arrives.*');
+    expect(user).toContain('Required strings: "Vael"');
+  });
+
+  it('omits setting lines it does not have', () => {
+    const { user } = buildNarrationPrompt('The Curious', arrival);
+    expect(user).not.toContain('Setting:');
+    expect(user).not.toContain('Weather:');
+  });
+});
+
+describe('validateNarration', () => {
+  it('accepts a clean line that keeps the required strings', () => {
+    expect(validateNarration('Vael steps in from the rain, shaking off the cold.', arrival))
+      .toBe('Vael steps in from the rain, shaking off the cold.');
+  });
+
+  it('strips markdown, wrapping quotes and line breaks', () => {
+    expect(validateNarration('"*Vael drifts\ninto the plaza.*"', arrival)).toBe('Vael drifts into the plaza.');
+  });
+
+  it('rejects a line that drops a required string', () => {
+    expect(validateNarration('A stranger arrives.', arrival)).toBeNull();
+  });
+
+  it('rejects mentions and channel links the canonical line did not have', () => {
+    expect(validateNarration('Vael arrives, waving at <@123>.', arrival)).toBeNull();
+    expect(validateNarration('Vael arrives from <#999>.', arrival)).toBeNull();
+  });
+
+  it('keeps mentions the canonical line already had', () => {
+    const death: NarrationRequest = { kind: 'death', canonical: '💀 <@42> is slain by a Gravewolf.', keep: ['<@42>', 'Gravewolf'] };
+    expect(validateNarration('<@42> falls beneath the Gravewolf as the light fails.', death))
+      .toBe('<@42> falls beneath the Gravewolf as the light fails.');
+  });
+
+  it('rejects mass pings, links, empty and overlong replies', () => {
+    expect(validateNarration('Vael arrives. @everyone look!', arrival)).toBeNull();
+    expect(validateNarration('Vael arrives at https://example.com', arrival)).toBeNull();
+    expect(validateNarration('   ', arrival)).toBeNull();
+    expect(validateNarration(`Vael ${'arrives '.repeat(60)}`, arrival)).toBeNull();
+  });
+
+  it('explains a rejection, for comparing models', () => {
+    expect(inspectNarration('A stranger arrives.', arrival)).toEqual({ line: null, reason: 'missing "Vael"' });
+    expect(inspectNarration('Vael arrives from <#999>.', arrival)).toEqual({ line: null, reason: 'new mention <#999>' });
+    expect(inspectNarration('Vael arrives.', arrival)).toEqual({ line: 'Vael arrives.' });
+  });
+});

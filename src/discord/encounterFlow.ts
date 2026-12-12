@@ -5,16 +5,40 @@ import { getPlayer } from '../db/repositories/players.js';
 import { getItemDef } from '../db/repositories/itemDefs.js';
 import { buildMovementDeps } from './movementDeps.js';
 import { availableEncounters, resolveEncounter } from '../world/encounters.js';
+import { narrationFor } from './narratedLine.js';
+
+/**
+ * The AI writes one flavor sentence; the outcome and loot always come from code,
+ * as subtext beneath it. Falls back to the static result line.
+ */
+async function narrateResult(
+  interaction: ChatInputCommandInteraction,
+  locationId: string | null | undefined,
+  name: string,
+  staticLine: string,
+  storyBeat: string,
+  facts: string,
+): Promise<string> {
+  if (!locationId) return staticLine;
+  const db = getDb(interaction.guildId!);
+  const flavor = await narrationFor(db, locationId, storyBeat, { kind: 'encounter', keep: [name] });
+  return flavor ? `*${flavor}*\n-# ${facts}` : staticLine;
+}
 
 async function resolveAndReport(interaction: ChatInputCommandInteraction, method: string, encounterId: string, name: string): Promise<string> {
   const db = getDb(interaction.guildId!);
   const userId = interaction.user.id;
+  const locationId = getPlayer(db, userId)?.current_location_id;
   const out = resolveEncounter(db, userId, method, encounterId, Date.now(), Math.random);
   if (out.outcome === 'rejected') return out.reason;
-  if (out.outcome === 'escaped') return `You lose the fight with ${name} but barely escape with your life.`;
+  if (out.outcome === 'escaped') {
+    const line = `You lose the fight with ${name} but barely escape with your life.`;
+    return narrateResult(interaction, locationId, name, line, line, 'Defeated · you escaped with your life.');
+  }
   if (out.outcome === 'won') {
     const loot = out.drops.map((d) => `${d.qty}× ${getItemDef(db, d.itemId)?.name ?? d.itemId}`).join(', ');
-    return `You best the ${name}! ${loot ? `Loot: ${loot}.` : 'You find nothing of value.'}`;
+    const lootLine = loot ? `Loot: ${loot}.` : 'You find nothing of value.';
+    return narrateResult(interaction, locationId, name, `You best the ${name}! ${lootLine}`, `You best the ${name}!`, `Victory · ${lootLine}`);
   }
   // died
   const deps = buildMovementDeps(interaction.client, db);
