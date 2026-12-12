@@ -3,8 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   NEXT, NO, NUMBERS, PREV, YES,
   askChoice, askYesNo, choiceEmojis, normalizeEmoji, readChoiceReaction, readYesNoReaction, renderQuestion, runReactionPrompt,
-  type PromptMessage, type PromptPayload,
-} from './reactionPrompt.js';
+  type PromptMessage, type PromptPayload, MENU_PAGE_SIZE, questionComponents } from './reactionPrompt.js';
 
 const items = (n: number) => Array.from({ length: n }, (_, i) => ({ label: `Item ${i + 1}` }));
 
@@ -229,5 +228,42 @@ describe('askChoice / askYesNo', () => {
     expect(await askYesNo(interaction, 'Accept?', { userId: 'u2' })).toBe(true);
     expect(raw.followUp).toHaveBeenCalledOnce();
     expect(componentMessage.delete).toHaveBeenCalledOnce();
+  });
+});
+
+describe('private questions with long lists', () => {
+  const many = Array.from({ length: 30 }, (_, i) => ({ label: `Item ${i + 1}`, value: `item${i + 1}` }));
+  const json = (rows: unknown[]) => rows.map((r) => (r as { toJSON: () => { components: Record<string, unknown>[] } }).toJSON());
+
+  it('shows 25 options per page, with page buttons only when the list is longer', () => {
+    const [menu, buttons] = json(questionComponents('Drop what?', many, 0));
+    expect(menu.components[0].options).toHaveLength(MENU_PAGE_SIZE);
+    expect(menu.components[0].placeholder).toBe('Drop what? (page 1 of 2)');
+    expect(buttons.components.map((b) => b.disabled)).toEqual([true, false]);
+    const [menu2, buttons2] = json(questionComponents('Drop what?', many, 1));
+    expect((menu2.components[0].options as { value: string }[]).map((o) => o.value)).toEqual(['25', '26', '27', '28', '29']);
+    expect(buttons2.components.map((b) => b.disabled)).toEqual([false, true]);
+    expect(questionComponents('Drop what?', many.slice(0, 25), 0)).toHaveLength(1);
+  });
+
+  it('turns the page on the private reply and returns a pick from the second page', async () => {
+    const updates: unknown[] = [];
+    const answers = [
+      { user: { id: 'u1' }, componentType: 2, customId: 'ask:next', update: async (p: { components: unknown[] }) => { updates.push(p); } },
+      { user: { id: 'u1' }, componentType: 3, customId: 'ask:choice', values: ['27'], deferUpdate: async () => {} },
+    ];
+    const message = { awaitMessageComponent: vi.fn(async () => answers.shift() ?? Promise.reject(new Error('time'))) };
+    const replies: { components?: unknown[] }[] = [];
+    const send = vi.fn();
+    const interaction = {
+      user: { id: 'u1' },
+      channel: { isSendable: () => true, send },
+      editReply: vi.fn(async (p: { components?: unknown[] }) => { replies.push(p); return message; }),
+      followUp: vi.fn(),
+    };
+    expect(await askChoice(interaction as never, 'Drop what?', many, { private: true })).toBe('item28');
+    expect(send).not.toHaveBeenCalled();
+    expect(updates).toHaveLength(1);
+    expect(replies.at(-1)?.components).toEqual([]);
   });
 });

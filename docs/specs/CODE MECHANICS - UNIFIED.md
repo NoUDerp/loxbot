@@ -910,12 +910,16 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   permission to remove a user's reaction is needed. Emoji are compared through
   `normalizeEmoji` (variation selector and skin tone stripped). Outcome
   `unavailable` (the send or the first `react` failed) and `private: true` both
-  use the component transport: a select menu (first 25) or 👍/👎 buttons on the
-  invoker's private reply, or on a public follow-up, deleted afterwards, when
+  use the component transport: a select menu (25 options a page, with ◀️/▶️
+  buttons when longer — `questionComponents`, `MENU_PAGE_SIZE`) or 👍/👎 buttons
+  on the invoker's private reply, or on a public follow-up, deleted afterwards, when
   someone else must answer. Pure parts: `renderQuestion`, `choiceEmojis`,
-  `readChoiceReaction`, `readYesNoReaction`. Used by `pickup`, `drop`, `give`,
-  `buy`, `sell`, `craft`, `loot`, `charter`, `move`, `trade`, `steal`
-  (`private: true`), `harvestFlow`, `encounterFlow`, `roomFlow`. Not used by
+  `readChoiceReaction`, `readYesNoReaction`, `questionComponents`. Used by
+  `pickup`, `buy`, `loot`, `charter` (destination), `move`, `trade` (the target's
+  accept), `harvestFlow`, `encounterFlow`, `roomFlow` in the channel; and with
+  `private: true` wherever the list would reveal the asker's own belongings or a
+  secret: `drop`, `give`, `sell`, `craft` (its list marks missing ingredients),
+  `charter`'s ship pick, `trade`'s offer, and `steal`. Not used by
   orientation or `/character` Edit: a modal can only be opened from a component
   interaction. The boarding handler in `messageReactionAdd` ignores these
   messages (wrong emoji, no flight for the message ID).

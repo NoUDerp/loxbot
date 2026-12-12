@@ -194,15 +194,18 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 - [ ] Another player clicks a number on your question → nothing happens.
 - [ ] Leave a question unanswered for a minute → it disappears and your private
   reply says it timed out.
-- [ ] `/buy` (or `/drop`) with more than ten options → ◀️ ▶️ appear; clicking
+- [ ] `/buy` (or `/pickup`) with more than ten options → ◀️ ▶️ appear; clicking
   (or un-clicking) one turns the page, and a number picks from the page shown.
-- [ ] `/trade` → the **target** is asked "Accept?" with 👍 👎; the offerer's
+- [ ] `/trade` → you pick what to offer privately; then the **target** is asked "Accept?" with 👍 👎; the offerer's
   reaction does nothing; 👍 completes the trade and the result is posted.
-- [ ] Also answered by reaction: `/pickup`, `/give`, `/sell`, `/craft`, `/loot`
-  (two questions in a row), `/charter`, `/mine`/`/gather`, `/hunt`/`/pillage`,
-  `/room enter`.
-- [ ] `/steal` success → "take what?" is still a private dropdown; nothing about
-  it appears in the channel.
+- [ ] Also answered by reaction: `/pickup`, `/loot` (two questions in a row),
+  `/charter`'s destination, `/mine`/`/gather`, `/hunt`/`/pillage`, `/room enter`.
+- [ ] **Private, never in the channel:** `/drop`, `/give`, `/sell`, `/craft`,
+  `/trade`'s "offer what?", `/charter`'s ship pick (with two or more ships), and
+  `/steal`'s "take what?" each show a dropdown on your private reply; nothing
+  about them appears in the channel.
+- [ ] Carry more than 25 different items, then `/drop` → the dropdown shows 25
+  with ◀️ ▶️ buttons; ▶️ shows the rest, and an item from the second page drops.
 - [ ] Remove the bot's **Add Reactions** permission in one channel → `/move`
   there falls back to a private dropdown. Restore the permission afterwards.
 - [ ] Shuttle boarding by reaction still works, and reacting to a question with

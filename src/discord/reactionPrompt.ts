@@ -5,6 +5,7 @@ import {
   ComponentType,
   StringSelectMenuBuilder,
   type ChatInputCommandInteraction,
+  type MessageActionRowComponentBuilder,
 } from 'discord.js';
 
 /**
@@ -235,6 +236,44 @@ async function askByReaction(
   );
 }
 
+/** A dropdown holds at most 25 options; longer lists get ◀️ ▶️ page buttons. */
+export const MENU_PAGE_SIZE = 25;
+
+/** The components for one page of a question (a dropdown, or 👍/👎 buttons). */
+export function questionComponents(
+  question: string,
+  choices: { label: string; description?: string }[] | null,
+  page: number,
+): ActionRowBuilder<MessageActionRowComponentBuilder>[] {
+  if (!choices) {
+    return [new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
+      new ButtonBuilder().setCustomId('ask:0').setEmoji(YES).setStyle(ButtonStyle.Success),
+      new ButtonBuilder().setCustomId('ask:1').setEmoji(NO).setStyle(ButtonStyle.Danger),
+    )];
+  }
+  const pages = Math.max(1, Math.ceil(choices.length / MENU_PAGE_SIZE));
+  const start = page * MENU_PAGE_SIZE;
+  const rows = [new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId('ask:choice')
+      .setPlaceholder(clip(pages > 1 ? `${question} (page ${page + 1} of ${pages})` : question, 150))
+      .addOptions(
+        choices.slice(start, start + MENU_PAGE_SIZE).map((c, i) => ({
+          label: clip(c.label, 100),
+          ...(c.description ? { description: clip(c.description, 100) } : {}),
+          value: String(start + i),
+        })),
+      ),
+  )];
+  if (pages > 1) {
+    rows.push(new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
+      new ButtonBuilder().setCustomId('ask:prev').setEmoji(PREV).setStyle(ButtonStyle.Secondary).setDisabled(page === 0),
+      new ButtonBuilder().setCustomId('ask:next').setEmoji(NEXT).setStyle(ButtonStyle.Secondary).setDisabled(page === pages - 1),
+    ));
+  }
+  return rows;
+}
+
 /**
  * The same question as message components. The asker gets it on their private
  * reply; anyone else gets a public message, deleted once answered.
@@ -246,39 +285,38 @@ async function askByComponents(
   choices: { label: string; description?: string }[] | null,
   timeoutMs: number,
 ): Promise<number | null> {
-  const row = choices
-    ? new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
-      new StringSelectMenuBuilder().setCustomId('ask:choice').setPlaceholder(clip(question, 150)).addOptions(
-        choices.slice(0, 25).map((c, i) => ({
-          label: clip(c.label, 100),
-          ...(c.description ? { description: clip(c.description, 100) } : {}),
-          value: String(i),
-        })),
-      ),
-    )
-    : new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder().setCustomId('ask:0').setEmoji(YES).setStyle(ButtonStyle.Success),
-      new ButtonBuilder().setCustomId('ask:1').setEmoji(NO).setStyle(ButtonStyle.Danger),
-    );
+  let page = 0;
   const own = userId === interaction.user.id;
   const message = own
-    ? await interaction.editReply({ content: question, components: [row] })
-    : await interaction.followUp({ content: `<@${userId}> ${question}`, components: [row], allowedMentions: { users: [userId] } });
+    ? await interaction.editReply({ content: question, components: questionComponents(question, choices, page) })
+    : await interaction.followUp({
+      content: `<@${userId}> ${question}`,
+      components: questionComponents(question, choices, page),
+      allowedMentions: { users: [userId] },
+    });
   const done = async () => {
     if (own) await interaction.editReply({ content: '…', components: [] }).catch(() => {});
     else await message.delete().catch(() => {});
   };
-  const picked = await message
-    .awaitMessageComponent({ time: timeoutMs, filter: (i) => i.user.id === userId })
-    .catch(() => null);
-  if (!picked) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const picked = await message
+      .awaitMessageComponent({ time: Math.max(1, deadline - Date.now()), filter: (i) => i.user.id === userId })
+      .catch(() => null);
+    if (!picked) {
+      await done();
+      return null;
+    }
+    if (picked.customId === 'ask:prev' || picked.customId === 'ask:next') {
+      page += picked.customId === 'ask:next' ? 1 : -1;
+      await picked.update({ components: questionComponents(question, choices, page) }).catch(() => {});
+      continue;
+    }
+    await picked.deferUpdate().catch(() => {});
     await done();
-    return null;
+    if (picked.componentType === ComponentType.StringSelect) return Number(picked.values[0]);
+    return picked.customId === 'ask:0' ? 0 : 1;
   }
-  await picked.deferUpdate().catch(() => {});
-  await done();
-  if (picked.componentType === ComponentType.StringSelect) return Number(picked.values[0]);
-  return picked.customId === 'ask:0' ? 0 : 1;
 }
 
 async function ask(

@@ -43,7 +43,7 @@ const trade: Command = {
       await interaction.editReply({ content: 'You have nothing to offer.' });
       return;
     }
-    const offered = await askChoice(interaction, 'Offer what?', options);
+    const offered = await askChoice(interaction, 'Offer what?', options, { private: true });
     if (!offered) {
       await interaction.editReply({ content: 'Trade cancelled (timed out).', components: [] }).catch(() => {});
       return;
