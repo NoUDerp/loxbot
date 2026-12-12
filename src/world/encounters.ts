@@ -8,7 +8,7 @@ import { giveItem } from './inventory.js';
 import { killPlayer } from './death.js';
 import { moodFactorFor } from './mood.js';
 import { grantDrip } from './drip.js';
-import type { BiomeEncounterRow, Db, EncounterOutcome } from '../types.js';
+import type { BiomeEncounterRow, Db, EncounterOutcome, MovementDeps } from '../types.js';
 
 const MS_PER_MIN = 60000;
 
@@ -77,4 +77,22 @@ export function resolveEncounter(db: Db, userId: string, method: string, encount
     }
   }
   return { outcome: 'escaped' };
+}
+
+/**
+ * The world side of dying in an encounter (after `resolveEncounter` returned
+ * `died`): the player now sees the respawn point instead, and the death is
+ * announced where it happened. Shared by `/hunt`, `/pillage` and `/do`.
+ */
+export async function applyEncounterDeath(
+  deps: MovementDeps,
+  userId: string,
+  death: { fromLocationId: string; respawnLocationId: string },
+  creature: string,
+): Promise<void> {
+  await deps.revokeView(userId, death.fromLocationId);
+  await deps.grantView(userId, death.respawnLocationId);
+  await deps.announce(death.fromLocationId, `💀 <@${userId}> is slain by ${creature}. Their corpse remains.`);
+  await deps.refreshPresence?.(death.fromLocationId);
+  await deps.refreshPresence?.(death.respawnLocationId);
 }

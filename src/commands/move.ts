@@ -6,10 +6,9 @@ import { getLocation } from '../db/repositories/locations.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { edgeAllows, getRoute } from '../db/repositories/routes.js';
 import { buildMovementDeps } from '../discord/movementDeps.js';
-import { beginTransit } from '../world/movement.js';
+import { departFor } from '../world/depart.js';
 import { reachableForPlayer } from '../world/prison.js';
 import { aboardFlight } from '../world/transit.js';
-import { cancelSession } from '../world/mining.js';
 import type { Command } from '../types.js';
 
 const move: Command = {
@@ -48,9 +47,6 @@ const move: Command = {
         await interaction.editReply({ content: "You can't travel there.", components: [] });
         return;
       }
-      // End any active harvest before departing (deposits the partial haul).
-      const harvested = cancelSession(db, interaction.user.id, Date.now());
-      const harvestNote = harvested && harvested.deposited > 0 ? ` You stop harvesting and pocket ${harvested.deposited}.` : '';
       const destName = getLocation(db, destId)?.name ?? 'your destination';
 
       // Determine travel method: default walk; offer vehicle only if the edge allows it.
@@ -72,7 +68,9 @@ const move: Command = {
       }
 
       const deps = buildMovementDeps(interaction.client, db);
-      const result = await beginTransit(deps, interaction.user.id, destId, method);
+      // departFor revalidates the destination and ends any harvest first.
+      const result = await departFor(deps, interaction.user.id, destId, method);
+      const harvestNote = result.harvested ? ` You stop harvesting and pocket ${result.harvested}.` : '';
       let content: string;
       if (!result.ok) content = `Cannot move: ${result.reason}`;
       else if (result.instant) content = `You arrive at ${destName}.${harvestNote}`;

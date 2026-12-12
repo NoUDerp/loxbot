@@ -94,13 +94,14 @@ ever shown publicly, and every AI-written string passes the output pass first.
 
 ## Tasks
 
-- [ ] **1. Shared action layer (no behaviour change).** Extract from the slash
+- [x] **1. Shared action layer (no behaviour change).** Extract from the slash
   flows the parts `/do` must share: `departFor(db, deps, userId, destId, method)`
   (revalidate reachability, end a harvest session with its note, `beginTransit`)
   from `move.ts`; `applyEncounterDeath(deps, userId, out, name)` (view changes,
   💀 announcement, presence refresh) from `encounterFlow.ts`. `consumeForMood`,
   the inventory functions, `startSession` and `resolveEncounter` are already
   pure. Existing tests stay green; new tests for the extracted functions.
+  *Done:* `src/world/depart.ts`, `applyEncounterDeath` in `encounters.ts`. One small change: `/move` now ends a harvest only once the journey actually starts, so timing out on the walk/vehicle question no longer stops your harvest.
 - [ ] **2. Budgeted tool calls.** `Completer.withTools(system, user, tools,
   toolChoice?)` → `{ calls, text, moderated }` through the same ledger, breaker
   and moderation handling as `detailed`. Tests with an injected fetch.

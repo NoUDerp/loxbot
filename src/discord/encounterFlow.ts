@@ -3,7 +3,7 @@ import { getDb } from '../db/connection.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { getItemDef } from '../db/repositories/itemDefs.js';
 import { buildMovementDeps } from './movementDeps.js';
-import { availableEncounters, resolveEncounter } from '../world/encounters.js';
+import { availableEncounters, resolveEncounter, applyEncounterDeath } from '../world/encounters.js';
 import { narrationFor } from './narratedLine.js';
 import { NO_PINGS } from './aiIdentity.js';
 import { askChoice } from './reactionPrompt.js';
@@ -42,12 +42,7 @@ async function resolveAndReport(interaction: ChatInputCommandInteraction, method
     return narrateResult(interaction, locationId, name, `You best the ${name}! ${lootLine}`, `You best the ${name}!`, `Victory · ${lootLine}`);
   }
   // died
-  const deps = buildMovementDeps(interaction.client, db);
-  await deps.revokeView(userId, out.fromLocationId);
-  await deps.grantView(userId, out.respawnLocationId);
-  await deps.announce(out.fromLocationId, `💀 ${interaction.user} is slain by ${name}. Their corpse remains.`);
-  await deps.refreshPresence?.(out.fromLocationId);
-  await deps.refreshPresence?.(out.respawnLocationId);
+  await applyEncounterDeath(buildMovementDeps(interaction.client, db), userId, out, name);
   return 'You are slain. You awaken at the respawn point — your corpse lies where you fell.';
 }
 
