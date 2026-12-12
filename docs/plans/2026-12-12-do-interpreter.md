@@ -118,9 +118,10 @@ ever shown publicly, and every AI-written string passes the output pass first.
   the refusal rule and the new tool list); narrator prompt (2–3 sentences, ≤ 70
   words, one paragraph, facts kept, `SAFETY_RULES` last); refusal/blocked/ask
   templates and one clarify question per action. Tests.
-- [ ] **6. Outcomes.** Per action, the core result → `{ facts, keep,
+- [x] **6. Outcomes.** Per action, the core result → `{ facts, keep,
   fallbackLine, privateReply, narrate, subtext? }`. Tests per action, including
   failures (unreachable place, nothing to hunt, item gone).
+  *Done:* `src/ai/do/execute.ts` (`executeDoAction`, `describeScene`); "narrate" is the presence of `narration`. "Nothing to hunt" never reaches it — `parseDoCall` refuses names not in the scene.
 - [ ] **7. Pipeline.** `runDo(deps)`: screen → interpret (`withTools`) → parse →
   clarify/confirm (`deps.ask`) → execute (`deps.execute`) → manner check →
   narrate → `checkAiOutput` + kept facts → audit, flags, strikes → `{
