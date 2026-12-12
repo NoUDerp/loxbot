@@ -22,7 +22,6 @@ function makeDeps(now = 1000): MovementDeps & { calls: string[] } {
     now: () => now,
     grantView: vi.fn(async (u, c) => void calls.push(`grant:${u}:${c}`)),
     revokeView: vi.fn(async (u, c) => void calls.push(`revoke:${u}:${c}`)),
-    dmUser: vi.fn(async (u) => void calls.push(`dm:${u}`)),
     announce: vi.fn(async (c) => void calls.push(`announce:${c}`)),
     schedule: vi.fn(),
     cancel: vi.fn(),
@@ -54,7 +53,6 @@ describe('beginTransit', () => {
     expect(getTransit(deps.db, 'u1')).toBeUndefined();
     expect(deps.calls).toContain('revoke:u1:1');
     expect(deps.calls).toContain('grant:u1:2');
-    expect(deps.calls).not.toContain('dm:u1');
     expect(deps.schedule).not.toHaveBeenCalled();
   });
 
@@ -66,8 +64,6 @@ describe('beginTransit', () => {
     expect(getPlayer(deps.db, 'u1')?.current_location_id).toBeNull();
     expect(getTransit(deps.db, 'u1')?.to_id).toBe('9');
     expect(deps.calls).toContain('revoke:u1:1');
-    expect(deps.calls).toContain('dm:u1');
-    expect(deps.calls.indexOf('revoke:u1:1')).toBeLessThan(deps.calls.indexOf('dm:u1'));
     expect(deps.schedule).toHaveBeenCalledWith('u1', 60 * 1000, expect.any(Function));
   });
 });
@@ -107,7 +103,6 @@ function deps(db: Database.Database): MovementDeps {
     now: () => 1000,
     grantView: async () => {},
     revokeView: async () => {},
-    dmUser: async () => {},
     announce: async () => {},
     schedule: () => {},
     cancel: () => {},

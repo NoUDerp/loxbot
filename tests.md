@@ -40,7 +40,7 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
   Vehicle deducts the fare (check `/balance` before/after) and is faster.
 - [ ] Insufficient funds → vehicle move refused with the fare message.
 - [ ] Departure notice in the origin channel, arrival notice + roster refresh in
-  the destination; a timed hop DMs an ETA; `/move` is refused mid-transit.
+  the destination; a timed hop's `/move` reply gives the ETA (no DM); `/move` is refused mid-transit.
 - [ ] Blocking weather (blizzard) refuses departure/arrival; adverse weather adds
   a delay.
 
@@ -90,7 +90,7 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 - [ ] `/gm config ai-name name:Aletheia` renames the bot **immediately**.
 - [ ] Weather / error / `/character` **embeds** show the AI name in the footer.
 - [ ] **(Phase 7) Every system announcement is signed** — arrivals, departures,
-  weather shifts, transit/boarding notices, and DMs read `**<AI name>** · …`.
+  weather shifts, transit/boarding notices read `**<AI name>** · …`.
 
 ## 6. Threads-as-rooms (Phase 6 + Phase 7 eviction)
 
@@ -207,6 +207,9 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
   there falls back to a private dropdown. Restore the permission afterwards.
 - [ ] Shuttle boarding by reaction still works, and reacting to a question with
   the boarding emoji does nothing.
+- [ ] The bot sends **no direct messages**: `/map` shows the map on your private
+  reply (a long map arrives as several private messages), and a timed `/move`
+  gives the arrival time on its reply.
 - [ ] `/mine` and `/gather` reply normally (they previously answered with
   `interaction.reply` after the router had already deferred).
 

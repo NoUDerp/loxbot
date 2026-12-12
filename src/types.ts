@@ -94,7 +94,6 @@ export interface MovementDeps {
   now(): number;
   grantView(userId: string, channelId: string): Promise<void>;
   revokeView(userId: string, channelId: string): Promise<void>;
-  dmUser(userId: string, message: string): Promise<void>;
   announce(channelId: string, message: string, hint?: NarrationHint): Promise<void>;
   schedule(userId: string, delayMs: number, run: () => void): void;
   cancel(userId: string): void;

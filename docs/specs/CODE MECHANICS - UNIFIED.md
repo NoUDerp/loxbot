@@ -491,7 +491,9 @@ Pure; `now`/`rng` injected; no discord.js.
   `arriveInstantly`, `departFlight`).
 - **mapView.ts** — `buildMapModel(db,userId,now)` (status + planets + per-entry
   detail tier via `discovery_modifier ≥ threshold`, current always clear,
-  neighbor travel times weather-adjusted), `renderMapText(model)`.
+  neighbor travel times weather-adjusted), `renderMapText(model)`,
+  `splitForDiscord(text,max=2000)` (line-boundary split; `/map` sends the pieces
+  on its private reply, never by DM).
 - **movement.ts** — `startTransit(deps,userId,fromId,toId,method,durationMs)`
   (shared timed-transit engine; posts a public **departure** notice in the origin
   and refreshes its presence roster; `method` is `'charter'` → "by ship", else a
@@ -500,7 +502,8 @@ Pure; `now`/`rng` injected; no discord.js.
   `edge.vehicle_fare ?? getVehicleFareDefault`, else charge the fare via
   `addBalance` after all checks pass; compute per-method duration; returns
   `{ok,reason?,instant?,arriveAt?,fare?}`; duration 0 ⇒ **instant** arrival with no
-  transit row/DM/timer, else `startTransit`), `completeTransit(...)` (relocate + `recordDiscovery` +
+  transit row/timer, else `startTransit`; there is no DM — `MovementDeps` has no
+  `dmUser`, and `/move` puts the ETA on its own reply), `completeTransit(...)` (relocate + `recordDiscovery` +
   **arrival** announce + presence refresh), `reconcile(deps)` (startup: finish
   overdue, reschedule rest).
 - **prison.ts** — `startingPlacement(db,rng)` (random prison cell, else free
@@ -744,7 +747,7 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
 - **aiIdentity.ts** — `syncBotNickname(guild,db)` (best-effort: set the bot's OWN
   server nickname to `getWorldAiName(db)`), `aiFooter(db)` (`{ text }` embed footer
   with the AI name, added to the weather/error/character embeds), `signAsAI(db,msg)`
-  (`**<world AI>** · msg` — wraps every `announce`/`dmUser`/`openBoarding` send in
+  (`**<world AI>** · msg` — wraps every `announce`/`openBoarding` send in
   the movement/transit/mining deps plus the weather-change and steal-caught sends),
   `aiWrittenMessage(db,text)` (`{ content: signAsAI(…), allowedMentions: NO_PINGS }`
   — used by every send whose text a model may have written: the hinted

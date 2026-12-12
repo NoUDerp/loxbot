@@ -78,7 +78,8 @@ const move: Command = {
       else if (result.instant) content = `You arrive at ${destName}.${harvestNote}`;
       else {
         const fareNote = result.fare ? ` (fare ${result.fare})` : '';
-        content = `You set off for ${destName} by ${method}${fareNote}…${harvestNote}`;
+        const eta = result.arriveAt ? ` You will arrive in about ${Math.max(1, Math.round((result.arriveAt - Date.now()) / 1000))}s.` : '';
+        content = `You set off for ${destName} by ${method}${fareNote}.${eta}${harvestNote}`;
       }
       await interaction.editReply({ content, components: [] });
     } catch {
