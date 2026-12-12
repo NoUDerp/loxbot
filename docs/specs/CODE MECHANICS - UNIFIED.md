@@ -641,7 +641,7 @@ the content-safety layer (§7c) before it is posted.
   narrator (`detailed`) → validate → `checkAiOutput` (§7c) → audit row. A
   provider moderation refusal, a validator rejection or a failed check is audited
   as `replaced` and returns null (a flagged one also `recordFlag`s and alerts the
-  mod-feed); a passing line is audited as `posted`. No `await` between `ready()` and the call, so no
+  mod-feed, unless the flag is `onlyGore`); a passing line is audited as `posted`. No `await` between `ready()` and the call, so no
   counter is spent on a call the completer skips (e.g. two lines racing for the
   last of the budget). Returns the line or null; never throws. Hourly quotas are a
   `RollingQuota` per guild DB (a `WeakMap`), in memory.
@@ -790,12 +790,10 @@ the content-safety layer (§7c) before it is posted.
     line at all (stage `silent`). One `ai_audit` row of kind `do`. The
     player's flagged words alert the mod-feed and count a strike only when
     `strikePlayer` (off: `DO_STRIKES` in `doFlow.ts`); a flagged narration
-    counts a server flag, as narration does. `onlyGore(verdict)` — every unsafe
-    category is the gore rule's label (`GORE_LABEL` in `classifier.ts`, as
-    classifiers echo it, possibly cut short), every other classifier answered
-    SAFE (an error is not enough), no other reason — means no mod
-    alert and no strike at any stage (the narration still falls back and still
-    counts toward the server pause). Any other or missing category alerts.
+    counts a server flag, as narration does. A flag that is `onlyGore`
+    (`guard.ts`) means no mod alert, no strike and no server flag at any stage
+    (the narration still falls back to the plain line). Any other or missing
+    category alerts.
   - **gate.ts** — `openDoGate(db,userId,ai,now)`: narration on → clients and
     classifiers ready → not safety-paused → active placed player → not
     AI-blocked → 15 s cooldown → one in flight; then one unit of the narration
@@ -859,11 +857,17 @@ counts as a failed check.
   (not counted as a flag) → baseline → server terms → tells → classifier.
   `screenPlayerText(db, raw, classifiers, maxChars = 300)` for player text before
   any model sees it. Both return `SafetyVerdict { ok, text, reasons, flagged,
-  classifier? }` for the audit row.
+  classifier? }` for the audit row. `onlyGore(verdict)` — every unsafe category
+  is the gore rule's label (`GORE_LABEL` in `classifier.ts`, as classifiers echo
+  it, possibly cut short), every other classifier answered SAFE (an error is not
+  enough), no other reason. Such a flag never alerts the mods, strikes a player
+  or counts toward the server pause (in `/do` and in narration); the line still
+  falls back, and in `/do` the player's gore-only text goes on.
 - **strikes.ts** (state in config `safety_state`) — `recordStrike` (a player's
   flagged input; `STRIKES_TO_BLOCK` 3 in an hour → `setAiBlocked`), `recordFlag`
   (any flag on the server; `FLAGS_TO_PAUSE` 10 in an hour → AI paused on that
-  server for an hour), `isAiPaused`, `pausedUntil`, `clearPause`, `strikeCount`.
+  server for an hour), `isAiPaused`, `pausedUntil`, `clearPause`, `strikeCount`,
+  `flagCount`.
 - **alerts.ts** — `setSafetyAlertSink` (wired in `ready` to `postModFeed`) and
   `alertMods(db, text)`. Alerts never quote the flagged text.
 - **Audit:** `src/db/repositories/aiAudit.ts` — `recordAudit` (prunes rows older

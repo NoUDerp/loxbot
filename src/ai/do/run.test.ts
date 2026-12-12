@@ -10,10 +10,11 @@ import type { Completer, ToolReply, ToolSpec } from '../llmClient.js';
 import { setSafetyAlertSink } from '../safety/alerts.js';
 import { addServerTerm } from '../safety/blocklist.js';
 import { GORE_LABEL, parseVerdict, type SafetyClassifier } from '../safety/classifier.js';
-import { strikeCount } from '../safety/strikes.js';
+import { onlyGore } from '../safety/guard.js';
+import { flagCount, strikeCount } from '../safety/strikes.js';
 import type { DoOutcome, RunnableAction } from './execute.js';
 import { TEMPLATES } from './prompts.js';
-import { onlyGore, runDo, type RunDoDeps } from './run.js';
+import { runDo, type RunDoDeps } from './run.js';
 import { buildDoScene } from './scene.js';
 
 /** UNSAFE (hate) about "forbidden", UNSAFE (gore) about "gory"; null (an outage) about "outage". */
@@ -193,10 +194,19 @@ describe('runDo', () => {
     expect(half.alerts).toHaveLength(1);
   });
 
-  it('a violent narration falls back to the plain line without a mod alert', async () => {
-    const { deps, alerts } = setup({ narrator: narrator('Kestrel drinks a Water Flask, gory and grim.').c });
+  it('a violent narration falls back to the plain line without a mod alert or a flag toward the pause', async () => {
+    const { db, deps, alerts, audit } = setup({ narrator: narrator('Kestrel drinks a Water Flask, gory and grim.').c });
     expect(await runDo(deps)).toMatchObject({ stage: 'fallback', publicPost: '*Kestrel drinks a Water Flask.*' });
+    expect(JSON.parse(audit().verdict!).narration.reasons).toEqual(['classifier: unsafe']);
     expect(alerts).toEqual([]);
+    expect(flagCount(db, NOW)).toBe(0);
+  });
+
+  it('any other flagged narration still counts toward the pause', async () => {
+    const { db, deps, alerts } = setup({ narrator: narrator('Kestrel drinks a Water Flask, forbidden and grim.').c });
+    expect(await runDo(deps)).toMatchObject({ stage: 'fallback' });
+    expect(alerts).toEqual([expect.stringContaining('The narration of a /do')]);
+    expect(flagCount(db, NOW)).toBe(1);
   });
 
   it('screens a roleplay summary: flagged refuses, a format slip posts nothing, clean narrates', async () => {

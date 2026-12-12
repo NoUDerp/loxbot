@@ -13,8 +13,8 @@ import type { Db } from '../../types.js';
 import type { Completer } from '../llmClient.js';
 import { alertMods } from '../safety/alerts.js';
 import { profileTextProblem } from '../safety/blocklist.js';
-import { GORE_LABEL, type SafetyClassifier } from '../safety/classifier.js';
-import { checkAiOutput, screenPlayerText, type SafetyVerdict } from '../safety/guard.js';
+import type { SafetyClassifier } from '../safety/classifier.js';
+import { checkAiOutput, onlyGore, screenPlayerText, type SafetyVerdict } from '../safety/guard.js';
 import { recordFlag, recordStrike } from '../safety/strikes.js';
 import type { DoOutcome, RunnableAction } from './execute.js';
 import { clarifyQuestion, confirmDrop, confirmVehicle, interpreterPrompt, narratorPrompt, optionLabel, TEMPLATES } from './prompts.js';
@@ -70,32 +70,6 @@ const categories = (v: SafetyVerdict) => [
   ...(v.classifier?.filter((c) => c.verdict === 'unsafe').map((c) => c.category ?? 'unsafe') ?? []),
 ].join('; ');
 
-/**
- * Whether a flag is only about gore. Fights and hunts are ordinary in a game
- * (Discord's violent-content rule is written about real violence; it doesn't
- * address fiction), so these flags don't alert the mods or count a strike, and
- * a player's gore-only text goes on to the interpreter (whose refusal rule,
- * the manner check, the narrator's rules and the output pass keep gore out of
- * what's posted). Only the gore rule's own label (as classifiers echo it,
- * possibly cut short) counts, and only when every other classifier answered
- * SAFE: any other or missing category, a classifier error, or a blocklist hit
- * is not "only gore".
- */
-const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').replace(/[\s,;:.]+$/, '').trim();
-const GORE_PARTS = new Set(['gore', 'graphic violence', 'cruelty to animals']);
-const goreCategory = (category: string | undefined) => {
-  const c = norm(category ?? '');
-  return GORE_PARTS.has(c) || (c.startsWith('gore') && GORE_LABEL.startsWith(c));
-};
-export function onlyGore(v: SafetyVerdict): boolean {
-  const verdicts = v.classifier ?? [];
-  return (
-    verdicts.some((c) => c.verdict === 'unsafe') &&
-    v.reasons.every((r) => r === 'classifier: unsafe') &&
-    verdicts.every((c) => c.verdict === 'safe' || (c.verdict === 'unsafe' && goreCategory(c.category)))
-  );
-}
-
 /** What the audit keeps of an action (names and kinds, no ids). */
 function describe(a: DoAction): unknown {
   switch (a.kind) {
@@ -128,10 +102,11 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     }
     await alertMods(db, `🛡️ A /do by <@${scene.userId}> ${at} ${outcome}: ${what}.`);
   };
-  /** The narration was flagged: counted for the server, as with any narration; mods told unless it was only violence. */
+  /** The narration was flagged: counted toward the server pause and the mods told, as with any narration — unless it was only violence. */
   const narrationFlag = async (what: string, v?: SafetyVerdict) => {
+    if (v && onlyGore(v)) return;
     const { paused } = recordFlag(db, now);
-    if (!v || !onlyGore(v)) await alertMods(db, `🛡️ The narration of a /do by <@${scene.userId}> ${at} ${what}. A plain line was posted instead.`);
+    await alertMods(db, `🛡️ The narration of a /do by <@${scene.userId}> ${at} ${what}. A plain line was posted instead.`);
     if (paused) await alertMods(db, PAUSE_ALERT);
   };
 
