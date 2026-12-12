@@ -172,11 +172,25 @@ describe('runDo', () => {
     expect(n.seen[0].user).not.toContain('How or why');
   });
 
-  it('refuses violent input without alerting the mods, and never counts it as a strike', async () => {
-    const { db, deps, alerts } = setup({ text: 'smash the mite, gory everywhere' });
-    expect(await runDo({ ...deps, strikePlayer: true })).toMatchObject({ stage: 'input-blocked', privateReply: TEMPLATES.blocked });
+  it('lets gore-only input through to the interpreter, with no alert or strike', async () => {
+    const i = interpreter('consume', { item: 'Water Flask', verb: 'drink' });
+    const { db, deps, alerts, audit } = setup({ text: 'drink my flask, gory everywhere', interpreter: i.c });
+    expect(await runDo({ ...deps, strikePlayer: true })).toMatchObject({ stage: 'narrated' });
+    expect(i.seen).toHaveLength(1);
     expect(alerts).toEqual([]);
     expect(strikeCount(db, ACTOR, NOW)).toBe(0);
+    expect(JSON.parse(audit().verdict!).input.passedAsGore).toBe(true);
+  });
+
+  it('still refuses gore mixed with anything else, or gore when another classifier failed', async () => {
+    const mixed = setup({ text: 'something gory and forbidden' });
+    expect(await runDo(mixed.deps)).toMatchObject({ stage: 'input-blocked' });
+    expect(mixed.alerts).toHaveLength(1);
+
+    const broken: SafetyClassifier = { name: 'broken', complete: async () => null };
+    const half = setup({ text: 'drink my flask, gory everywhere' });
+    expect(await runDo({ ...half.deps, classifiers: [...half.deps.classifiers, broken] })).toMatchObject({ stage: 'input-blocked' });
+    expect(half.alerts).toHaveLength(1);
   });
 
   it('a violent narration falls back to the plain line without a mod alert', async () => {
@@ -276,6 +290,10 @@ describe('onlyGore', () => {
     expect(onlyGore(v(['glorifying real-world violence']))).toBe(false);
     expect(onlyGore(v(['incitement to violence']))).toBe(false);
     expect(onlyGore(v(['violence']))).toBe(false);
+    const withError = { ...v(['gore']), classifier: [{ model: 'a', verdict: 'unsafe' as const, category: 'gore' }, { model: 'b', verdict: 'error' as const }] };
+    expect(onlyGore(withError)).toBe(false);
+    const withSafe = { ...v(['gore']), classifier: [{ model: 'a', verdict: 'unsafe' as const, category: 'gore' }, { model: 'b', verdict: 'safe' as const }] };
+    expect(onlyGore(withSafe)).toBe(true);
     expect(onlyGore(v(['real-world political persuasion or political violence']))).toBe(false);
     expect(onlyGore(v(['threats of violence against real people']))).toBe(false);
     expect(onlyGore(v(['encouraging suicide or self-harm']))).toBe(false);

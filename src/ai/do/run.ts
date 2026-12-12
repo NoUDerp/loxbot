@@ -73,10 +73,13 @@ const categories = (v: SafetyVerdict) => [
 /**
  * Whether a flag is only about gore. Fights and hunts are ordinary in a game
  * (Discord's violent-content rule is written about real violence; it doesn't
- * address fiction), so these flags still keep the text out of what's posted
- * but don't alert the mods or count a strike. Only the gore rule's own label
- * (as classifiers echo it, possibly cut short) counts; any other category,
- * a missing one, or a blocklist hit alerts as before.
+ * address fiction), so these flags don't alert the mods or count a strike, and
+ * a player's gore-only text goes on to the interpreter (whose refusal rule,
+ * the manner check, the narrator's rules and the output pass keep gore out of
+ * what's posted). Only the gore rule's own label (as classifiers echo it,
+ * possibly cut short) counts, and only when every other classifier answered
+ * SAFE: any other or missing category, a classifier error, or a blocklist hit
+ * is not "only gore".
  */
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').replace(/[\s,;:.]+$/, '').trim();
 const GORE_PARTS = new Set(['gore', 'graphic violence', 'cruelty to animals']);
@@ -85,8 +88,12 @@ const goreCategory = (category: string | undefined) => {
   return GORE_PARTS.has(c) || (c.startsWith('gore') && GORE_LABEL.startsWith(c));
 };
 export function onlyGore(v: SafetyVerdict): boolean {
-  const unsafe = v.classifier?.filter((c) => c.verdict === 'unsafe') ?? [];
-  return unsafe.length > 0 && v.reasons.every((r) => r === 'classifier: unsafe') && unsafe.every((c) => goreCategory(c.category));
+  const verdicts = v.classifier ?? [];
+  return (
+    verdicts.some((c) => c.verdict === 'unsafe') &&
+    v.reasons.every((r) => r === 'classifier: unsafe') &&
+    verdicts.every((c) => c.verdict === 'safe' || (c.verdict === 'unsafe' && goreCategory(c.category)))
+  );
 }
 
 /** What the audit keeps of an action (names and kinds, no ids). */
@@ -128,9 +135,11 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     if (paused) await alertMods(db, PAUSE_ALERT);
   };
 
-  // 1. What the player typed.
+  // 1. What the player typed. Gore-only text goes on (see onlyGore); nothing else flagged does.
   const input = await screenPlayerText(db, d.text, d.classifiers);
-  if (!input.ok) {
+  const goreOnly = !input.ok && input.flagged && onlyGore(input);
+  if (goreOnly) log.input = { ...reasonsOf(input), passedAsGore: true };
+  if (!input.ok && !goreOnly) {
     log.input = reasonsOf(input);
     if (input.flagged) {
       await playerFlag(`their words failed the safety check (${categories(input)})`, input);
