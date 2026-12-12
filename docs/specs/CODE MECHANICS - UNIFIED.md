@@ -778,7 +778,8 @@ the content-safety layer (§7c) before it is posted.
     need no public line. `describeScene` is the code-written look.
   - **run.ts** — `runDo(deps)`: `screenPlayerText` → `withTools` → `parseDoCall`
     → clarify (`deps.ask.choice`) → manner/summary through `checkAiOutput`
-    (≤ 120 chars; flagged refuses the whole `/do`, a format slip drops it) →
+    (≤ 120 chars; a flagged or malformed manner is dropped and the action
+    runs, `log.mannerDropped`; a flagged roleplay summary refuses) →
     drop / vehicle-fare confirmation (`deps.ask.yesNo`) → the player still at
     `scene.locationId` (else stage `moved`, nothing runs) → `deps.execute` →
     narrator → every `keep` name present → `checkAiOutput` (≤ 600 chars) →
@@ -787,7 +788,9 @@ the content-safety layer (§7c) before it is posted.
     line at all (stage `silent`). One `ai_audit` row of kind `do`. The
     player's flagged words alert the mod-feed and count a strike only when
     `strikePlayer` (off: `DO_STRIKES` in `doFlow.ts`); a flagged narration
-    counts a server flag, as narration does.
+    counts a server flag, as narration does. `onlyGore(verdict)` — every unsafe
+    category is violence/gore and nothing else — means no mod alert and no
+    strike at any stage (the narration still falls back and still counts).
   - **gate.ts** — `openDoGate(db,userId,ai,now)`: narration on → clients and
     classifiers ready → not safety-paused → active placed player → not
     AI-blocked → 15 s cooldown → one in flight; then one unit of the narration

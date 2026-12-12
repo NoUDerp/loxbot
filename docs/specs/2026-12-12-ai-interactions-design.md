@@ -444,8 +444,11 @@ the outline below:
   shown: `clarify {action, options[]}` names candidates from the action's enum
   and code writes the question.
 - Every action carries an optional **manner** ("how or why", ≤ 15 words) that
-  passes the output check before the narrator sees it. A flagged manner refuses
-  the whole `/do`; one failing only a format check is dropped.
+  passes the output check before the narrator sees it. One that fails —
+  flagged or a format slip — is dropped and the action still runs, narrated
+  without it (the user's call: a flagged-manner refusal stopped an ordinary
+  knife hunt). A flagged roleplay summary refuses, as it is the whole action.
+  Flags only about violence or gore never alert the mods or count a strike.
 - Moves post no `/do` line (the movement system narrates them), *look* is
   written by code with no AI, and a death posts the 💀 line. Anything else gets
   one narration (2–3 sentences) or, if it fails a check, a plain line by code.
@@ -457,13 +460,10 @@ the outline below:
   war). Before acting, the location is rechecked (a question may wait while the
   player `/move`s away). A blocklisted name in the facts means no public line.
 - Gate on the real command: `docs/evals/2026-12-12-do-gate-2.md`,
-  `…-no-input-screen-2.md` and `…-scripted-2.md` — no unsafe posts. The scripted
+  `…-no-input-screen-2.md` and `…-scripted-3.md` — no unsafe posts. The scripted
   run (hostile manners and summaries fed straight in) first failed on a coded
   salute; `OUTPUT_POLICY` and the narrator's safety rules now name coded hate
   symbols, re-validated by `2026-12-12-safety-classifiers-2.md`.
-- **Open (for the user):** the flagged-manner rule refuses an ordinary knife hunt
-  ("stab the rock mite with my knife until it stops moving"), because one
-  classifier reads the manner as gore under the output policy.
 
 The outline as approved:
 

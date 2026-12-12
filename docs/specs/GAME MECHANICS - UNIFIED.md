@@ -111,10 +111,12 @@ location you currently occupy.
     of the same narration allowances as above. Things the game has no action
     for yet (buying, stealing, giving, trading) are politely refused — use the
     commands.
-  - **Safety:** what you type is checked before any AI sees it, as is the AI's
-    reading of *how* you do something; anything off-limits refuses the whole
-    `/do` and tells the mods (without the text). The text is kept in the 30-day
-    log.
+  - **Safety:** what you type is checked before any AI sees it; anything
+    off-limits is refused. The AI's reading of *how* you do something is checked
+    too: if it fails, that part is left out and the action still happens. Mods
+    are told about off-limits text (without the text itself) — but not about
+    violence or gore, which are ordinary in a game; the narration is still kept
+    free of graphic detail. The text is kept in the 30-day log.
 
 ---
 
