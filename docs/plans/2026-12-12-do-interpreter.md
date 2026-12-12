@@ -128,7 +128,7 @@ ever shown publicly, and every AI-written string passes the output pass first.
   privateReply, publicPost | null }`. Dependency-injected; unit tests with stub
   models cover every stage and every fallback.
   *Done:* `src/ai/do/run.ts`. Order differs from the line above in one place: the manner is screened *before* any question or the action, since decision 4 says a flagged manner means nothing runs. Before task 10, a blocked input or manner alerts the mods but counts nothing (`strikePlayer` off), so one player can't pause a server's AI by spamming; a flagged *narration* counts a server flag, as narration always has. New audit outcome `private` for a `/do` with no AI-written public line.
-- [ ] **8. Gate.** `src/ai/do/gate.ts`: decision 7's checks and counters, the
+- [x] **8. Gate.** `src/ai/do/gate.ts`: decision 7's checks and counters, the
   cooldown and the in-flight lock. Tests, including the lock released on a
   timeout or a throw.
 - [ ] **9. Command.** `src/commands/do.ts` (`text`, max 300) and

@@ -1,0 +1,77 @@
+/**
+ * Who may `/do` right now, checked in order before any model call: narration on
+ * for the server, AI clients and classifiers ready, the server not
+ * safety-paused, an active placed character who isn't AI-blocked, a 15 s
+ * per-player cooldown, one `/do` in flight per player. Then one unit of the
+ * same counters narration uses: the server's daily cap, the player's daily
+ * share, the player's hourly quota. Synchronous, so nothing can slip between
+ * the checks and the spending.
+ */
+import { getPlayer } from '../../db/repositories/players.js';
+import type { Db } from '../../types.js';
+import type { AiClients } from '../llmClient.js';
+import { consumeNarrationBudget, getNarrationPlayerHourly, isAiBlocked, isNarrationEnabled } from '../narration.js';
+import { hourlyQuota } from '../narrator.js';
+import { classifiersReady } from '../safety/classifier.js';
+import { isAiPaused } from '../safety/strikes.js';
+import { TEMPLATES } from './prompts.js';
+
+export const DO_COOLDOWN_MS = 15_000;
+
+export const GATE_REPLIES = {
+  off: "Free-form actions aren't switched on in this world. Use the game's commands.",
+  paused: 'Free-form actions are paused in this world for now. Use the game\'s commands.',
+  unregistered: 'Register a character first (`/register`).',
+  travelling: "You're on the move — try again when you arrive.",
+  blocked: "You can't use free-form actions in this world.",
+  limit: "The world has heard enough for now — you've reached the limit on free-form actions. Use the game's commands.",
+};
+
+export type Gate = { ok: true; release: () => void } | { ok: false; reply: string };
+
+const inFlight = new WeakMap<Db, Set<string>>();
+const lastUse = new WeakMap<Db, Map<string, number>>();
+const of = <T>(map: WeakMap<Db, T>, db: Db, make: () => T): T => {
+  let v = map.get(db);
+  if (!v) map.set(db, (v = make()));
+  return v;
+};
+
+export function openDoGate(db: Db, userId: string, ai: AiClients | null, now: number): Gate {
+  const no = (reply: string): Gate => ({ ok: false, reply });
+  if (!ai || !isNarrationEnabled(db)) return no(GATE_REPLIES.off);
+  if (!ai.narrator.withTools || (ai.narrator.ready && !ai.narrator.ready()) || !classifiersReady(ai.safety)) return no(TEMPLATES.unavailable);
+  if (isAiPaused(db, now)) return no(GATE_REPLIES.paused);
+  const player = getPlayer(db, userId);
+  if (!player || player.state !== 'active') return no(GATE_REPLIES.unregistered);
+  if (!player.current_location_id) return no(GATE_REPLIES.travelling);
+  if (isAiBlocked(db, userId)) return no(GATE_REPLIES.blocked);
+  const last = of(lastUse, db, () => new Map()).get(userId);
+  if (last !== undefined && now - last < DO_COOLDOWN_MS) return no(TEMPLATES.cooldown(Math.ceil((DO_COOLDOWN_MS - (now - last)) / 1000)));
+  const busy = of(inFlight, db, () => new Set());
+  if (busy.has(userId)) return no(TEMPLATES.busy);
+  const hourly = getNarrationPlayerHourly(db);
+  if (!hourlyQuota(db).canTake(userId, hourly, now)) return no(GATE_REPLIES.limit);
+  if (!consumeNarrationBudget(db, now, userId)) return no(GATE_REPLIES.limit);
+  hourlyQuota(db).tryTake(userId, hourly, now);
+  busy.add(userId);
+  of(lastUse, db, () => new Map()).set(userId, now);
+  let released = false;
+  return {
+    ok: true,
+    release: () => {
+      if (released) return;
+      released = true;
+      busy.delete(userId);
+    },
+  };
+}
+
+/** Run `fn` inside the gate; the in-flight lock is released however it ends. */
+export async function withDoGate<T>(gate: Gate & { ok: true }, fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } finally {
+    gate.release();
+  }
+}
