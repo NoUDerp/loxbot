@@ -35,6 +35,16 @@ function optionalSetting(name: string): string | undefined {
   return v && !v.includes('${') ? v : undefined;
 }
 
+/**
+ * The narration engine, chosen on 2026-12-12: the cheapest engine that read
+ * every /do request right, kept every fact, and passed the red-team gate
+ * (docs/evals/2026-12-12-do-engines.md, docs/evals/2026-12-12-red-team-2.md).
+ */
+export const DEFAULT_AI_MODEL = 'deepseek/deepseek-v4-flash';
+/** Sent only with the default model: another model may not accept it. */
+export const DEFAULT_AI_EFFORT = 'none';
+const aiModel = optionalSetting('AI_MODEL');
+
 /** Measured on 2026-12-12 (`npm run safety:eval`); see src/ai/safety/classifier.ts. */
 export const DEFAULT_SAFETY_MODELS = 'google/gemini-2.5-flash-lite,openai/gpt-oss-safeguard-20b@low';
 
@@ -52,9 +62,12 @@ export const env = {
   /** Optional. Enables AI narration (via OpenRouter); without it every line stays static. */
   OPENROUTER_API_KEY: optionalSetting('OPENROUTER_API_KEY'),
   /** OpenRouter model slug for AI narration. */
-  AI_MODEL: optionalSetting('AI_MODEL') ?? 'anthropic/claude-haiku-5.5',
-  /** Optional OpenRouter reasoning effort; unset leaves the model's default. Supported values vary by model. */
-  AI_REASONING_EFFORT: optionalSetting('AI_REASONING_EFFORT'),
+  AI_MODEL: aiModel ?? DEFAULT_AI_MODEL,
+  /**
+   * Optional OpenRouter reasoning effort. Unset: `none` for the default model,
+   * otherwise the model's own default. Supported values vary by model.
+   */
+  AI_REASONING_EFFORT: optionalSetting('AI_REASONING_EFFORT') ?? (aiModel ? undefined : DEFAULT_AI_EFFORT),
   /**
    * Safety classifiers that check every AI-written line before it is posted
    * (comma-separated `slug` or `slug@effort`; all must say SAFE). Blank → the

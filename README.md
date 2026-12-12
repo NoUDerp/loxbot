@@ -51,6 +51,10 @@ with its own isolated database (`data/guild-<server-id>.db`).
 | `npm test`       | Run the Vitest suite.                        |
 | `npm run lint`   | Lint with ESLint (flat config).              |
 | `npm run deploy` | Optional manual slash-command registration (normally automatic on startup). |
+| `npm run narration:smoke` | Live AI check: a few narrated lines per model (paid, about a cent). |
+| `npm run do:eval` | Live `/do` engine comparison report in `docs/evals/` (paid). |
+| `npm run safety:eval` | Live check of the safety classifiers on labelled text (paid, about 2¢). |
+| `npm run red-team` | The content-safety release gate: attacks and controls through the safe `/do` pipeline, judged independently (paid, about 50¢). |
 
 ## Adding a command
 

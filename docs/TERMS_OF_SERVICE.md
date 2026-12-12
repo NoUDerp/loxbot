@@ -1,6 +1,6 @@
 # Terms of Service — loxbot
 
-**Last updated: 2026-06-23**
+**Last updated: 2026-12-12**
 
 > **Fill in the placeholders** in `[BRACKETS]` before publishing. This is a
 > plain-language template tailored to how loxbot works — it is **not legal
@@ -74,7 +74,15 @@ You agree not to:
   instead of abusing them;
 - attempt to disrupt, overload, reverse-engineer for malicious purposes, or gain
   unauthorized access to the bot, its host, or its database;
-- impersonate staff ("GMs"), other users, or the bot.
+- impersonate staff ("GMs"), other users, or the bot;
+- try to make the bot's AI write anything offensive or against Discord's rules
+  (for example through your character's name, bio or actions, or by trying to
+  override its instructions). Attempts are logged, and repeated ones block you
+  from AI features automatically.
+
+**Reporting.** If the bot posts something that shouldn't be there, react 🚩 to
+the message. The reaction is removed again, and the server's moderators get a
+link to the message so they can review it.
 
 We and the Server's moderators/GMs may take any action we consider appropriate,
 including warnings, in-game penalties, character resets, or removing your access
@@ -93,9 +101,12 @@ To run the game, loxbot stores the minimum data it needs in a database
 controlled by the Server operator. This includes:
 
 - your **Discord user ID**;
-- your **character details** (name and species you chose, current location,
-  inventory and unique-item history, credit balance, imprisonment/"wanted" status
-  and related logs such as theft and accusation records).
+- your **character details** (name, species, traits, bio and portrait link you
+  chose, current location, inventory and unique-item history, credit balance,
+  imprisonment/"wanted" status and related logs such as theft and accusation
+  records);
+- if AI narration is on, a **30-day log** of what the AI was asked to write and
+  what it wrote, with the safety checks' results, and of 🚩 reports.
 
 loxbot also manages Discord **channel permissions** and may assign a **role**
 (e.g. a "wanted" role) to reflect in-game status.

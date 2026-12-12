@@ -16,7 +16,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "narration:smoke": "tsx src/narration-smoke.ts",
-    "do:eval": "tsx src/do-eval.ts"
+    "do:eval": "tsx src/do-eval.ts",
+    "safety:eval": "tsx src/safety-eval.ts",
+    "red-team": "tsx src/red-team.ts"
   },
   "dependencies": {
     "better-sqlite3": "^12.11.1",

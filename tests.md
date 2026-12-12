@@ -215,6 +215,35 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 
 ---
 
+## 10. Content safety
+
+Needs `OPENROUTER_API_KEY` and narration on (`/gm config narration
+enabled:true`), and a mod-feed channel (`/gm config mod-feed-channel`).
+
+- [ ] Narrated lines still appear (walk somewhere): the safety pass adds about
+  half a second, and a normal arrival is posted in italics as before.
+- [ ] `/gm config narration` (no options) and `/ai status` show the client as
+  ready. Start the bot with `AI_SAFETY_MODELS=nonexistent/model` → every line
+  posts plain (the check can't run, so nothing goes out unchecked), and `/ai
+  audit` shows the first few as replaced. Restore the setting afterwards.
+- [ ] `/register` or the `/character` Edit with a slur or a hate figure's name as
+  the name or in the bio → refused with a reason, nothing saved. An ordinary name
+  with a coincidental substring (e.g. "Scunthorpe", "Hitlerson") is accepted.
+- [ ] `/ai blocklist add <word>`, then edit your bio to include the word →
+  refused. `/ai blocklist list` shows it; `/ai blocklist remove` takes it off.
+- [ ] React 🚩 to a bot message → the 🚩 disappears, and the mod-feed gets a line
+  from The Safety with a link (and whether it was AI-written) but not the text.
+  React 🚩 to the same message again → no second line. 🚩 on a player's message
+  → nothing.
+- [ ] `/ai audit` lists recent AI exchanges with posted/replaced; `/ai audit
+  player:@someone` filters; a replaced line shows "(withheld — not shown)".
+  Your 🚩 appears as a report row with a working link.
+- [ ] `/ai status` shows no pause. (A pause needs 10 flagged lines in an hour —
+  not something to trigger on purpose; `/ai resume` lifts one.)
+- [ ] Non-GM runs `/ai status` → refused.
+
+---
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.
