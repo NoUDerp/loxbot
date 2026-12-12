@@ -5,6 +5,7 @@ import { getPlayer } from '../db/repositories/players.js';
 import { apprehend } from '../world/law.js';
 import { buildMovementDeps } from '../discord/movementDeps.js';
 import { setMemberWantedRole } from '../discord/wantedRole.js';
+import { feedWhere, feedWho, postModFeed } from '../discord/aiIdentity.js';
 import type { Command } from '../types.js';
 
 const apprehendCmd: Command = {
@@ -29,6 +30,8 @@ const apprehendCmd: Command = {
     await deps.refreshPresence?.(res.fromLocationId!);
     await deps.refreshPresence?.(res.respawnLocationId!);
     await interaction.editReply({ content: `You apprehend ${name}. Justice is served.` });
+    await postModFeed(interaction.client, db,
+      `⚖️ Apprehend: ${feedWho(db, interaction.user.id)} took down ${feedWho(db, target.id)}${feedWhere(res.fromLocationId)}.`);
   },
 };
 export default apprehendCmd;

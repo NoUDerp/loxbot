@@ -87,7 +87,7 @@ import { giveItem, takeItem } from '../world/inventory.js';
 import { listShipSpecs, setShipSpec } from '../db/repositories/shipSpecs.js';
 import { cancelSession } from '../world/mining.js';
 import { setConsumableEffect } from '../db/repositories/mood.js';
-import { syncBotNickname } from '../discord/aiIdentity.js';
+import { feedWho, postModFeed, syncBotNickname } from '../discord/aiIdentity.js';
 import type { Command, Db } from '../types.js';
 
 export function makeRouteId(hubId: string, destId: string): string {
@@ -757,21 +757,26 @@ const gm: Command = {
       } else if (sub === 'set-wanted') {
         const p = interaction.options.getUser('player', true);
         const finable = (interaction.options.getBoolean('finable') ?? true) ? 1 : 0;
+        const crime = interaction.options.getString('crime') ?? 'gm';
         markWanted(db, {
           userId: p.id,
-          crime: interaction.options.getString('crime') ?? 'gm',
+          crime,
           finable,
           fine: interaction.options.getInteger('fine') ?? getWantedFine(db),
           victimId: null,
         }, Date.now());
         if (interaction.guild) await setMemberWantedRole(interaction.guild, db, p.id, true);
         await interaction.editReply({ content: `${p} is now wanted.` });
+        await postModFeed(interaction.client, db,
+          `🚨 Wanted set: ${feedWho(db, p.id)} for "${crime}" by GM <@${interaction.user.id}>.`);
         return;
       } else if (sub === 'clear-wanted') {
         const p = interaction.options.getUser('player', true);
         clearWanted(db, p.id);
         if (interaction.guild) await setMemberWantedRole(interaction.guild, db, p.id, false);
         await interaction.editReply({ content: `${p} is no longer wanted.` });
+        await postModFeed(interaction.client, db,
+          `✅ Wanted cleared: ${feedWho(db, p.id)} by GM <@${interaction.user.id}>.`);
         return;
       }
     } else if (group === 'map') {

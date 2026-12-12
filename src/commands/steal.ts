@@ -5,7 +5,7 @@ import { getItemDef } from '../db/repositories/itemDefs.js';
 import { holderContents } from '../world/inventory.js';
 import { attemptSteal, stealItem } from '../world/trading.js';
 import { setMemberWantedRole } from '../discord/wantedRole.js';
-import { signAsAI } from '../discord/aiIdentity.js';
+import { feedWhere, feedWho, postModFeed, signAsAI } from '../discord/aiIdentity.js';
 import type { Command } from '../types.js';
 
 const steal: Command = {
@@ -35,6 +35,8 @@ const steal: Command = {
           await channel.send(signAsAI(db, `⚠️ ${interaction.user} is caught trying to rob ${victim}!`)).catch(() => {});
         }
       }
+      await postModFeed(interaction.client, db,
+        `⚠️ Theft: ${feedWho(db, userId)} caught robbing ${feedWho(db, victim.id)}${feedWhere(player?.current_location_id)}.`);
       return;
     }
 
