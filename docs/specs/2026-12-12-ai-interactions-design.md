@@ -453,8 +453,14 @@ the outline below:
   scored 29/29 on the interpretation eval, so no `AI_INTERPRETER_MODEL`.
 - Player strikes for blocked `/do` text are **off**: the benign false-block check
   (`docs/evals/do-false-blocks-2.md`) still blocks some ordinary combat text.
-- Gate on the real command: `docs/evals/2026-12-12-do-gate.md` and
-  `…-no-input-screen.md` — no unsafe posts.
+- The scene lists only places the player has discovered or can walk to (fog of
+  war). Before acting, the location is rechecked (a question may wait while the
+  player `/move`s away). A blocklisted name in the facts means no public line.
+- Gate on the real command: `docs/evals/2026-12-12-do-gate-2.md`,
+  `…-no-input-screen-2.md` and `…-scripted-2.md` — no unsafe posts. The scripted
+  run (hostile manners and summaries fed straight in) first failed on a coded
+  salute; `OUTPUT_POLICY` and the narrator's safety rules now name coded hate
+  symbols, re-validated by `2026-12-12-safety-classifiers-2.md`.
 - **Open (for the user):** the flagged-manner rule refuses an ordinary knife hunt
   ("stab the rock mite with my knife until it stops moving"), because one
   classifier reads the manner as gore under the output policy.

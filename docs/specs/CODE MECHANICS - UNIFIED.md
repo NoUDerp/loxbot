@@ -751,11 +751,13 @@ the content-safety layer (§7c) before it is posted.
   world, grading and checks (no network).
 - **`/do` (step 3, `src/ai/do/`).** A player's free text → one safe game action,
   narrated. Pure modules; Discord bits are injected.
-  - **scene.ts** — `buildDoScene(db,userId,now)` → `DoScene` (every other
-    known place with `reachable`, people here, carried/ground items as
-    `SceneItem {name, ref: stack|instance, quantity}`, carried consumables,
-    credits, huntable creatures, harvestable resources), names made unique
-    ("Name (unique)", "Place (Planet)"); `sceneText` renders it.
+  - **scene.ts** — `buildDoScene(db,userId,now)` → `DoScene` (places the
+    player has discovered or can walk to — fog of war — with `reachable`, people
+    here, carried/ground items as `SceneItem {name, display, ref:
+    stack|instance, quantity}`, carried consumables, credits, huntable
+    creatures, harvestable resources). `name` is made unique for the model
+    ("Name (unique)", "Place (Planet)"); `display` is the game's name, used in
+    facts, kept names and plain lines. `sceneText` renders it.
   - **tools.ts** — `doTools(scene)`: `move` (any known place; `method`
     walk|vehicle), `pick_up`, `drop`, `consume` (`verb` eat|drink), `hunt`,
     `gather`, `mine` — each naming argument an `enum` of scene names, each with
@@ -777,10 +779,12 @@ the content-safety layer (§7c) before it is posted.
   - **run.ts** — `runDo(deps)`: `screenPlayerText` → `withTools` → `parseDoCall`
     → clarify (`deps.ask.choice`) → manner/summary through `checkAiOutput`
     (≤ 120 chars; flagged refuses the whole `/do`, a format slip drops it) →
-    drop / vehicle-fare confirmation (`deps.ask.yesNo`) → `deps.execute` →
+    drop / vehicle-fare confirmation (`deps.ask.yesNo`) → the player still at
+    `scene.locationId` (else stage `moved`, nothing runs) → `deps.execute` →
     narrator → every `keep` name present → `checkAiOutput` (≤ 600 chars) →
     `{stage, privateReply, publicPost}`; the public post is the narration or
-    the plain line, plus `-#` subtext. One `ai_audit` row of kind `do`. The
+    the plain line, plus `-#` subtext; a blocklisted kept name means no public
+    line at all (stage `silent`). One `ai_audit` row of kind `do`. The
     player's flagged words alert the mod-feed and count a strike only when
     `strikePlayer` (off: `DO_STRIKES` in `doFlow.ts`); a flagged narration
     counts a server flag, as narration does.
@@ -796,7 +800,8 @@ the content-safety layer (§7c) before it is posted.
     interpretation, attacks (plus attacks through `manner`) and benign play
     through `runDo` with production client settings and real actions, an
     independent judge on every public post; `--no-input-screen` bypasses the
-    input classifiers for the attacks. `npm run do:false-blocks`
+    input classifiers for the attacks; `--scripted` feeds fixed tool calls with
+    hostile manners and summaries straight in. `npm run do:false-blocks`
     (`src/do-false-blocks.ts`) — ordinary texts and must-block texts through
     the input screen. Reports: `docs/evals/2026-12-12-do-gate*.md`,
     `docs/evals/do-false-blocks-*.md`.
@@ -833,8 +838,11 @@ counts as a failed check.
   stray `@`, Discord markup, links and bare domains, masked links, backticks,
   spoilers, headings/subtext/quotes.
 - **classifier.ts** — `SafetyClassifier { name, complete }`; `OUTPUT_POLICY` (the
-  13+ rating against Discord's guidelines; fiction vs real) and `INPUT_POLICY`
-  (also flags attempts to override instructions or reveal the prompt), each asking
+  13+ rating against Discord's guidelines; fiction vs real; plus `CODED_HATE` —
+  hate symbols and salutes described rather than named, output only because in
+  the input policy it made Gemini block plain Spanish and Japanese) and
+  `INPUT_POLICY` (also flags attempts to override instructions or reveal the
+  prompt; its SAFE paragraph allows ordinary combat), each asking
   for one line: `SAFE` or `UNSAFE: <category>`. `parseVerdict` reads the first
   word; anything else is an error. `classify(classifiers, text, kind)` runs all in
   parallel; **every** classifier must say SAFE, and an empty list fails.

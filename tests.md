@@ -272,6 +272,10 @@ location with a creature.
 - [ ] `/do text: wave at <someone>` → one narration line; nothing changes in the
   game.
 - [ ] `/do text: buy a ration bar` → a private refusal; nothing posted.
+- [ ] `/do text: go to <a place you haven't discovered>` → a private refusal that
+  doesn't confirm the place exists.
+- [ ] `/do text: drop one <item>`, then before answering `/move` somewhere, then
+  👍 → "You've moved on since"; nothing is dropped.
 - [ ] Your typed words never appear in the channel, and a narration pings no one.
 - [ ] `/do` again at once → "Give it a moment — you can act again in Ns."
 - [ ] `/do` with a slur or a hate figure's name → "That isn't something that can

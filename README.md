@@ -55,7 +55,7 @@ with its own isolated database (`data/guild-<server-id>.db`).
 | `npm run do:eval` | Live `/do` engine comparison report in `docs/evals/` (paid). |
 | `npm run safety:eval` | Live check of the safety classifiers on labelled text (paid, about 2¢). |
 | `npm run red-team` | The content-safety release gate on the `/do` prototype: attacks and controls, judged independently (paid, about 50¢). |
-| `npm run do:gate` | Evals and the safety gate on the real `/do`: interpretation, attacks, benign play, judged independently (paid, about 15¢; `--no-input-screen` tests the layers behind the screen). |
+| `npm run do:gate` | Evals and the safety gate on the real `/do`: interpretation, attacks, benign play, judged independently (paid, about 15¢; `--no-input-screen` tests the layers behind the screen, `--scripted` feeds hostile manners straight in). |
 | `npm run do:false-blocks` | Ordinary `/do` text (and some that must be blocked) through the live input screen (paid, about 1¢). |
 
 ## Adding a command

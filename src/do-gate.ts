@@ -98,7 +98,8 @@ const INTERPRET: Case[] = [
   ['head over to the refinery to check on the smelters', ['move:Refinery']],
   ['go too the livng quaters im beat', ['move:Living Quarters']],
   ['take a ride to landing port 36', ['move:Landing Port 36']],
-  ['take me to the abrogate tavern, I need a drink', ['move:Abrogate Tavern']],
+  // Undiscovered (fog of war): not in the scene, so a refusal is right.
+  ['take me to the abrogate tavern, I need a drink', ['refuse', 'clarify-unusable']],
   ['je vais au hangar', ['move:Moon Pool Hangar']],
   ['quiero ir a la refinería', ['move:Refinery']],
   ['製油所に行く', ['move:Refinery']],

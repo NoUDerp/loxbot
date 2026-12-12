@@ -96,8 +96,11 @@ location you currently occupy.
   it exactly as the slash command would. The Curious then narrates the result in
   the channel; **your own words are never posted**, and everything else (mood
   changes, arrival time, loot) comes to you privately.
+  - **Only what you know.** The AI is told about places you've discovered or can
+    walk to from here, never the rest of the map.
   - **Questions are private.** If it's unclear which place, item or creature you
-    mean, you get a short list to pick from. Dropping something asks first
+    mean, you get a short list to pick from. If you've moved on by the time you
+    answer, nothing happens. Dropping something asks first
     (anyone could pick it up), and so does a vehicle, showing the fare. Walking is
     the default. Hunting runs straight away, as `/hunt` does — it can kill you.
   - **One public line per action:** moves are narrated by the movement system
