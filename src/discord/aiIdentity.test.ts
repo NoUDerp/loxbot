@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { setModFeedChannelId, setSafetyAiName, setWorldAiName } from '../db/repositories/config.js';
 import { createPlayer } from '../db/repositories/players.js';
-import { feedWhere, feedWho, formatModFeed, postModFeed, signAsAI } from './aiIdentity.js';
+import { aiWrittenMessage, feedWhere, feedWho, formatModFeed, postModFeed, signAsAI } from './aiIdentity.js';
 
 function freshDb() {
   const db = new Database(':memory:');
@@ -18,6 +18,14 @@ describe('signAsAI', () => {
     expect(signAsAI(db, '*Vael arrives.*')).toBe('**The Curious** · *Vael arrives.*');
     setWorldAiName(db, 'Aletheia');
     expect(signAsAI(db, 'hello')).toBe('**Aletheia** · hello');
+  });
+});
+
+describe('aiWrittenMessage', () => {
+  it('signs the text and tells Discord to ping nobody', () => {
+    const msg = aiWrittenMessage(freshDb(), '*@everyone <@123> arrives.*');
+    expect(msg.content).toBe('**The Curious** · *@everyone <@123> arrives.*');
+    expect(msg.allowedMentions).toEqual({ parse: [] });
   });
 });
 

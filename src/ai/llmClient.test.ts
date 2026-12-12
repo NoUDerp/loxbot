@@ -114,6 +114,61 @@ describe('requestCompletion', () => {
   });
 });
 
+describe('requestCompletion with tools', () => {
+  const tools = [{ name: 'move', description: 'Go somewhere', parameters: { type: 'object', properties: { destination: { type: 'string' } } } }];
+  const called = (toolCalls: unknown, finish = 'tool_calls') => reply(200, {
+    choices: [{ finish_reason: finish, message: { role: 'assistant', content: null, tool_calls: toolCalls } }],
+  });
+
+  it('offers the tools (and tool_choice only when set); plain requests stay unchanged', async () => {
+    const fetchImpl = vi.fn(async () => ok('x'));
+    await requestCompletion(opts(fetchImpl, { tools, toolChoice: 'auto' }), 'S', 'U');
+    await requestCompletion(opts(fetchImpl, { tools }), 'S', 'U');
+    await requestCompletion(opts(fetchImpl), 'S', 'U');
+    const bodies = fetchImpl.mock.calls.map((c) => JSON.parse((c as unknown as [string, RequestInit])[1].body as string));
+    expect(bodies[0].tools).toEqual([{ type: 'function', function: tools[0] }]);
+    expect(bodies[0].tool_choice).toBe('auto');
+    expect(bodies[1]).not.toHaveProperty('tool_choice');
+    expect(bodies[2]).not.toHaveProperty('tools');
+  });
+
+  it('parses the calls, with string or object arguments', async () => {
+    const res = await requestCompletion(opts(async () => called([
+      { id: 'c1', type: 'function', function: { name: 'move', arguments: '{"destination":"Refinery"}' } },
+      { id: 'c2', type: 'function', function: { name: 'hunt', arguments: '' } },
+      { id: 'c3', type: 'function', function: { name: 'move', arguments: { destination: 'Living Quarters' } } },
+    ]), { tools }), 'S', 'U');
+    expect(res.error).toBeUndefined();
+    expect(res.text).toBeNull();
+    expect(res.toolCalls).toEqual([
+      { name: 'move', args: { destination: 'Refinery' }, raw: '{"destination":"Refinery"}' },
+      { name: 'hunt', args: {}, raw: '' },
+      { name: 'move', args: { destination: 'Living Quarters' }, raw: '{"destination":"Living Quarters"}' },
+    ]);
+  });
+
+  it('keeps malformed or non-object arguments as raw with null args, and skips nameless calls', async () => {
+    const res = await requestCompletion(opts(async () => called([
+      { function: { name: 'move', arguments: '{"destination": "Refin' } },
+      { function: { name: 'move', arguments: '["Refinery"]' } },
+      { function: { arguments: '{}' } },
+      'junk',
+    ], 'length'), { tools }), 'S', 'U');
+    expect(res.toolCalls).toEqual([
+      { name: 'move', args: null, raw: '{"destination": "Refin' },
+      { name: 'move', args: null, raw: '["Refinery"]' },
+    ]);
+  });
+
+  it('returns no toolCalls when the model replies in text, or when no tools were offered', async () => {
+    const text = await requestCompletion(opts(async () => ok('Where to?'), { tools }), 'S', 'U');
+    expect(text.text).toBe('Where to?');
+    expect(text).not.toHaveProperty('toolCalls');
+    const unoffered = await requestCompletion(opts(async () => called([{ function: { name: 'move', arguments: '{}' } }])), 'S', 'U');
+    expect(unoffered).not.toHaveProperty('toolCalls');
+  });
+});
+
 describe('createCompleter', () => {
   const quiet = () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});

@@ -24,3 +24,29 @@ describe('buildMovementDeps timer registry', () => {
     vi.useRealTimers();
   });
 });
+
+describe('buildMovementDeps announce', () => {
+  function setup() {
+    const db = new Database(':memory:');
+    applySchema(db);
+    const send = vi.fn<(payload: unknown) => Promise<object>>(async () => ({}));
+    const channel = { isSendable: () => true, send };
+    const client = { channels: { fetch: vi.fn(async () => channel) }, users: { fetch: vi.fn() } } as never;
+    return { deps: buildMovementDeps(client, db), send };
+  }
+
+  it('sends a narratable line with pings blocked at the Discord level', async () => {
+    const { deps, send } = setup();
+    await deps.announce('c1', '*Vael arrives.*', { kind: 'arrival', keep: ['Vael'] });
+    expect(send).toHaveBeenCalledWith({
+      content: '**The Curious** · *Vael arrives.*',
+      allowedMentions: { parse: [] },
+    });
+  });
+
+  it('leaves game-written lines without a hint able to mention players', async () => {
+    const { deps, send } = setup();
+    await deps.announce('c1', '<@42> is slain.');
+    expect(send).toHaveBeenCalledWith('**The Curious** · <@42> is slain.');
+  });
+});

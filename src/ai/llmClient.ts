@@ -32,6 +32,28 @@ export interface LlmOptions {
   reasoningEffort?: string;
   timeoutMs?: number;
   fetch?: typeof fetch;
+  /** Functions the model may call instead of (or as well as) replying in text. */
+  tools?: ToolSpec[];
+  /** OpenAI-style `tool_choice`; omitted when unset (the provider's default, usually 'auto'). */
+  toolChoice?: 'auto' | 'required' | 'none';
+}
+
+/** A function the model may call; `parameters` is a JSON Schema object. */
+export interface ToolSpec {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+}
+
+/**
+ * One function call from the model. `args` is null when the arguments weren't a
+ * JSON object (malformed or truncated); `raw` keeps what was sent either way.
+ * Never trust `args` — check every value against what's actually possible.
+ */
+export interface ToolCall {
+  name: string;
+  args: Record<string, unknown> | null;
+  raw: string;
 }
 
 export interface CompletionResult {
@@ -45,12 +67,17 @@ export interface CompletionResult {
    */
   error?: { status: number | null; message: string; beforeGeneration?: true };
   usage?: { promptTokens?: number; completionTokens?: number; reasoningTokens?: number; cost?: number };
+  /** Function calls the model made, in order (only when the request offered tools). */
+  toolCalls?: ToolCall[];
   ms: number;
 }
 
 interface ChatResponse {
   error?: { code?: number; message?: string };
-  choices?: { finish_reason?: string | null; message?: { content?: unknown } }[];
+  choices?: {
+    finish_reason?: string | null;
+    message?: { content?: unknown; tool_calls?: { function?: { name?: unknown; arguments?: unknown } }[] };
+  }[];
   usage?: {
     prompt_tokens?: number;
     completion_tokens?: number;
@@ -69,6 +96,34 @@ function contentText(content: unknown): string {
   return '';
 }
 
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+/** The model's function calls, defensively: arguments arrive as a JSON string (or, from some providers, an object). */
+function parseToolCalls(calls: unknown): ToolCall[] | undefined {
+  if (!Array.isArray(calls) || calls.length === 0) return undefined;
+  const out: ToolCall[] = [];
+  for (const call of calls) {
+    const fn = isPlainObject(call) && isPlainObject(call.function) ? call.function : undefined;
+    if (!fn || typeof fn.name !== 'string') continue;
+    const rawArgs = fn.arguments;
+    const raw = typeof rawArgs === 'string' ? rawArgs : JSON.stringify(rawArgs ?? null);
+    let args: Record<string, unknown> | null = null;
+    if (isPlainObject(rawArgs)) args = rawArgs;
+    else if (typeof rawArgs === 'string') {
+      try {
+        const parsed: unknown = JSON.parse(rawArgs.trim() === '' ? '{}' : rawArgs);
+        if (isPlainObject(parsed)) args = parsed;
+      } catch {
+        // Malformed or truncated: args stays null; raw shows what came back.
+      }
+    }
+    out.push({ name: fn.name, args, raw });
+  }
+  return out.length ? out : undefined;
+}
+
 /** One raw call. Never throws; failures come back in `error`. The smoke script prints all of this. */
 export async function requestCompletion(opts: LlmOptions, system: string, user: string): Promise<CompletionResult> {
   const started = Date.now();
@@ -83,6 +138,10 @@ export async function requestCompletion(opts: LlmOptions, system: string, user: 
     max_tokens: 1024,
   };
   if (opts.reasoningEffort) body.reasoning = { effort: opts.reasoningEffort, exclude: true };
+  if (opts.tools?.length) {
+    body.tools = opts.tools.map((t) => ({ type: 'function', function: t }));
+    if (opts.toolChoice) body.tool_choice = opts.toolChoice;
+  }
   try {
     const res = await doFetch(OPENROUTER_URL, {
       method: 'POST',
@@ -127,7 +186,8 @@ export async function requestCompletion(opts: LlmOptions, system: string, user: 
     }
     // Truncation, content filters and anything unexpected all mean "use the static line".
     const text = finishReason === 'stop' ? contentText(choice.message?.content).trim() || null : null;
-    return { text, finishReason, usage, ms };
+    const toolCalls = opts.tools?.length ? parseToolCalls(choice.message?.tool_calls) : undefined;
+    return { text, finishReason, usage, ms, ...(toolCalls ? { toolCalls } : {}) };
   } catch (err) {
     const message = err instanceof Error && err.name === 'TimeoutError' ? 'timed out' : String(err);
     return { text: null, finishReason: null, error: { status: null, message }, ms: Date.now() - started };

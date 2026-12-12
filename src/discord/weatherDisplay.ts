@@ -4,7 +4,7 @@ import { getLocationWeather, setPinnedMessageId } from '../db/repositories/locat
 import { listActivePlayersAt } from '../db/repositories/players.js';
 import { getCondition } from '../db/repositories/weatherConditions.js';
 import type { Db } from '../types.js';
-import { aiFooter, signAsAI } from './aiIdentity.js';
+import { aiFooter, aiWrittenMessage } from './aiIdentity.js';
 import { postNarrated } from './narratedLine.js';
 
 const DEFAULT_TTL_SECONDS = 600;
@@ -64,7 +64,7 @@ export async function announceChange(client: Client, db: Db, locationId: string,
   const canonical = `The weather shifts to **${conditionName}**${emoji}.`;
   await postNarrated(db, locationId, canonical, { kind: 'weather', keep: [conditionName] }, async (text) => {
     const sent = await (channel as unknown as { send(o: unknown): Promise<{ id: string; delete(): Promise<unknown> }> })
-      .send(signAsAI(db, text)).catch(() => null);
+      .send(aiWrittenMessage(db, text)).catch(() => null);
     if (!sent) return;
     const prior = deletionTimers.get(locationId);
     if (prior) clearTimeout(prior);
