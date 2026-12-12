@@ -167,7 +167,6 @@ async function walk(db: Db, toId: string) {
     now: () => NOW,
     grantView: async () => {},
     revokeView: async () => {},
-    dmUser: async (_u, m) => void gameLines.push(`(DM) ${m}`),
     announce: async (_c, m) => void gameLines.push(m),
     schedule: () => {},
     cancel: () => {},

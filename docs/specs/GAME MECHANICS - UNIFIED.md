@@ -22,8 +22,19 @@ location you currently occupy.
 - **Repeatable content** that generates journeys: **monster slaying** and
   **ruins pillaging**, each dangerous and rewarding.
 - **Native Discord** is the interface: channels are locations, roles/permissions
-  are visibility and status, components (menus/buttons) drive interaction, DMs
-  deliver the private map.
+  are visibility and status, reactions answer the bot's questions. The bot never
+  sends direct messages: everything happens in the server.
+- **Answering the bot is one click on a reaction.** When a command needs a
+  choice ("Where to?", "Sell what?"), the bot posts the question in the channel
+  addressed to you and reacts to its own message with the answers: 👍 / 👎 for
+  yes or no, 1️⃣ 2️⃣ 3️⃣ … matching a numbered list (◀️ ▶️ turn the page when
+  there are more than ten). Your first valid reaction is the answer and the
+  question disappears; other people's reactions do nothing; an unanswered
+  question disappears after a minute. The result still comes back privately.
+  Two things are deliberately not asked this way: `/steal`'s "take what?" stays
+  a private dropdown (a public question would announce the theft and list the
+  victim's belongings), and orientation and `/character` Edit keep their
+  buttons, because Discord only opens a text form from a button.
 - **Channel budget:** keep non-roleplay channels minimal (≈2 staff + 1 welcome);
   everything else is a world location.
 - **The bot is an in-story AI.** The world is run by the Administration
@@ -124,7 +135,7 @@ location you currently occupy.
   entering. Other adverse weather (e.g. storms) adds a **flat delay** on top of
   the edge's base time — so it can slow even an otherwise-instant hop.
 - **In transit (timed trips only):** you have no location, can't be seen, and
-  receive an **ETA by DM**. `/move` is rejected while traveling. On arrival you're
+  your `/move` reply tells you when you'll arrive. `/move` is rejected while traveling. On arrival you're
   placed at the destination with a flavor message, and the location (plus its
   neighbors) is added to your map.
 - **Public notices:** when you set out, the place you leave gets a departure
@@ -159,8 +170,8 @@ location you currently occupy.
 
 ## 6. The map & discovery
 
-- **`/map`** shows your personal **fog-of-war** map by DM (falls back to an
-  ephemeral reply if your DMs are closed).
+- **`/map`** shows your personal **fog-of-war** map on your private
+  reply (split across messages if it is long). It is never sent by DM.
 - You only see locations you've **discovered**. Arriving anywhere reveals that
   location **and its immediate neighbors**, permanently.
 - **Detail tiers:** a discovered location shows full detail (weather + travel
@@ -292,8 +303,8 @@ selling hauls at shops and player-to-player trade, two systems mint credits:
 All three require both characters to be **co-located, active, and not in transit.**
 
 - **`/give @user`** — a one-way gift of one of your items.
-- **`/trade @target`** — propose an item-for-item barter; the target gets
-  Accept/Decline buttons. On accept the swap is **atomic** and **re-validated**
+- **`/trade @target`** — propose an item-for-item barter; the target is asked
+  in the channel and answers with 👍 or 👎. On accept the swap is **atomic** and **re-validated**
   (if either side no longer holds the goods, it fails cleanly).
 - **`/steal @victim`** — a risky theft:
   - Per-thief **cooldown** between attempts (**default 300s**).
@@ -453,7 +464,7 @@ All three require both characters to be **co-located, active, and not in transit
 | `/character` | View your character sheet; Edit name/bio/portrait |
 | `/register name species` | Fallback character creation (no bio/traits/nickname) |
 | `/move` | Travel to a linked location; choose walk (free) or vehicle (fare) where allowed |
-| `/map` | Your fog-of-war map (DM) |
+| `/map` | Your fog-of-war map (private reply) |
 | `/weather` | Current weather where you stand |
 | (react 🚀) | Board a boarding shuttle by reacting to its message |
 | `/charter` | Fly solo to another starport on your own ship (burns fuel) |

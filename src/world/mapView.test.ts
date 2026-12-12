@@ -7,7 +7,7 @@ import { createPlayer } from '../db/repositories/players.js';
 import { upsertCondition } from '../db/repositories/weatherConditions.js';
 import { setLocationWeather } from '../db/repositories/locationWeather.js';
 import { addDiscovery } from '../db/repositories/playerDiscoveries.js';
-import { buildMapModel, renderMapText } from './mapView.js';
+import { buildMapModel, renderMapText, splitForDiscord } from './mapView.js';
 
 function world() {
   const db = new Database(':memory:');
@@ -85,5 +85,24 @@ describe('renderMapText', () => {
     expect(text).toContain('KEPLER');
     expect(text).toContain('(you)');
     expect(text).toMatch(/Loxen/);
+  });
+});
+
+describe('splitForDiscord', () => {
+  it('keeps short text whole', () => {
+    expect(splitForDiscord('a\nb')).toEqual(['a\nb']);
+  });
+
+  it('breaks between lines so every piece fits, losing nothing', () => {
+    const lines = Array.from({ length: 50 }, (_, i) => `line ${i} ${'x'.repeat(90)}`);
+    const parts = splitForDiscord(lines.join('\n'), 500);
+    expect(parts.length).toBeGreaterThan(1);
+    expect(parts.every((p) => p.length <= 500)).toBe(true);
+    expect(parts.join('\n')).toBe(lines.join('\n'));
+  });
+
+  it('cuts a single over-long line', () => {
+    const parts = splitForDiscord('y'.repeat(1200), 500);
+    expect(parts.map((p) => p.length)).toEqual([500, 500, 200]);
   });
 });

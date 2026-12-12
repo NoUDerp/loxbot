@@ -43,7 +43,6 @@ describe('drip hooks', () => {
         now: () => now,
         grantView: vi.fn(async (u, c) => void calls.push(`grant:${u}:${c}`)),
         revokeView: vi.fn(async (u, c) => void calls.push(`revoke:${u}:${c}`)),
-        dmUser: vi.fn(async (u) => void calls.push(`dm:${u}`)),
         announce: vi.fn(async (c) => void calls.push(`announce:${c}`)),
         schedule: vi.fn(),
         cancel: vi.fn(),

@@ -491,7 +491,9 @@ Pure; `now`/`rng` injected; no discord.js.
   `arriveInstantly`, `departFlight`).
 - **mapView.ts** — `buildMapModel(db,userId,now)` (status + planets + per-entry
   detail tier via `discovery_modifier ≥ threshold`, current always clear,
-  neighbor travel times weather-adjusted), `renderMapText(model)`.
+  neighbor travel times weather-adjusted), `renderMapText(model)`,
+  `splitForDiscord(text,max=2000)` (line-boundary split; `/map` sends the pieces
+  on its private reply, never by DM).
 - **movement.ts** — `startTransit(deps,userId,fromId,toId,method,durationMs)`
   (shared timed-transit engine; posts a public **departure** notice in the origin
   and refreshes its presence roster; `method` is `'charter'` → "by ship", else a
@@ -500,7 +502,8 @@ Pure; `now`/`rng` injected; no discord.js.
   `edge.vehicle_fare ?? getVehicleFareDefault`, else charge the fare via
   `addBalance` after all checks pass; compute per-method duration; returns
   `{ok,reason?,instant?,arriveAt?,fare?}`; duration 0 ⇒ **instant** arrival with no
-  transit row/DM/timer, else `startTransit`), `completeTransit(...)` (relocate + `recordDiscovery` +
+  transit row/timer, else `startTransit`; there is no DM — `MovementDeps` has no
+  `dmUser`, and `/move` puts the ETA on its own reply), `completeTransit(...)` (relocate + `recordDiscovery` +
   **arrival** announce + presence refresh), `reconcile(deps)` (startup: finish
   overdue, reschedule rest).
 - **prison.ts** — `startingPlacement(db,rng)` (random prison cell, else free
@@ -744,7 +747,7 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
 - **aiIdentity.ts** — `syncBotNickname(guild,db)` (best-effort: set the bot's OWN
   server nickname to `getWorldAiName(db)`), `aiFooter(db)` (`{ text }` embed footer
   with the AI name, added to the weather/error/character embeds), `signAsAI(db,msg)`
-  (`**<world AI>** · msg` — wraps every `announce`/`dmUser`/`openBoarding` send in
+  (`**<world AI>** · msg` — wraps every `announce`/`openBoarding` send in
   the movement/transit/mining deps plus the weather-change and steal-caught sends),
   `aiWrittenMessage(db,text)` (`{ content: signAsAI(…), allowedMentions: NO_PINGS }`
   — used by every send whose text a model may have written: the hinted
@@ -776,6 +779,35 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
 - **identity.ts** — `setCharacterNickname(member,name)`: best-effort server
   nickname sync (32-char cap; swallows missing-permission / hierarchy /
   guild-owner failures so registration never fails).
+- **reactionPrompt.ts** — the one way commands ask a user something.
+  `askChoice(interaction, question, choices, opts?)` returns the chosen
+  `value` or `null`; `askYesNo(interaction, question, opts?)` returns
+  `true`/`false`/`null` (`null` = timed out). `opts`: `userId` (who may answer;
+  defaults to the invoker — `/trade` passes the target), `timeoutMs` (default
+  60 s), `private` (never post in the channel). The question is sent with
+  `channel.send` — the router's deferred reply is ephemeral and ephemeral
+  messages can't take reactions — addressed to the user with
+  `allowedMentions: { users: [userId] }`, and the invoker's private reply is
+  edited to a pointer; callers then put the result on that reply as before.
+  `runReactionPrompt(send, userId, question, choices|null, timeoutMs)` is the
+  transport, written against the small `PromptMessage` interface so tests use a
+  fake: it starts a reaction collector (`dispose: true`) **before** seeding the
+  reactions (👍/👎, or `NUMBERS` 1️⃣–🔟 plus ◀️/▶️ when there are more than
+  `PAGE_SIZE` = 10 options), accepts the first valid reaction from that user,
+  ignores everyone else, stops seeding once answered, and deletes the message on
+  answer and on timeout. Page turners act on both add and remove, so no
+  permission to remove a user's reaction is needed. Emoji are compared through
+  `normalizeEmoji` (variation selector and skin tone stripped). Outcome
+  `unavailable` (the send or the first `react` failed) and `private: true` both
+  use the component transport: a select menu (first 25) or 👍/👎 buttons on the
+  invoker's private reply, or on a public follow-up, deleted afterwards, when
+  someone else must answer. Pure parts: `renderQuestion`, `choiceEmojis`,
+  `readChoiceReaction`, `readYesNoReaction`. Used by `pickup`, `drop`, `give`,
+  `buy`, `sell`, `craft`, `loot`, `charter`, `move`, `trade`, `steal`
+  (`private: true`), `harvestFlow`, `encounterFlow`, `roomFlow`. Not used by
+  orientation or `/character` Edit: a modal can only be opened from a component
+  interaction. The boarding handler in `messageReactionAdd` ignores these
+  messages (wrong emoji, no flight for the message ID).
 - **orientation.ts** — `BEGIN_BUTTON_ID`, `greetNewMember(member)` (posts the
   Begin button in the configured `orientation_channel_id`), and
   `runOrientation(interaction)` — the ephemeral wizard: rules → age → four

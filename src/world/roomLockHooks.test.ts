@@ -14,7 +14,6 @@ function makeDeps(db: Database.Database): MovementDeps {
     now: () => 0,
     grantView: async () => {},
     revokeView: async () => {},
-    dmUser: async () => {},
     announce: async () => {},
     schedule: () => {},
     cancel: () => {},

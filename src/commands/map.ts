@@ -1,8 +1,8 @@
-import { SlashCommandBuilder } from 'discord.js';
+import { MessageFlags, SlashCommandBuilder } from 'discord.js';
 import { getDb } from '../db/connection.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { recordDiscovery } from '../world/discovery.js';
-import { buildMapModel, renderMapText } from '../world/mapView.js';
+import { buildMapModel, renderMapText, splitForDiscord } from '../world/mapView.js';
 import type { Command } from '../types.js';
 
 const map: Command = {
@@ -26,12 +26,11 @@ const map: Command = {
     }
     const text = renderMapText(model);
 
-    try {
-      const user = await interaction.client.users.fetch(userId);
-      await user.send(text);
-      await interaction.editReply({ content: '📬 Sent your map by DM.' });
-    } catch {
-      await interaction.editReply({ content: `${text}\n\n_(Your DMs are closed, so here it is.)_` });
+    // Shown on the private reply (never by DM); place names never ping.
+    const [first, ...rest] = splitForDiscord(text);
+    await interaction.editReply({ content: first, allowedMentions: { parse: [] } });
+    for (const part of rest) {
+      await interaction.followUp({ content: part, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
     }
   },
 };

@@ -45,7 +45,8 @@ always the fallback.
   clarifying questions and confirmations are private (ephemeral) to the player.
 - **One action per `/do`.** "Walk to the market and buy bread" does the walk and
   says the purchase didn't happen.
-- **Risky actions always confirm with a button**, however confident the model is:
+- **Risky actions always confirm with a 👍/👎 reaction question** (`askYesNo` in
+  `src/discord/reactionPrompt.ts`), however confident the model is:
   steal, give, sell, trade, gamble, accuse, apprehend, drop.
 - **Model:** start on `anthropic/claude-haiku-5.5`, effort `none`/`low`. Choose the
   `/do` model by an interpretation eval (step 3), not by the narration results.
@@ -357,8 +358,10 @@ Answered 2026-12-12 ("defaults are fine"):
    one per player action, with arguments restricted to `enum`s of what exists right
    there, plus `clarify {question, options[]}` and `roleplay {}` (an emote with no
    game effect). The model must call exactly one tool.
-3. **Clarify:** a private message with one button per interpretation plus Cancel.
-   A button press runs the action directly, with no second interpret call.
+3. **Clarify:** a numbered reaction question (`askChoice` in
+   `src/discord/reactionPrompt.ts`), one option per interpretation plus Cancel.
+   The answer runs the action directly, with no second interpret call. The
+   options are fixed templates built by code, never model-written text.
 4. **Execute:** the same core function the slash command uses (e.g.
    `attemptSteal`), returning a structured outcome. A few handlers need their
    Discord-specific parts split off first.
@@ -378,8 +381,9 @@ Answered 2026-12-12 ("defaults are fine"):
 
 ## Step 4 — Risky actions (outline)
 
-Steal, give, sell, trade, gamble, accuse, apprehend, always behind a confirm
-button showing exactly what will happen, added once the eval passes for them.
+Steal, give, sell, trade, gamble, accuse, apprehend, always behind a 👍/👎
+reaction question (`askYesNo`; `private: true` for steal) showing exactly what
+will happen, added once the eval passes for them.
 Optional: mirror `/do` inputs to the mod-feed for moderation.
 
 ## Risks

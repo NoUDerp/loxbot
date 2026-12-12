@@ -49,7 +49,6 @@ export async function startTransit(
     setPlayerLocation(db, userId, null);
     createTransit(db, { user_id: userId, from_id: fromId, to_id: toId, method, depart_at: departAt, arrive_at: arriveAt });
   })();
-  await deps.dmUser(userId, `Traveling to ${where}. You will arrive in ${Math.round(durationMs / 1000)}s.`);
   deps.schedule(userId, durationMs, () => {
     void completeTransit(deps, userId);
   });

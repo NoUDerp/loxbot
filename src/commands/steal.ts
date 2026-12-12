@@ -1,4 +1,5 @@
-import { ActionRowBuilder, ComponentType, SlashCommandBuilder, StringSelectMenuBuilder } from 'discord.js';
+import { SlashCommandBuilder } from 'discord.js';
+import { askChoice } from '../discord/reactionPrompt.js';
 import { getDb } from '../db/connection.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { getItemDef } from '../db/repositories/itemDefs.js';
@@ -50,23 +51,19 @@ const steal: Command = {
       await interaction.editReply({ content: 'Their pockets turned out empty.' });
       return;
     }
-    const select = new StringSelectMenuBuilder().setCustomId('steal:item').setPlaceholder('Take what?').addOptions(options.slice(0, 25));
-    await interaction.editReply({ content: `You slip a hand into ${victim}'s belongings — take what?`, components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)] });
-    const reply = await interaction.fetchReply();
-    const collector = reply.createMessageComponentCollector({ componentType: ComponentType.StringSelect, time: 60_000, filter: (i) => i.user.id === userId });
-    collector.on('collect', async (i) => {
-      collector.stop('done');
-      await i.deferUpdate();
-      const [kind, ref] = i.values[0].split(':');
-      const result = kind === 'instance'
-        ? stealItem(db, userId, victim.id, { kind: 'instance', instanceId: Number(ref) }, Date.now())
-        : stealItem(db, userId, victim.id, { kind: 'stack', itemId: ref, qty: 1 }, Date.now());
-      const name = kind === 'instance' ? 'the item' : getItemDef(db, ref)?.name ?? ref;
-      await interaction.editReply({ content: result.ok ? `You lift ${name}.` : `It slips away: ${result.reason}`, components: [] });
-    });
-    collector.on('end', async (_c, reason) => {
-      if (reason !== 'done') await interaction.editReply({ content: 'You think better of it (timed out).', components: [] }).catch(() => {});
-    });
+    // Private on purpose: asked in the channel, this would announce the theft
+    // and list what the victim carries.
+    const picked = await askChoice(interaction, `You slip a hand into their belongings — take what?`, options, { private: true });
+    if (!picked) {
+      await interaction.editReply({ content: 'You think better of it (timed out).', components: [] }).catch(() => {});
+      return;
+    }
+    const [kind, ref] = picked.split(':');
+    const result = kind === 'instance'
+      ? stealItem(db, userId, victim.id, { kind: 'instance', instanceId: Number(ref) }, Date.now())
+      : stealItem(db, userId, victim.id, { kind: 'stack', itemId: ref, qty: 1 }, Date.now());
+    const name = kind === 'instance' ? 'the item' : getItemDef(db, ref)?.name ?? ref;
+    await interaction.editReply({ content: result.ok ? `You lift ${name}.` : `It slips away: ${result.reason}`, components: [] });
   },
 };
 

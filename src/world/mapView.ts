@@ -73,6 +73,26 @@ function renderEntry(e: MapEntry): string {
   return parts.join(' — ');
 }
 
+/**
+ * Split text into pieces that fit one Discord message, breaking between lines
+ * (a single over-long line is cut hard).
+ */
+export function splitForDiscord(text: string, max = 2000): string[] {
+  const parts: string[] = [];
+  let current = '';
+  for (let line of text.split('\n')) {
+    while (line.length > max) {
+      if (current) { parts.push(current); current = ''; }
+      parts.push(line.slice(0, max));
+      line = line.slice(max);
+    }
+    if (current && current.length + 1 + line.length > max) { parts.push(current); current = line; }
+    else current = current ? `${current}\n${line}` : line;
+  }
+  if (current) parts.push(current);
+  return parts.length ? parts : [''];
+}
+
 export function renderMapText(model: MapModel): string {
   const lines: string[] = [`🗺️ ${model.characterName}'s Map (${model.species})`, ''];
   for (const planet of model.planets) {

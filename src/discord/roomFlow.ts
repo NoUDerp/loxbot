@@ -1,10 +1,5 @@
-import {
-  ActionRowBuilder,
-  ChannelType,
-  ComponentType,
-  StringSelectMenuBuilder,
-  type ChatInputCommandInteraction,
-} from 'discord.js';
+import { ChannelType, type ChatInputCommandInteraction } from 'discord.js';
+import { askChoice } from './reactionPrompt.js';
 import { getDb } from '../db/connection.js';
 import { getPlayer } from '../db/repositories/players.js';
 import {
@@ -95,49 +90,23 @@ export async function runRoomEnter(interaction: ChatInputCommandInteraction): Pr
     return;
   }
 
-  const select = new StringSelectMenuBuilder()
-    .setCustomId('room:enter')
-    .setPlaceholder('Which room?')
-    .addOptions(enterable.map((r) => ({ label: r.name, value: r.thread_id })));
-
-  await interaction.editReply({
-    content: 'Which room do you want to enter?',
-    components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)],
-  });
-
-  const reply = await interaction.fetchReply();
-  let threadId: string | undefined;
-
-  const collector = reply.createMessageComponentCollector({
-    componentType: ComponentType.StringSelect,
-    time: 60_000,
-    filter: (i) => i.user.id === interaction.user.id,
-  });
-
-  collector.on('collect', async (i) => {
-    threadId = i.values[0];
-    await i.deferUpdate();
-    collector.stop('ready');
-  });
-
-  collector.on('end', async (_collected, reason) => {
-    try {
-      if (reason !== 'ready' || !threadId) {
-        await interaction.editReply({ content: 'Room entry cancelled (timed out).', components: [] });
-        return;
-      }
-      const room = getRoom(db, threadId);
-      const fresh = getPlayer(db, interaction.user.id);
-      const check = room ? canEnterRoom(db, userId, room, fresh?.current_location_id ?? null) : { ok: false, reason: 'That room no longer exists.' };
-      if (!room || !check.ok) {
-        await interaction.editReply({ content: check.reason ?? "You can't enter that room.", components: [] });
-        return;
-      }
-      await joinRoom(interaction, room, { fromPicker: true });
-    } catch {
-      await interaction.editReply({ content: 'Something went wrong entering the room.', components: [] }).catch(() => {});
+  const threadId = await askChoice(interaction, 'Which room do you want to enter?', enterable.map((r) => ({ label: r.name, value: r.thread_id })));
+  if (!threadId) {
+    await interaction.editReply({ content: 'Room entry cancelled (timed out).', components: [] });
+    return;
+  }
+  try {
+    const room = getRoom(db, threadId);
+    const fresh = getPlayer(db, interaction.user.id);
+    const check = room ? canEnterRoom(db, userId, room, fresh?.current_location_id ?? null) : { ok: false, reason: 'That room no longer exists.' };
+    if (!room || !check.ok) {
+      await interaction.editReply({ content: check.reason ?? "You can't enter that room.", components: [] });
+      return;
     }
-  });
+    await joinRoom(interaction, room, { fromPicker: true });
+  } catch {
+    await interaction.editReply({ content: 'Something went wrong entering the room.', components: [] }).catch(() => {});
+  }
 }
 
 export async function runRoomDisband(interaction: ChatInputCommandInteraction): Promise<void> {

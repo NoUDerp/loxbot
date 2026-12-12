@@ -15,10 +15,6 @@ export function buildMovementDeps(client: Client, db: Db): MovementDeps {
     now: () => Date.now(),
     grantView,
     revokeView,
-    async dmUser(userId, message) {
-      const user = await client.users.fetch(userId).catch(() => null);
-      await user?.send(signAsAI(db, message)).catch(() => {});
-    },
     async announce(channelId, message, hint) {
       const channel = await client.channels.fetch(channelId).catch(() => null);
       if (!channel || !('isSendable' in channel) || !channel.isSendable()) return;

@@ -1,10 +1,10 @@
-import { ActionRowBuilder, ComponentType, StringSelectMenuBuilder } from 'discord.js';
 import type { ChatInputCommandInteraction } from 'discord.js';
 import { getDb } from '../db/connection.js';
 import { getSession } from '../db/repositories/miningSessions.js';
 import { availableResources, startSession, biomeResourceFor } from '../world/mining.js';
 import { getItemDef } from '../db/repositories/itemDefs.js';
 import { getPlayer } from '../db/repositories/players.js';
+import { askChoice } from './reactionPrompt.js';
 
 function etaText(endsAt: number): string {
   const mins = Math.max(1, Math.round((endsAt - Date.now()) / 60000));
@@ -24,35 +24,31 @@ export async function runHarvest(interaction: ChatInputCommandInteraction, metho
   const userId = interaction.user.id;
   const player = getPlayer(db, userId);
   if (!player || player.state !== 'active' || !player.current_location_id) {
-    await interaction.reply({ content: 'You must be at a location to do that.', ephemeral: true });
+    await interaction.editReply({ content: 'You must be at a location to do that.' });
     return;
   }
   const existing = getSession(db, userId);
   if (existing) {
     const name = getItemDef(db, existing.item_id)?.name ?? existing.item_id;
-    await interaction.reply({ content: `You're already harvesting ${name} — ready in ${etaText(existing.ends_at)}.`, ephemeral: true });
+    await interaction.editReply({ content: `You're already harvesting ${name} — ready in ${etaText(existing.ends_at)}.` });
     return;
   }
   const options = availableResources(db, player.current_location_id, method).filter((r) => biomeResourceFor(db, player.current_location_id!, r.item_id));
   if (options.length === 0) {
-    await interaction.reply({ content: `There's nothing to ${method} here.`, ephemeral: true });
+    await interaction.editReply({ content: `There's nothing to ${method} here.` });
     return;
   }
   if (options.length === 1) {
-    await interaction.reply({ content: begin(db, userId, method, options[0].item_id), ephemeral: true });
+    await interaction.editReply({ content: begin(db, userId, method, options[0].item_id) });
     return;
   }
-  const select = new StringSelectMenuBuilder().setCustomId('harvest:item').setPlaceholder(`What to ${method}?`)
-    .addOptions(options.slice(0, 25).map((r) => ({ label: getItemDef(db, r.item_id)?.name ?? r.item_id, value: r.item_id })));
-  await interaction.reply({ content: `Choose what to ${method}:`, ephemeral: true, components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)] });
-  const reply = await interaction.fetchReply();
-  const collector = reply.createMessageComponentCollector({ componentType: ComponentType.StringSelect, time: 60_000, filter: (i) => i.user.id === userId });
-  collector.on('collect', async (i) => {
-    collector.stop('done');
-    await i.deferUpdate();
-    await interaction.editReply({ content: begin(db, userId, method, i.values[0]), components: [] });
-  });
-  collector.on('end', async (_c, reason) => {
-    if (reason !== 'done') await interaction.editReply({ content: 'Cancelled (timed out).', components: [] }).catch(() => {});
-  });
+  const itemId = await askChoice(interaction, `What to ${method}?`, options.map((r) => ({
+    label: getItemDef(db, r.item_id)?.name ?? r.item_id,
+    value: r.item_id,
+  })));
+  if (!itemId) {
+    await interaction.editReply({ content: 'Cancelled (timed out).', components: [] }).catch(() => {});
+    return;
+  }
+  await interaction.editReply({ content: begin(db, userId, method, itemId), components: [] });
 }

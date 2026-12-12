@@ -1,4 +1,5 @@
-import { ActionRowBuilder, ComponentType, SlashCommandBuilder, StringSelectMenuBuilder } from 'discord.js';
+import { SlashCommandBuilder } from 'discord.js';
+import { askChoice } from '../discord/reactionPrompt.js';
 import { getDb } from '../db/connection.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { getLocation } from '../db/repositories/locations.js';
@@ -23,24 +24,18 @@ const charter: Command = {
     if (ships.length === 0) { await interaction.editReply({ content: 'You do not own a ship.' }); return; }
     const source = getRoute(db, player.current_location_id);
 
-    const destSelect = new StringSelectMenuBuilder().setCustomId('charter:dest').setPlaceholder('Charter to which starport?')
-      .addOptions(destinations.slice(0, 25).map((d) => ({ label: getLocation(db, d.id)?.name ?? d.id, value: d.id })));
-    await interaction.editReply({ content: 'Choose a destination starport:', components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(destSelect)] });
-    const reply = await interaction.fetchReply();
-    const destPick = await reply.awaitMessageComponent({ componentType: ComponentType.StringSelect, time: 60_000, filter: (i) => i.user.id === userId }).catch(() => null);
-    if (!destPick) { await interaction.editReply({ content: 'Charter cancelled (timed out).', components: [] }).catch(() => {}); return; }
-    await destPick.deferUpdate();
-    const destId = destPick.values[0];
+    const timedOut = () => interaction.editReply({ content: 'Charter cancelled (timed out).', components: [] }).catch(() => {});
+    const destId = await askChoice(interaction, 'Charter to which starport?', destinations.map((d) => ({
+      label: getLocation(db, d.id)?.name ?? d.id,
+      value: d.id,
+    })));
+    if (!destId) { await timedOut(); return; }
 
     let shipId = ships[0].instanceId;
     if (ships.length > 1) {
-      const shipSelect = new StringSelectMenuBuilder().setCustomId('charter:ship').setPlaceholder('Which ship?')
-        .addOptions(ships.slice(0, 25).map((s) => ({ label: s.name, value: String(s.instanceId) })));
-      await interaction.editReply({ content: 'Choose a ship:', components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(shipSelect)] });
-      const shipPick = await reply.awaitMessageComponent({ componentType: ComponentType.StringSelect, time: 60_000, filter: (i) => i.user.id === userId }).catch(() => null);
-      if (!shipPick) { await interaction.editReply({ content: 'Charter cancelled (timed out).', components: [] }).catch(() => {}); return; }
-      await shipPick.deferUpdate();
-      shipId = Number(shipPick.values[0]);
+      const picked = await askChoice(interaction, 'Which ship?', ships.map((s) => ({ label: s.name, value: s.instanceId })));
+      if (picked === null) { await timedOut(); return; }
+      shipId = picked;
     }
 
     // Capture destination + cost BEFORE the charter (afterwards the player is in transit).

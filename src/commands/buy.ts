@@ -1,4 +1,5 @@
-import { ActionRowBuilder, ComponentType, SlashCommandBuilder, StringSelectMenuBuilder } from 'discord.js';
+import { SlashCommandBuilder } from 'discord.js';
+import { askChoice } from '../discord/reactionPrompt.js';
 import { getDb } from '../db/connection.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { buy, shopListing } from '../world/market.js';
@@ -19,20 +20,17 @@ const buyCommand: Command = {
       await interaction.editReply({ content: 'Nothing is for sale here.' });
       return;
     }
-    const select = new StringSelectMenuBuilder().setCustomId('buy:item').setPlaceholder('Buy what?')
-      .addOptions(buyable.slice(0, 25).map((e) => ({ label: `${e.name} — ${e.buyPrice}cr`, description: `In stock: ${Math.floor(e.stock)}`.slice(0, 100), value: e.itemId })));
-    await interaction.editReply({ content: 'Choose an item to buy:', components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)] });
-    const reply = await interaction.fetchReply();
-    const collector = reply.createMessageComponentCollector({ componentType: ComponentType.StringSelect, time: 60_000, filter: (i) => i.user.id === userId });
-    collector.on('collect', async (i) => {
-      collector.stop('done');
-      await i.deferUpdate();
-      const result = buy(db, userId, i.values[0], 1, Date.now());
-      await interaction.editReply({ content: result.ok ? 'Purchased.' : `Cannot buy: ${result.reason}`, components: [] });
-    });
-    collector.on('end', async (_c, reason) => {
-      if (reason !== 'done') await interaction.editReply({ content: 'Purchase cancelled (timed out).', components: [] }).catch(() => {});
-    });
+    const itemId = await askChoice(interaction, 'Buy what?', buyable.map((e) => ({
+      label: `${e.name} — ${e.buyPrice}cr`,
+      description: `In stock: ${Math.floor(e.stock)}`,
+      value: e.itemId,
+    })));
+    if (!itemId) {
+      await interaction.editReply({ content: 'Purchase cancelled (timed out).', components: [] }).catch(() => {});
+      return;
+    }
+    const result = buy(db, userId, itemId, 1, Date.now());
+    await interaction.editReply({ content: result.ok ? 'Purchased.' : `Cannot buy: ${result.reason}`, components: [] });
   },
 };
 
