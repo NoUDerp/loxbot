@@ -114,7 +114,7 @@ ever shown publicly, and every AI-written string passes the output pass first.
   optional `manner`, `quantity` where it applies, `clarify`, `roleplay`,
   `cannot_do`); `parseDoCall(call, scene)` → a `DoAction` union or `invalid`
   (loose name matching, quantities clamped to what exists). Tests.
-- [ ] **5. Prompts and templates.** Interpreter prompt (the prototype's, with
+- [x] **5. Prompts and templates.** Interpreter prompt (the prototype's, with
   the refusal rule and the new tool list); narrator prompt (2–3 sentences, ≤ 70
   words, one paragraph, facts kept, `SAFETY_RULES` last); refusal/blocked/ask
   templates and one clarify question per action. Tests.

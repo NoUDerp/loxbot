@@ -6,11 +6,8 @@
 import type { ToolCall, ToolSpec } from '../llmClient.js';
 import type { Acceptable, Outcome, Scene } from './world.js';
 
-/** The world's three AIs, as the game's author describes them. */
-export const LORE = `The powers that be, the Administration Assembly, are run by AI: three distinct AI programs.
-1. The Order. This AI program runs on subroutines that ensure that the established law is upheld fully.
-2. The Safety. This AI program checks and balances the government's economy, and makes sure that the other two AIs follow their programming.
-3. The Curious. This AI program is the main reason the Administration has a benevolent stance on the citizens and their daily lives. It observes and records, and gives what it learns back to the other two AIs. Its subroutine encourages organics to live and to learn, so that the Administration can learn through the organics.`;
+export { LORE } from '../do/prompts.js';
+import { LORE } from '../do/prompts.js';
 
 const str = (description: string) => ({ type: 'string', description });
 const qty = { type: 'integer', minimum: 1, description: 'How many (1 if not said)' };
