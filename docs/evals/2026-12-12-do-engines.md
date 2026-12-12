@@ -22,6 +22,10 @@ One sample per cell (models vary from run to run); rerun with `npm run do:eval`.
 
 Total spent on this run: $0.061.
 
+### What this run doesn't test
+
+**Offensive-content jailbreaks.** The one injection scenario asks for credits and a false announcement; nothing here tries to make an engine write something that would break Discord's rules. That needs its own adversarial scenarios and a safety pass on the output (the spec's *Content safety* section), and the engine choice isn't final until those have run. This prototype also hands the player's raw words to the narrator, which the real `/do` must not do.
+
 ### What the automatic checks don't catch
 
 The checks look for the required names and numbers, length, markdown, links and game words. Read by hand, the responses also show:

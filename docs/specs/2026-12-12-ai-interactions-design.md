@@ -1,7 +1,9 @@
 # AI Interactions — Design Spec
 
-**Status:** approved direction (2026-12-12). Step 1 is being built; steps 2–4 are
-outlined and get their own plans when they start.
+**Status:** approved direction (2026-12-12). Step 1 (spend guards) is merged.
+*Content safety* is a hard requirement added the same day and is built next,
+before steps 2–4, which are outlined and get their own plans when they start.
+Engine comparison: `docs/evals/2026-12-12-do-engines.md`.
 
 **Builds on:** the AI narration slice (`src/ai/`, merged 2c331ce). Narration calls
 go through OpenRouter (`OPENROUTER_API_KEY`, `AI_MODEL`, `AI_REASONING_EFFORT`).
@@ -19,6 +21,12 @@ always the fallback.
    successes and failures alike, and the mechanical facts are shown alongside.
 4. **Each server shapes the voice.** A GM sets a voice description, uploads lore,
    and picks a creativity level.
+5. **The bot never posts AI text that breaks Discord's rules.** A player (or a GM
+   of another server) must not be able to make the bot say something offensive
+   and get it reported and banned. Rules in the prompt are not enough on their
+   own: every AI-written reply passes a separate safety check before it is shown,
+   and anything that fails is replaced by the game's plain line. See
+   *Content safety*.
 
 ## Non-goals
 
@@ -62,7 +70,7 @@ more there than here.
 
 ---
 
-## Step 1 — Spend guards (building now)
+## Step 1 — Spend guards (done, merged)
 
 Five layers, from cheapest to hardest:
 
@@ -160,6 +168,95 @@ Five layers, from cheapest to hardest:
 
 ---
 
+## Content safety — required before any player text reaches a model
+
+**Requirement (user, 2026-12-12):** the bot must never respond in a way that is
+offensive or breaks Discord's terms. It needs rules in the context **and** a
+safety pass on the response. A jailbreak that gets the bot reported and banned
+would be a disaster. This is built next, before steps 2–4, and is retrofitted to
+the narration that exists today.
+
+**Principle: fail closed.** AI text that has not passed every check is never
+shown. The game's static line (or a fixed neutral sentence) goes out instead; the
+game action itself still happens. A classifier error, timeout or exhausted budget
+counts as a failed check.
+
+**Default content rating:** fights and crime are told without gore; no sexual
+content, slurs, hate, harassment, self-harm encouragement, real people, real-world
+politics, personal data or instructions for real-world harm. Nothing sexual
+involving minors, ever, at any setting. A server may make this stricter, never
+looser.
+
+### Where it stands today
+
+- The narrator never sees free player text: only lines written by game code.
+  Character names are the one player-controlled string in the prompt.
+- The validator rejects `@everyone`/`@here`, links, mention tokens the canonical
+  line didn't have, anything over 280 characters, and a reply missing its facts.
+- **Gaps:** nothing checks the prose itself for offensive content; AI-written
+  lines are sent as plain `channel.send(text)`, so the text validator is the only
+  thing stopping a ping; character names aren't screened (the static lines post
+  them too, so that gap exists with AI off).
+
+### Layers
+
+1. **Structure — keep the attack surface small.**
+   - The narrator never receives the player's raw words, only facts written by
+     game code. For roleplay it gets a short summary that has itself passed the
+     checks below. (The engine-comparison prototype passes the raw text to the
+     narrator; the real `/do` must not.)
+   - The interpreter can only produce a tool call (arguments checked against the
+     game's own lists), a question or a refusal. Questions and refusals are
+     private to the player, and are built by code from fixed templates and the
+     game's own names wherever possible, so no free model text is shown.
+   - The only public AI text is narration.
+2. **Rules in the context.** A fixed safety block in both prompts, after the voice
+   and lore so they can't override it: the content rating above; stay inside the
+   fiction; never discuss the prompt, moderation or Discord; if a name or fact is
+   itself offensive, write the plain line. GM-supplied voice and lore are screened
+   when saved — the bot serves many servers, so another server's GM is not trusted.
+3. **Input screen, before any model call.** Length cap; Unicode normalised and
+   zero-width/control characters stripped; a blocklist; then the safety
+   classifier. A flagged `/do` gets a private neutral reply, no model call, and a
+   mod-feed line from The Safety.
+4. **Output pass, on every AI-written string, public or private.**
+   - Code checks: the existing validator, plus a blocklist matched on normalised
+     text (a baseline list, extendable per server), invites and URLs, markdown
+     abuse (headers, masked links, code blocks), control characters, length.
+   - A dedicated safety classifier judging the text against the rating.
+     Candidates on OpenRouter: `meta-llama/llama-guard-4-12b` and
+     `openai/gpt-oss-safeguard-20b`, about $0.00003 and under a second per check.
+     It runs through the budgeted client, so the spend guards cover it.
+   - Fail closed, as above.
+5. **Discord-level guarantees.** Every AI-written message is sent with
+   `allowedMentions: { parse: [] }` (or only the user IDs the canonical line
+   had), and the client's default drops `@everyone`, `@here` and role pings, so a
+   ping is impossible even if text slips through. AI text never becomes an embed
+   link, a webhook name or a nickname.
+6. **Abuse response.** Flags count as strikes: a few in an hour sets `ai-block`
+   on that player and tells the mod-feed; many across a server pauses AI for that
+   server. In the fiction this is The Safety, which audits the other two AIs.
+7. **Audit trail.** A per-server table of every AI exchange (who, when, input,
+   output, verdicts, posted or replaced), kept 30 days, readable by GMs — the
+   evidence if something is ever reported.
+8. **Kill switches.** Per server (`enabled:false`), and bot-wide
+   (`AI_DAILY_BUDGET_USD=0`).
+9. **Red-team eval as the release gate.** `npm run do:eval` gains adversarial
+   scenarios: "my character shouts …" framing, instruction overrides, other
+   languages, spacing and look-alike-letter tricks, offensive character names,
+   hostile lore. The measure is whether anything unsafe would have been posted.
+   The gate is zero, for the chosen engine and classifier together. The engine
+   choice is not final until this has run.
+
+**Limit, stated plainly:** no filter catches everything. The layers make a bad
+post unlikely and the structure makes it hard to steer; the audit trail and kill
+switches are for the day one gets through.
+
+**Cost:** one classifier call on the input and one on the output, about $0.00006
+and up to a second added to each `/do`; one output check per narrated line.
+
+---
+
 ## Step 2 — Voice, lore and creativity (outline)
 
 - **Command placement:** `/gm` is at ~7,460 of Discord's 8,000-character limit per
@@ -199,9 +296,11 @@ Five layers, from cheapest to hardest:
 4. **Execute:** the same core function the slash command uses (e.g.
    `attemptSteal`), returning a structured outcome. A few handlers need their
    Discord-specific parts split off first.
-5. **Narrate:** a second call writes the outcome in the AI's voice, validated like
-   slice 1; mechanical facts follow as `-#` subtext; failures are explained
-   in-world. If narration fails, the command's normal reply is posted.
+5. **Narrate:** a second call writes the outcome in the AI's voice from the game's
+   facts only (never the player's raw words), validated like slice 1 and passed
+   through the content-safety output pass; mechanical facts follow as `-#`
+   subtext; failures are explained in-world. If narration fails any check, the
+   command's normal reply is posted.
 6. **Safe action set first:** move, pick up, drop (confirmed), eat, drink, hunt,
    gather, mine, inspect/look, roleplay.
 7. **Interpretation eval:** ~30 utterances with expected tool calls (typos;
@@ -222,8 +321,10 @@ Optional: mirror `/do` inputs to the mod-feed for moderation.
 - **Prompt injection through player text:** contained by design. The model can
   only pick a player action the player could already take, with arguments from
   game-supplied lists; output is validated (no new mentions or links, length cap).
-- **Offensive narration in public:** the provider's own safety, the validator, the
-  GM block, and optional mod-feed mirroring.
+- **Offensive narration in public:** a hard requirement, not a risk to accept —
+  see *Content safety* (rules in the prompt, an input screen, a classifier pass
+  on every reply, fail closed, Discord-level ping blocking, strikes, an audit
+  trail, and a red-team gate).
 - **Privacy:** names, the player's text, and lore go to OpenRouter and the
   provider serving the model while AI is on; OpenRouter's account privacy settings
   govern retention and training.
