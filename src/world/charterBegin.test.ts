@@ -33,7 +33,8 @@ function world() {
 function stubDeps(db: Database.Database): MovementDeps {
   return {
     db, now: () => 1000,
-    grantView: async () => {}, revokeView: async () => {},    schedule: () => {}, cancel: () => {},
+    grantView: async () => {}, revokeView: async () => {}, announce: async () => {},
+    schedule: () => {}, cancel: () => {},
   };
 }
 
