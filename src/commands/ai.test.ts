@@ -25,6 +25,16 @@ describe('formatAuditRow', () => {
     expect(withheld).not.toContain('VILE');
   });
 
+  it('shows where a /do ended and why', () => {
+    recordAudit(db, {
+      at: T - 1, kind: 'do', userId: 'u1', input: 'stab the mite', outcome: 'blocked',
+      verdict: { stage: 'manner-blocked', manner: { text: 'x', reasons: ['classifier: unsafe'], classifier: [{ model: 'm', verdict: 'unsafe', category: 'gore' }] } },
+    });
+    const line = formatAuditRow(listAudit(db).find((r) => r.kind === 'do')!, db, 'g1');
+    expect(line).toContain('do · Vael · **blocked** — manner-blocked; classifier: unsafe; unsafe: gore');
+    expect(line).toContain('in: stab the mite');
+  });
+
   it('links a report to the reported message', () => {
     recordAudit(db, { at: T + 2, kind: 'report', userId: 'u1', locationId: 'c1', messageId: 'm1', outcome: 'reported', verdict: { aiWritten: true } });
     expect(formatAuditRow(listAudit(db)[0], db, 'g1')).toContain('https://discord.com/channels/g1/c1/m1');
