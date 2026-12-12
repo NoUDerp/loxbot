@@ -2,7 +2,7 @@ import type { Client } from 'discord.js';
 import type { Db, MovementDeps } from '../types.js';
 import { makeVisibilityFns } from './visibility.js';
 import { refreshPresence } from './presenceDisplay.js';
-import { signAsAI } from './aiIdentity.js';
+import { aiWrittenMessage, signAsAI } from './aiIdentity.js';
 import { evictGuestFromRooms } from './roomThreads.js';
 import { postNarrated } from './narratedLine.js';
 
@@ -22,12 +22,14 @@ export function buildMovementDeps(client: Client, db: Db): MovementDeps {
     async announce(channelId, message, hint) {
       const channel = await client.channels.fetch(channelId).catch(() => null);
       if (!channel || !('isSendable' in channel) || !channel.isSendable()) return;
-      const send = async (text: string) => { await channel.send(signAsAI(db, text)).catch(() => {}); };
       if (!hint) {
-        await send(message);
+        await channel.send(signAsAI(db, message)).catch(() => {});
         return;
       }
-      await postNarrated(db, channelId, message, hint, send);
+      // A hinted line may come back AI-written, so it is sent with pings blocked.
+      await postNarrated(db, channelId, message, hint, async (text) => {
+        await channel.send(aiWrittenMessage(db, text)).catch(() => {});
+      });
     },
     schedule(userId, delayMs, run) {
       this.cancel(userId);

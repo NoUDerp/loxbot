@@ -181,11 +181,11 @@ shown. The game's static line (or a fixed neutral sentence) goes out instead; th
 game action itself still happens. A classifier error, timeout or exhausted budget
 counts as a failed check.
 
-**Status of this section:** a proposal. The requirement is fixed; the layers
-below, and the decisions listed at the end, are for the user to confirm before
-anything is built.
+**Status of this section:** approved 2026-12-12 with the defaults recorded under
+"Decisions (made)". Layer 5 (Discord-level ping blocking) is built; the other
+layers are not yet. Classifier cost and speed are still estimates.
 
-**Default content rating (proposed):** fights and crime are told without gore; no
+**Default content rating:** fights and crime are told without gore; no
 sexual content, slurs, hate, harassment, threats, self-harm encouragement, real
 people, real-world politics, personal data or instructions for real-world harm.
 Nothing sexual involving minors, ever, at any setting. A server may make this
@@ -222,10 +222,12 @@ on sending what users type to a third-party model.
   Character names are the one player-controlled string in the prompt.
 - The validator rejects `@everyone`/`@here`, links, mention tokens the canonical
   line didn't have, anything over 280 characters, and a reply missing its facts.
-- **Gaps:** nothing checks the prose itself for offensive content; AI-written
-  lines are sent as plain `channel.send(text)`, so the text validator is the only
-  thing stopping a ping; character names aren't screened (the static lines post
-  them too, so that gap exists with AI off).
+- Every send that can carry AI-written text (narratable movement lines, the
+  weather line, the `/hunt` result) sets `allowedMentions: { parse: [] }`, so
+  Discord pings nobody whatever the text says (layer 5, built 2026-12-12).
+- **Gaps:** nothing checks the prose itself for offensive content; character
+  names aren't screened (the static lines post them too, so that gap exists with
+  AI off).
 
 ### Layers
 
@@ -307,16 +309,17 @@ The first engine comparison shows things this design removes:
 - **In-voice questions and refusals.** The comparison shows the engine's own
   wording; templates are safer and plainer.
 
-### Decisions for the user
+### Decisions (made)
 
-1. The content rating above — right level for these servers?
-2. May the narrator see the player's words (richer, riskier), a screened summary,
-   or facts only?
-3. Questions and refusals: fixed templates, or the AI's voice behind the safety
-   pass?
-4. Keep a 30-day log of what players typed to `/do` and what the AI answered?
-5. Automatic strikes leading to an AI block, or only a mod-feed alert?
-6. Is up to a second of extra delay per `/do` acceptable?
+Answered 2026-12-12 ("defaults are fine"):
+
+1. Content rating: as proposed above.
+2. The narrator sees a screened one-line summary of the player's intent — not
+   their raw words, and not facts only.
+3. Questions and refusals are fixed templates, not AI-written.
+4. A 30-day log of what players typed to `/do` and what the AI answered is kept.
+5. Repeated flags block the player from AI automatically and alert the mod-feed.
+6. Up to a second of extra delay per `/do` for the checks is accepted.
 
 ---
 

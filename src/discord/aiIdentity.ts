@@ -24,6 +24,18 @@ export function signAsAI(db: Db, message: string): string {
   return `**${getWorldAiName(db)}** · ${message}`;
 }
 
+/** Discord-level ping block: mentions still render as names but notify no one. */
+export const NO_PINGS = { parse: [] as never[] };
+
+/**
+ * A signed message whose text an AI model may have written. Discord itself is
+ * told to ping nobody, so a model that was talked into writing @everyone or a
+ * user mention can't notify anyone, whatever the text checks let through.
+ */
+export function aiWrittenMessage(db: Db, text: string): { content: string; allowedMentions: typeof NO_PINGS } {
+  return { content: signAsAI(db, text), allowedMentions: NO_PINGS };
+}
+
 /** Sign a mod-feed line as the private watcher voice (The Safety). */
 export function formatModFeed(db: Db, text: string): string {
   return `**${getSafetyAiName(db)}** · ${text}`;
@@ -50,6 +62,6 @@ export async function postModFeed(client: Client, db: Db, text: string): Promise
   if (!channelId) return;
   const channel = await client.channels.fetch(channelId).catch(() => null);
   if (channel && channel.type === ChannelType.GuildText) {
-    await channel.send({ content: formatModFeed(db, text), allowedMentions: { parse: [] } }).catch(() => {});
+    await channel.send({ content: formatModFeed(db, text), allowedMentions: NO_PINGS }).catch(() => {});
   }
 }

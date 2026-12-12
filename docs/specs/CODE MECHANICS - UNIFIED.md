@@ -746,6 +746,11 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   with the AI name, added to the weather/error/character embeds), `signAsAI(db,msg)`
   (`**<world AI>** · msg` — wraps every `announce`/`dmUser`/`openBoarding` send in
   the movement/transit/mining deps plus the weather-change and steal-caught sends),
+  `aiWrittenMessage(db,text)` (`{ content: signAsAI(…), allowedMentions: NO_PINGS }`
+  — used by every send whose text a model may have written: the hinted
+  `MovementDeps.announce`, the weather-change line, and, via `NO_PINGS` on
+  `editReply`, the `/hunt`-style encounter result; un-hinted game lines keep
+  their mentions),
   and the mod-feed: `postModFeed(client,db,text)` sends `formatModFeed(db,text)`
   (signed by `getSafetyAiName`) to `mod_feed_channel_id` with
   `allowedMentions: { parse: [] }` (no-op if unset). Helpers `feedWho(db,id)`

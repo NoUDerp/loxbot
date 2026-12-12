@@ -6,6 +6,7 @@ import { getItemDef } from '../db/repositories/itemDefs.js';
 import { buildMovementDeps } from './movementDeps.js';
 import { availableEncounters, resolveEncounter } from '../world/encounters.js';
 import { narrationFor } from './narratedLine.js';
+import { NO_PINGS } from './aiIdentity.js';
 
 /**
  * The AI writes one flavor sentence; the outcome and loot always come from code,
@@ -65,7 +66,7 @@ export async function runEncounter(interaction: ChatInputCommandInteraction, met
     return;
   }
   if (options.length === 1) {
-    await interaction.editReply({ content: await resolveAndReport(interaction, method, options[0].id, options[0].name) });
+    await interaction.editReply({ content: await resolveAndReport(interaction, method, options[0].id, options[0].name), allowedMentions: NO_PINGS });
     return;
   }
   const select = new StringSelectMenuBuilder().setCustomId('encounter:pick').setPlaceholder(`What to ${verb}?`)
@@ -78,7 +79,7 @@ export async function runEncounter(interaction: ChatInputCommandInteraction, met
     await i.deferUpdate();
     const enc = options.find((e) => e.id === i.values[0]);
     const content = enc ? await resolveAndReport(interaction, method, enc.id, enc.name) : 'That target is gone.';
-    await interaction.editReply({ content, components: [] });
+    await interaction.editReply({ content, components: [], allowedMentions: NO_PINGS });
   });
   collector.on('end', async (_c, reason) => {
     if (reason !== 'done') await interaction.editReply({ content: 'You stand down (timed out).', components: [] }).catch(() => {});

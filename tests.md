@@ -154,6 +154,9 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 - [ ] `/hunt` win → a narrated sentence plus small grey `Victory · Loot: …` text
   that matches what landed in `/inventory`. A loss → `Defeated · you escaped…`.
 - [ ] Death announcements, shuttle notices and mining lines are **unchanged**.
+- [ ] Narrated lines never ping: with narration on, register a character whose
+  name contains a mention (e.g. `<@your-id>`) and move → the arrival line shows
+  the name but no notification arrives. Death and mining lines still ping.
 - [ ] `/gm config narration daily-cap:2` → two different players each get one
   narrated line (one player alone gets just one: their share of a cap of 2 is 1),
   then everything posts as plain static text until the next UTC day.
