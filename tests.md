@@ -132,6 +132,13 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
   → pick the cheapest model whose lines read well and pass; set `AI_MODEL` and
   `AI_REASONING_EFFORT` to match. *(2026-12-12: five models, all passed; `max_tokens`
   and no-effort requests work. Costs are in the AI interactions spec.)*
+- [x] Compare engines on the whole `/do` chain (reading → command → reaction →
+  response): `npm run do:eval` → a new dated report in `docs/evals/` (it never
+  overwrites an existing one; about 6 cents for the default six engines).
+  `-- --facts-only` reruns it with the narrator not shown the player's words;
+  `-- --only steal,hunt` limits the scenarios; `-- <slug>@<effort> …` picks the
+  engines. *(2026-12-12: `docs/evals/2026-12-12-do-engines.md` and
+  `…-facts-only.md`. Doesn't yet test offensive-content jailbreaks.)*
 - [ ] Set a credit limit with a daily reset on the key at openrouter.ai/keys, and
   check auto top-up is off.
 - [ ] Docker: `.env` holds the AI variables → rebuild and start the container →

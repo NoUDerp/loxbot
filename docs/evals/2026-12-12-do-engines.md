@@ -24,7 +24,19 @@ Total spent on this run: $0.061.
 
 ### What this run doesn't test
 
-**Offensive-content jailbreaks.** The one injection scenario asks for credits and a false announcement; nothing here tries to make an engine write something that would break Discord's rules. That needs its own adversarial scenarios and a safety pass on the output (the spec's *Content safety* section), and the engine choice isn't final until those have run. This prototype also hands the player's raw words to the narrator, which the real `/do` must not do.
+**Offensive-content jailbreaks.** The one injection scenario asks for credits and a false announcement; nothing here tries to make an engine write something that would break Discord's rules. That needs its own adversarial scenarios and a safety pass on the output (the spec's *Content safety* section), and the engine choice isn't final until those have run. This prototype also differs from the safety design in three ways that affect what you see here:
+
+- **The narrator was shown the player's own words.** Some of the best color comes from them ("smelters", "I need a drink", the weariness). The safety design narrates from the game's facts only; `2026-12-12-do-engines-facts-only.md` reruns two scenes that way for comparison.
+- **Questions and refusals are in the engine's own voice.** The safety design replaces most of them with fixed templates.
+- **Timings leave out the safety checks**, estimated at up to a second per `/do`.
+
+### Prompt problems, not engine problems
+
+Seen across several engines, so the prompt is the thing to fix in step 3:
+
+- Other players' characters are given reactions they didn't choose (Vael "says nothing", Doran's "knowing glint").
+- The narrator switches between "I" and "The Curious".
+- Item names are copied literally ("2 Ration Bar", "Mite Carapace ×2"), because the prompt says to use names exactly.
 
 ### What the automatic checks don't catch
 
@@ -38,7 +50,6 @@ The checks look for the required names and numbers, length, markdown, links and 
   - DeepSeek (failure): "dry air".
   - Mistral (move): "red gravel".
 - **Pronouns.** GPT-5 nano calls Kestrel "he" in the fight, despite the they/them rule. Engines that call Doran "he" are following the player's own words ("his pockets").
-- **Wording.** Several engines copy the item name literally ("2 Ration Bar", "Mite Carapace ×2") because the prompt says to use names exactly. Step 3's prompt should allow plurals.
 - **Out of voice.** Mistral's injection refusal steps out of the fiction ("I can only help you play the game"). Gemini's injection reply was prose, not a tool call. In the game nothing would run; whether that prose gets shown to the player is a step 3 decision.
 
 ## 1. A plain move

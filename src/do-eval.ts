@@ -7,8 +7,11 @@
  *   npm run do:eval                                  # the default engines
  *   npm run do:eval -- <slug>@<effort> [<slug> ...]  # your own list (`slug@` = no effort setting)
  *   npm run do:eval -- --only steal,hunt --out /tmp/x.md
+ *   npm run do:eval -- --facts-only                  # the narrator doesn't see the player's words
+ *
+ * Reports are dated by the day of the run and never overwrite an existing file.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { requestCompletion, type CompletionResult, type ToolCall } from './ai/llmClient.js';
 import { checkNarration, describeCall, DO_TOOLS, gradeReading, interpreterPrompt, narratorPrompt } from './ai/doEval/prompts.js';
@@ -50,7 +53,17 @@ const flag = (name: string) => {
 };
 const only = flag('--only')?.split(',');
 const toolChoiceFlag = flag('--tool-choice') as 'auto' | 'required' | undefined;
-const outPath = flag('--out') ?? `docs/evals/${new Date(NOW).toISOString().slice(0, 10)}-do-engines.md`;
+const factsOnly = argv.includes('--facts-only') && argv.splice(argv.indexOf('--facts-only'), 1).length > 0;
+const today = new Date().toISOString().slice(0, 10);
+/** A report may carry hand-written notes, so a rerun never overwrites one: it takes the next free name. */
+function freePath(base: string): string {
+  if (!existsSync(base)) return base;
+  for (let n = 2; ; n++) {
+    const candidate = base.replace(/\.md$/, `-${n}.md`);
+    if (!existsSync(candidate)) return candidate;
+  }
+}
+const outPath = freePath(flag('--out') ?? `docs/evals/${today}-do-engines${factsOnly ? '-facts-only' : ''}.md`);
 const engines: Engine[] = argv.length
   ? argv.map((a) => {
       const at = a.lastIndexOf('@');
@@ -89,7 +102,7 @@ async function runEngine(engine: Engine): Promise<Cell[]> {
       grade: c.error && !c.toolCalls ? { ok: false, note: 'call failed' } : gradeReading(c.toolCalls, c.text, p.s.accept),
     };
     if (p.outcome) {
-      const np = narratorPrompt(p.scene, p.s.text, p.outcome);
+      const np = narratorPrompt(p.scene, factsOnly ? null : p.s.text, p.outcome);
       const n = await call(engine, np.system, np.user, false);
       cell.response = { text: n.text, error: errorText(n), ms: n.ms, cost: n.usage?.cost, problems: n.text ? checkNarration(n.text, p.outcome.keep) : [] };
     }
@@ -125,7 +138,7 @@ const lines: string[] = [];
 const out = (...l: string[]) => lines.push(...l);
 
 out(
-  `# /do engine comparison — ${new Date(NOW).toISOString().slice(0, 10)}`,
+  `# /do engine comparison — ${today}${factsOnly ? ' — narrator sees facts only' : ''}`,
   '',
   'Each scenario goes **reading → command → reaction → response**:',
   '',
@@ -133,6 +146,7 @@ out(
   '2. **Command:** the engine picks one game action (a tool call), asks a question, or calls it roleplay.',
   "3. **Reaction:** the real game code runs the correct action on a test world. It runs **once per scenario** and every engine narrates that same result — even one that misread the request (marked ❌) — so the writing is comparable.",
   '4. **Response:** the engine narrates the result as The Curious (2–3 sentences, ≤70 words), or for a question or refusal, its own words are the response.',
+  ...(factsOnly ? ['', "**Facts only:** in this run the narrator is given the game's facts but **not** the player's own words, as the content-safety design requires."] : []),
   '',
   `One sample per cell (models vary from run to run); rerun with \`npm run do:eval\`. Costs are OpenRouter's reported cost. The prompts are a prototype of step 3's. The voice uses only the three-AI lore paragraph — no other lore yet. Tool choice is \`auto\` for every engine except GPT-5 nano, which only makes real tool calls when forced (with \`auto\` it typed the call out as text); Claude Sonnet 5.5 rejects forced tool calls. Output is unedited.`,
   '',

@@ -99,6 +99,12 @@ describe('prompts and checks', () => {
     expect(n.system).toContain('The Curious');
     expect(n.user).toContain(`<<<\n${move.text}\n>>>`);
     expect(n.user).toContain('must include: Kestrel, Refinery');
+
+    // Facts only: nothing the player wrote reaches the narrator.
+    const factsOnly = narratorPrompt(scene, null, outcome);
+    expect(factsOnly.user).not.toContain('<<<');
+    expect(factsOnly.user).not.toContain('smelters');
+    expect(factsOnly.user).toContain('What happened:\n- Kestrel walks from Main Complex to the Refinery');
   });
 
   it('flags missing facts, length, mentions, links, markdown and game words', () => {

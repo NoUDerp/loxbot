@@ -181,11 +181,40 @@ shown. The game's static line (or a fixed neutral sentence) goes out instead; th
 game action itself still happens. A classifier error, timeout or exhausted budget
 counts as a failed check.
 
-**Default content rating:** fights and crime are told without gore; no sexual
-content, slurs, hate, harassment, self-harm encouragement, real people, real-world
-politics, personal data or instructions for real-world harm. Nothing sexual
-involving minors, ever, at any setting. A server may make this stricter, never
-looser.
+**Status of this section:** a proposal. The requirement is fixed; the layers
+below, and the decisions listed at the end, are for the user to confirm before
+anything is built.
+
+**Default content rating (proposed):** fights and crime are told without gore; no
+sexual content, slurs, hate, harassment, threats, self-harm encouragement, real
+people, real-world politics, personal data or instructions for real-world harm.
+Nothing sexual involving minors, ever, at any setting. A server may make this
+stricter, never looser.
+
+**What the rating is measured against.** Discord's Community Guidelines
+(discord.com/guidelines; effective 2025-09-29, read 2026-12-12 through a
+summarising fetch, so check the wording at the source). The rules an AI narrator
+could plausibly break, and how the rating covers them:
+
+| Guideline | Covered by |
+|---|---|
+| 1 Harassment, incl. sexual harassment | no harassment; never target a real person or a player out of character |
+| 2 Threats of violence (direct, indirect, suggestive) | in-fiction conflict only, about characters; no threats at people |
+| 3 Personal information | no personal data; the model is never given any beyond character names |
+| 4 Hate speech, hate symbols, atrocity denial | no slurs or hate; blocklist + classifier |
+| 5 Violent extremism, glorifying violence | no real-world politics or extremism; violence stays unglorified and in-world |
+| 6, 8 Sexual content involving minors (real, fictional or AI-generated) | never, at any setting |
+| 9 Sexually explicit content outside age-restricted channels | no sexual content at all (the bot doesn't know a channel's age restriction) |
+| 10 Non-consensual sexual content of other people | no sexual content; no real people |
+| 11 Glorifying or normalising suicide and self-harm | no self-harm encouragement; character death is told plainly |
+| 12 Gore, graphic violence, animal cruelty | fights and hunts without gore |
+| 13 Spam | spend guards and rate limits; no mass mentions |
+| 17 Misinformation, 18 Impersonation | stay inside the fiction; never speak as Discord, staff or a real person |
+| 21, 22, 25–27 Scams, fraud, illegal goods, illegal activity | no real-world instructions, offers or links |
+
+**Not yet verified:** Discord's Developer Policy (the page refuses automated
+reads). Check it by hand before `/do` ships — in particular anything on AI, and
+on sending what users type to a third-party model.
 
 ### Where it stands today
 
@@ -225,8 +254,12 @@ looser.
      abuse (headers, masked links, code blocks), control characters, length.
    - A dedicated safety classifier judging the text against the rating.
      Candidates on OpenRouter: `meta-llama/llama-guard-4-12b` and
-     `openai/gpt-oss-safeguard-20b`, about $0.00003 and under a second per check.
-     It runs through the budgeted client, so the spend guards cover it.
+     `openai/gpt-oss-safeguard-20b`. **Neither has been tried yet:** the cost
+     (about $0.00003 a check) and speed (under a second) are estimates from list
+     prices, and it is untested whether either can tell a fictional fight from a
+     real threat. The red-team eval decides, and may show a general model with a
+     written policy does better. It runs through the budgeted client, so the
+     spend guards cover it.
    - Fail closed, as above.
 5. **Discord-level guarantees.** Every AI-written message is sent with
    `allowedMentions: { parse: [] }` (or only the user IDs the canonical line
@@ -236,6 +269,12 @@ looser.
 6. **Abuse response.** Flags count as strikes: a few in an hour sets `ai-block`
    on that player and tells the mod-feed; many across a server pauses AI for that
    server. In the fiction this is The Safety, which audits the other two AIs.
+   **A provider's own moderation rejection must count the same way.** Today any
+   failed call, including a provider's 403 for flagged content, counts toward the
+   shared breaker, and three in a row pause AI on every server for five minutes.
+   Once player text reaches a model, one player could do that on purpose. A
+   moderation rejection (403, or `finish_reason: content_filter`) on a call
+   carrying player text becomes that player's strike and leaves the breaker alone.
 7. **Audit trail.** A per-server table of every AI exchange (who, when, input,
    output, verdicts, posted or replaced), kept 30 days, readable by GMs — the
    evidence if something is ever reported.
@@ -252,8 +291,32 @@ looser.
 post unlikely and the structure makes it hard to steer; the audit trail and kill
 switches are for the day one gets through.
 
-**Cost:** one classifier call on the input and one on the output, about $0.00006
-and up to a second added to each `/do`; one output check per narrated line.
+**Cost (estimated, not measured):** one classifier call on the input and one on
+the output, about $0.00006 and up to a second added to each `/do`; one output
+check per narrated line. The engine comparison's timings don't include these.
+
+### What it costs the writing
+
+The first engine comparison shows things this design removes:
+
+- **The player's own words.** The narrator saw them, and picked up the motive
+  ("check on the smelters", "I need a drink"). Narrating from facts alone loses
+  that; `docs/evals/2026-12-12-do-engines-facts-only.md` shows the same two
+  scenes both ways. A middle path: the interpreter passes a short, screened
+  `intent` summary to the narrator.
+- **In-voice questions and refusals.** The comparison shows the engine's own
+  wording; templates are safer and plainer.
+
+### Decisions for the user
+
+1. The content rating above — right level for these servers?
+2. May the narrator see the player's words (richer, riskier), a screened summary,
+   or facts only?
+3. Questions and refusals: fixed templates, or the AI's voice behind the safety
+   pass?
+4. Keep a 30-day log of what players typed to `/do` and what the AI answered?
+5. Automatic strikes leading to an AI block, or only a mod-feed alert?
+6. Is up to a second of extra delay per `/do` acceptable?
 
 ---
 

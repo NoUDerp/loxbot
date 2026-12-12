@@ -699,8 +699,11 @@ switching models is a config change.
   tool call from `DO_TOOLS`: move/buy/sell/give/steal/hunt/roleplay/ask_player/
   cannot_do) and narrator (The Curious, 2–3 sentences) prompts, `gradeReading`
   (checks the call against the accepted readings, loosely matching names) and
-  `checkNarration`. Paid calls; stops at $0.50 per run. Unit tests cover the world,
-  grading and checks (no network).
+  `checkNarration`. Paid calls; stops at $0.50 per run. Reports are dated by the
+  day of the run and never overwrite an existing file (they may carry hand-written
+  notes). `--facts-only` narrates without the player's words (`narratorPrompt(scene,
+  null, outcome)`), as the content-safety design requires. Unit tests cover the
+  world, grading and checks (no network).
 
 ---
 
