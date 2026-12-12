@@ -607,13 +607,14 @@ switching models is a config change.
     `AI_REASONING_EFFORT` is set (accepted values differ per model). 6 s timeout
     (`LIVE_TIMEOUT_MS`), no retries. Text is returned only for
     `finish_reason: 'stop'` (string or array content); `length`/`content_filter` →
-    null. Errors include HTTP errors, a top-level `error` in a 200 body,
-    `finish_reason: 'error'`, network failures and timeouts. `usage` carries
-    tokens, reasoning tokens and OpenRouter's `cost`.
+    null. Errors include HTTP errors, a top-level `error` in a 200 body, a 200
+    with no `choices` or unparseable JSON, `finish_reason: 'error'`, network
+    failures and timeouts (including one that fires mid-body, after the headers).
+    `usage` carries tokens, reasoning tokens and OpenRouter's `cost`.
   - `createCompleter(opts, now)` → `{ complete, status }` adds the breaker: 401
-    (bad key) disables until restart; 403 (moderation) drops just that line;
-    anything else counts as a failure (402 out of credits is logged), and three in
-    a row pause it for 5 minutes.
+    (bad key) disables until restart; every other error, including 402 (out of
+    credits) and 403 (moderation — about content, so never a disable), counts as
+    a failure, and three in a row pause it for 5 minutes.
   - `getCompleter()` returns the shared instance's completer, or null with no key,
     disabled or paused (so an outage doesn't spend the daily cap).
     `narrationClientStatus()` → `'ready'|'paused'|'disabled'|'no-key'` for the GM

@@ -79,6 +79,26 @@ describe('requestCompletion', () => {
     const timedOut = await requestCompletion(opts(slow, { timeoutMs: 10 }), 'S', 'U');
     expect(timedOut.error).toEqual({ status: null, message: 'timed out' });
   });
+
+  it('reports a timeout that fires after the headers arrive, while the body is still generating', async () => {
+    const headersThenStall: typeof fetch = async (_url, init) => ({
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      json: () => new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+      }),
+    }) as Response;
+    const res = await requestCompletion(opts(headersThenStall, { timeoutMs: 10 }), 'S', 'U');
+    expect(res.error).toEqual({ status: null, message: 'timed out' });
+  });
+
+  it('treats a 200 with no choices, or an unreadable body, as an error', async () => {
+    const empty = await requestCompletion(opts(async () => reply(200, {})), 'S', 'U');
+    expect(empty.error).toEqual({ status: 200, message: 'reply had no choices' });
+    const garbled = await requestCompletion(opts(async () => new Response('<html>', { status: 200 })), 'S', 'U');
+    expect(garbled.error?.status).toBeNull();
+  });
 });
 
 describe('createCompleter', () => {
@@ -102,13 +122,15 @@ describe('createCompleter', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
-  it('drops only the one line on a moderation block (403)', async () => {
+  it('never disables on a moderation block (403), but repeated blocks pause it', async () => {
     quiet();
     const fetchImpl = vi.fn(async () => reply(403, { error: { code: 403, message: 'flagged' } }));
     const client = createCompleter(opts(fetchImpl));
-    for (let i = 0; i < 4; i += 1) expect(await client.complete('S', 'U')).toBeNull();
+    expect(await client.complete('S', 'U')).toBeNull();
     expect(client.status()).toBe('ready');
-    expect(fetchImpl).toHaveBeenCalledTimes(4);
+    await client.complete('S', 'U');
+    await client.complete('S', 'U');
+    expect(client.status()).toBe('paused');
   });
 
   it('pauses for 5 minutes after three failures in a row, then retries', async () => {

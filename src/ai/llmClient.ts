@@ -75,14 +75,26 @@ export async function requestCompletion(opts: LlmOptions, system: string, user: 
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(opts.timeoutMs ?? LIVE_TIMEOUT_MS),
     });
-    const json = (await res.json().catch(() => ({}))) as ChatResponse;
+    if (!res.ok) {
+      // Error bodies may not be JSON (a proxy's HTML page); the status is what matters.
+      const json = (await res.json().catch(() => ({}))) as ChatResponse;
+      return {
+        text: null,
+        finishReason: null,
+        error: { status: res.status, message: json.error?.message ?? res.statusText },
+        ms: Date.now() - started,
+      };
+    }
+    // Headers can arrive before generation ends, so the timeout may fire during
+    // this read; it (or malformed JSON) throws to the catch below as a failure.
+    const json = (await res.json()) as ChatResponse;
     const ms = Date.now() - started;
-    if (!res.ok || json.error) {
-      const status = res.ok ? (json.error?.code ?? 500) : res.status;
-      return { text: null, finishReason: null, error: { status, message: json.error?.message ?? res.statusText }, ms };
+    if (json.error) {
+      return { text: null, finishReason: null, error: { status: json.error.code ?? 500, message: json.error.message ?? 'error' }, ms };
     }
     const choice = json.choices?.[0];
-    const finishReason = choice?.finish_reason ?? null;
+    if (!choice) return { text: null, finishReason: null, error: { status: 200, message: 'reply had no choices' }, ms };
+    const finishReason = choice.finish_reason ?? null;
     const u = json.usage;
     const usage = u && {
       promptTokens: u.prompt_tokens,
@@ -94,7 +106,7 @@ export async function requestCompletion(opts: LlmOptions, system: string, user: 
       return { text: null, finishReason, error: { status: 200, message: 'generation failed mid-reply' }, usage, ms };
     }
     // Truncation, content filters and anything unexpected all mean "use the static line".
-    const text = finishReason === 'stop' ? contentText(choice?.message?.content).trim() || null : null;
+    const text = finishReason === 'stop' ? contentText(choice.message?.content).trim() || null : null;
     return { text, finishReason, usage, ms };
   } catch (err) {
     const message = err instanceof Error && err.name === 'TimeoutError' ? 'timed out' : String(err);
@@ -107,8 +119,9 @@ export type ClientStatus = 'ready' | 'paused' | 'disabled';
 /**
  * A completer with a circuit breaker. A rejected key (401) disables it until
  * restart. Three failed calls in a row (out of credits, rate limits, outages, a
- * bad model name) pause it for 5 minutes, so lines don't each wait out a
- * timeout. A moderation block (403) only drops that one line.
+ * bad model name, moderation blocks) pause it for 5 minutes, so lines don't each
+ * wait out a timeout or spend the cap. A moderation block (403) is about the
+ * content, not the key, so it never disables.
  */
 export function createCompleter(opts: LlmOptions, now: () => number = Date.now) {
   let disabled = false;
@@ -136,11 +149,10 @@ export function createCompleter(opts: LlmOptions, now: () => number = Date.now) 
     if (code === 401) {
       disabled = true;
       console.error(`AI narration disabled: OpenRouter rejected the API key (${message}).`);
-    } else if (code === 403) {
-      console.warn(`AI narration: one line was blocked by moderation (${message}).`);
     } else {
       failures += 1;
       if (code === 402) console.warn('AI narration: the OpenRouter account is out of credits.');
+      if (code === 403) console.warn(`AI narration: a line was blocked by moderation (${message}).`);
       if (failures === BREAKER_THRESHOLD) {
         pausedUntil = now() + BREAKER_COOLDOWN_MS;
         console.warn(
