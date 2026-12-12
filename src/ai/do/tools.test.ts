@@ -6,7 +6,7 @@ import { giveItem } from '../../world/inventory.js';
 import { ACTOR, NOW, buildWorld } from '../doEval/world.js';
 import type { ToolCall } from '../llmClient.js';
 import { buildDoScene } from './scene.js';
-import { doTools, parseDoCall } from './tools.js';
+import { asPredicate, doTools, parseDoCall } from './tools.js';
 
 function scene() {
   const db = buildWorld();
@@ -74,3 +74,20 @@ describe('parseDoCall', () => {
     expect(parseDoCall(call('cannot_do', { explanation: 'no' }), s)).toEqual({ kind: 'refuse', explanation: 'no' });
   });
 });
+
+describe('asPredicate', () => {
+  const scene = { actor: 'Kestrel Vane', present: ['Vael', 'Doran Holt'] };
+  it('drops a leading name and lower-cases a leading verb', () => {
+    expect(asPredicate('Kestrel Vane flashes a grin', scene)).toBe('flashes a grin');
+    expect(asPredicate('Kestrel flashes a grin', scene)).toBe('flashes a grin');
+    expect(asPredicate('kestrel, waves', scene)).toBe('waves');
+    expect(asPredicate('Blows a kiss to Doran', scene)).toBe('blows a kiss to Doran');
+    expect(asPredicate('waves at Vael', scene)).toBe('waves at Vael');
+  });
+  it("leaves someone else's name and odd capitals alone", () => {
+    expect(asPredicate('Vael gets a wink', scene)).toBe('Vael gets a wink');
+    expect(asPredicate('Doran is ignored', scene)).toBe('Doran is ignored');
+    expect(asPredicate('OK, nods', scene)).toBe('OK, nods');
+  });
+});
+

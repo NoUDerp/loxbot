@@ -130,7 +130,7 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
     case 'look':
       return { kind: 'look' };
     case 'roleplay': {
-      const summary = text(a.summary);
+      const summary = asPredicate(text(a.summary) ?? '', scene);
       return summary ? { kind: 'roleplay', summary } : { kind: 'invalid', reason: 'empty roleplay' };
     }
     case 'cannot_do':
@@ -144,6 +144,22 @@ const ACTIONS: ActionName[] = ['move', 'pick_up', 'drop', 'consume', 'hunt', 'ga
 const ARG: Record<ActionName, string> = { move: 'destination', pick_up: 'item', drop: 'item', consume: 'item', hunt: 'creature', gather: 'resource', mine: 'resource' };
 
 /** The model's first tool call as a checked game action. */
+/**
+ * The summary follows the character's name ("Kestrel " + summary), so it
+ * should start with a verb. Models sometimes start it with the name anyway, or
+ * capitalise the verb: drop a leading name and lower-case a leading verb (but
+ * not a name of someone present, which stays as written).
+ */
+export function asPredicate(summary: string, scene: Pick<DoScene, 'actor' | 'present'>): string {
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const firstName = scene.actor.split(/\s/)[0] ?? scene.actor;
+  let s = summary.replace(new RegExp(`^(${esc(scene.actor)}|${esc(firstName)})\\b[\\s,:-]*`, 'i'), '').trim();
+  const first = s.split(/\s/)[0] ?? '';
+  const isName = [scene.actor, ...scene.present].some((n) => n.split(/\s/)[0]?.toLowerCase() === first.toLowerCase());
+  if (!isName && /^[A-Z][a-z]/.test(first)) s = s[0].toLowerCase() + s.slice(1);
+  return s;
+}
+
 export function parseDoCall(call: ToolCall | undefined, scene: DoScene): DoAction {
   if (!call) return { kind: 'invalid', reason: 'no tool call' };
   if (!call.args) return { kind: 'invalid', reason: 'unreadable arguments' };
