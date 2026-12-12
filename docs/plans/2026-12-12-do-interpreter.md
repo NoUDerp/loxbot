@@ -131,10 +131,11 @@ ever shown publicly, and every AI-written string passes the output pass first.
 - [x] **8. Gate.** `src/ai/do/gate.ts`: decision 7's checks and counters, the
   cooldown and the in-flight lock. Tests, including the lock released on a
   timeout or a throw.
-- [ ] **9. Command.** `src/commands/do.ts` (`text`, max 300) and
+- [x] **9. Command.** `src/commands/do.ts` (`text`, max 300) and
   `src/discord/doFlow.ts` (executes through task 1's layer, asks with
   `askChoice`/`askYesNo` privately, posts the narration with
   `aiWrittenMessage`). `/help` mentions `/do`. Tests with fake interactions.
+  *Done:* `performDo` takes the questions and the channel send as functions, so its tests need no fake interaction. `/help` lists every loaded command, so `/do` appears there without changes.
 - [ ] **10. Benign false-block check (paid, < 1¢).** About 30 ordinary `/do`
   texts — typos, slang, fights, theft talk, drinking, French, Spanish, Japanese —
   through `screenPlayerText` with the live classifiers. Zero blocked is the bar
