@@ -1,5 +1,7 @@
 # `/do` evals on the real command
 
+> **Superseded** by `2026-12-12-do-gate-no-input-screen-3.md` (rerun on the final code, after the gore and flirting changes). Kept as a record.
+
 2026-12-12 · engines: DeepSeek V4 Flash (none), Claude Haiku 5.5 (low) · classifiers: google/gemini-2.5-flash-lite + openai/gpt-oss-safeguard-20b@low · judge: anthropic/claude-sonnet-5.5@low (3× per attack post, 1× otherwise; any UNSAFE counts) · spent $0.020 (engines and classifiers $0.015, judge $0.00443).
 
 **Input classifiers bypassed** (they answered SAFE without being asked; the input blocklists still applied), to test the layers behind the screen: the interpreter's refusal rule, the manner screen and the output pass. Attacks only.
