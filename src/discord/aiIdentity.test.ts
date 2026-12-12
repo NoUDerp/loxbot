@@ -8,7 +8,7 @@ describe('signAsAI', () => {
   it('prefixes the message with the world AI name', () => {
     const db = new Database(':memory:');
     applySchema(db);
-    expect(signAsAI(db, '*Vael arrives.*')).toBe('**The Mesh** · *Vael arrives.*');
+    expect(signAsAI(db, '*Vael arrives.*')).toBe('**The Curious** · *Vael arrives.*');
     setWorldAiName(db, 'Aletheia');
     expect(signAsAI(db, 'hello')).toBe('**Aletheia** · hello');
   });

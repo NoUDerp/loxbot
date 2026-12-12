@@ -33,6 +33,7 @@ import {
   getDripWindowSeconds, setDripWindowSeconds,
   getGamblingLocationIds, addGamblingLocation, removeGamblingLocation, isGamblingLocation,
   getWorldAiName, setWorldAiName, getMudAiName, setMudAiName,
+  getSafetyAiName, setSafetyAiName,
   getModFeedChannelId, setModFeedChannelId, getVoiceName,
 } from './config.js';
 
@@ -163,24 +164,32 @@ describe('economy config', () => {
 });
 
 describe('AI identity config', () => {
-  it('defaults world AI name to The Mesh and persists', () => {
+  it('defaults world AI name to The Curious and persists', () => {
     const db = new Database(':memory:');
     applySchema(db);
-    expect(getWorldAiName(db)).toBe('The Mesh');
+    expect(getWorldAiName(db)).toBe('The Curious');
     setWorldAiName(db, 'Aletheia');
     expect(getWorldAiName(db)).toBe('Aletheia');
   });
 
-  it('mud name falls back to the world name until set', () => {
+  it('mud voice defaults to The Order, independent of the world voice', () => {
     const db = new Database(':memory:');
     applySchema(db);
     setWorldAiName(db, 'Aletheia');
-    expect(getMudAiName(db)).toBe('Aletheia');   // fallback
-    expect(getVoiceName(db, 'mud')).toBe('Aletheia');
+    expect(getMudAiName(db)).toBe('The Order');
+    expect(getVoiceName(db, 'mud')).toBe('The Order');
     setMudAiName(db, 'Vox');
     expect(getMudAiName(db)).toBe('Vox');
     expect(getVoiceName(db, 'mud')).toBe('Vox');
-    expect(getVoiceName(db)).toBe('Aletheia');    // world default
+    expect(getVoiceName(db)).toBe('Aletheia');
+  });
+
+  it('safety voice defaults to The Safety and persists', () => {
+    const db = new Database(':memory:');
+    applySchema(db);
+    expect(getSafetyAiName(db)).toBe('The Safety');
+    setSafetyAiName(db, 'Warden');
+    expect(getSafetyAiName(db)).toBe('Warden');
   });
 
   it('mod feed channel is unset until configured', () => {
