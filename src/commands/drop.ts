@@ -24,7 +24,7 @@ const drop: Command = {
       await interaction.editReply({ content: 'You have nothing to drop.' });
       return;
     }
-    const picked = await askChoice(interaction, 'Drop what?', options);
+    const picked = await askChoice(interaction, 'Drop what?', options, { private: true });
     if (!picked) {
       await interaction.editReply({ content: 'Drop cancelled (timed out).', components: [] }).catch(() => {});
       return;

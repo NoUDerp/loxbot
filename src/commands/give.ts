@@ -33,7 +33,7 @@ const give: Command = {
       return;
     }
     const targetName = getPlayer(db, target.id)?.character_name ?? target.username;
-    const picked = await askChoice(interaction, `Give what to ${targetName}?`, options);
+    const picked = await askChoice(interaction, `Give what to ${targetName}?`, options, { private: true });
     if (!picked) {
       await interaction.editReply({ content: 'Give cancelled (timed out).', components: [] }).catch(() => {});
       return;

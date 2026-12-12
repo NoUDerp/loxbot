@@ -31,10 +31,14 @@ location you currently occupy.
   there are more than ten). Your first valid reaction is the answer and the
   question disappears; other people's reactions do nothing; an unanswered
   question disappears after a minute. The result still comes back privately.
-  Two things are deliberately not asked this way: `/steal`'s "take what?" stays
-  a private dropdown (a public question would announce the theft and list the
-  victim's belongings), and orientation and `/character` Edit keep their
-  buttons, because Discord only opens a text form from a button.
+  Some questions stay private, as a dropdown on your own reply (◀️ ▶️ page
+  through long lists): any that would list **your own belongings** — `/drop`,
+  `/give`, `/sell`, `/craft`, `/trade`'s "offer what?", and `/charter`'s ship
+  pick — and `/steal`'s "take what?" (a public question would announce the theft
+  and list the victim's belongings). `/trade`'s "Accept?" is still asked in the
+  channel, because the other player answers it, and it names only the item on
+  offer. Orientation and `/character` Edit keep their buttons, because Discord
+  only opens a text form from a button.
 - **Channel budget:** keep non-roleplay channels minimal (≈2 staff + 1 welcome);
   everything else is a world location.
 - **The bot is an in-story AI.** The world is run by the Administration

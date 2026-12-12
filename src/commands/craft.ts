@@ -33,7 +33,7 @@ const craftCommand: Command = {
       const affordable = missingInputs(db, userId, r.id).length === 0;
       return { label: `${r.name}${affordable ? '' : ' (missing items)'}`, description: summarise(db, r.id), value: r.id };
     });
-    const recipeId = await askChoice(interaction, 'Craft what?', options);
+    const recipeId = await askChoice(interaction, 'Craft what?', options, { private: true });
     if (!recipeId) {
       await interaction.editReply({ content: 'Crafting cancelled (timed out).', components: [] }).catch(() => {});
       return;

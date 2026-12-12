@@ -26,7 +26,7 @@ const sellCommand: Command = {
       label: `${s.name} (×${s.quantity})`,
       description: `+${buying.get(s.itemId)!.sellPrice}cr each`,
       value: s.itemId,
-    })));
+    })), { private: true });
     if (!itemId) {
       await interaction.editReply({ content: 'Sale cancelled (timed out).', components: [] }).catch(() => {});
       return;
