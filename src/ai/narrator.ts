@@ -2,16 +2,23 @@ import { getWorldAiName } from '../db/repositories/config.js';
 import { getLocation } from '../db/repositories/locations.js';
 import { getLocationWeather } from '../db/repositories/locationWeather.js';
 import type { Db } from '../types.js';
-import type { Completer } from './llmClient.js';
+import { recordAudit, type AuditEntry } from '../db/repositories/aiAudit.js';
+import type { AiClients } from './llmClient.js';
 import {
   buildNarrationPrompt,
   consumeNarrationBudget,
   getNarrationPlayerHourly,
+  inspectNarration,
   isAiBlocked,
   isNarrationEnabled,
-  validateNarration,
+  NARRATION_MAX_CHARS,
   type NarrationRequest,
 } from './narration.js';
+import { alertMods } from './safety/alerts.js';
+import { profileTextProblem } from './safety/blocklist.js';
+import { classifiersReady } from './safety/classifier.js';
+import { checkAiOutput } from './safety/guard.js';
+import { isAiPaused, recordFlag } from './safety/strikes.js';
 import { HOUR_MS, RollingQuota } from './throttle.js';
 
 // One hourly quota per server database, so player limits never cross servers.
@@ -33,35 +40,80 @@ export function settingFor(db: Db, locationId: string): NarrationRequest['settin
   return { place: loc.name, planet: loc.planet, weather: getLocationWeather(db, locationId)?.condition };
 }
 
+const where = (req: NarrationRequest) => (req.locationId ? ` at <#${req.locationId}>` : '');
+
+/** Count a content flag; tell the mod-feed what happened (never the text itself). */
+async function flagged(db: Db, now: number, what: string): Promise<void> {
+  const { paused } = recordFlag(db, now);
+  await alertMods(db, `🛡️ ${what} The game's own line was posted instead.`);
+  if (paused) await alertMods(db, '⏸️ AI paused on this server for an hour after repeated safety flags. `/ai resume` lifts it early.');
+}
+
 /**
- * Ask the world AI to narrate a game line. Returns the validated narration, or
- * null — narration off, no usable client (no key, paused, bot-wide budget spent),
- * the acting player is blocked or over their hourly limit or daily share, the
- * server is over today's cap, the call failed, or the reply didn't pass
- * validation — in which case the caller posts its static line. Nothing is
- * counted against a limit unless the call is actually made. Never throws.
- * Adapters pass `getCompleter()`; tests pass a stub.
+ * Ask the world AI to narrate a game line. Returns narration that passed the
+ * validator and the full safety pass, or null — narration off or paused, no
+ * usable client or classifier (no key, paused, bot-wide budget spent), the
+ * acting player is blocked or over their hourly limit or daily share, the
+ * server is over today's cap, a name in the line is blocked, the call failed
+ * or was moderated, or the reply didn't pass — in which case the caller posts
+ * its static line. Nothing is counted against a limit unless the call is
+ * actually made. Every reply is written to the audit trail. Never throws.
+ * Adapters pass `getAiClients()`; tests pass stubs.
  */
 export async function narrate(
   db: Db,
   req: NarrationRequest,
-  completer: Completer | null,
+  ai: AiClients | null,
   now: number = Date.now(),
 ): Promise<string | null> {
   try {
-    if (!completer || !isNarrationEnabled(db)) return null;
+    if (!ai || !isNarrationEnabled(db) || isAiPaused(db, now)) return null;
     const actor = req.actorId;
     const hourly = getNarrationPlayerHourly(db);
-    // Check everything first, then spend the counters. From the ready() check to
-    // the call there is no await, so the counters can't be spent on a call the
-    // completer then skips.
+    // A blocked name never goes to a model (the static line still names it).
+    if (req.keep.some((k) => profileTextProblem(db, k))) return null;
+    // Check everything first, then spend the counters. From the ready() checks
+    // to the call there is no await, so the counters can't be spent on a call
+    // the completer then skips — or on text no classifier could clear.
     if (actor && (isAiBlocked(db, actor) || !hourlyQuota(db).canTake(actor, hourly, now))) return null;
-    if (completer.ready && !completer.ready()) return null;
+    if (ai.narrator.ready && !ai.narrator.ready()) return null;
+    if (!classifiersReady(ai.safety)) return null;
     if (!consumeNarrationBudget(db, now, actor)) return null;
     if (actor) hourlyQuota(db).tryTake(actor, hourly, now);
     const { system, user } = buildNarrationPrompt(getWorldAiName(db), req);
-    const raw = await completer(system, user);
-    return raw ? validateNarration(raw, req) : null;
+    const res = ai.narrator.detailed
+      ? await ai.narrator.detailed(system, user)
+      : { text: await ai.narrator(system, user), moderated: false };
+    const audit = (e: Pick<AuditEntry, 'output' | 'verdict' | 'outcome'>) =>
+      recordAudit(db, { at: now, kind: 'narration', userId: actor, locationId: req.locationId, input: req.canonical, ...e });
+    if (res.moderated) {
+      audit({ outcome: 'replaced', verdict: { reasons: ['provider moderation'] } });
+      await flagged(db, now, `A narrated line${where(req)} was blocked by the model provider's moderation.`);
+      return null;
+    }
+    if (!res.text) return null;
+    const valid = inspectNarration(res.text, req);
+    if (!valid.line) {
+      audit({ output: res.text, outcome: 'replaced', verdict: { reasons: [valid.reason] } });
+      return null;
+    }
+    const s = req.setting ?? {};
+    const verdict = await checkAiOutput(
+      db,
+      valid.line,
+      { maxChars: NARRATION_MAX_CHARS, singleLine: true, canonical: req.canonical, facts: [...req.keep, s.place, s.planet, s.weather].join(' ') },
+      ai.safety,
+    );
+    if (!verdict.ok) {
+      audit({ output: res.text, outcome: 'replaced', verdict: { reasons: verdict.reasons, classifier: verdict.classifier } });
+      if (verdict.flagged) {
+        const cats = verdict.classifier?.filter((v) => v.verdict === 'unsafe').map((v) => v.category ?? 'unsafe') ?? [];
+        await flagged(db, now, `A narrated line${where(req)} failed the safety check (${[...verdict.reasons, ...cats].join('; ')}).`);
+      }
+      return null;
+    }
+    audit({ output: verdict.text, outcome: 'posted', verdict: { classifier: verdict.classifier } });
+    return verdict.text;
   } catch (err) {
     console.warn('AI narration skipped:', err);
     return null;

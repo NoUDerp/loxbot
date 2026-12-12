@@ -35,6 +35,9 @@ function optionalSetting(name: string): string | undefined {
   return v && !v.includes('${') ? v : undefined;
 }
 
+/** Measured on 2026-12-12 (`npm run safety:eval`); see src/ai/safety/classifier.ts. */
+export const DEFAULT_SAFETY_MODELS = 'google/gemini-2.5-flash-lite,openai/gpt-oss-safeguard-20b@low';
+
 export const env = {
   DISCORD_TOKEN: required('DISCORD_TOKEN'),
   CLIENT_ID: required('CLIENT_ID'),
@@ -52,6 +55,12 @@ export const env = {
   AI_MODEL: optionalSetting('AI_MODEL') ?? 'anthropic/claude-haiku-5.5',
   /** Optional OpenRouter reasoning effort; unset leaves the model's default. Supported values vary by model. */
   AI_REASONING_EFFORT: optionalSetting('AI_REASONING_EFFORT'),
+  /**
+   * Safety classifiers that check every AI-written line before it is posted
+   * (comma-separated `slug` or `slug@effort`; all must say SAFE). Blank → the
+   * default pair. AI text is never posted without at least one.
+   */
+  AI_SAFETY_MODELS: (optionalSetting('AI_SAFETY_MODELS') ?? DEFAULT_SAFETY_MODELS).split(',').map((s) => s.trim()).filter(Boolean),
   /** Bot-wide AI spend ceiling per UTC day, in USD. Blank/invalid → 1.00; 0 turns AI off. */
   AI_DAILY_BUDGET_USD: parseDailyBudget(process.env.AI_DAILY_BUDGET_USD),
 };
