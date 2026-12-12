@@ -26,7 +26,7 @@ ever shown publicly, and every AI-written string passes the output pass first.
    | move | `departFor` → `beginTransit` | the movement system's own narrated departure/arrival lines (no extra `/do` line) | arrival time / "you arrive" |
    | pick up | `pickUpStack` / `pickUpInstance` | `/do` narration | "Picked up 2× Ore." |
    | drop | `dropStack` / `dropInstance` (after a private 👍/👎) | `/do` narration | "Dropped." |
-   | eat, drink | `consumeForMood` | `/do` narration | mood changes |
+   | eat, drink (one `consume` tool) | `consumeForMood` | `/do` narration | mood changes |
    | gather, mine | `startSession` | `/do` narration | ready time |
    | hunt | `resolveEncounter` | `/do` narration + `-#` result subtext; on death the existing 💀 announcement instead | loot / respawn |
    | look | read-only scene (code, no AI) | none | the scene: paths, people, items here, creatures, resources |
@@ -52,7 +52,9 @@ ever shown publicly, and every AI-written string passes the output pass first.
 5. **Arguments are the game's own names.** Tools are built per request from live
    state, each argument an `enum` (move: every known place, so an unreachable one
    fails in-world as the prototype showed; pick up: what's on the ground; drop:
-   what you carry; eat/drink: what you carry that can be eaten/drunk; hunt: what
+   what you carry; consume: the consumables you carry — the game doesn't tell food
+   from drink (`/eat` and `/drink` accept the same items), so one `consume` tool
+   takes `verb: eat | drink` from the player's words, for the narration; hunt: what
    can be hunted here; gather/mine: what can be harvested here). Everything is
    revalidated at execution — never trust tool arguments.
 6. **Clarify.** `clarify { action, options[] }`, where `options` must be values
@@ -104,7 +106,7 @@ ever shown publicly, and every AI-written string passes the output pass first.
   and moderation handling as `detailed`. Tests with an injected fetch.
 - [ ] **3. Scene.** Move `sceneFor` to `src/ai/do/scene.ts`, adding name → id
   maps for places (reachable and elsewhere), ground items, held items,
-  consumables (eat vs drink from the consumable's definition), creatures and
+  held consumables (items with a `consumable_effects` row), creatures and
   resources. `doEval/world.ts` re-exports it. Tests on the in-memory world.
 - [ ] **4. Tools and validation.** `doTools(scene)` (the enums of decision 5,
   optional `manner`, `quantity` where it applies, `clarify`, `roleplay`,
