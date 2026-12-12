@@ -1,6 +1,11 @@
 node_modules/
 dist/
 .env
+# Editor swap/backup copies of .env carry its secrets too; keep only the sample
+.env.*
+!.env.sample
+*.swp
+*.swo
 *.log
 .DS_Store
 
