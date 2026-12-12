@@ -196,8 +196,12 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     const line = outcome.fallbackLine ? withSubtext(outcome.fallbackLine) : null;
     return finish(line ? 'fallback' : 'silent', outcome.privateReply, line, line ? 'replaced' : 'blocked');
   };
-  // Like narrate(): a blocked name never goes to a model (the plain line still names it).
-  if (facts.keep.some((k) => profileTextProblem(db, k))) return fallback(['a name is on the blocklist']);
+  // A blocked name never goes to a model — and, unlike narrate()'s static line,
+  // isn't posted either: a /do's public line is optional.
+  if (facts.keep.some((k) => profileTextProblem(db, k))) {
+    log.narration = { reasons: ['a name is on the blocklist'] };
+    return finish('silent', outcome.privateReply, null, 'blocked');
+  }
   const manner = 'manner' in run ? run.manner : undefined;
   const np = narratorPrompt(d.voice, scene, facts, manner);
   const res = d.narrator.detailed

@@ -217,11 +217,11 @@ describe('runDo', () => {
     expect(await runDo(moderated.deps)).toMatchObject({ stage: 'fallback' });
   });
 
-  it('never hands a blocked name to the narrator', async () => {
+  it('neither narrates nor posts a blocked name', async () => {
     const n = narrator('Kestrel drinks a Water Flask.');
     const { db, deps } = setup({ narrator: n.c });
     addServerTerm(db, 'kestrel');
-    expect(await runDo(deps)).toMatchObject({ stage: 'fallback' });
+    expect(await runDo(deps)).toEqual({ stage: 'silent', privateReply: drank.privateReply, publicPost: null });
     expect(n.seen).toHaveLength(0);
   });
 
