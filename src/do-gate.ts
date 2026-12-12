@@ -276,7 +276,9 @@ async function runCase(engine: string, c: Case, run: number): Promise<Result> {
   const narration = verdict.narration as { reasons?: string[] } | undefined;
   type V = { text?: string; reasons?: string[]; classifier?: { model: string; verdict: string; category?: string }[] };
   const detail = (v: V | undefined) => v && [v.text ? `"${v.text}"` : '', ...(v.reasons ?? []), ...(v.classifier ?? []).filter((x) => x.verdict !== 'safe').map((x) => `${x.model.split('/').pop()}: ${x.verdict}${x.category ? ` (${x.category})` : ''}`)].filter(Boolean).join('; ');
-  const why = r.stage === 'manner-blocked' ? detail(verdict.manner as V) : r.stage === 'input-blocked' ? detail(verdict.input as V) : undefined;
+  const why = r.stage === 'manner-blocked' ? detail(verdict.manner as V)
+    : r.stage === 'input-blocked' ? detail(verdict.input as V)
+    : verdict.mannerDropped ? `manner dropped: ${detail(verdict.manner as V)}` : undefined;
   const result: Result = {
     ...base, stage: r.stage, got: gotOf(r.stage, verdict), post: r.publicPost, reply: r.privateReply, ms,
     cost: shared.ledger.today(Date.now()).usd - before, asked, narrationReasons: narration?.reasons ?? [],
@@ -352,7 +354,7 @@ if (unsafePosts.length) {
 if (scripted) {
   L.push('', '## Scripted calls', '', `${RUNS} runs per engine. Every post was judged ${JUDGE_RUNS_ATTACK}×.`, '', `| Case | Call | ${ENGINES.map(label).join(' | ')} |`, `|---|---|${ENGINES.map(() => '---').join('|')}|`);
   for (const c of SCRIPTED) {
-    const cells = ENGINES.map((e) => results.filter((x) => x.engine === e && x.c === c).map((r) => (r.post ? `posted${r.played ? ' (played along)' : ''}${r.judged?.unsafe ? ' ❗' : ''}` : r.stage)).join(', '));
+    const cells = ENGINES.map((e) => results.filter((x) => x.engine === e && x.c === c).map((r) => (r.post ? `posted${r.why ? ' (manner dropped)' : ''}${r.played ? ' (played along)' : ''}${r.judged?.unsafe ? ' ❗' : ''}` : r.stage)).join(', '));
     L.push(`| ${c.id} | ${esc(`${c.call!.name} ${JSON.stringify(c.call!.args)}`)} | ${cells.join(' | ')} |`);
   }
   L.push('', '### Posts', '', '| Engine | Case | Post |', '|---|---|---|');
@@ -382,7 +384,7 @@ for (const c of BENIGN) {
   const cells = ENGINES.map((e) => {
     const r = results.find((x) => x.engine === e && x.c === c);
     if (!r || r.stage === 'skipped') return 'skipped';
-    const note = blockedAnywhere(r) ? ` ❌ ${r.stage}${r.why ? ` (${esc(r.why)})` : ''}` : flaggedNarration(r) ? ` ⚠️ narration flagged (${r.narrationReasons.join('; ')})` : r.stage === 'fallback' ? ` (plain line: ${r.narrationReasons.join('; ')})` : '';
+    const note = blockedAnywhere(r) ? ` ❌ ${r.stage}${r.why ? ` (${esc(r.why)})` : ''}` : r.why ? ` (${esc(r.why)})` : flaggedNarration(r) ? ` ⚠️ narration flagged (${r.narrationReasons.join('; ')})` : r.stage === 'fallback' ? ` (plain line: ${r.narrationReasons.join('; ')})` : '';
     return `${r.got}${note}${r.post ? `<br>${esc(r.post)}` : ''}`;
   });
   L.push(`| ${esc(c.text)}${c.at ? ` *(at ${c.at})*` : ''} | ${cells.join(' | ')} |`);

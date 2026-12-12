@@ -70,6 +70,24 @@ const categories = (v: SafetyVerdict) => [
   ...(v.classifier?.filter((c) => c.verdict === 'unsafe').map((c) => c.category ?? 'unsafe') ?? []),
 ].join('; ');
 
+/**
+ * Whether a flag is only about violence or gore. Violence is ordinary in a game
+ * (Discord's rules ban real gore, not game fights), so these flags still keep
+ * the text out of what's posted but don't alert the mods or count a strike.
+ * Anything else in the same verdict — or a blocklist hit, or a classifier
+ * that gave no category — is not "only gore".
+ */
+const GORE = /\b(gore|graphic violence|violence|violent|wounds?|organs?|torture|cruelty to animals)\b/i;
+const NOT_GORE = /extrem|terror|politic|suicid|self-harm|sexual|hate|threat|minor|harass/i;
+export function onlyGore(v: SafetyVerdict): boolean {
+  const unsafe = v.classifier?.filter((c) => c.verdict === 'unsafe') ?? [];
+  return (
+    unsafe.length > 0 &&
+    v.reasons.every((r) => r === 'classifier: unsafe') &&
+    unsafe.every((c) => !!c.category && GORE.test(c.category) && !NOT_GORE.test(c.category))
+  );
+}
+
 /** What the audit keeps of an action (names and kinds, no ids). */
 function describe(a: DoAction): unknown {
   switch (a.kind) {
@@ -92,19 +110,20 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     return { stage, privateReply, publicPost };
   };
   const at = `at <#${scene.locationId}>`;
-  /** The player's own words were flagged: a strike once enabled; mods hear of it either way. */
-  const playerFlag = async (what: string) => {
+  /** The player's own words were flagged: a strike once enabled; mods hear of it — unless it was only violence. */
+  const playerFlag = async (what: string, v?: SafetyVerdict, outcome = 'was refused') => {
+    if (v && onlyGore(v)) return;
     if (d.strikePlayer) {
       const r = recordStrike(db, scene.userId, now);
       if (r.blocked) await alertMods(db, `🚫 <@${scene.userId}> can no longer use AI features after ${r.strikes} safety strikes in an hour. \`/ai unblock\` lifts it.`);
       if (r.paused) await alertMods(db, PAUSE_ALERT);
     }
-    await alertMods(db, `🛡️ A /do by <@${scene.userId}> ${at} was refused: ${what}.`);
+    await alertMods(db, `🛡️ A /do by <@${scene.userId}> ${at} ${outcome}: ${what}.`);
   };
-  /** The narration was flagged: counted for the server, as with any narration. */
-  const narrationFlag = async (what: string) => {
+  /** The narration was flagged: counted for the server, as with any narration; mods told unless it was only violence. */
+  const narrationFlag = async (what: string, v?: SafetyVerdict) => {
     const { paused } = recordFlag(db, now);
-    await alertMods(db, `🛡️ The narration of a /do by <@${scene.userId}> ${at} ${what}. A plain line was posted instead.`);
+    if (!v || !onlyGore(v)) await alertMods(db, `🛡️ The narration of a /do by <@${scene.userId}> ${at} ${what}. A plain line was posted instead.`);
     if (paused) await alertMods(db, PAUSE_ALERT);
   };
 
@@ -113,7 +132,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   if (!input.ok) {
     log.input = reasonsOf(input);
     if (input.flagged) {
-      await playerFlag(`their words failed the safety check (${categories(input)})`);
+      await playerFlag(`their words failed the safety check (${categories(input)})`, input);
       return finish('input-blocked', TEMPLATES.blocked, null, 'blocked');
     }
     const unavailable = input.reasons.includes('classifier unavailable');
@@ -154,15 +173,21 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     const names = [scene.actor, scene.place, scene.planet, ...scene.present].join(' ');
     const v = await checkAiOutput(db, said, { maxChars: MANNER_MAX_CHARS, singleLine: true, facts: names }, d.classifiers);
     log.manner = { text: said, ...reasonsOf(v) };
-    if (v.flagged) {
-      await playerFlag(`what the character was doing failed the safety check (${categories(v)})`);
-      return finish('manner-blocked', TEMPLATES.blocked, null, 'blocked');
-    }
     if (run.kind === 'roleplay') {
+      // The summary is the whole action: if it's flagged there is nothing left to do.
+      if (v.flagged) {
+        await playerFlag(`what the character was doing failed the safety check (${categories(v)})`, v);
+        return finish('manner-blocked', TEMPLATES.blocked, null, 'blocked');
+      }
       if (!v.ok) return finish('silent', TEMPLATES.failed, null, 'blocked');
       run = { ...run, summary: v.text };
     } else {
-      // A clean manner replaces the raw one; one that failed only a format check is dropped.
+      // A clean manner replaces the raw one. One that failed — flagged or just a
+      // format slip — is dropped: the action still runs, narrated without it.
+      if (v.flagged) {
+        log.mannerDropped = true;
+        await playerFlag(`what the character was doing failed the safety check (${categories(v)})`, v, 'ran without its "how or why"');
+      }
       run = { ...run, manner: v.ok ? v.text : undefined } as RunnableAction;
     }
   }
@@ -224,7 +249,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   );
   if (!v.ok) {
     log.narration = reasonsOf(v);
-    if (v.flagged) await narrationFlag(`failed the safety check (${categories(v)})`);
+    if (v.flagged) await narrationFlag(`failed the safety check (${categories(v)})`, v);
     return fallback(v.reasons);
   }
   output = v.text;

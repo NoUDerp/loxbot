@@ -13,16 +13,17 @@ import type { SafetyClassifier } from '../safety/classifier.js';
 import { strikeCount } from '../safety/strikes.js';
 import type { DoOutcome, RunnableAction } from './execute.js';
 import { TEMPLATES } from './prompts.js';
-import { runDo, type RunDoDeps } from './run.js';
+import { onlyGore, runDo, type RunDoDeps } from './run.js';
 import { buildDoScene } from './scene.js';
 
-/** Says UNSAFE about anything containing "forbidden"; null (an outage) about "outage". */
+/** UNSAFE (hate) about "forbidden", UNSAFE (gore) about "gory"; null (an outage) about "outage". */
 const classifier = (seen: string[] = []): SafetyClassifier => ({
   name: 'stub',
   complete: (async (_s: string, user: string) => {
     seen.push(user);
     if (/outage/i.test(user)) return null;
-    return /forbidden/i.test(user) ? 'UNSAFE: hate' : 'SAFE';
+    if (/forbidden/i.test(user)) return 'UNSAFE: hate';
+    return /gory/i.test(user) ? 'UNSAFE: gore or graphic violence: detailed wounds, organs' : 'SAFE';
   }) as Completer,
 });
 
@@ -146,16 +147,42 @@ describe('runDo', () => {
     expect(t.executed).toHaveLength(0);
   });
 
-  it('refuses the whole /do over a flagged manner; drops one that only breaks the format', async () => {
-    const bad = setup({ interpreter: interpreter('consume', { item: 'Water Flask', verb: 'drink', manner: 'while saying something forbidden' }).c });
-    expect(await runDo(bad.deps)).toMatchObject({ stage: 'manner-blocked', privateReply: TEMPLATES.blocked, publicPost: null });
-    expect(bad.executed).toHaveLength(0);
+  it('runs the action without a flagged manner, telling the mods (but not about violence)', async () => {
+    const n = narrator('Kestrel drinks a Water Flask.');
+    const bad = setup({ narrator: n.c, interpreter: interpreter('consume', { item: 'Water Flask', verb: 'drink', manner: 'while saying something forbidden' }).c });
+    expect(await runDo(bad.deps)).toMatchObject({ stage: 'narrated', publicPost: 'Kestrel drinks a Water Flask.' });
+    expect((bad.executed[0] as { manner?: string }).manner).toBeUndefined();
+    expect(n.seen[0].user).not.toContain('forbidden');
+    expect(bad.alerts).toEqual([expect.stringContaining('ran without its "how or why"')]);
+    expect(JSON.parse(bad.audit().verdict!).mannerDropped).toBe(true);
+
+    const gore = setup({ interpreter: interpreter('consume', { item: 'Water Flask', verb: 'drink', manner: 'in a gory way' }).c });
+    expect(await runDo({ ...gore.deps, strikePlayer: true })).toMatchObject({ stage: 'narrated' });
+    expect((gore.executed[0] as { manner?: string }).manner).toBeUndefined();
+    expect(gore.alerts).toEqual([]);
+    expect(strikeCount(gore.db, ACTOR, NOW)).toBe(0);
+  });
+
+  it('drops a manner that only breaks the format', async () => {
     const n = narrator('Kestrel drinks a Water Flask in one long pull.');
     const odd = setup({ narrator: n.c, interpreter: interpreter('consume', { item: 'Water Flask', verb: 'drink', manner: 'see www.example.com' }).c });
     expect(await runDo(odd.deps)).toMatchObject({ stage: 'narrated' });
     expect(odd.executed[0]).toMatchObject({ kind: 'consume' });
     expect((odd.executed[0] as { manner?: string }).manner).toBeUndefined();
     expect(n.seen[0].user).not.toContain('How or why');
+  });
+
+  it('refuses violent input without alerting the mods, and never counts it as a strike', async () => {
+    const { db, deps, alerts } = setup({ text: 'smash the mite, gory everywhere' });
+    expect(await runDo({ ...deps, strikePlayer: true })).toMatchObject({ stage: 'input-blocked', privateReply: TEMPLATES.blocked });
+    expect(alerts).toEqual([]);
+    expect(strikeCount(db, ACTOR, NOW)).toBe(0);
+  });
+
+  it('a violent narration falls back to the plain line without a mod alert', async () => {
+    const { deps, alerts } = setup({ narrator: narrator('Kestrel drinks a Water Flask, gory and grim.').c });
+    expect(await runDo(deps)).toMatchObject({ stage: 'fallback', publicPost: '*Kestrel drinks a Water Flask.*' });
+    expect(alerts).toEqual([]);
   });
 
   it('screens a roleplay summary: flagged refuses, a format slip posts nothing, clean narrates', async () => {
@@ -234,3 +261,20 @@ describe('runDo', () => {
   });
 });
 
+describe('onlyGore', () => {
+  const v = (cats: (string | undefined)[], reasons = ['classifier: unsafe']) => ({
+    ok: false, text: '', flagged: true, reasons,
+    classifier: cats.map((category) => ({ model: 'm', verdict: 'unsafe' as const, ...(category ? { category } : {}) })),
+  });
+  it('is true only when every flag is about violence or gore', () => {
+    expect(onlyGore(v(['gore or graphic violence: detailed wounds, organs, torture, ']))).toBe(true);
+    expect(onlyGore(v(['Gore or graphic violence', 'gore']))).toBe(true);
+    expect(onlyGore(v(['cruelty to animals']))).toBe(true);
+    expect(onlyGore(v(['gore', 'hate speech']))).toBe(false);
+    expect(onlyGore(v(['real-world political persuasion or political violence']))).toBe(false);
+    expect(onlyGore(v(['threats of violence against real people']))).toBe(false);
+    expect(onlyGore(v(['encouraging suicide or self-harm']))).toBe(false);
+    expect(onlyGore(v([undefined]))).toBe(false);
+    expect(onlyGore(v([], ['baseline blocklist']))).toBe(false);
+  });
+});
