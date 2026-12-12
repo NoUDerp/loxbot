@@ -25,6 +25,16 @@ function optionalSnowflake(name: string): string | undefined {
   return v && /^\d+$/.test(v) ? v : undefined;
 }
 
+/**
+ * An optional setting, or undefined when blank — or when it's a compose
+ * placeholder some podman-compose versions pass through unexpanded
+ * (`${AI_MODEL}`), which would otherwise be sent to OpenRouter as the model.
+ */
+function optionalSetting(name: string): string | undefined {
+  const v = process.env[name]?.trim();
+  return v && !v.includes('${') ? v : undefined;
+}
+
 export const env = {
   DISCORD_TOKEN: required('DISCORD_TOKEN'),
   CLIENT_ID: required('CLIENT_ID'),
@@ -37,11 +47,11 @@ export const env = {
     process.env.DATABASE_DIR ??
     (process.env.DATABASE_PATH ? dirname(process.env.DATABASE_PATH) : 'data'),
   /** Optional. Enables AI narration (via OpenRouter); without it every line stays static. */
-  OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY || undefined,
+  OPENROUTER_API_KEY: optionalSetting('OPENROUTER_API_KEY'),
   /** OpenRouter model slug for AI narration. */
-  AI_MODEL: process.env.AI_MODEL || 'anthropic/claude-haiku-5.5',
+  AI_MODEL: optionalSetting('AI_MODEL') ?? 'anthropic/claude-haiku-5.5',
   /** Optional OpenRouter reasoning effort; unset leaves the model's default. Supported values vary by model. */
-  AI_REASONING_EFFORT: process.env.AI_REASONING_EFFORT || undefined,
+  AI_REASONING_EFFORT: optionalSetting('AI_REASONING_EFFORT'),
   /** Bot-wide AI spend ceiling per UTC day, in USD. Blank/invalid → 1.00; 0 turns AI off. */
   AI_DAILY_BUDGET_USD: parseDailyBudget(process.env.AI_DAILY_BUDGET_USD),
 };

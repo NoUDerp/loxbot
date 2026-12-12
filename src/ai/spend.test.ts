@@ -131,6 +131,17 @@ describe('createSpendLedger', () => {
     expect(() => broken.tryReserve(NOON)).toThrow();
   });
 
+  it("doesn't call the budget reached while it's only held by a call in flight", () => {
+    const warn = quiet();
+    const ledger = createSpendLedger(freshDb(), SPEND_HOLD_USD * 1.5);
+    const hold = ledger.tryReserve(NOON)!;
+    expect(ledger.tryReserve(NOON)).toBeNull(); // refused while the first call is in flight…
+    expect(warn).not.toHaveBeenCalled(); // …but that isn't "reached"
+    ledger.settle(hold, SPEND_HOLD_USD * 1.4, NOON);
+    expect(ledger.tryReserve(NOON)).toBeNull(); // now it's really spent
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
   it('logs the over-budget warning once per day, whichever check sees it first', () => {
     const warn = quiet();
     const ledger = createSpendLedger(freshDb(), 0);

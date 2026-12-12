@@ -39,7 +39,10 @@ export interface SpendBudget {
   tryReserve(now: number): Hold | null;
   /** Replace a hold with the call's cost; undefined (unknown) leaves the hold as the charge. */
   settle(hold: Hold, cost: number | undefined, now: number): void;
-  /** Whether a call made now would be refused. Logs the first refusal of each UTC day. */
+  /**
+   * Whether a call made now would be refused. Logs once per UTC day when the
+   * budget is actually spent (not while it's only held by calls in flight).
+   */
   isExhausted(now: number): boolean;
 }
 
@@ -59,6 +62,9 @@ const validCost = (c: number | undefined) => (c !== undefined && Number.isFinite
 
 export function createSpendLedger(db: Db, budgetUsd: number): SpendBudget & { today(now: number): SpendToday } {
   let warnedDay = '';
+  // Calls this process has in flight. Only used to keep the warning honest: a
+  // budget that's merely held by calls in flight isn't "reached" yet.
+  let inFlight = 0;
 
   function read(now: number): Ledger {
     const day = utcDay(now);
@@ -82,7 +88,7 @@ export function createSpendLedger(db: Db, budgetUsd: number): SpendBudget & { to
   function isExhausted(now: number): boolean {
     const l = read(now);
     const exhausted = l.usd + holdFor(l) > budgetUsd;
-    if (exhausted && warnedDay !== l.day) {
+    if (exhausted && inFlight === 0 && warnedDay !== l.day) {
       warnedDay = l.day;
       console.warn(`AI daily budget of ${formatUsd(budgetUsd)} reached; AI lines are static until 00:00 UTC.`);
     }
@@ -96,9 +102,11 @@ export function createSpendLedger(db: Db, budgetUsd: number): SpendBudget & { to
       const l = read(now);
       const usd = holdFor(l);
       write({ ...l, usd: l.usd + usd, calls: l.calls + 1 });
+      inFlight += 1;
       return { day: l.day, usd };
     },
     settle(hold, cost, now) {
+      inFlight = Math.max(0, inFlight - 1);
       const charged = validCost(cost) ?? hold.usd;
       const l = read(now);
       // Same day: swap the hold for the cost. A call that straddled midnight left

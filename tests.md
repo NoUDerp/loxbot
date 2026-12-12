@@ -147,8 +147,9 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 - [ ] `/hunt` win → a narrated sentence plus small grey `Victory · Loot: …` text
   that matches what landed in `/inventory`. A loss → `Defeated · you escaped…`.
 - [ ] Death announcements, shuttle notices and mining lines are **unchanged**.
-- [ ] `/gm config narration daily-cap:2` → after two narrated lines, the rest post
-  as plain static text until the next UTC day.
+- [ ] `/gm config narration daily-cap:2` → two different players each get one
+  narrated line (one player alone gets just one: their share of a cap of 2 is 1),
+  then everything posts as plain static text until the next UTC day.
 - [ ] `/gm config narration player-hourly:2` → one player walks back and forth:
   their first two lines are narrated, the rest plain; a second player's moves are
   still narrated.
@@ -158,11 +159,13 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 - [ ] `/gm player ai-block player:@someone blocked:true` → their moves and hunts
   post plain; `blocked:false` restores narration; the status line counts blocked
   players; the mod-feed (if set) logs both.
-- [ ] Spend ceiling: set `AI_DAILY_BUDGET_USD=0.0025` and restart → after roughly
-  eight narrated lines (on Haiku), lines go plain, the log says the daily budget
-  was reached (once), and `/gm config narration` shows ⛔ "budget is spent".
-  Restarting doesn't reset it. `AI_DAILY_BUDGET_USD=0` → no AI calls at all. Put it
-  back to 1.00 afterwards.
+- [ ] Spend ceiling: set `AI_DAILY_BUDGET_USD=0.003` and restart. A budget this
+  small fits only one call in flight ($0.002 hold each), so an instant hop's
+  arrival may post plain while its departure is being narrated — expected. After
+  roughly 15 narrated lines (on Haiku) every line goes plain, the log says the
+  daily budget was reached (once), and `/gm config narration` shows ⛔ "budget is
+  spent". Restarting doesn't reset it. `AI_DAILY_BUDGET_USD=0` → no AI calls at
+  all. Put it back to 1.00 afterwards.
 - [ ] Put a bad key in `.env` and restart → lines stay static, one "OpenRouter
   rejected the API key" error in the log, and `/gm config narration` shows the ⚠️
   warning.
