@@ -5,7 +5,7 @@ import tseslint from 'typescript-eslint';
 import globals from 'globals';
 
 export default tseslint.config(
-  { ignores: ['dist/', 'node_modules/', '.claude/', '.mcp-memory/', '.superpowers/'] },
+  { ignores: ['dist/', 'node_modules/', '.claude/', '.claude-config/', '.mcp-memory/', '.superpowers/'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
