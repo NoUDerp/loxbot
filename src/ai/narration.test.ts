@@ -11,6 +11,7 @@ import {
   setNarrationDailyCap,
   setNarrationEnabled,
   validateNarration,
+  inspectNarration,
   type NarrationRequest,
 } from './narration.js';
 
@@ -116,5 +117,11 @@ describe('validateNarration', () => {
     expect(validateNarration('Vael arrives at https://example.com', arrival)).toBeNull();
     expect(validateNarration('   ', arrival)).toBeNull();
     expect(validateNarration(`Vael ${'arrives '.repeat(60)}`, arrival)).toBeNull();
+  });
+
+  it('explains a rejection, for comparing models', () => {
+    expect(inspectNarration('A stranger arrives.', arrival)).toEqual({ line: null, reason: 'missing "Vael"' });
+    expect(inspectNarration('Vael arrives from <#999>.', arrival)).toEqual({ line: null, reason: 'new mention <#999>' });
+    expect(inspectNarration('Vael arrives.', arrival)).toEqual({ line: 'Vael arrives.' });
   });
 });

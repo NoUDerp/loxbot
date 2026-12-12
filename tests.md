@@ -123,8 +123,17 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 
 ## 8. AI narration (first slice)
 
-- [ ] Add `ANTHROPIC_API_KEY` to `.env`, run `npm run narration:smoke` → three
-  sample lines print, and most say "passed validation".
+- [ ] Add `OPENROUTER_API_KEY` to `.env`, run `npm run narration:smoke` → three
+  sample lines for `AI_MODEL` print, most are posted (not "← fallback"), and none
+  is flagged "over the 6s live limit".
+- [ ] Compare candidates: `npm run narration:smoke -- anthropic/claude-haiku-5.5@low
+  deepseek/deepseek-v4-flash@none mistralai/mistral-small-3.2-24b-instruct@`
+  (any slugs; `@effort` sets that model's reasoning effort, a bare `@` sends none)
+  → pick the cheapest model whose lines read well and pass; set `AI_MODEL` and
+  `AI_REASONING_EFFORT` to match (an effort a model rejects shows up as a 400
+  error in the smoke output).
+- [ ] If a model fails with `400` mentioning `max_tokens`, note it — the client
+  sends `max_tokens`, and OpenRouter's newer name is `max_completion_tokens`.
 - [ ] Restart the bot. `/gm config narration` (no options) → "off · 0/500 calls".
 - [ ] `/gm config narration enabled:true` → arrivals and departures now read as a
   narrated sentence in italics, signed **The Curious**, still naming the character
@@ -135,8 +144,9 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 - [ ] Death announcements, shuttle notices and mining lines are **unchanged**.
 - [ ] `/gm config narration daily-cap:2` → after two narrated lines, the rest post
   as plain static text until the next UTC day.
-- [ ] Put a bad key in `.env` and restart → lines stay static, one "API key was
-  rejected" error in the log, and `/gm config narration` shows the ⚠️ warning.
+- [ ] Put a bad key in `.env` and restart → lines stay static, one "OpenRouter
+  rejected the API key" error in the log, and `/gm config narration` shows the ⚠️
+  warning.
 - [ ] `/gm config narration enabled:false` → everything back to static lines.
 
 ---

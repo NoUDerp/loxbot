@@ -1,4 +1,4 @@
-import { getCompleter } from '../ai/claudeClient.js';
+import { getCompleter } from '../ai/llmClient.js';
 import { isNarrationEnabled } from '../ai/narration.js';
 import { narrate, settingFor } from '../ai/narrator.js';
 import type { Db, NarrationHint } from '../types.js';

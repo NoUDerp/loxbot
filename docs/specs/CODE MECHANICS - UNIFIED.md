@@ -574,7 +574,8 @@ Pure; `now`/`rng` injected; no discord.js.
 The model never decides outcomes: the game resolves every action deterministically
 and the AI only rewrites the line that describes it, with the static line as the
 fallback. Narration is off per guild until a GM enables it, and needs
-`ANTHROPIC_API_KEY`.
+`OPENROUTER_API_KEY`. The model is whatever OpenRouter slug `AI_MODEL` names, so
+switching models is a config change.
 
 - **Hints from the core.** `NarrationHint { kind: 'arrival'|'departure'|'weather'|
   'encounter'; keep: string[] }` (in `types.ts`, plain data) marks a line as
@@ -591,20 +592,33 @@ fallback. Narration is off per guild until a GM enables it, and needs
   `validateNarration(raw, req)` — strips markdown/quotes/newlines and rejects
   anything empty, over 280 chars, missing a `keep` string, containing
   `@everyone`/`@here` or a link, or containing a `<@…>`/`<#…>` token the canonical
-  line didn't have.
+  line didn't have. `inspectNarration` is the same check returning
+  `{ line, reason? }` (used by the smoke script to say why a model's reply failed).
 - **narrator.ts** — `narrate(db, req, completer, now)`: enabled → budget → prompt →
   completer → validate; returns the line or null; never throws.
   `settingFor(db, locationId)` adds place, planet and current weather.
-- **claudeClient.ts** — `getCompleter(): Promise<Completer | null>`; null without a
-  key. Lazily imports `env.ts` on first use (it throws at import without
-  `DISCORD_TOKEN`, and tests import the adapters). One `messages.create` on
-  `env.AI_MODEL` (default `claude-haiku-5-5`), `output_config.effort: 'low'`,
-  `max_tokens: 1024` (room for adaptive thinking), `maxRetries: 0`, 4 s timeout;
-  any `stop_reason` other than `end_turn` (refusal, truncation) → null. A rejected
-  key (401/403) disables the client until restart; three consecutive failures
-  pause it for 5 minutes, during which `getCompleter()` returns null (so an outage
-  doesn't spend the daily cap). `narrationClientStatus()` → `'ready'|'no-key'|
-  'paused'` for the GM status line.
+- **llmClient.ts** — OpenRouter's OpenAI-compatible chat completions over plain
+  `fetch` (no SDK). `Completer = (system, user) => Promise<string | null>` is the
+  provider-neutral seam everything else uses.
+  - `requestCompletion(opts, system, user)` → `{ text, finishReason, error?, usage?,
+    ms }`; never throws. One POST to `/api/v1/chat/completions` with `Bearer` auth,
+    system + user messages, `max_tokens: 1024` (room for a reasoning model's
+    thinking), and `reasoning: { effort, exclude: true }` only when
+    `AI_REASONING_EFFORT` is set (accepted values differ per model). 6 s timeout
+    (`LIVE_TIMEOUT_MS`), no retries. Text is returned only for
+    `finish_reason: 'stop'` (string or array content); `length`/`content_filter` →
+    null. Errors include HTTP errors, a top-level `error` in a 200 body,
+    `finish_reason: 'error'`, network failures and timeouts. `usage` carries
+    tokens, reasoning tokens and OpenRouter's `cost`.
+  - `createCompleter(opts, now)` → `{ complete, status }` adds the breaker: 401
+    (bad key) disables until restart; 403 (moderation) drops just that line;
+    anything else counts as a failure (402 out of credits is logged), and three in
+    a row pause it for 5 minutes.
+  - `getCompleter()` returns the shared instance's completer, or null with no key,
+    disabled or paused (so an outage doesn't spend the daily cap).
+    `narrationClientStatus()` → `'ready'|'paused'|'disabled'|'no-key'` for the GM
+    status line. Lazily imports `env.ts` on first use (it throws at import without
+    `DISCORD_TOKEN`, and tests import the adapters).
 - **Adapter:** `src/discord/narratedLine.ts` — `narrationFor(db, locationId,
   canonical, hint)` (skips the client entirely while narration is off),
   `narratedOrStatic(...)` (narration in italics, else the static line), and
@@ -759,14 +773,18 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   **`exclude: ["node_modules","dist","**/*.test.ts"]`** (tests are not compiled
   into `dist`).
 - **Dependencies:** `better-sqlite3` (native — needs a C/C++ toolchain to build),
-  `discord.js`, `dotenv`, `@anthropic-ai/sdk` (AI narration). Dev: `typescript`, `tsx`, `vitest`, eslint stack,
+  `discord.js`, `dotenv` (AI narration uses plain `fetch`, no SDK). Dev: `typescript`, `tsx`, `vitest`, eslint stack,
   `@types/*`.
 - **Environment (`src/lib/env.ts`, via `dotenv/config`):** `DISCORD_TOKEN`
   (required), `CLIENT_ID` (required), `GUILD_ID` (optional — guild-scoped instant
   command registration; leave empty for global/multi-server), `DATABASE_DIR`
   (optional, default `data`; falls back to the dir of a legacy `DATABASE_PATH`),
-  `ANTHROPIC_API_KEY` (optional — enables AI narration), `AI_MODEL` (optional,
-  default `claude-haiku-5-5`). Missing required vars throw at import.
+  `OPENROUTER_API_KEY` (optional — enables AI narration), `AI_MODEL` (optional
+  OpenRouter slug, default `anthropic/claude-haiku-5.5`), `AI_REASONING_EFFORT`
+  (optional; omitted from requests when unset). Missing required vars throw at
+  import. `npm run narration:smoke -- <slug>[@effort] …` makes live calls per model
+  (30 s timeout, flagging any over the 6 s live limit) and prints latency, cost,
+  tokens, errors and why a reply was rejected, for choosing a model.
 - **Command registration:** automatic on startup via `commandSync` (re-registers
   only when the command set/scope changed). The `deploy` one-shot
   (`tsx src/deploy-commands.ts` / `node dist/deploy-commands.js`) is an optional

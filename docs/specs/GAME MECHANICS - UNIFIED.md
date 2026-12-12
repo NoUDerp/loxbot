@@ -36,7 +36,7 @@ location you currently occupy.
     the private **mod-feed** ([Ch. 17](#17-law--policing)).
   - **The Order** — keeper of the law; reserved for a future dungeon/law voice
     (`/gm config mud-ai-name`).
-- **Optional AI narration.** With an Anthropic API key on the bot, a GM can turn on
+- **Optional AI narration.** With an OpenRouter API key on the bot, a GM can turn on
   `/gm config narration enabled:true`: The Curious then narrates **arrivals,
   departures, weather shifts, and hunt/pillage results** in its own voice
   (*"Vael slips into the Night Market, rain beading on their coat."*). The game
@@ -45,8 +45,9 @@ location you currently occupy.
   came from, and hunt loot is always listed by the game beneath the prose. If the
   AI is slow, unsure, or unavailable, the ordinary line is posted instead. Each
   server has a daily call cap (`daily-cap`, default 500); running
-  `/gm config narration` with no options shows status. Character and place names
-  are sent to Anthropic while narration is on.
+  `/gm config narration` with no options shows status. The bot operator picks the
+  model (any model on OpenRouter). Character and place names are sent to
+  OpenRouter and the model's provider while narration is on.
 
 ---
 

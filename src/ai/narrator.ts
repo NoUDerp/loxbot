@@ -2,7 +2,7 @@ import { getWorldAiName } from '../db/repositories/config.js';
 import { getLocation } from '../db/repositories/locations.js';
 import { getLocationWeather } from '../db/repositories/locationWeather.js';
 import type { Db } from '../types.js';
-import type { Completer } from './claudeClient.js';
+import type { Completer } from './llmClient.js';
 import {
   buildNarrationPrompt,
   consumeNarrationBudget,

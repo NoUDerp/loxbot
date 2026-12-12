@@ -88,7 +88,7 @@ import { listShipSpecs, setShipSpec } from '../db/repositories/shipSpecs.js';
 import { cancelSession } from '../world/mining.js';
 import { setConsumableEffect } from '../db/repositories/mood.js';
 import { feedWho, postModFeed, syncBotNickname } from '../discord/aiIdentity.js';
-import { narrationClientStatus } from '../ai/claudeClient.js';
+import { narrationClientStatus } from '../ai/llmClient.js';
 import {
   getNarrationDailyCap, getNarrationUsage, isNarrationEnabled, setNarrationDailyCap, setNarrationEnabled,
 } from '../ai/narration.js';
@@ -561,7 +561,9 @@ const gm: Command = {
           `AI narration is **${isNarrationEnabled(db) ? 'on' : 'off'}** · ${usage.count}/${getNarrationDailyCap(db)} calls used today (UTC).`,
         ];
         if (isNarrationEnabled(db) && client === 'no-key') {
-          lines.push('⚠️ No `ANTHROPIC_API_KEY` is configured (or it was rejected), so every line stays static until the bot is restarted with a valid key.');
+          lines.push('⚠️ No `OPENROUTER_API_KEY` is configured, so every line stays static until the bot is restarted with one.');
+        } else if (isNarrationEnabled(db) && client === 'disabled') {
+          lines.push('⚠️ OpenRouter rejected the API key, so every line stays static until the bot is restarted with a valid one.');
         } else if (isNarrationEnabled(db) && client === 'paused') {
           lines.push('⏸️ Paused for a few minutes after repeated API failures; lines are static until it retries.');
         }

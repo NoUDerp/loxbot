@@ -5,7 +5,7 @@ import { setWorldAiName } from '../db/repositories/config.js';
 import { upsertLocation } from '../db/repositories/locations.js';
 import { getNarrationUsage, setNarrationDailyCap, setNarrationEnabled, type NarrationRequest } from './narration.js';
 import { narrate, settingFor } from './narrator.js';
-import type { Completer } from './claudeClient.js';
+import type { Completer } from './llmClient.js';
 
 function freshDb(enabled = true) {
   const db = new Database(':memory:');

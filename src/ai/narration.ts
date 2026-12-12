@@ -85,6 +85,11 @@ const DISCORD_TOKEN = /<[@#][!&]?\d+>/g;
  * canonical line didn't already contain. Returns null to fall back.
  */
 export function validateNarration(raw: string, req: NarrationRequest): string | null {
+  return inspectNarration(raw, req).line;
+}
+
+/** validateNarration with the reason for a rejection, for the smoke script's model comparison. */
+export function inspectNarration(raw: string, req: NarrationRequest): { line: string | null; reason?: string } {
   const line = raw
     .replace(/\s+/g, ' ')
     .replace(/[*`]/g, '')
@@ -92,14 +97,16 @@ export function validateNarration(raw: string, req: NarrationRequest): string | 
     .replace(/^[#>\-\s]+/, '')
     .replace(/^["'“”]+|["'“”]+$/g, '')
     .trim();
-  if (!line || line.length > NARRATION_MAX_CHARS) return null;
-  if (/@(everyone|here)\b/i.test(line) || /https?:\/\/|discord\.gg/i.test(line)) return null;
+  if (!line) return { line: null, reason: 'empty' };
+  if (line.length > NARRATION_MAX_CHARS) return { line: null, reason: `too long (${line.length} chars)` };
+  if (/@(everyone|here)\b/i.test(line)) return { line: null, reason: 'mass mention' };
+  if (/https?:\/\/|discord\.gg/i.test(line)) return { line: null, reason: 'link' };
   const allowed = new Set(req.canonical.match(DISCORD_TOKEN) ?? []);
   for (const token of line.match(DISCORD_TOKEN) ?? []) {
-    if (!allowed.has(token)) return null;
+    if (!allowed.has(token)) return { line: null, reason: `new mention ${token}` };
   }
   for (const k of req.keep) {
-    if (!line.includes(k)) return null;
+    if (!line.includes(k)) return { line: null, reason: `missing "${k}"` };
   }
-  return line;
+  return { line };
 }
