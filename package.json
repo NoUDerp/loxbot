@@ -18,7 +18,8 @@
     "narration:smoke": "tsx src/narration-smoke.ts",
     "do:eval": "tsx src/do-eval.ts",
     "safety:eval": "tsx src/safety-eval.ts",
-    "red-team": "tsx src/red-team.ts"
+    "red-team": "tsx src/red-team.ts",
+    "do:false-blocks": "tsx src/do-false-blocks.ts"
   },
   "dependencies": {
     "better-sqlite3": "^12.11.1",
