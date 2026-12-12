@@ -5,9 +5,15 @@ import { setConfig } from '../db/repositories/config.js';
 import {
   buildNarrationPrompt,
   consumeNarrationBudget,
+  playerDailyShare,
   getNarrationDailyCap,
   getNarrationUsage,
+  getAiBlockedPlayers,
+  getNarrationPlayerHourly,
+  isAiBlocked,
   isNarrationEnabled,
+  setAiBlocked,
+  setNarrationPlayerHourly,
   setNarrationDailyCap,
   setNarrationEnabled,
   validateNarration,
@@ -24,6 +30,32 @@ function freshDb() {
 const arrival: NarrationRequest = { kind: 'arrival', canonical: '*Vael arrives.*', keep: ['Vael'] };
 const DAY1 = Date.UTC(2026, 11, 12, 10);
 const DAY2 = Date.UTC(2026, 11, 13, 1);
+
+describe('per-player AI settings', () => {
+  it('allows 20 narrated lines per player per hour by default; corrupt values mean the default, negatives 0', () => {
+    const db = freshDb();
+    expect(getNarrationPlayerHourly(db)).toBe(20);
+    setConfig(db, 'narration_player_hourly', 'lots');
+    expect(getNarrationPlayerHourly(db)).toBe(20);
+    setNarrationPlayerHourly(db, -5);
+    expect(getNarrationPlayerHourly(db)).toBe(0);
+    setNarrationPlayerHourly(db, 7.9);
+    expect(getNarrationPlayerHourly(db)).toBe(7);
+  });
+
+  it('blocks and unblocks players without duplicates, and survives a corrupt list', () => {
+    const db = freshDb();
+    expect(isAiBlocked(db, 'u1')).toBe(false);
+    setAiBlocked(db, 'u1', true);
+    setAiBlocked(db, 'u1', true);
+    setAiBlocked(db, 'u2', true);
+    expect(getAiBlockedPlayers(db)).toEqual(['u1', 'u2']);
+    setAiBlocked(db, 'u1', false);
+    expect(getAiBlockedPlayers(db)).toEqual(['u2']);
+    setConfig(db, 'ai_blocked_players', '{oops');
+    expect(getAiBlockedPlayers(db)).toEqual([]);
+  });
+});
 
 describe('narration config', () => {
   it('is off by default with a 500-call daily cap', () => {
@@ -62,6 +94,28 @@ describe('consumeNarrationBudget', () => {
     expect(consumeNarrationBudget(db, DAY1)).toBe(false);
     expect(getNarrationUsage(db, DAY2).count).toBe(0);
     expect(consumeNarrationBudget(db, DAY2)).toBe(true);
+  });
+
+  it("limits each player to a quarter of the cap, persisted, while unattributed lines use the rest", () => {
+    const db = freshDb();
+    setNarrationDailyCap(db, 8); // share = 2
+    expect(consumeNarrationBudget(db, DAY1, 'u1')).toBe(true);
+    expect(consumeNarrationBudget(db, DAY1, 'u1')).toBe(true);
+    expect(consumeNarrationBudget(db, DAY1, 'u1')).toBe(false);
+    expect(consumeNarrationBudget(db, DAY1, 'u2')).toBe(true);
+    expect(consumeNarrationBudget(db, DAY1)).toBe(true);
+    expect(getNarrationUsage(db, DAY1)).toEqual({ day: '2026-12-12', count: 4, players: { u1: 2, u2: 1 } });
+  });
+
+  it('gives each player at least one call unless the cap is 0', () => {
+    expect([0, 1, 2, 4, 5, 500].map(playerDailyShare)).toEqual([0, 1, 1, 1, 2, 125]);
+  });
+
+  it('reads usage saved before per-player counts existed', () => {
+    const db = freshDb();
+    setConfig(db, 'narration_usage', JSON.stringify({ day: '2026-12-12', count: 3 }));
+    expect(getNarrationUsage(db, DAY1)).toEqual({ day: '2026-12-12', count: 3, players: {} });
+    expect(consumeNarrationBudget(db, DAY1, 'u1')).toBe(true);
   });
 });
 

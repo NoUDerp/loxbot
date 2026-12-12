@@ -1,5 +1,18 @@
-import { describe, expect, it, vi } from 'vitest';
-import { OPENROUTER_URL, createCompleter, requestCompletion, type LlmOptions } from './llmClient.js';
+import Database from 'better-sqlite3';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { applySchema } from '../db/schema.js';
+import { OPENROUTER_URL, costOf, createCompleter, createSharedClient, requestCompletion, type LlmOptions } from './llmClient.js';
+import type { SpendBudget } from './spend.js';
+import { SPEND_HOLD_USD, createSpendLedger } from './spend.js';
+
+afterEach(() => vi.restoreAllMocks());
+
+// For tests about the breaker and replies, not spending: never refuses, records nothing.
+const unlimited: SpendBudget = {
+  tryReserve: () => ({ day: '', usd: 0 }),
+  settle: () => {},
+  isExhausted: () => false,
+};
 
 function reply(status: number, body: unknown) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -59,7 +72,7 @@ describe('requestCompletion', () => {
 
   it('reports HTTP errors with their status and message', async () => {
     const res = await requestCompletion(opts(async () => reply(400, { error: { code: 400, message: 'bad model' } })), 'S', 'U');
-    expect(res.error).toEqual({ status: 400, message: 'bad model' });
+    expect(res.error).toEqual({ status: 400, message: 'bad model', beforeGeneration: true });
   });
 
   it('treats an error in a 200 body, or a mid-reply failure, as an error', async () => {
@@ -108,14 +121,14 @@ describe('createCompleter', () => {
   };
 
   it('returns the reply text', async () => {
-    const { complete } = createCompleter(opts(async () => ok('Vael slips in.')));
+    const { complete } = createCompleter(opts(async () => ok('Vael slips in.')), { budget: unlimited });
     expect(await complete('S', 'U')).toBe('Vael slips in.');
   });
 
   it('disables itself until restart when the key is rejected (401)', async () => {
     quiet();
     const fetchImpl = vi.fn(async () => reply(401, { error: { code: 401, message: 'No auth credentials found' } }));
-    const client = createCompleter(opts(fetchImpl));
+    const client = createCompleter(opts(fetchImpl), { budget: unlimited });
     expect(await client.complete('S', 'U')).toBeNull();
     expect(client.status()).toBe('disabled');
     expect(await client.complete('S', 'U')).toBeNull();
@@ -125,7 +138,7 @@ describe('createCompleter', () => {
   it('never disables on a moderation block (403), but repeated blocks pause it', async () => {
     quiet();
     const fetchImpl = vi.fn(async () => reply(403, { error: { code: 403, message: 'flagged' } }));
-    const client = createCompleter(opts(fetchImpl));
+    const client = createCompleter(opts(fetchImpl), { budget: unlimited });
     expect(await client.complete('S', 'U')).toBeNull();
     expect(client.status()).toBe('ready');
     await client.complete('S', 'U');
@@ -137,7 +150,7 @@ describe('createCompleter', () => {
     quiet();
     let t = 1_000_000;
     const fetchImpl = vi.fn(async () => reply(402, { error: { code: 402, message: 'Insufficient credits' } }));
-    const client = createCompleter(opts(fetchImpl), () => t);
+    const client = createCompleter(opts(fetchImpl), { now: () => t, budget: unlimited });
     for (let i = 0; i < 3; i += 1) await client.complete('S', 'U');
     expect(client.status()).toBe('paused');
     expect(await client.complete('S', 'U')).toBeNull();
@@ -152,8 +165,126 @@ describe('createCompleter', () => {
     quiet();
     const fail = () => reply(503, { error: { code: 503, message: 'no provider' } });
     const replies = [fail(), fail(), ok('fine'), fail(), fail()];
-    const client = createCompleter(opts(async () => replies.shift()!));
+    const client = createCompleter(opts(async () => replies.shift()!), { budget: unlimited });
     for (let i = 0; i < 5; i += 1) await client.complete('S', 'U');
     expect(client.status()).toBe('ready');
+  });
+});
+
+describe('costOf', () => {
+  it('uses the reported cost, 0 only for an HTTP-level rejection, and unknown for anything else', () => {
+    expect(costOf({ text: 'x', finishReason: 'stop', usage: { cost: 0.00006 }, ms: 1 })).toBe(0.00006);
+    expect(costOf({ text: null, finishReason: null, error: { status: 402, message: '', beforeGeneration: true }, ms: 1 })).toBe(0);
+    for (const status of [null, 200, 408, 429, 502]) {
+      // e.g. 429 inside a 200 body: headers were sent, so generation may have started
+      expect(costOf({ text: null, finishReason: null, error: { status, message: '' }, ms: 1 })).toBeUndefined();
+    }
+    expect(costOf({ text: 'x', finishReason: 'stop', ms: 1 })).toBeUndefined(); // no usage reported
+    for (const cost of [-0.4, Infinity, NaN]) {
+      expect(costOf({ text: 'x', finishReason: 'stop', usage: { cost }, ms: 1 })).toBeUndefined();
+    }
+  });
+
+  it('marks HTTP 4xx rejections (but not 408, or errors inside a 200 body) as before generation', async () => {
+    const rejected = await requestCompletion(opts(async () => reply(429, { error: { code: 429, message: 'slow down' } })), 'S', 'U');
+    expect(rejected.error?.beforeGeneration).toBe(true);
+    const timeout = await requestCompletion(opts(async () => reply(408, { error: { code: 408, message: 'timeout' } })), 'S', 'U');
+    expect(timeout.error?.beforeGeneration).toBeUndefined();
+    const inBody = await requestCompletion(opts(async () => reply(200, { error: { code: 429, message: 'mid-stream' } })), 'S', 'U');
+    expect(inBody.error).toEqual({ status: 429, message: 'mid-stream' });
+  });
+});
+
+describe('createCompleter with a spend budget', () => {
+  const NOON = Date.parse('2026-12-12T12:00:00Z');
+  function ledger(budgetUsd: number) {
+    const db = new Database(':memory:');
+    applySchema(db);
+    return createSpendLedger(db, budgetUsd);
+  }
+
+  it('charges each call its reported cost', async () => {
+    const budget = ledger(1);
+    const { complete } = createCompleter(opts(async () => ok('Vael slips in.')), { now: () => NOON, budget });
+    await complete('S', 'U');
+    await complete('S', 'U');
+    expect(budget.today(NOON).calls).toBe(2);
+    expect(budget.today(NOON).usd).toBeCloseTo(0.00004, 12);
+  });
+
+  it('charges a reply the caller may still discard (truncated), and estimates an unreported cost', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const budget = ledger(1);
+    const replies = [ok('Vael sl', 'length'), new Response('<html>', { status: 200 })];
+    const { complete } = createCompleter(opts(async () => replies.shift()!), { now: () => NOON, budget });
+    await complete('S', 'U');
+    await complete('S', 'U');
+    expect(budget.today(NOON).usd).toBeCloseTo(0.00002 + SPEND_HOLD_USD);
+  });
+
+  it('skips the call entirely when the budget is spent, reports over-budget, and logs it once', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetchImpl = vi.fn(async () => ok('x'));
+    const client = createCompleter(opts(fetchImpl), { now: () => NOON, budget: ledger(0) });
+    expect(client.complete.ready?.()).toBe(false);
+    expect(await client.complete('S', 'U')).toBeNull();
+    expect(await client.complete('S', 'U')).toBeNull();
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(client.status()).toBe('over-budget');
+    expect(warn.mock.calls.filter(([m]) => String(m).includes('daily budget'))).toHaveLength(1);
+  });
+
+  it('charges an error inside a 200 reply (generation may have started) at the hold', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const budget = ledger(1);
+    const { complete } = createCompleter(
+      opts(async () => reply(200, { error: { code: 429, message: 'mid-stream' } })),
+      { now: () => NOON, budget },
+    );
+    await complete('S', 'U');
+    expect(budget.today(NOON).usd).toBeCloseTo(SPEND_HOLD_USD);
+  });
+
+  it('ready() turns false once the budget is fully held by calls in flight', async () => {
+    let release!: () => void;
+    const pending = new Promise<Response>((r) => { release = () => r(ok('Vael slips in.')); });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const client = createCompleter(opts(() => pending), { now: () => NOON, budget: ledger(SPEND_HOLD_USD * 1.5) });
+    const first = client.complete('S', 'U');
+    expect(client.complete.ready?.()).toBe(false);
+    release();
+    await first;
+    expect(client.complete.ready?.()).toBe(true);
+  });
+});
+
+describe('createSharedClient (the production wiring)', () => {
+  const NOON = Date.parse('2026-12-12T12:00:00Z');
+  const cfg = { apiKey: 'sk-test', model: 'anthropic/claude-haiku-5.5', budgetUsd: 1 };
+  function metaDb() {
+    const db = new Database(':memory:');
+    applySchema(db);
+    return db;
+  }
+
+  it('records every call in the ledger it was given', async () => {
+    vi.useFakeTimers({ now: NOON, toFake: ['Date'] });
+    try {
+      const db = metaDb();
+      const { client, ledger } = createSharedClient(cfg, db, async () => ok('Vael slips in.'));
+      await client.complete('S', 'U');
+      expect(ledger.today(NOON)).toMatchObject({ calls: 1 });
+      expect(createSpendLedger(db, 1).today(NOON).usd).toBeCloseTo(0.00002); // persisted in that DB
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('makes no call at all with a budget of 0', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetchImpl = vi.fn(async () => ok('x'));
+    const { client } = createSharedClient({ ...cfg, budgetUsd: 0 }, metaDb(), fetchImpl);
+    expect(await client.complete('S', 'U')).toBeNull();
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

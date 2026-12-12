@@ -346,7 +346,10 @@ Stored as strings; typed accessors coerce and supply defaults.
 | `wanted_restitution_pct` | get/setWantedRestitutionPct | 50 |
 | `narration_enabled` | is/setNarrationEnabled (`src/ai/narration.ts`) | off (`'1'` = on) |
 | `narration_daily_cap` | get/setNarrationDailyCap | 500 (corrupt value → default, never unlimited) |
-| `narration_usage` | consumeNarrationBudget / getNarrationUsage (JSON `{day,count}`, UTC day) | — |
+| `narration_usage` | consumeNarrationBudget / getNarrationUsage (JSON `{day,count,players:{id:n}}`, UTC day) | — |
+| `narration_player_hourly` | get/setNarrationPlayerHourly | 20 narrated lines per player per rolling hour (corrupt → default; 0 = never) |
+| `ai_blocked_players` | getAiBlockedPlayers / isAiBlocked / setAiBlocked (JSON array of user ids) | `[]` |
+| `ai_spend` | internal (`src/ai/spend.ts`; in the `_meta` DB, bot-wide) — JSON `{day,usd,calls,maxCall}`, UTC day; `usd` includes holds for calls in flight | — |
 
 `ACCUSE_COOLDOWN_MS = 300_000` is a constant in `src/world/law.ts` (not config).
 
@@ -582,10 +585,17 @@ switching models is a config change.
   narratable; `keep` lists facts the narration must repeat verbatim.
   `MovementDeps.announce(channelId, message, hint?)` takes it: departures pass
   `keep: [name, destination]`, arrivals `keep: [name]`. Lines without a hint
-  (deaths, shuttles, mining, everything else) always post as written.
+  (deaths, shuttles, mining, everything else) always post as written. Optional
+  `actorId` (Discord user id) names the player whose action caused the line —
+  set by movement and the hunt/pillage flow, absent for weather — for the
+  per-player limits.
 - **narration.ts** (pure) — config (`isNarrationEnabled`, `get/setNarrationDailyCap`,
-  `getNarrationUsage`), `consumeNarrationBudget(db, now)` (reserves one call against
-  the per-guild UTC-day cap; counts attempts, so failures still bound spend),
+  `getNarrationUsage`, `get/setNarrationPlayerHourly`, `getAiBlockedPlayers` /
+  `isAiBlocked` / `setAiBlocked`), `consumeNarrationBudget(db, now, actorId?)`
+  (reserves one call against the per-guild UTC-day cap and, with an actor, against
+  that player's `playerDailyShare(cap)` — a quarter of the cap, at least 1 unless
+  the cap is 0; persisted per player in `narration_usage`; counts attempts, so
+  failures still bound spend),
   `buildNarrationPrompt(voice, req)` (system prompt in the world AI's persona —
   one sentence ≤35 words, keep facts, never invent outcomes/items/places or say
   where anyone came from, keep point of view, names are data), and
@@ -594,12 +604,36 @@ switching models is a config change.
   `@everyone`/`@here` or a link, or containing a `<@…>`/`<#…>` token the canonical
   line didn't have. `inspectNarration` is the same check returning
   `{ line, reason? }` (used by the smoke script to say why a model's reply failed).
-- **narrator.ts** — `narrate(db, req, completer, now)`: enabled → budget → prompt →
-  completer → validate; returns the line or null; never throws.
+- **narrator.ts** — `narrate(db, req, completer, now)`: checks first — client +
+  enabled, and with an `actorId` not GM-blocked and under the hourly quota
+  (`canTake`), then `completer.ready?.()` — then spends: server cap + the player's
+  daily share (`consumeNarrationBudget`), then the hourly quota (`tryTake`); then
+  prompt → completer → validate. No `await` between `ready()` and the call, so no
+  counter is spent on a call the completer skips (e.g. two lines racing for the
+  last of the budget). Returns the line or null; never throws. Hourly quotas are a
+  `RollingQuota` per guild DB (a `WeakMap`), in memory.
   `settingFor(db, locationId)` adds place, planet and current weather.
+- **throttle.ts** — `RollingQuota(windowMs)`: `canTake(key, limit, now)` (check
+  only) and `tryTake(key, limit, now)` (count one use if under the limit) per
+  rolling window; in memory (a restart resets it — the persistent daily share and
+  dollar ceiling bound spend across restarts). `HOUR_MS`.
+- **spend.ts** — the bot-wide daily dollar ceiling. `parseDailyBudget(raw)` (a
+  plain decimal; blank or anything else → `DEFAULT_DAILY_BUDGET_USD` 1.00; `0` = AI
+  off), `formatUsd(n)`. `createSpendLedger(db, budgetUsd)` on the `_meta` DB
+  (config key `ai_spend`) → `tryReserve(now)` → `Hold { day, usd }` or null:
+  refuses if today's total + a hold would exceed the budget; otherwise **writes**
+  the hold into the ledger (so a crash mid-call stays counted). The hold is
+  `max(SPEND_HOLD_USD $0.002, costliest call today)`. `settle(hold, cost, now)`
+  swaps the hold for the cost (unknown, negative or non-finite → the hold stays as
+  the charge; a hold from before midnight stays on that day and only an overrun
+  carries over). `isExhausted(now)` (logs the first refusal of each UTC day),
+  `today(now)` → `{ day, usd (incl. calls in flight), calls, budget }`. Database
+  errors throw (fail closed); corrupt JSON starts the day over. A lower bound, not
+  an invoice — the OpenRouter key's own credit limit is the backstop.
 - **llmClient.ts** — OpenRouter's OpenAI-compatible chat completions over plain
-  `fetch` (no SDK). `Completer = (system, user) => Promise<string | null>` is the
-  provider-neutral seam everything else uses.
+  `fetch` (no SDK). `Completer = (system, user) => Promise<string | null>` (plus an
+  optional synchronous `ready()`) is the provider-neutral seam everything else
+  uses.
   - `requestCompletion(opts, system, user)` → `{ text, finishReason, error?, usage?,
     ms }`; never throws. One POST to `/api/v1/chat/completions` with `Bearer` auth,
     system + user messages, `max_tokens: 1024` (room for a reasoning model's
@@ -610,16 +644,32 @@ switching models is a config change.
     null. Errors include HTTP errors, a top-level `error` in a 200 body, a 200
     with no `choices` or unparseable JSON, `finish_reason: 'error'`, network
     failures and timeouts (including one that fires mid-body, after the headers).
-    `usage` carries tokens, reasoning tokens and OpenRouter's `cost`.
-  - `createCompleter(opts, now)` → `{ complete, status }` adds the breaker: 401
-    (bad key) disables until restart; every other error, including 402 (out of
-    credits) and 403 (moderation — about content, so never a disable), counts as
-    a failure, and three in a row pause it for 5 minutes.
-  - `getCompleter()` returns the shared instance's completer, or null with no key,
-    disabled or paused (so an outage doesn't spend the daily cap).
-    `narrationClientStatus()` → `'ready'|'paused'|'disabled'|'no-key'` for the GM
-    status line. Lazily imports `env.ts` on first use (it throws at import without
-    `DISCORD_TOKEN`, and tests import the adapters).
+    An HTTP-level 4xx other than 408 sets `error.beforeGeneration`. `usage` carries
+    tokens, reasoning tokens and OpenRouter's `cost`.
+  - `createCompleter(opts, { budget, now? })` → `{ complete, status }`; the
+    `SpendBudget` is **required**. Adds the breaker: 401 (bad key) disables until
+    restart; every other error, including 402 (out of credits) and 403
+    (moderation — about content, so never a disable), counts as a failure, and
+    three in a row pause it for 5 minutes. Each call reserves a hold first
+    (skipped if refused) and settles `costOf(result)` after — every call is
+    charged, including replies the validator later discards. `complete.ready()` =
+    `status() === 'ready'`.
+  - `costOf(result)` → OpenRouter's reported `usage.cost` if finite and ≥ 0; 0 when
+    `error.beforeGeneration`; otherwise `undefined` (unknown — the ledger charges
+    the hold). Errors inside a 200 reply are unknown, not free.
+  - `createSharedClient(cfg, metaDb, fetch?)` is the production wiring (a completer
+    on a ledger in `metaDb`), unit-tested; the lazy shared instance calls it with
+    env and `getDb('_meta')`. `getCompleter()` returns its completer, or null with
+    no key, disabled, over budget or paused (so none of those spend any server's
+    daily cap). `narrationClientStatus()` → `'ready'|'paused'|'disabled'|
+    'over-budget'|'no-key'`; `aiSpendToday()` → the ledger's `today()` (null with
+    no key) for the GM status line. Lazily imports `env.ts` on first use (it
+    throws at import without `DISCORD_TOKEN`, and tests import the adapters).
+- **Test sandbox:** `vitest.config.ts` blanks `OPENROUTER_API_KEY` and
+  `DISCORD_TOKEN` (dotenv won't overwrite an already-set variable) and
+  `src/test/noNetwork.ts` makes any
+  un-injected `fetch` throw, so no test can make a paid call or touch the real
+  `_meta` ledger.
 - **Adapter:** `src/discord/narratedLine.ts` — `narrationFor(db, locationId,
   canonical, hint)` (skips the client entirely while narration is off),
   `narratedOrStatic(...)` (narration in italics, else the static line), and
@@ -782,8 +832,10 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   (optional, default `data`; falls back to the dir of a legacy `DATABASE_PATH`),
   `OPENROUTER_API_KEY` (optional — enables AI narration), `AI_MODEL` (optional
   OpenRouter slug, default `anthropic/claude-haiku-5.5`), `AI_REASONING_EFFORT`
-  (optional; omitted from requests when unset). Missing required vars throw at
-  import. `npm run narration:smoke -- <slug>[@effort] …` makes live calls per model
+  (optional; omitted from requests when unset), `AI_DAILY_BUDGET_USD` (optional
+  bot-wide daily ceiling, default 1.00; 0 = AI off). `docker-compose.yaml` passes
+  env vars by explicit list, so every one of these must be listed there too.
+  Missing required vars throw at import. `npm run narration:smoke -- <slug>[@effort] …` makes live calls per model
   (30 s timeout, flagging any over the 6 s live limit) and prints latency, cost,
   tokens, errors and why a reply was rejected, for choosing a model.
 - **Command registration:** automatic on startup via `commandSync` (re-registers

@@ -20,6 +20,12 @@ services:
       # older podman-compose doesn't expand the ${VAR:-default} form. A blank or
       # unresolved value is ignored by the app and falls back to global.)
       GUILD_ID: ${GUILD_ID}
+      # Optional AI narration (blank = off / defaults; see .env.sample). These must
+      # be listed here or the container never sees them.
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+      AI_MODEL: ${AI_MODEL}
+      AI_REASONING_EFFORT: ${AI_REASONING_EFFORT}
+      AI_DAILY_BUDGET_USD: ${AI_DAILY_BUDGET_USD}
       # Directory for the per-guild SQLite files (data/guild-<id>.db), on the
       # persistent volume regardless of .env.
       DATABASE_DIR: /app/data

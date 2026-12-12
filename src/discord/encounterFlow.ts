@@ -21,7 +21,7 @@ async function narrateResult(
 ): Promise<string> {
   if (!locationId) return staticLine;
   const db = getDb(interaction.guildId!);
-  const flavor = await narrationFor(db, locationId, storyBeat, { kind: 'encounter', keep: [name] });
+  const flavor = await narrationFor(db, locationId, storyBeat, { kind: 'encounter', keep: [name], actorId: interaction.user.id });
   return flavor ? `*${flavor}*\n-# ${facts}` : staticLine;
 }
 

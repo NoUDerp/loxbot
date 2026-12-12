@@ -123,18 +123,23 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 
 ## 8. AI narration (first slice)
 
-- [ ] Add `OPENROUTER_API_KEY` to `.env`, run `npm run narration:smoke` → three
-  sample lines for `AI_MODEL` print, most are posted (not "← fallback"), and none
-  is flagged "over the 6s live limit".
-- [ ] Compare candidates: `npm run narration:smoke -- anthropic/claude-haiku-5.5@low
+- [x] Add `OPENROUTER_API_KEY` to `.env`, run `npm run narration:smoke` → sample
+  lines for `AI_MODEL` print, most are posted (not "← fallback"), and none is
+  flagged "over the 6s live limit". *(2026-12-12: all passed, ~1 s each on Haiku.)*
+- [x] Compare candidates: `npm run narration:smoke -- anthropic/claude-haiku-5.5@low
   deepseek/deepseek-v4-flash@none mistralai/mistral-small-3.2-24b-instruct@`
   (any slugs; `@effort` sets that model's reasoning effort, a bare `@` sends none)
   → pick the cheapest model whose lines read well and pass; set `AI_MODEL` and
-  `AI_REASONING_EFFORT` to match (an effort a model rejects shows up as a 400
-  error in the smoke output).
-- [ ] If a model fails with `400` mentioning `max_tokens`, note it — the client
-  sends `max_tokens`, and OpenRouter's newer name is `max_completion_tokens`.
-- [ ] Restart the bot. `/gm config narration` (no options) → "off · 0/500 calls".
+  `AI_REASONING_EFFORT` to match. *(2026-12-12: five models, all passed; `max_tokens`
+  and no-effort requests work. Costs are in the AI interactions spec.)*
+- [ ] Set a credit limit with a daily reset on the key at openrouter.ai/keys, and
+  check auto top-up is off.
+- [ ] Docker: `.env` holds the AI variables → rebuild and start the container →
+  `/gm config narration` shows a spend line (not the "No `OPENROUTER_API_KEY`"
+  warning), proving compose passed the key through.
+- [ ] Restart the bot. `/gm config narration` (no options) → "off · 0/500 calls",
+  "Each player: up to 20 narrated lines an hour and 125 a day", and "Bot-wide AI
+  spend today: $0.0000 of $1.00".
 - [ ] `/gm config narration enabled:true` → arrivals and departures now read as a
   narrated sentence in italics, signed **The Curious**, still naming the character
   (and the destination, for departures). Moving is **not** slower than before.
@@ -142,8 +147,25 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 - [ ] `/hunt` win → a narrated sentence plus small grey `Victory · Loot: …` text
   that matches what landed in `/inventory`. A loss → `Defeated · you escaped…`.
 - [ ] Death announcements, shuttle notices and mining lines are **unchanged**.
-- [ ] `/gm config narration daily-cap:2` → after two narrated lines, the rest post
-  as plain static text until the next UTC day.
+- [ ] `/gm config narration daily-cap:2` → two different players each get one
+  narrated line (one player alone gets just one: their share of a cap of 2 is 1),
+  then everything posts as plain static text until the next UTC day.
+- [ ] `/gm config narration player-hourly:2` → one player walks back and forth:
+  their first two lines are narrated, the rest plain; a second player's moves are
+  still narrated.
+- [ ] `/gm config narration daily-cap:8` → one player's first two narrated lines
+  of the day work, then theirs post plain (a quarter of the cap), while another
+  player's are still narrated.
+- [ ] `/gm player ai-block player:@someone blocked:true` → their moves and hunts
+  post plain; `blocked:false` restores narration; the status line counts blocked
+  players; the mod-feed (if set) logs both.
+- [ ] Spend ceiling: set `AI_DAILY_BUDGET_USD=0.003` and restart. A budget this
+  small fits only one call in flight ($0.002 hold each), so an instant hop's
+  arrival may post plain while its departure is being narrated — expected. After
+  roughly 15 narrated lines (on Haiku) every line goes plain, the log says the
+  daily budget was reached (once), and `/gm config narration` shows ⛔ "budget is
+  spent". Restarting doesn't reset it. `AI_DAILY_BUDGET_USD=0` → no AI calls at
+  all. Put it back to 1.00 afterwards.
 - [ ] Put a bad key in `.env` and restart → lines stay static, one "OpenRouter
   rejected the API key" error in the log, and `/gm config narration` shows the ⚠️
   warning.

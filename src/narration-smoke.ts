@@ -19,6 +19,9 @@ const samples: NarrationRequest[] = [
     setting: { place: 'The Dunes', planet: 'kestrel' } },
   { kind: 'encounter', canonical: 'You best the Gravewolf!', keep: ['Gravewolf'],
     setting: { place: 'The Pits', planet: 'kestrel', weather: 'Clear' } },
+  // Real locations are stored as slugs, and a departure must repeat the destination verbatim.
+  { kind: 'departure', canonical: '*Vael departs for living-quarters.*', keep: ['Vael', 'living-quarters'],
+    setting: { place: 'main-complex', planet: 'retaw', weather: 'Clear' } },
 ];
 
 const apiKey = env.OPENROUTER_API_KEY;

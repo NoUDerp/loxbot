@@ -88,10 +88,12 @@ import { listShipSpecs, setShipSpec } from '../db/repositories/shipSpecs.js';
 import { cancelSession } from '../world/mining.js';
 import { setConsumableEffect } from '../db/repositories/mood.js';
 import { feedWho, postModFeed, syncBotNickname } from '../discord/aiIdentity.js';
-import { narrationClientStatus } from '../ai/llmClient.js';
+import { aiSpendToday, narrationClientStatus } from '../ai/llmClient.js';
 import {
-  getNarrationDailyCap, getNarrationUsage, isNarrationEnabled, setNarrationDailyCap, setNarrationEnabled,
+  getAiBlockedPlayers, getNarrationDailyCap, getNarrationPlayerHourly, getNarrationUsage, isNarrationEnabled,
+  playerDailyShare, setAiBlocked, setNarrationDailyCap, setNarrationEnabled, setNarrationPlayerHourly,
 } from '../ai/narration.js';
+import { formatUsd } from '../ai/spend.js';
 import type { Command, Db } from '../types.js';
 
 export function makeRouteId(hubId: string, destId: string): string {
@@ -185,7 +187,8 @@ const gm: Command = {
           .addChannelOption((o) => o.setName('channel').setDescription('Mod-feed channel').setRequired(true)))
         .addSubcommand((s) => s.setName('narration').setDescription('AI narration: turn on/off, set the daily cap, or show status')
           .addBooleanOption((o) => o.setName('enabled').setDescription('Narrate arrivals, departures, weather and hunt results'))
-          .addIntegerOption((o) => o.setName('daily-cap').setDescription('Max AI calls per day for this server').setMinValue(0))),
+          .addIntegerOption((o) => o.setName('daily-cap').setDescription('Max AI calls per day for this server').setMinValue(0))
+          .addIntegerOption((o) => o.setName('player-hourly').setDescription("Max narrated lines per hour from one player's actions").setMinValue(0))),
     )
     .addSubcommandGroup((g) =>
       g
@@ -473,7 +476,10 @@ const gm: Command = {
           .addBooleanOption((o) => o.setName('finable').setDescription('Can it be paid off? (default: true)'))
           .addIntegerOption((o) => o.setName('fine').setDescription('Fine credits (default: config)')))
         .addSubcommand((s) => s.setName('clear-wanted').setDescription("Clear a player's wanted status")
-          .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true)))),
+          .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true)))
+        .addSubcommand((s) => s.setName('ai-block').setDescription("Stop (or allow) the AI narrating a player's actions")
+          .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true))
+          .addBooleanOption((o) => o.setName('blocked').setDescription('true = block, false = allow again').setRequired(true)))),
   async execute(interaction) {
     const db = getDb(interaction.guildId!);
     const member = interaction.member as GuildMember | null;
@@ -553,17 +559,27 @@ const gm: Command = {
       else if (sub === 'narration') {
         const enabled = interaction.options.getBoolean('enabled');
         const cap = interaction.options.getInteger('daily-cap');
+        const perPlayer = interaction.options.getInteger('player-hourly');
         if (enabled !== null) setNarrationEnabled(db, enabled);
         if (cap !== null) setNarrationDailyCap(db, cap);
+        if (perPlayer !== null) setNarrationPlayerHourly(db, perPlayer);
         const client = await narrationClientStatus();
         const usage = getNarrationUsage(db, Date.now());
+        const blocked = getAiBlockedPlayers(db).length;
         const lines = [
           `AI narration is **${isNarrationEnabled(db) ? 'on' : 'off'}** · ${usage.count}/${getNarrationDailyCap(db)} calls used today (UTC).`,
+          `Each player: up to ${getNarrationPlayerHourly(db)} narrated lines an hour and ` +
+            `${playerDailyShare(getNarrationDailyCap(db))} a day` +
+            (blocked ? ` · ${blocked} player${blocked === 1 ? '' : 's'} blocked from the AI.` : '.'),
         ];
+        const spend = await aiSpendToday();
+        if (spend) lines.push(`Bot-wide AI spend today: $${spend.usd.toFixed(4)} of ${formatUsd(spend.budget)} (all servers).`);
         if (isNarrationEnabled(db) && client === 'no-key') {
           lines.push('⚠️ No `OPENROUTER_API_KEY` is configured, so every line stays static until the bot is restarted with one.');
         } else if (isNarrationEnabled(db) && client === 'disabled') {
           lines.push('⚠️ OpenRouter rejected the API key, so every line stays static until the bot is restarted with a valid one.');
+        } else if (isNarrationEnabled(db) && client === 'over-budget') {
+          lines.push('⛔ The bot-wide daily AI budget is spent; lines are static until 00:00 UTC.');
         } else if (isNarrationEnabled(db) && client === 'paused') {
           lines.push('⏸️ Paused for a few minutes after repeated API failures; lines are static until it retries.');
         }
@@ -807,6 +823,19 @@ const gm: Command = {
           await postModFeed(interaction.client, db,
             `✅ Wanted cleared: ${feedWho(db, p.id)} by GM <@${interaction.user.id}>.`);
         }
+        return;
+      } else if (sub === 'ai-block') {
+        const p = interaction.options.getUser('player', true);
+        const blocked = interaction.options.getBoolean('blocked', true);
+        setAiBlocked(db, p.id, blocked);
+        await interaction.editReply({
+          content: blocked
+            ? `${p}'s actions will no longer be sent to the AI; their lines post as plain text.`
+            : `${p}'s actions can be narrated by the AI again.`,
+          allowedMentions: { parse: [] },
+        });
+        await postModFeed(interaction.client, db,
+          `${blocked ? '🔇 AI blocked' : '🔈 AI unblocked'}: ${feedWho(db, p.id)} by GM <@${interaction.user.id}>.`);
         return;
       }
     } else if (group === 'map') {
