@@ -79,7 +79,9 @@ location you currently occupy.
   both agree the line is fine. If any check fails — or a check can't run — the
   ordinary line is posted instead. In the fiction this is **The Safety** auditing
   The Curious. Repeated trouble on a server pauses its AI for an hour and tells the
-  mod-feed; a GM can lift the pause.
+  mod-feed; a GM can lift the pause. A line flagged only for gore (a hunt told
+  too vividly) is replaced the same way, but isn't reported to the mods and
+  doesn't count toward the pause.
   - **Names and bios** can't contain blocklisted words (registration and the
     `/character` Edit refuse them).
   - **🚩 Report:** react 🚩 to any message the bot wrote and the mods get a link to

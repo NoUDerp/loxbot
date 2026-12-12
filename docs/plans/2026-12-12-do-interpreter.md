@@ -51,7 +51,8 @@ ever shown publicly, and every AI-written string passes the output pass first.
    without it — because the rule refused an ordinary knife hunt. A flagged
    roleplay summary still refuses (it is the whole action). Flags that are only
    under the gore rule (`onlyGore`: every unsafe category is that rule's own
-   label) never alert the mods or count a strike, anywhere in `/do` ("some
+   label) never alert the mods or count a strike, anywhere in `/do`, and (later,
+   by the user) never count toward the server pause, in `/do` or in narration ("some
    violence is not unusual in a game"; Discord's violent-content rule is written
    about real violence and doesn't address fiction, though it bans glorifying
    violence). The text is still kept out of what's posted. **Also by the

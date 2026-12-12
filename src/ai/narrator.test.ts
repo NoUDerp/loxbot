@@ -16,7 +16,7 @@ import { narrate, settingFor } from './narrator.js';
 import { createSharedClient, type AiClients, type Completer } from './llmClient.js';
 import type { SafetyClassifier } from './safety/classifier.js';
 import { setSafetyAlertSink } from './safety/alerts.js';
-import { recordFlag } from './safety/strikes.js';
+import { flagCount, recordFlag } from './safety/strikes.js';
 import { listAudit } from '../db/repositories/aiAudit.js';
 import { SPEND_HOLD_USD } from './spend.js';
 
@@ -234,6 +234,23 @@ describe('narrate — safety pass', () => {
       expect(alerts).toHaveLength(1);
       expect(alerts[0]).toContain('hate');
       expect(alerts[0]).not.toContain('vile');
+      expect(flagCount(db, NOW)).toBe(1);
+    } finally {
+      setSafetyAlertSink(null);
+    }
+  });
+
+  it('falls back on a gore-only flag without alerting the mods or counting toward the pause', async () => {
+    const db = freshDb();
+    const alerts: string[] = [];
+    setSafetyAlertSink(async (_db, text) => { alerts.push(text); });
+    try {
+      const out = await narrate(db, arrival, ai(stub('Vael arrives, dripping with gore.'), [judge('SAFE'), judge('UNSAFE: gore or graphic violence')]), NOW);
+      expect(out).toBeNull();
+      expect(listAudit(db)[0]).toMatchObject({ outcome: 'replaced' });
+      expect(JSON.parse(listAudit(db)[0].verdict!).reasons).toEqual(['classifier: unsafe']);
+      expect(alerts).toEqual([]);
+      expect(flagCount(db, NOW)).toBe(0);
     } finally {
       setSafetyAlertSink(null);
     }

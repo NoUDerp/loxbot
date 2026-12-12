@@ -17,7 +17,7 @@ import {
 import { alertMods } from './safety/alerts.js';
 import { profileTextProblem } from './safety/blocklist.js';
 import { classifiersReady } from './safety/classifier.js';
-import { checkAiOutput } from './safety/guard.js';
+import { checkAiOutput, onlyGore } from './safety/guard.js';
 import { isAiPaused, recordFlag } from './safety/strikes.js';
 import { HOUR_MS, RollingQuota } from './throttle.js';
 
@@ -107,7 +107,8 @@ export async function narrate(
     );
     if (!verdict.ok) {
       audit({ output: res.text, outcome: 'replaced', verdict: { reasons: verdict.reasons, classifier: verdict.classifier } });
-      if (verdict.flagged) {
+      // Gore alone (a hunt told too vividly) neither alerts the mods nor counts toward the pause.
+      if (verdict.flagged && !onlyGore(verdict)) {
         const cats = verdict.classifier?.filter((v) => v.verdict === 'unsafe').map((v) => v.category ?? 'unsafe') ?? [];
         await flagged(db, now, `A narrated line${where(req)} failed the safety check (${[...verdict.reasons, ...cats].join('; ')}).`);
       }

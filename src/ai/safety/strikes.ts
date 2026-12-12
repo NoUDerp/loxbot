@@ -78,6 +78,11 @@ export function strikeCount(db: Db, userId: string, now: number): number {
   return recent(read(db).strikes[userId] ?? [], now).length;
 }
 
+/** Content flags on this server in the last hour (toward the pause). */
+export function flagCount(db: Db, now: number): number {
+  return recent(read(db).flags, now).length;
+}
+
 export interface FlagOutcome {
   /** This flag paused the server (only reported once per pause). */
   paused: boolean;

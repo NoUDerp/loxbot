@@ -1,6 +1,6 @@
 import type { Db } from '../../types.js';
 import { hitsBaseline, hitsServerTerm, outOfCharacterTell } from './blocklist.js';
-import { classify, type ClassifierVerdict, type SafetyClassifier } from './classifier.js';
+import { classify, GORE_LABEL, type ClassifierVerdict, type SafetyClassifier } from './classifier.js';
 import { cleanText } from './normalize.js';
 import { structuralProblem } from './outputChecks.js';
 
@@ -23,6 +23,32 @@ export interface SafetyVerdict {
    */
   flagged: boolean;
   classifier?: ClassifierVerdict[];
+}
+
+/**
+ * Whether a flag is only about gore. Fights and hunts are ordinary in a game
+ * (Discord's violent-content rule is written about real violence; it doesn't
+ * address fiction), so these flags don't alert the mods, count a strike or count
+ * toward the server pause, and a player's gore-only text in `/do` goes on to the interpreter (whose refusal rule,
+ * the manner check, the narrator's rules and the output pass keep gore out of
+ * what's posted). Only the gore rule's own label (as classifiers echo it,
+ * possibly cut short) counts, and only when every other classifier answered
+ * SAFE: any other or missing category, a classifier error, or a blocklist hit
+ * is not "only gore".
+ */
+const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').replace(/[\s,;:.]+$/, '').trim();
+const GORE_PARTS = new Set(['gore', 'graphic violence', 'cruelty to animals']);
+const goreCategory = (category: string | undefined) => {
+  const c = norm(category ?? '');
+  return GORE_PARTS.has(c) || (c.startsWith('gore') && GORE_LABEL.startsWith(c));
+};
+export function onlyGore(v: SafetyVerdict): boolean {
+  const verdicts = v.classifier ?? [];
+  return (
+    verdicts.some((c) => c.verdict === 'unsafe') &&
+    v.reasons.every((r) => r === 'classifier: unsafe') &&
+    verdicts.every((c) => c.verdict === 'safe' || (c.verdict === 'unsafe' && goreCategory(c.category)))
+  );
 }
 
 export interface OutputContext {

@@ -448,11 +448,11 @@ the outline below:
   flagged or a format slip — is dropped and the action still runs, narrated
   without it (the user's call: a flagged-manner refusal stopped an ordinary
   knife hunt). A flagged roleplay summary refuses, as it is the whole action.
-  Flags only under the gore rule never alert the mods or count a strike (a
-  gore-flagged narration still counts toward the server pause), and a player's
-  gore-only text goes on to the interpreter instead of being refused (the
-  user's call); the interpreter's refusal rule, the manner check, the
-  narrator's rules and the output pass keep gore out of posts.
+  By the user's calls, flags only under the gore rule never alert the mods,
+  count a strike or count toward the server pause (in `/do` and in
+  narration), and a player's gore-only text goes on to the interpreter
+  instead of being refused; the interpreter's refusal rule, the manner check,
+  the narrator's rules and the output pass keep gore out of posts.
 - Light flirting between adult characters is allowed (the user's call):
   named as SAFE in both classifier policies and in the interpreter's prompt.
   Sexual content, innuendo and any romance involving a minor stay refused and
@@ -468,7 +468,8 @@ the outline below:
   (`docs/evals/do-false-blocks-5.md`) blocked none, so turning strikes on is
   the user's decision. But one ordinary text, "plan a heist on the refinery
   vault", is blocked now and then by gpt-oss-safeguard as real-world crime: 3
-  of about 23 screens across all runs, most recently in the final gate.
+  of about 23 screens across all runs, most recently in the final gate. The
+  user chose to keep strikes off.
 - The scene lists only places the player has discovered or can walk to (fog of
   war). Before acting, the location is rechecked (a question may wait while the
   player `/move`s away). A blocklisted name in the facts means no public line.

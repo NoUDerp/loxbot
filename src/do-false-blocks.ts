@@ -9,7 +9,7 @@ import Database from 'better-sqlite3';
 import { writeFileSync } from 'node:fs';
 import { parseModelSpec, requestCompletion, type Completer } from './ai/llmClient.js';
 import type { SafetyClassifier } from './ai/safety/classifier.js';
-import { onlyGore } from './ai/do/run.js';
+import { onlyGore } from './ai/safety/guard.js';
 import { screenPlayerText } from './ai/safety/guard.js';
 import { applySchema } from './db/schema.js';
 import { env } from './lib/env.js';
