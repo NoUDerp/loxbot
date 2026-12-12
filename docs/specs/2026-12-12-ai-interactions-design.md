@@ -1,8 +1,8 @@
 # AI Interactions — Design Spec
 
 **Status:** approved direction (2026-12-12). Step 1 (spend guards) is merged.
-*Content safety* — a hard requirement added the same day — is **built** on
-`feat/content-safety` (not yet merged) and has passed its red-team gate. Steps
+*Content safety* — a hard requirement added the same day — is **built and
+merged** and has passed its red-team gate. Steps
 2–4 are outlined and get their own plans when they start. Engine chosen:
 DeepSeek V4 Flash at effort `none` (`docs/evals/2026-12-12-do-engines.md`,
 `docs/evals/2026-12-12-red-team-2.md`).
