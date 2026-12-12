@@ -77,8 +77,16 @@ You agree not to:
 - impersonate staff ("GMs"), other users, or the bot;
 - try to make the bot's AI write anything offensive or against Discord's rules
   (for example through your character's name, bio or actions, or by trying to
-  override its instructions). Attempts are logged, and repeated ones block you
-  from AI features automatically.
+  override its instructions). Attempts are logged and the server's moderators
+  are told; they can block you from AI features. (Ordinary fight and hunt
+  violence in `/do` isn't reported to them; graphic gore is simply left out of
+  what's posted.)
+
+**`/do`.** When a server turns AI features on, `/do` lets you describe what your
+character does in your own words. An AI picks the matching game action and
+narrates the result; the game itself decides every outcome. What you type is
+checked for safety, sent to an AI service (see the Privacy Policy), and kept in
+the AI log for 30 days; it is never posted in the channel.
 
 **Reporting.** If the bot posts something that shouldn't be there, react 🚩 to
 the message. The reaction is removed again, and the server's moderators get a
@@ -106,7 +114,8 @@ controlled by the Server operator. This includes:
   imprisonment/"wanted" status and related logs such as theft and accusation
   records);
 - if AI narration is on, a **30-day log** of what the AI was asked to write and
-  what it wrote, with the safety checks' results, and of 🚩 reports.
+  what it wrote — including what you type into `/do` — with the safety checks'
+  results, and of 🚩 reports.
 
 loxbot also manages Discord **channel permissions** and may assign a **role**
 (e.g. a "wanted" role) to reflect in-game status.

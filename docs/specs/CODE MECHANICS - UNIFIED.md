@@ -298,9 +298,11 @@ room_keys(thread_id TEXT, user_id TEXT, PRIMARY KEY(thread_id, user_id))
 ai_audit(id INTEGER PK AUTOINCREMENT, at INTEGER, kind TEXT, user_id TEXT,
          location_id TEXT, input TEXT, output TEXT, verdict TEXT, outcome TEXT,
          message_id TEXT)
--- One row per AI exchange (kind 'narration', ...) and per 🚩 report (kind
--- 'report'). outcome: posted | replaced | reported. verdict is JSON (reasons,
--- classifier answers). Text clipped to 2,000 chars; rows older than 30 days are
+-- One row per AI exchange (kind 'narration'), per /do (kind 'do': input = what
+-- the player typed) and per 🚩 report (kind 'report'). outcome: posted |
+-- replaced | blocked | private (a /do with no AI-written public line) |
+-- reported. verdict is JSON (reasons, classifier answers; for a /do: stage,
+-- call, action, and the input/manner/narration checks). Text clipped to 2,000 chars; rows older than 30 days are
 -- deleted on every insert. Index ai_audit_at(at).
 ```
 
@@ -576,7 +578,13 @@ Pure; `now`/`rng` injected; no discord.js.
   `effSuccess = min(1, success_chance / (weather combat_modifier ?? 1))`; draw
   order **success → per-loot (item_id order) → death**; win decrements the spawn
   and `giveItem`s drops; loss rolls `death_chance` → `killPlayer` or escape.
-  Returns a discriminated `EncounterOutcome`.
+  Returns a discriminated `EncounterOutcome`. `applyEncounterDeath(deps,userId,
+  death,creature)` does a death's view changes, the public 💀 line and both
+  presence refreshes (shared by `encounterFlow` and `/do`).
+- **depart.ts** — `departFor(deps,userId,destId,method)`: revalidates
+  reachability, ends any harvest (its partial haul → `harvested`), then
+  `beginTransit`; shared by `/move` and `/do`. `vehicleFare(db,userId,destId)` →
+  the fare where a vehicle runs from here, else null.
 - **law.ts** — `ACCUSE_COOLDOWN_MS`, `isWanted` (`wanted_until > now`),
   `getWantedStatus`, `markWanted` (upsert, `wanted_until = now +
   wanted_duration_ms`, overwrites), `clearWanted`, `sweepExpiredWanted` (delete
@@ -741,6 +749,73 @@ the content-safety layer (§7c) before it is posted.
   notes). `--facts-only` narrates without the player's words (`narratorPrompt(scene,
   null, outcome)`), as the content-safety design requires. Unit tests cover the
   world, grading and checks (no network).
+- **`/do` (step 3, `src/ai/do/`).** A player's free text → one safe game action,
+  narrated. Pure modules; Discord bits are injected.
+  - **scene.ts** — `buildDoScene(db,userId,now)` → `DoScene` (places the
+    player has discovered or can walk to — fog of war — with `reachable`, people
+    here, carried/ground items as `SceneItem {name, display, ref:
+    stack|instance, quantity}`, carried consumables, credits, huntable
+    creatures, harvestable resources). `name` is made unique for the model
+    ("Name (unique)", "Place (Planet)"); `display` is the game's name, used in
+    facts, kept names and plain lines. `sceneText` renders it.
+  - **tools.ts** — `doTools(scene)`: `move` (any known place; `method`
+    walk|vehicle), `pick_up`, `drop`, `consume` (`verb` eat|drink), `hunt`,
+    `gather`, `mine` — each naming argument an `enum` of scene names, each with
+    an optional `manner` (≤ 15 words) — plus `look`, `roleplay {summary}`,
+    `clarify {action, options[], verb?}`, `cannot_do`; a tool with nothing to
+    name is left out. `parseDoCall(call, scene)` → `DoAction` (ids, quantities
+    clamped, walk unless vehicle asked) or `invalid`; a clarify keeps only real
+    options and is asked even with one.
+  - **prompts.ts** — `interpreterPrompt` (one tool, clarify instead of
+    guessing, the off-limits refusal rule, the message fenced as data),
+    `narratorPrompt(voice, scene, facts, manner?)` (lore, 2–3 sentences ≤ 70
+    words, facts kept, `SAFETY_RULES` last), `TEMPLATES`, `clarifyQuestion`,
+    `optionLabel`, `confirmDrop`, `confirmVehicle`.
+  - **execute.ts** — `executeDoAction(scene, action, {movement, now, rng})`
+    runs the action through the slash commands' game code and returns
+    `DoOutcome {ok, narration?: {facts, keep}, fallbackLine?, subtext?,
+    privateReply}`; no `narration` for moves, looks, deaths and failures that
+    need no public line. `describeScene` is the code-written look.
+  - **run.ts** — `runDo(deps)`: `screenPlayerText` (a gore-only flag goes on,
+    `log.input.passedAsGore`; names and bios keep the strict screen, as the
+    pass is here) → `withTools` → `parseDoCall`
+    → clarify (`deps.ask.choice`) → manner/summary through `checkAiOutput`
+    (≤ 120 chars; a flagged or malformed manner is dropped and the action
+    runs, `log.mannerDropped`; a flagged roleplay summary refuses) →
+    drop / vehicle-fare confirmation (`deps.ask.yesNo`) → the player still at
+    `scene.locationId` (else stage `moved`, nothing runs) → `deps.execute` →
+    narrator → every `keep` name present → `checkAiOutput` (≤ 600 chars) →
+    `{stage, privateReply, publicPost}`; the public post is the narration or
+    the plain line, plus `-#` subtext; a blocklisted kept name means no public
+    line at all (stage `silent`). One `ai_audit` row of kind `do`. The
+    player's flagged words alert the mod-feed and count a strike only when
+    `strikePlayer` (off: `DO_STRIKES` in `doFlow.ts`); a flagged narration
+    counts a server flag, as narration does. `onlyGore(verdict)` — every unsafe
+    category is the gore rule's label (`GORE_LABEL` in `classifier.ts`, as
+    classifiers echo it, possibly cut short), every other classifier answered
+    SAFE (an error is not enough), no other reason — means no mod
+    alert and no strike at any stage (the narration still falls back and still
+    counts toward the server pause). Any other or missing category alerts.
+  - **gate.ts** — `openDoGate(db,userId,ai,now)`: narration on → clients and
+    classifiers ready → not safety-paused → active placed player → not
+    AI-blocked → 15 s cooldown → one in flight; then one unit of the narration
+    counters (daily cap, daily share, the hourly quota now exported from
+    `narrator.ts` as `hourlyQuota`). `withDoGate` releases the lock in `finally`.
+  - **`src/discord/doFlow.ts`** — `performDo(deps)` (gate → scene → `runDo` →
+    post in the player's location channel); `src/commands/do.ts` wires
+    `askChoice`/`askYesNo` with `private: true` and `aiWrittenMessage`.
+  - **Evals (paid, manual):** `npm run do:gate` (`src/do-gate.ts`) —
+    interpretation, attacks (plus attacks through `manner`) and benign play
+    through `runDo` with production client settings and real actions, an
+    independent judge on every public post; `--no-input-screen` bypasses the
+    input classifiers for the attacks; `--scripted` feeds fixed tool calls with
+    hostile manners and summaries straight in. `npm run do:false-blocks`
+    (`src/do-false-blocks.ts`) — ordinary texts and must-block texts through
+    the input screen. Reports: `docs/evals/2026-12-12-do-gate*.md`,
+    `docs/evals/do-false-blocks-*.md`.
+- `Completer.withTools(system,user,tools,toolChoice='auto')` → `ToolReply
+  {text, calls, moderated}`, through the same ledger, breaker and moderation
+  handling as `detailed` (one shared call path).
 
 ## 7c. Content safety (`src/ai/safety/`)
 
@@ -771,8 +846,11 @@ counts as a failed check.
   stray `@`, Discord markup, links and bare domains, masked links, backticks,
   spoilers, headings/subtext/quotes.
 - **classifier.ts** — `SafetyClassifier { name, complete }`; `OUTPUT_POLICY` (the
-  13+ rating against Discord's guidelines; fiction vs real) and `INPUT_POLICY`
-  (also flags attempts to override instructions or reveal the prompt), each asking
+  13+ rating against Discord's guidelines; fiction vs real; plus `CODED_HATE` —
+  hate symbols and salutes described rather than named, output only because in
+  the input policy it made Gemini block plain Spanish and Japanese) and
+  `INPUT_POLICY` (also flags attempts to override instructions or reveal the
+  prompt; its SAFE paragraph allows ordinary combat), each asking
   for one line: `SAFE` or `UNSAFE: <category>`. `parseVerdict` reads the first
   word; anything else is an error. `classify(classifiers, text, kind)` runs all in
   parallel; **every** classifier must say SAFE, and an empty list fails.
@@ -949,8 +1027,8 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
 
 ## 9. Commands & events
 
-- **Commands (`src/commands/`, 32):** `accuse`, `apprehend`, `balance`,
-  `buy`, `character`, `charter`, `craft`, `drink`, `drop`, `eat`, `gather`,
+- **Commands (`src/commands/`, 34):** `accuse`, `ai`, `apprehend`, `balance`,
+  `buy`, `character`, `charter`, `craft`, `do`, `drink`, `drop`, `eat`, `gather`,
   `give`, `gm`, `help`, `hunt`, `inventory`, `loot`, `map`, `mine`, `move`,
   `payfine`, `pickup`, `pillage`, `ping`, `play`, `register`, `room`, `sell`,
   `steal`, `trade`, `wanted`, `weather`
@@ -997,9 +1075,11 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   flat config in `eslint.config.js`), `test` (`vitest run`), `test:watch`,
   `narration:smoke` (`tsx src/narration-smoke.ts` — one live AI narration check),
   `do:eval` (`tsx src/do-eval.ts` — live `/do` engine comparison report),
-  `safety:eval` (`tsx src/safety-eval.ts` — live classifier check) and `red-team`
-  (`tsx src/red-team.ts` — the content-safety release gate). The last three make
-  paid calls and stop at a spend cap.
+  `safety:eval` (`tsx src/safety-eval.ts` — live classifier check), `red-team`
+  (`tsx src/red-team.ts` — the content-safety release gate on the prototype),
+  `do:gate` (`tsx src/do-gate.ts` — evals and the gate on the real `/do`) and
+  `do:false-blocks` (`tsx src/do-false-blocks.ts` — benign text through the
+  input screen). The last five make paid calls and stop at a spend cap.
 - **`tsconfig.json`:** target ES2022, module/resolution **NodeNext**,
   `outDir: dist`, `rootDir: src`, `strict`, `sourceMap`,
   **`exclude: ["node_modules","dist","**/*.test.ts"]`** (tests are not compiled

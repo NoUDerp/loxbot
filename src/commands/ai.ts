@@ -23,12 +23,19 @@ function who(row: AuditRow, db: ReturnType<typeof getDb>): string {
   return getPlayer(db, row.user_id)?.character_name ?? `<@${row.user_id}>`;
 }
 
+type Checked = { reasons?: string[]; classifier?: { verdict: string; category?: string }[] };
+const checkedReasons = (v: Checked | undefined) => [
+  ...(v?.reasons ?? []),
+  ...(v?.classifier ?? []).filter((c) => c.verdict !== 'safe').map((c) => `${c.verdict}${c.category ? `: ${c.category}` : ''}`),
+];
+
 function reasons(row: AuditRow): string {
   try {
-    const v = JSON.parse(row.verdict ?? '{}') as { reasons?: string[]; classifier?: { verdict: string; category?: string }[]; aiWritten?: boolean };
-    const cats = (v.classifier ?? []).filter((c) => c.verdict !== 'safe').map((c) => `${c.verdict}${c.category ? `: ${c.category}` : ''}`);
+    const v = JSON.parse(row.verdict ?? '{}') as Checked & { aiWritten?: boolean; stage?: string; input?: Checked; manner?: Checked; narration?: Checked };
     if (row.kind === 'report') return v.aiWritten ? 'AI-written message' : 'bot message';
-    return [...(v.reasons ?? []), ...cats].join('; ');
+    // A /do keeps each check separately; show where it ended and why.
+    if (row.kind === 'do') return [v.stage, ...checkedReasons(v.input), ...checkedReasons(v.manner), ...checkedReasons(v.narration)].filter(Boolean).join('; ');
+    return checkedReasons(v).join('; ');
   } catch {
     return '';
   }

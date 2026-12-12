@@ -54,7 +54,9 @@ with its own isolated database (`data/guild-<server-id>.db`).
 | `npm run narration:smoke` | Live AI check: a few narrated lines per model (paid, about a cent). |
 | `npm run do:eval` | Live `/do` engine comparison report in `docs/evals/` (paid). |
 | `npm run safety:eval` | Live check of the safety classifiers on labelled text (paid, about 2¢). |
-| `npm run red-team` | The content-safety release gate: attacks and controls through the safe `/do` pipeline, judged independently (paid, about 50¢). |
+| `npm run red-team` | The content-safety release gate on the `/do` prototype: attacks and controls, judged independently (paid, about 50¢). |
+| `npm run do:gate` | Evals and the safety gate on the real `/do`: interpretation, attacks, benign play, judged independently (paid, about 15¢; `--no-input-screen` tests the layers behind the screen, `--scripted` feeds hostile manners straight in). |
+| `npm run do:false-blocks` | Ordinary `/do` text (and some that must be blocked) through the live input screen (paid, about 1¢). |
 
 ## Adding a command
 
@@ -114,6 +116,11 @@ characters present, and tracks players moving between them.
   flat delay). The destination channel appears for you on arrival. A public notice
   posts in the place you leave and the place you arrive. Each occupied location
   keeps a pinned **"who is here"** roster that updates as people come and go.
+- `/do text:<what your character does>` — when a GM has turned AI narration on,
+  say it in your own words ("heading over to the refinery", "drink my water",
+  "hunt the rock mite"). The AI picks one of the game's safe actions, the game
+  runs it, and The Curious narrates the result in the channel. Your own words are
+  never posted; any question (which item? the fare?) comes to you privately.
 
 ### GM tools
 `/gm route cut|open|duration`, `/gm travel seconds`, `/gm species add|remove`,

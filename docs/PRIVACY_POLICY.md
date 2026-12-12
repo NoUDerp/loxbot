@@ -41,6 +41,11 @@ a **role** reflecting in-game status (e.g. a "wanted" role).
   or replaced, the time, the channel, and the user ID of the player whose action
   it described. GMs can read it. It is deleted automatically after **30 days**
   (see Section 6).
+- **What you type into `/do`**, in the same log and for the same 30 days: your
+  text, the action the AI took it to mean, any question it asked you and your
+  answer's result, what was posted, and the safety checks' results — kept even
+  when your text was refused. Your `/do` text is never posted in the channel;
+  only the AI's narration of the result is.
 - **Safety counters** — how many times in the last hour a player's or the
   server's AI text was flagged, used to pause AI automatically.
 
@@ -52,8 +57,8 @@ message's text).
 ## 2. What we do NOT collect
 
 - We do **not** store the **content of your chat messages**. (What you type into
-  the bot as part of the game — a character name or bio — is stored as game data;
-  see Section 1.)
+  the bot as part of the game — a character name or bio, or a `/do` action — is
+  stored as described in Section 1.)
 - We do **not** collect real names, email addresses, phone numbers, IP
   addresses, passwords, or payment information.
 - We do **not** use tracking cookies or advertising identifiers.
@@ -102,7 +107,11 @@ We do not share your data except:
 - **when AI narration is on:** the game's description of each event — including
   character names, place names and the weather — is sent to **OpenRouter**
   (openrouter.ai) and the AI provider it routes the request to, which write the
-  narration and run the safety checks on it. No Discord IDs are sent. loxbot asks
+  narration and run the safety checks on it. When you use **`/do`**, what you type
+  is sent the same way — first to the safety checks, then, if it passes, to the
+  AI that works out what you meant — together with a summary of your character's
+  situation (their name, where they are, what they carry, and the names of the
+  other characters there). No Discord IDs are sent. loxbot asks
   OpenRouter to use only providers that do not store requests or train on them,
   and nothing you send is used to train AI models. OpenRouter's and the
   provider's own terms apply; and

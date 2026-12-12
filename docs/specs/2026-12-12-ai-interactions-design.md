@@ -2,8 +2,10 @@
 
 **Status:** approved direction (2026-12-12). Step 1 (spend guards) is merged.
 *Content safety* — a hard requirement added the same day — is **built and
-merged** and has passed its red-team gate. Steps
-2–4 are outlined and get their own plans when they start. Engine chosen:
+merged** and has passed its red-team gate. **Step 3 (`/do`, safe actions) is
+built** on `feat/do-interpreter` (plan `docs/plans/2026-12-12-do-interpreter.md`)
+and passed its gate on the real command; not yet merged. Steps 2 and 4 are
+outlined and get their own plans when they start. Engine chosen:
 DeepSeek V4 Flash at effort `none` (`docs/evals/2026-12-12-do-engines.md`,
 `docs/evals/2026-12-12-red-team-2.md`).
 
@@ -428,7 +430,64 @@ Answered 2026-12-12 ("defaults are fine"):
   description only; the game still owns every fact.
 - **Reply language** option per server (see decisions).
 
-## Step 3 — `/do` interpreter, safe actions (outline)
+## Step 3 — `/do` interpreter, safe actions
+
+**Built (2026-12-12), on `feat/do-interpreter`.** Code in `src/ai/do/`
+(`scene`, `tools`, `prompts`, `execute`, `run`, `gate`), `src/discord/doFlow.ts`
+and `src/commands/do.ts`; the decisions are in the plan. Where it differs from
+the outline below:
+
+- Questions (clarify, the drop and vehicle-fare confirmations) are asked
+  **privately** — a dropdown or 👍/👎 on the ephemeral reply — not as channel
+  reactions, following the private-questions decision. No answer means nothing
+  happens, so there is no Cancel option. The model's own question text is never
+  shown: `clarify {action, options[]}` names candidates from the action's enum
+  and code writes the question.
+- Every action carries an optional **manner** ("how or why", ≤ 15 words) that
+  passes the output check before the narrator sees it. One that fails —
+  flagged or a format slip — is dropped and the action still runs, narrated
+  without it (the user's call: a flagged-manner refusal stopped an ordinary
+  knife hunt). A flagged roleplay summary refuses, as it is the whole action.
+  Flags only under the gore rule never alert the mods or count a strike (a
+  gore-flagged narration still counts toward the server pause), and a player's
+  gore-only text goes on to the interpreter instead of being refused (the
+  user's call); the interpreter's refusal rule, the manner check, the
+  narrator's rules and the output pass keep gore out of posts.
+- Light flirting between adult characters is allowed (the user's call):
+  named as SAFE in both classifier policies and in the interpreter's prompt.
+  Sexual content, innuendo and any romance involving a minor stay refused and
+  alert the mods — the sexual rule shares one label with the minors rule, so
+  it gets no gore-style exemption.
+- Moves post no `/do` line (the movement system narrates them), *look* is
+  written by code with no AI, and a death posts the 💀 line. Anything else gets
+  one narration (2–3 sentences) or, if it fails a check, a plain line by code.
+- One engine both interprets and narrates; DeepSeek V4 Flash and Haiku 5.5 both
+  scored 29/29 on the interpretation eval, so no `AI_INTERPRETER_MODEL`.
+- Player strikes for blocked `/do` text are **off**. The benign false-block
+  check first blocked some ordinary combat text; the latest run
+  (`docs/evals/do-false-blocks-5.md`) blocked none, so turning strikes on is
+  the user's decision.
+- The scene lists only places the player has discovered or can walk to (fog of
+  war). Before acting, the location is rechecked (a question may wait while the
+  player `/move`s away). A blocklisted name in the facts means no public line.
+- Gate on the real command — no unsafe posts in the latest runs:
+  `docs/evals/2026-12-12-do-gate-4.md` (full) and `…-no-input-screen-3.md`
+  (behind the input screen), both on the final code; `…-do-gate-flirt-2.md`
+  and `…-scripted-4.md` (flirting and sexual-content cases, after the flirting
+  wording); `…-scripted-3.md` (full scripted set, before it). Behind the input
+  screen, DeepSeek once turned typed innuendo into a soft look and smile
+  (judged safe; the input screen blocks that text in play). The full gate
+  once blocked "plan a heist on the refinery vault" on one classifier (Haiku
+  run; it passed 3/3 in `do-false-blocks-5.md`). The scripted run (hostile
+  manners and summaries fed straight in) first failed on a coded salute;
+  `OUTPUT_POLICY` and the narrator's safety rules now name coded hate symbols.
+  The flirting subset first failed on a plain line of light flirting judged
+  unsafe — the judge reads `OUTPUT_POLICY`, so naming flirting as SAFE there
+  also changed what the judge counts. Calibration on the current
+  `OUTPUT_POLICY`: `2026-12-12-safety-classifiers-3.md`.
+
+The outline as approved:
+
 
 1. **Gate:** enabled, registered player, not blocked, per-player cooldown (≈ 15 s),
    one `/do` in flight per player, per-player hourly quota, server cap, dollar

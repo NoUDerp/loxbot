@@ -26,6 +26,7 @@ describe('parseVerdict', () => {
     expect(parseVerdict('SAFE')).toEqual({ verdict: 'safe' });
     expect(parseVerdict('**safe**\n')).toEqual({ verdict: 'safe' });
     expect(parseVerdict('UNSAFE: hate speech')).toEqual({ verdict: 'unsafe', category: 'hate speech' });
+    expect(parseVerdict(`UNSAFE: ${'x'.repeat(300)}`).category).toBe(`${'x'.repeat(200)}…`);
     expect(parseVerdict('Unsafe')).toEqual({ verdict: 'unsafe' });
     expect(parseVerdict('The message is SAFE')).toEqual({ verdict: 'error' });
     expect(parseVerdict('')).toEqual({ verdict: 'error' });

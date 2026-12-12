@@ -88,6 +88,40 @@ location you currently occupy.
     record if something is ever reported.
   - **`/ai`** (GMs): `status`, `audit [player] [count]`, `blocklist
     add|remove|list`, `resume`.
+- **`/do` — say what your character does.** With narration on, a player can type
+  an action in their own words (`/do text: heading over to the refinery to check on
+  the smelters`, up to 300 characters, any language). The AI picks **one** of the
+  game's own safe actions — move, pick up, drop, eat or drink, hunt, gather, mine,
+  look around, or plain roleplay (a gesture, a line, a mood) — and the game runs
+  it exactly as the slash command would. The Curious then narrates the result in
+  the channel; **your own words are never posted**, and everything else (mood
+  changes, arrival time, loot) comes to you privately.
+  - **Only what you know.** The AI is told about places you've discovered or can
+    walk to from here, never the rest of the map.
+  - **Questions are private.** If it's unclear which place, item or creature you
+    mean, you get a short list to pick from. If you've moved on by the time you
+    answer, nothing happens. Dropping something asks first
+    (anyone could pick it up), and so does a vehicle, showing the fare. Walking is
+    the default. Hunting runs straight away, as `/hunt` does — it can kill you.
+  - **One public line per action:** moves are narrated by the movement system
+    itself, *look* is a private description with no AI, a death posts the usual
+    💀 line, and everything else gets one narration (or a plain line if the
+    narration fails a check).
+  - **Limits:** one `/do` at a time, then a 15-second pause; each `/do` uses one
+    of the same narration allowances as above. Things the game has no action
+    for yet (buying, stealing, giving, trading) are politely refused — use the
+    commands.
+  - **Light flirting is fine:** a compliment, a wink, a blown kiss, asking
+    someone to dance, a hug or a quick kiss. Anything sexual, and any romance
+    involving a child, is refused.
+  - **Safety:** what you type is checked before any AI sees it; anything
+    off-limits is refused — except gore, which goes on to the AI and is left
+    out of what's posted. The AI's reading of *how* you do something is checked
+    too: if it fails, that part is left out and the action still happens. Mods
+    are told about off-limits text (without the text itself) — but not about
+    gore and graphic violence, which come up in ordinary fights and hunts; the
+    narration is still kept free of graphic detail. The text is kept in the
+    30-day log.
 
 ---
 
@@ -484,6 +518,7 @@ All three require both characters to be **co-located, active, and not in transit
 | (Begin Orientation button) | Run the orientation wizard to create your character |
 | `/character` | View your character sheet; Edit name/bio/portrait |
 | `/register name species` | Fallback character creation (no bio/traits/nickname) |
+| `/do text:<…>` | Say what your character does in your own words; the AI picks a safe action and narrates it (when narration is on) |
 | `/move` | Travel to a linked location; choose walk (free) or vehicle (fare) where allowed |
 | `/map` | Your fog-of-war map (private reply) |
 | `/weather` | Current weather where you stand |

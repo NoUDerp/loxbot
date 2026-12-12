@@ -24,7 +24,8 @@ import { HOUR_MS, RollingQuota } from './throttle.js';
 // One hourly quota per server database, so player limits never cross servers.
 const playerQuotas = new WeakMap<Db, RollingQuota>();
 
-function hourlyQuota(db: Db): RollingQuota {
+/** A player's hourly AI allowance on this server, shared by narration and `/do`. */
+export function hourlyQuota(db: Db): RollingQuota {
   let quota = playerQuotas.get(db);
   if (!quota) {
     quota = new RollingQuota(HOUR_MS);
