@@ -602,14 +602,19 @@ fallback. Narration is off per guild until a GM enables it, and needs
   `max_tokens: 1024` (room for adaptive thinking), `maxRetries: 0`, 4 s timeout;
   any `stop_reason` other than `end_turn` (refusal, truncation) → null. A rejected
   key (401/403) disables the client until restart; three consecutive failures
-  pause calls for 5 minutes.
+  pause it for 5 minutes, during which `getCompleter()` returns null (so an outage
+  doesn't spend the daily cap). `narrationClientStatus()` → `'ready'|'no-key'|
+  'paused'` for the GM status line.
 - **Adapter:** `src/discord/narratedLine.ts` — `narrationFor(db, locationId,
-  canonical, hint)` (skips the client entirely while narration is off) and
-  `narratedOrStatic(...)` (narration in italics, else the static line). Used by
-  `movementDeps.announce` and `weatherDisplay.announceChange` from a **detached**
-  promise (a move or weather tick never waits on the model), and awaited by
-  `encounterFlow` for hunt/pillage won/escaped replies, where the model writes
-  only the flavor sentence and code appends `-# Victory · Loot: …` /
+  canonical, hint)` (skips the client entirely while narration is off),
+  `narratedOrStatic(...)` (narration in italics, else the static line), and
+  `postNarrated(db, channelId, canonical, hint, send)`: with narration off, a plain
+  awaited send (unchanged behaviour); with it on, returns immediately, generates
+  the narration concurrently, and posts through a per-channel promise queue so
+  lines land in call order. `movementDeps.announce` and
+  `weatherDisplay.announceChange` use `postNarrated`; `encounterFlow` awaits
+  `narrationFor` for hunt/pillage won/escaped replies, where the model writes only
+  the flavor sentence and code appends `-# Victory · Loot: …` /
   `-# Defeated · you escaped with your life.` as subtext.
 - **Smoke test:** `npm run narration:smoke` (`src/narration-smoke.ts`) makes three
   live calls and prints static vs. raw vs. posted text.

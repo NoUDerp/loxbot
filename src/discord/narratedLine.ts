@@ -32,3 +32,33 @@ export async function narratedOrStatic(
   const line = await narrationFor(db, locationId, canonical, hint);
   return line ? `*${line}*` : canonical;
 }
+
+const channelQueues = new Map<string, Promise<void>>();
+
+/**
+ * Post a narratable line. With narration off this is a plain awaited send. With
+ * it on, the caller doesn't wait: narrations are generated concurrently but
+ * posted in call order per channel, so a slow line can't land after a newer one.
+ */
+export async function postNarrated(
+  db: Db,
+  channelId: string,
+  canonical: string,
+  hint: NarrationHint,
+  send: (text: string) => Promise<void>,
+  resolveText: typeof narratedOrStatic = narratedOrStatic,
+): Promise<void> {
+  if (!isNarrationEnabled(db)) {
+    await send(canonical);
+    return;
+  }
+  const text = resolveText(db, channelId, canonical, hint);
+  const next = (channelQueues.get(channelId) ?? Promise.resolve())
+    .then(() => text)
+    .then(send)
+    .catch(() => {});
+  channelQueues.set(channelId, next);
+  void next.then(() => {
+    if (channelQueues.get(channelId) === next) channelQueues.delete(channelId);
+  });
+}

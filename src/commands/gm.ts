@@ -88,7 +88,7 @@ import { listShipSpecs, setShipSpec } from '../db/repositories/shipSpecs.js';
 import { cancelSession } from '../world/mining.js';
 import { setConsumableEffect } from '../db/repositories/mood.js';
 import { feedWho, postModFeed, syncBotNickname } from '../discord/aiIdentity.js';
-import { getCompleter } from '../ai/claudeClient.js';
+import { narrationClientStatus } from '../ai/claudeClient.js';
 import {
   getNarrationDailyCap, getNarrationUsage, isNarrationEnabled, setNarrationDailyCap, setNarrationEnabled,
 } from '../ai/narration.js';
@@ -555,13 +555,15 @@ const gm: Command = {
         const cap = interaction.options.getInteger('daily-cap');
         if (enabled !== null) setNarrationEnabled(db, enabled);
         if (cap !== null) setNarrationDailyCap(db, cap);
-        const hasKey = (await getCompleter()) !== null;
+        const client = await narrationClientStatus();
         const usage = getNarrationUsage(db, Date.now());
         const lines = [
           `AI narration is **${isNarrationEnabled(db) ? 'on' : 'off'}** · ${usage.count}/${getNarrationDailyCap(db)} calls used today (UTC).`,
         ];
-        if (isNarrationEnabled(db) && !hasKey) {
+        if (isNarrationEnabled(db) && client === 'no-key') {
           lines.push('⚠️ No `ANTHROPIC_API_KEY` is configured (or it was rejected), so every line stays static until the bot is restarted with a valid key.');
+        } else if (isNarrationEnabled(db) && client === 'paused') {
+          lines.push('⏸️ Paused for a few minutes after repeated API failures; lines are static until it retries.');
         }
         await interaction.editReply({ content: lines.join('\n') });
         return;

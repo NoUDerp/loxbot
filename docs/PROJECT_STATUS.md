@@ -24,7 +24,7 @@ Engineering-wise: strict TypeScript, a pure game core that never touches Discord
 
 ## 2. Where it stands right now
 
-**On `master` (local, not yet pushed to GitHub):** everything in section 1 — the original world systems, the six-phase "living world" build (movement topology, onboarding, mood, economy/gambling, AI identity, rooms), and Phase 7's loose ends (the three AI characters, guest eviction, the mod-feed), each test-driven, independently reviewed, and documented. Also fixed: the readme's bot-permissions shortcut number was wrong (it granted voice permissions and missed View Channels / Send Messages); the correct one is below.
+**On `master`:** everything in section 1 — the original world systems, the six-phase "living world" build (movement topology, onboarding, mood, economy/gambling, AI identity, rooms), and Phase 7's loose ends (the three AI characters, guest eviction, the mod-feed), each test-driven, independently reviewed, and documented. GitHub has everything through Phase 6; Phase 7 and a readme fix are merged locally but not yet pushed. The readme fix: the bot-permissions shortcut number was wrong (it granted voice permissions and missed View Channels / Send Messages); the correct one is below.
 
 **On the local `feat/ai-narrator` branch (not merged):** the first slice of the AI layer — see 3a.
 

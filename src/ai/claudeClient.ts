@@ -19,6 +19,12 @@ function recordFailure(reason: string): void {
   }
 }
 
+/** For GM status: whether narration can reach the API right now, and if not, why. */
+export async function narrationClientStatus(): Promise<'ready' | 'no-key' | 'paused'> {
+  if (Date.now() < pausedUntil) return 'paused';
+  return (await getCompleter()) ? 'ready' : 'no-key';
+}
+
 /**
  * The shared Claude completer, or null when no API key is configured (or the
  * key was rejected), in which case every narration falls back to static text.
@@ -26,6 +32,12 @@ function recordFailure(reason: string): void {
  * every line wait out a timeout.
  */
 export async function getCompleter(): Promise<Completer | null> {
+  // Paused: return nothing, so callers fall back without spending the daily cap.
+  if (Date.now() < pausedUntil) return null;
+  if (pausedUntil !== 0) {
+    pausedUntil = 0;
+    consecutiveFailures = 0;
+  }
   if (client === undefined) {
     // Loaded lazily: env.ts throws at import without DISCORD_TOKEN, and the test
     // suite imports the adapters that reference this module.
@@ -39,11 +51,6 @@ export async function getCompleter(): Promise<Completer | null> {
   const c = client;
   if (!c) return null;
   return async (system, user) => {
-    if (Date.now() < pausedUntil) return null;
-    if (pausedUntil !== 0) {
-      pausedUntil = 0;
-      consecutiveFailures = 0;
-    }
     try {
       const res = await c.messages.create({
         model,

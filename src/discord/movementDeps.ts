@@ -4,7 +4,7 @@ import { makeVisibilityFns } from './visibility.js';
 import { refreshPresence } from './presenceDisplay.js';
 import { signAsAI } from './aiIdentity.js';
 import { evictGuestFromRooms } from './roomThreads.js';
-import { narratedOrStatic } from './narratedLine.js';
+import { postNarrated } from './narratedLine.js';
 
 const timers = new Map<string, NodeJS.Timeout>();
 
@@ -22,14 +22,12 @@ export function buildMovementDeps(client: Client, db: Db): MovementDeps {
     async announce(channelId, message, hint) {
       const channel = await client.channels.fetch(channelId).catch(() => null);
       if (!channel || !('isSendable' in channel) || !channel.isSendable()) return;
+      const send = async (text: string) => { await channel.send(signAsAI(db, text)).catch(() => {}); };
       if (!hint) {
-        await channel.send(signAsAI(db, message)).catch(() => {});
+        await send(message);
         return;
       }
-      // Narration can take seconds; the move must not wait for it.
-      void narratedOrStatic(db, channelId, message, hint)
-        .then(async (text) => { await channel.send(signAsAI(db, text)); })
-        .catch(() => {});
+      await postNarrated(db, channelId, message, hint, send);
     },
     schedule(userId, delayMs, run) {
       this.cancel(userId);
