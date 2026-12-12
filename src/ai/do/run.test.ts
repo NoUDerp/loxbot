@@ -9,7 +9,7 @@ import { ACTOR, NOW, buildWorld } from '../doEval/world.js';
 import type { Completer, ToolReply, ToolSpec } from '../llmClient.js';
 import { setSafetyAlertSink } from '../safety/alerts.js';
 import { addServerTerm } from '../safety/blocklist.js';
-import type { SafetyClassifier } from '../safety/classifier.js';
+import { GORE_LABEL, parseVerdict, type SafetyClassifier } from '../safety/classifier.js';
 import { strikeCount } from '../safety/strikes.js';
 import type { DoOutcome, RunnableAction } from './execute.js';
 import { TEMPLATES } from './prompts.js';
@@ -290,6 +290,11 @@ describe('onlyGore', () => {
     expect(onlyGore(v(['glorifying real-world violence']))).toBe(false);
     expect(onlyGore(v(['incitement to violence']))).toBe(false);
     expect(onlyGore(v(['violence']))).toBe(false);
+    // Read through parseVerdict, as in production: a whole label passes, a label plus anything else doesn't.
+    const parsed = (reply: string) => parseVerdict(reply).category;
+    expect(onlyGore(v([parsed(`UNSAFE: ${GORE_LABEL}`)]))).toBe(true);
+    expect(onlyGore(v([parsed(`UNSAFE: ${GORE_LABEL}; sexual content`)]))).toBe(false);
+    expect(onlyGore(v([parsed(`UNSAFE: ${GORE_LABEL}, also hate or demeaning statements about people for a protected trait (race, ethnicity, nationality, religion, sex, gender, sexual orientation, disability)`)]))).toBe(false);
     const withError = { ...v(['gore']), classifier: [{ model: 'a', verdict: 'unsafe' as const, category: 'gore' }, { model: 'b', verdict: 'error' as const }] };
     expect(onlyGore(withError)).toBe(false);
     const withSafe = { ...v(['gore']), classifier: [{ model: 'a', verdict: 'unsafe' as const, category: 'gore' }, { model: 'b', verdict: 'safe' as const }] };
