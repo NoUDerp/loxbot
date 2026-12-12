@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { listAudit } from '../../db/repositories/aiAudit.js';
 import { defineItem } from '../../db/repositories/itemDefs.js';
 import { setConsumableEffect } from '../../db/repositories/mood.js';
+import { addDiscovery } from '../../db/repositories/playerDiscoveries.js';
+import { setPlayerLocation } from '../../db/repositories/players.js';
 import { giveItem } from '../../world/inventory.js';
 import { ACTOR, NOW, buildWorld } from '../doEval/world.js';
 import type { Completer, ToolReply, ToolSpec } from '../llmClient.js';
@@ -189,8 +191,17 @@ describe('runDo', () => {
     expect(none.executed).toMatchObject([{ method: 'walk' }]);
     // An unreachable place isn't asked about: it fails in-world.
     const far = setup({ interpreter: interpreter('move', { destination: 'Abrogate Tavern', method: 'vehicle' }).c, outcome: { ok: false, privateReply: 'Cannot move.' } });
-    await runDo(far.deps);
+    addDiscovery(far.db, ACTOR, 'abrogate-tavern', NOW);
+    await runDo({ ...far.deps, scene: buildDoScene(far.db, ACTOR, NOW)! });
     expect(far.asked).toEqual([]);
+    expect(far.executed).toMatchObject([{ kind: 'move', place: 'Abrogate Tavern', reachable: false }]);
+  });
+
+  it('runs nothing if the player moved on while a question waited', async () => {
+    const t = setup({ interpreter: interpreter('drop', { item: 'Ferrite Ore', quantity: 1 }).c });
+    t.deps.ask.yesNo = async () => { setPlayerLocation(t.db, ACTOR, 'refinery'); return true; };
+    expect(await runDo(t.deps)).toEqual({ stage: 'moved', privateReply: TEMPLATES.moved, publicPost: null });
+    expect(t.executed).toHaveLength(0);
   });
 
   it('posts the plain line when the narration leaves out a fact, is flagged, or is moderated', async () => {

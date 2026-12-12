@@ -19,7 +19,7 @@ const choice = (names: string[], description: string) => ({ type: 'string', enum
 export type ActionName = 'move' | 'pick_up' | 'drop' | 'consume' | 'hunt' | 'gather' | 'mine';
 
 export type DoAction =
-  | { kind: 'move'; placeId: string; place: string; reachable: boolean; method: 'walk' | 'vehicle'; manner?: string }
+  | { kind: 'move'; placeId: string; place: string; label: string; reachable: boolean; method: 'walk' | 'vehicle'; manner?: string }
   | { kind: 'pick_up'; item: SceneItem; quantity: number; manner?: string }
   | { kind: 'drop'; item: SceneItem; quantity: number; manner?: string }
   | { kind: 'consume'; item: SceneItem; verb: 'eat' | 'drink'; manner?: string }
@@ -103,7 +103,7 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
     case 'move': {
       const p = pick(scene.places, a.destination);
       if (!p) return { kind: 'invalid', reason: 'unknown place' };
-      return withManner({ kind: 'move', placeId: p.id, place: p.name, reachable: p.reachable, method: a.method === 'vehicle' ? 'vehicle' : 'walk' });
+      return withManner({ kind: 'move', placeId: p.id, place: p.display, label: p.name, reachable: p.reachable, method: a.method === 'vehicle' ? 'vehicle' : 'walk' });
     }
     case 'pick_up':
     case 'drop': {

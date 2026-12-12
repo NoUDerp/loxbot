@@ -3,13 +3,19 @@ import { setBiomeResource } from '../../db/repositories/biomeResources.js';
 import { defineItem } from '../../db/repositories/itemDefs.js';
 import { setPlayerLocation } from '../../db/repositories/players.js';
 import { setConsumableEffect } from '../../db/repositories/mood.js';
+import { addDiscovery } from '../../db/repositories/playerDiscoveries.js';
 import { giveItem } from '../../world/inventory.js';
 import { ACTOR, NOW, buildWorld } from '../doEval/world.js';
+import { upsertLocation } from '../../db/repositories/locations.js';
 import { buildDoScene, sceneText } from './scene.js';
+import { parseDoCall } from './tools.js';
 
 describe('buildDoScene', () => {
-  it('lists every known place, marking which are reachable from here', () => {
-    const scene = buildDoScene(buildWorld(), ACTOR, NOW)!;
+  it('lists the places the player knows of, marking which are reachable from here', () => {
+    const db = buildWorld();
+    expect(buildDoScene(db, ACTOR, NOW)!.places.some((p) => p.id === 'abrogate-tavern')).toBe(false); // undiscovered
+    addDiscovery(db, ACTOR, 'abrogate-tavern', NOW);
+    const scene = buildDoScene(db, ACTOR, NOW)!;
     expect(scene.place).toBe('Main Complex');
     expect(scene.planet).toBe('Retaw');
     const byName = Object.fromEntries(scene.places.map((p) => [p.name, p]));
@@ -26,9 +32,9 @@ describe('buildDoScene', () => {
     giveItem(db, { type: 'player', id: ACTOR }, 'water-flask', 2, NOW);
     giveItem(db, { type: 'location', id: 'main-complex' }, 'ferrite-ore', 3, NOW);
     const scene = buildDoScene(db, ACTOR, NOW)!;
-    expect(scene.consumables).toEqual([{ name: 'Water Flask', ref: { kind: 'stack', itemId: 'water-flask' }, quantity: 2 }]);
+    expect(scene.consumables).toEqual([{ name: 'Water Flask', display: 'Water Flask', ref: { kind: 'stack', itemId: 'water-flask' }, quantity: 2 }]);
     expect(scene.carrying.map((i) => i.name)).toContain('Water Flask');
-    expect(scene.ground).toEqual([{ name: 'Ferrite Ore', ref: { kind: 'stack', itemId: 'ferrite-ore' }, quantity: 3 }]);
+    expect(scene.ground).toEqual([{ name: 'Ferrite Ore', display: 'Ferrite Ore', ref: { kind: 'stack', itemId: 'ferrite-ore' }, quantity: 3 }]);
   });
 
   it('lists what can be hunted and harvested here', () => {
@@ -40,12 +46,24 @@ describe('buildDoScene', () => {
     expect(scene.resources).toEqual([{ name: 'Ferrite Ore', itemId: 'ferrite-ore', method: 'mine' }]);
   });
 
+  it('gives duplicate names unique labels for the model, keeping the game name for display', () => {
+    const db = buildWorld();
+    upsertLocation(db, { id: 'refinery-2', planet: 'relaah', place: 'refinery-2', name: 'Refinery', now: 0 });
+    addDiscovery(db, ACTOR, 'refinery-2', NOW);
+    const scene = buildDoScene(db, ACTOR, NOW)!;
+    const twins = scene.places.filter((p) => p.display === 'Refinery');
+    expect(twins.map((p) => p.name).sort()).toEqual(['Refinery (Relaah)', 'Refinery (Retaw)']);
+    expect(parseDoCall({ name: 'move', args: { destination: 'Refinery (Relaah)' }, raw: '' }, scene)).toMatchObject({ placeId: 'refinery-2', place: 'Refinery', label: 'Refinery (Relaah)', reachable: false });
+  });
+
   it('is null for someone who is not an active, placed character', () => {
     expect(buildDoScene(buildWorld(), 'nobody', NOW)).toBeNull();
   });
 
   it('renders the scene for the interpreter', () => {
-    const text = sceneText(buildDoScene(buildWorld(), ACTOR, NOW)!);
+    const db = buildWorld();
+    addDiscovery(db, ACTOR, 'abrogate-tavern', NOW);
+    const text = sceneText(buildDoScene(db, ACTOR, NOW)!);
     expect(text).toContain("Player's character: Kestrel");
     expect(text).toContain('Paths from here: ');
     expect(text).toContain('Refinery');

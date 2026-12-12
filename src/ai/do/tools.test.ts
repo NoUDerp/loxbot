@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defineItem } from '../../db/repositories/itemDefs.js';
 import { setConsumableEffect } from '../../db/repositories/mood.js';
+import { addDiscovery } from '../../db/repositories/playerDiscoveries.js';
 import { giveItem } from '../../world/inventory.js';
 import { ACTOR, NOW, buildWorld } from '../doEval/world.js';
 import type { ToolCall } from '../llmClient.js';
@@ -13,6 +14,7 @@ function scene() {
   setConsumableEffect(db, 'water-flask', { d_happiness: 1, d_energy: 2, d_comfort: 0, d_sociability: 0 });
   giveItem(db, { type: 'player', id: ACTOR }, 'water-flask', 2, NOW);
   giveItem(db, { type: 'location', id: 'main-complex' }, 'hand-lamp', 3, NOW);
+  addDiscovery(db, ACTOR, 'abrogate-tavern', NOW);
   return buildDoScene(db, ACTOR, NOW)!;
 }
 const call = (name: string, args: Record<string, unknown> | null): ToolCall => ({ name, args, raw: JSON.stringify(args) });
@@ -35,7 +37,7 @@ describe('parseDoCall', () => {
 
   it('maps names to game ids, defaulting the method to walking, and keeps the manner', () => {
     expect(parseDoCall(call('move', { destination: 'refinery', manner: 'to check on the smelters' }), s)).toEqual({
-      kind: 'move', placeId: 'refinery', place: 'Refinery', reachable: true, method: 'walk', manner: 'to check on the smelters',
+      kind: 'move', placeId: 'refinery', place: 'Refinery', label: 'Refinery', reachable: true, method: 'walk', manner: 'to check on the smelters',
     });
     expect(parseDoCall(call('move', { destination: 'Abrogate Tavern', method: 'vehicle' }), s)).toMatchObject({ reachable: false, method: 'vehicle' });
   });

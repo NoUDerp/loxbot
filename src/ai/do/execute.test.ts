@@ -3,6 +3,7 @@ import { setBiomeResource } from '../../db/repositories/biomeResources.js';
 import { defineItem } from '../../db/repositories/itemDefs.js';
 import { setRespawnLocationId } from '../../db/repositories/config.js';
 import { setConsumableEffect } from '../../db/repositories/mood.js';
+import { addDiscovery } from '../../db/repositories/playerDiscoveries.js';
 import { getPlayer, setPlayerLocation } from '../../db/repositories/players.js';
 import type { Db, MovementDeps } from '../../types.js';
 import { giveItem, holderContents } from '../../world/inventory.js';
@@ -46,6 +47,7 @@ describe('executeDoAction', () => {
 
   it('narrates a move the game refuses, in the world\'s terms, and stays put', async () => {
     const { db, run } = setup();
+    addDiscovery(db, ACTOR, 'abrogate-tavern', NOW);
     const out = await run('move', { destination: 'Abrogate Tavern' });
     expect(out.ok).toBe(false);
     expect(out.narration?.keep).toEqual(['Kestrel', 'Abrogate Tavern']);

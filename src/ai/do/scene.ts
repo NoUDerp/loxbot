@@ -6,6 +6,7 @@
 import { getItemDef } from '../../db/repositories/itemDefs.js';
 import { getLocation, listActiveLocations } from '../../db/repositories/locations.js';
 import { getConsumableEffect } from '../../db/repositories/mood.js';
+import { listDiscoveries } from '../../db/repositories/playerDiscoveries.js';
 import { getBalance, getPlayer, listActivePlayersAt } from '../../db/repositories/players.js';
 import type { Db } from '../../types.js';
 import { availableEncounters } from '../../world/encounters.js';
@@ -14,8 +15,9 @@ import { availableResources, biomeResourceFor } from '../../world/mining.js';
 import { reachableForPlayer } from '../../world/prison.js';
 
 export type ItemRef = { kind: 'stack'; itemId: string } | { kind: 'instance'; instanceId: number };
-export interface SceneItem { name: string; ref: ItemRef; quantity: number }
-export interface ScenePlace { name: string; id: string; planet: string; reachable: boolean }
+/** `name` is the label the model picks from (made unique); `display` is the game's own name, for what players read. */
+export interface SceneItem { name: string; display: string; ref: ItemRef; quantity: number }
+export interface ScenePlace { name: string; display: string; id: string; planet: string; reachable: boolean }
 
 export interface DoScene {
   userId: string;
@@ -23,7 +25,7 @@ export interface DoScene {
   locationId: string;
   place: string;
   planet: string;
-  /** Every other known place; `reachable` = a path leads there from here. */
+  /** Every other place the player knows of (discovered, or a path from here); `reachable` = a path leads there. */
   places: ScenePlace[];
   /** Other characters here. */
   present: string[];
@@ -57,8 +59,8 @@ function items(db: Db, holder: { type: 'player' | 'location'; id: string }): Sce
   const { stacks, instances } = holderContents(db, holder);
   return uniqueNames(
     [
-      ...stacks.map((s) => ({ name: s.name, ref: { kind: 'stack', itemId: s.itemId } as ItemRef, quantity: s.quantity })),
-      ...instances.map((i) => ({ name: i.name, ref: { kind: 'instance', instanceId: i.instanceId } as ItemRef, quantity: 1 })),
+      ...stacks.map((s) => ({ name: s.name, display: s.name, ref: { kind: 'stack', itemId: s.itemId } as ItemRef, quantity: s.quantity })),
+      ...instances.map((i) => ({ name: i.name, display: i.name, ref: { kind: 'instance', instanceId: i.instanceId } as ItemRef, quantity: 1 })),
     ],
     (i) => (i.ref.kind === 'instance' ? `${i.name} (unique)` : i.name),
   );
@@ -70,10 +72,12 @@ export function buildDoScene(db: Db, userId: string, now: number): DoScene | nul
   const here = getLocation(db, player.current_location_id);
   if (!here) return null;
   const reachable = new Set(reachableForPlayer(db, userId).map((l) => l.id));
+  // Fog of war: only places the player has discovered, or can walk to from here.
+  const known = new Set(listDiscoveries(db, userId));
   const places = uniqueNames(
     listActiveLocations(db)
-      .filter((l) => l.id !== here.id)
-      .map((l) => ({ name: l.name, id: l.id, planet: titleCase(l.planet), reachable: reachable.has(l.id) })),
+      .filter((l) => l.id !== here.id && (reachable.has(l.id) || known.has(l.id)))
+      .map((l) => ({ name: l.name, display: l.name, id: l.id, planet: titleCase(l.planet), reachable: reachable.has(l.id) })),
     (p) => `${p.name} (${p.planet})`,
   );
   const carrying = items(db, { type: 'player', id: userId });

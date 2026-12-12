@@ -76,6 +76,7 @@ export const TEMPLATES = {
   unavailable: "The world can't take free-form actions right now — use the game's own commands.",
   noVehicle: (place: string) => `No vehicle runs to ${place} from here. Walk instead?`,
   timedOut: 'You let it go (no answer).',
+  moved: "You've moved on since — that no longer applies.",
   declined: 'You think better of it.',
   busy: 'Your last action is still under way.',
   cooldown: (seconds: number) => `Give it a moment — you can act again in ${seconds}s.`,
@@ -100,7 +101,7 @@ const itemLabel = (i: SceneItem) => (i.quantity > 1 ? `${i.name} (×${i.quantity
 /** How a candidate action reads in a clarify list. */
 export function optionLabel(a: DoAction): string {
   switch (a.kind) {
-    case 'move': return a.reachable ? a.place : `${a.place} (no path from here)`;
+    case 'move': return a.reachable ? a.label : `${a.label} (no path from here)`;
     case 'pick_up': case 'drop': case 'consume': return itemLabel(a.item);
     case 'hunt': return a.creature;
     case 'harvest': return a.resource;

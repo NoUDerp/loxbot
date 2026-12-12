@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { clarifyQuestion, confirmDrop, interpreterPrompt, narratorPrompt, optionLabel, TEMPLATES } from './prompts.js';
 import type { DoAction } from './tools.js';
 
-const item = (name: string, quantity = 1) => ({ name, ref: { kind: 'stack' as const, itemId: name }, quantity });
+const item = (name: string, quantity = 1) => ({ name, display: name, ref: { kind: 'stack' as const, itemId: name }, quantity });
 
 describe('/do prompts', () => {
   it("fences the player's message as data and carries the refusal rule", () => {
@@ -26,7 +26,7 @@ describe('/do prompts', () => {
     expect(clarifyQuestion('consume', drinks)).toBe('Drink which?');
     expect(clarifyQuestion('move', [])).toBe('Go where?');
     expect(optionLabel(drinks[0])).toBe('Water Flask (×2)');
-    expect(optionLabel({ kind: 'move', placeId: 't', place: 'Tavern', reachable: false, method: 'walk' })).toBe('Tavern (no path from here)');
+    expect(optionLabel({ kind: 'move', placeId: 't', place: 'Tavern', label: 'Tavern (Relaah)', reachable: false, method: 'walk' })).toBe('Tavern (Relaah) (no path from here)');
     expect(confirmDrop(2, 'Ferrite Ore')).toBe('Drop 2× Ferrite Ore here? Anyone could pick it up.');
     expect(TEMPLATES.cooldown(9)).toContain('9s');
   });

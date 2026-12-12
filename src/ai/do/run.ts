@@ -8,6 +8,7 @@
  * are injected; the caller has already passed the gate (limits, cooldown).
  */
 import { recordAudit, type AuditOutcome } from '../../db/repositories/aiAudit.js';
+import { getPlayer } from '../../db/repositories/players.js';
 import type { Db } from '../../types.js';
 import type { Completer } from '../llmClient.js';
 import { alertMods } from '../safety/alerts.js';
@@ -51,7 +52,7 @@ export interface RunDoDeps {
 
 export type DoStage =
   | 'input-blocked' | 'unavailable' | 'interpreter-moderated' | 'no-action' | 'ask' | 'refused'
-  | 'manner-blocked' | 'timed-out' | 'declined' | 'done' | 'narrated' | 'fallback' | 'silent';
+  | 'manner-blocked' | 'timed-out' | 'declined' | 'moved' | 'done' | 'narrated' | 'fallback' | 'silent';
 
 export interface DoResult {
   stage: DoStage;
@@ -178,7 +179,11 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     if (fare === null) run = { ...run, method: 'walk' };
   }
 
-  // 6. The game decides.
+  // 6. The game decides — but not somewhere else: a question may have waited
+  // while the player moved on (/move doesn't wait for /do), and the narration
+  // would name the old place in the old channel.
+  const now2 = getPlayer(db, scene.userId);
+  if (now2?.state !== 'active' || now2.current_location_id !== scene.locationId) return finish('moved', TEMPLATES.moved, null, 'private');
   const outcome = await d.execute(run);
   log.ok = outcome.ok;
   if (!outcome.narration) return finish('done', outcome.privateReply, null, 'private');

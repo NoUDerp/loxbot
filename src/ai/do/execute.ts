@@ -37,6 +37,8 @@ export interface ExecuteContext {
 }
 
 const counted = (n: number, name: string) => (n > 1 ? `${n}× ${name}` : name);
+/** What players read: the game's own name, not the model's unique label. */
+const shown = (i: SceneItem) => i.display;
 const article = (name: string) => (/^[aeiou]/i.test(name) ? `an ${name}` : `a ${name}`);
 const minutes = (ms: number) => `~${Math.max(1, Math.round(ms / 60_000))} min`;
 
@@ -84,12 +86,12 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
     case 'pick_up':
     case 'drop': {
       const r = moveItem(ctx, userId, action.item, action.quantity, action.kind);
-      const what = counted(action.item.ref.kind === 'instance' ? 1 : action.quantity, action.item.name);
+      const what = counted(action.item.ref.kind === 'instance' ? 1 : action.quantity, shown(action.item));
       const verb = action.kind === 'pick_up' ? 'picks up' : 'drops';
       if (!r.ok) return { ok: false, privateReply: `Cannot ${action.kind === 'pick_up' ? 'pick up' : 'drop'}: ${r.reason ?? 'not possible'}` };
       return {
         ok: true,
-        narration: { facts: [`${actor} ${verb} ${what} ${action.kind === 'pick_up' ? 'from the ground' : 'on the ground'} at ${place}.`], keep: [actor, action.item.name] },
+        narration: { facts: [`${actor} ${verb} ${what} ${action.kind === 'pick_up' ? 'from the ground' : 'on the ground'} at ${place}.`], keep: [actor, shown(action.item)] },
         fallbackLine: `*${actor} ${verb} ${what}.*`,
         privateReply: `${action.kind === 'pick_up' ? 'Picked up' : 'Dropped'} ${what}.`,
       };
@@ -101,9 +103,9 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       const verbs = action.verb === 'drink' ? 'drinks' : 'eats';
       return {
         ok: true,
-        narration: { facts: [`${actor} ${verbs} ${article(action.item.name)}.`], keep: [actor, action.item.name] },
-        fallbackLine: `*${actor} ${verbs} ${article(action.item.name)}.*`,
-        privateReply: `You ${action.verb} the ${action.item.name}. (${formatDeltas(r.applied ?? {}) || 'no change'})`,
+        narration: { facts: [`${actor} ${verbs} ${article(shown(action.item))}.`], keep: [actor, shown(action.item)] },
+        fallbackLine: `*${actor} ${verbs} ${article(shown(action.item))}.*`,
+        privateReply: `You ${action.verb} the ${shown(action.item)}. (${formatDeltas(r.applied ?? {}) || 'no change'})`,
       };
     }
     case 'harvest': {
