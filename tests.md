@@ -26,7 +26,7 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
   **warns** about any planet whose locations have no edges — clear all warnings.
 - [ ] Onboarding: `/gm config orientation-channel`, and set `/gm traits` for
   pronouns/origin/demeanor if you want non-default options.
-- [ ] Optional: `/gm config ai-name` (defaults "The Mesh"),
+- [ ] Optional: `/gm config ai-name` (defaults "The Curious"),
   `/gm economy gambling-add` an Orass location, `/gm config mod-feed-channel`.
 
 ---
@@ -84,8 +84,9 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 
 ## 5. AI identity (Phase 5 + Phase 7 voice)
 
-- [ ] The bot's **server nickname** is the AI name ("The Mesh" or your
-  `/gm config ai-name`), set on startup.
+- [ ] The bot's **server nickname** is the AI name ("The Curious" or your
+  `/gm config ai-name`), set on startup. A server that never set a name will see
+  the bot rename itself from "The Mesh" to "The Curious" on the first restart.
 - [ ] `/gm config ai-name name:Aletheia` renames the bot **immediately**.
 - [ ] Weather / error / `/character` **embeds** show the AI name in the footer.
 - [ ] **(Phase 7) Every system announcement is signed** — arrivals, departures,
@@ -109,8 +110,11 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 ## 7. Law & anonymous mod-feed (Phase 7)
 
 - [ ] With `/gm config mod-feed-channel` set, the private mod channel receives a
-  one-line notice for each of: a **caught theft**, an **apprehend**, an
-  **/accuse**, a **/payfine**, and `/gm player set-wanted` / `clear-wanted`.
+  one-line notice signed **The Safety** for each of: a **caught theft**, an
+  **apprehend**, an **/accuse**, a **/payfine**, and `/gm player set-wanted` /
+  `clear-wanted` (which names the GM who acted).
+- [ ] Mod-feed lines show the character name and a clickable mention, but the
+  mentioned player gets **no notification**.
 - [ ] With **no** mod-feed channel configured, all of the above still work and
   post nothing (silent).
 

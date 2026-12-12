@@ -26,11 +26,16 @@ location you currently occupy.
   deliver the private map.
 - **Channel budget:** keep non-roleplay channels minimal (≈2 staff + 1 welcome);
   everything else is a world location.
-- **The bot is an in-story AI.** It presents under a configurable AI name
-  (default **"The Mesh"**, set via `/gm config ai-name`): it wears that name as
-  its server nickname and signs its system embeds (weather, errors, character
-  sheets) with it. A reserved second (MUD) voice and an anonymous moderation
-  feed are designed for later.
+- **The bot is an in-story AI.** The world is run by the Administration
+  Assembly, three AI characters (personas, not literal subsystems):
+  - **The Curious** — the benevolent observer and the bot's public voice. The bot
+    wears this name as its server nickname and signs every system announcement
+    (`**The Curious** · *Vael arrives.*`) and embed with it. Configurable via
+    `/gm config ai-name`.
+  - **The Safety** — the auditor of the economy and of the other two AIs. It signs
+    the private **mod-feed** ([Ch. 17](#17-law--policing)).
+  - **The Order** — keeper of the law; reserved for a future dungeon/law voice
+    (`/gm config mud-ai-name`).
 
 ---
 
@@ -349,6 +354,13 @@ All three require both characters to be **co-located, active, and not in transit
 - **`/wanted [player]`** shows who is wanted (or one character's status). A subtle
   native **Discord role** mirrors wanted status (so it shows when you click a
   name); it's reconciled on startup and swept on an interval to track the truth.
+- **Anonymous mod-feed.** Moderation happens without admins hovering in play
+  channels: once a GM sets `/gm config mod-feed-channel` (an admin-only channel),
+  **The Safety** posts one line there for each flagged event — a **caught theft**,
+  an **apprehension**, an **accusation**, a **fine paid**, and every **GM
+  wanted-set / wanted-clear** (naming the GM who did it, so admins are audited
+  too). Lines name the character and link the location; mentions never ping the
+  player. With no channel set, nothing is posted.
 
 ---
 
@@ -400,9 +412,13 @@ All three require both characters to be **co-located, active, and not in transit
   appears if several are open to you). You must be **at the room's location** to
   enter — you can't slip into a room from across the map.
 - **Rooms lock when the owner steps out.** While the owner is away from the
-  location, **no new people can enter** (anyone already inside stays and can
-  finish the scene); it **unlocks when the owner returns** — whether they walked
-  or arrived by shuttle. The owner can always enter their own room.
+  location, **no new people can enter**; it **unlocks when the owner returns** —
+  whether they walked or arrived by shuttle. The owner can always enter their own
+  room, and stays a member of it wherever they go.
+- **Rooms are tied to place.** A **guest** who leaves the room's location (on
+  foot or by shuttle) is **removed from the room thread** — they can't keep
+  reading it from across the map. Their key survives, so they can re-enter when
+  they come back.
 - **`/room disband`** tears your room down.
 
 ---
