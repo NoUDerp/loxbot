@@ -111,8 +111,12 @@ location you currently occupy.
     of the same narration allowances as above. Things the game has no action
     for yet (buying, stealing, giving, trading) are politely refused — use the
     commands.
+  - **Light flirting is fine:** a compliment, a wink, a blown kiss, asking
+    someone to dance, a hug or a quick kiss. Anything sexual, and any romance
+    involving a child, is refused.
   - **Safety:** what you type is checked before any AI sees it; anything
-    off-limits is refused. The AI's reading of *how* you do something is checked
+    off-limits is refused — except gore, which goes on to the AI and is left
+    out of what's posted. The AI's reading of *how* you do something is checked
     too: if it fails, that part is left out and the action still happens. Mods
     are told about off-limits text (without the text itself) — but not about
     gore and graphic violence, which come up in ordinary fights and hunts; the

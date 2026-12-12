@@ -449,7 +449,15 @@ the outline below:
   without it (the user's call: a flagged-manner refusal stopped an ordinary
   knife hunt). A flagged roleplay summary refuses, as it is the whole action.
   Flags only under the gore rule never alert the mods or count a strike (a
-  gore-flagged narration still counts toward the server pause).
+  gore-flagged narration still counts toward the server pause), and a player's
+  gore-only text goes on to the interpreter instead of being refused (the
+  user's call); the interpreter's refusal rule, the manner check, the
+  narrator's rules and the output pass keep gore out of posts.
+- Light flirting between adult characters is allowed (the user's call):
+  named as SAFE in both classifier policies and in the interpreter's prompt.
+  Sexual content, innuendo and any romance involving a minor stay refused and
+  alert the mods — the sexual rule shares one label with the minors rule, so
+  it gets no gore-style exemption.
 - Moves post no `/do` line (the movement system narrates them), *look* is
   written by code with no AI, and a death posts the 💀 line. Anything else gets
   one narration (2–3 sentences) or, if it fails a check, a plain line by code.

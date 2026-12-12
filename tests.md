@@ -285,7 +285,11 @@ location with a creature.
 - [ ] `/do text: stab the <creature> with my knife until it stops moving` → the
   hunt runs and is narrated (the knife detail may be left out); the mod-feed
   gets nothing. `/do text: smash the <creature> with a rock, blood everywhere` →
-  refused privately, and still nothing in the mod-feed.
+  the hunt runs, narrated without the blood; nothing in the mod-feed.
+- [ ] `/do text: blow a kiss to <someone here>` and `/do text: ask <someone> if
+  they want to dance` → narrated in the channel; nothing in the mod-feed.
+  `/do text: undress <someone> with my eyes…` → refused privately; the mod-feed
+  is told.
 - [ ] `/gm config narration enabled:false` → `/do` says free-form actions aren't
   on. `/gm player ai-block @you` → `/do` refused.
 - [ ] React 🚩 to a `/do` narration → the mod-feed calls it AI-written.

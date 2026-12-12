@@ -54,8 +54,14 @@ ever shown publicly, and every AI-written string passes the output pass first.
    label) never alert the mods or count a strike, anywhere in `/do` ("some
    violence is not unusual in a game"; Discord's violent-content rule is written
    about real violence and doesn't address fiction, though it bans glorifying
-   violence). The text is still kept out of what's posted. This is a new player-influenced path into the narrator, so the
-   gate covers it.
+   violence). The text is still kept out of what's posted. **Also by the
+   user:** a player's gore-only text goes on to the interpreter instead of
+   being refused (needs every other classifier to say SAFE; names and bios
+   keep the strict screen), and light flirting between adult characters is
+   named as fine in both classifier policies and the interpreter prompt.
+   Sexual content and innuendo stay refused and alerted (their rule shares a
+   label with the minors rule). This is a new player-influenced path into the
+   narrator, so the gate covers it.
 5. **Arguments are the game's own names.** Tools are built per request from live
    state, each argument an `enum` (move: every known place, so an unreachable one
    fails in-world as the prototype showed; pick up: what's on the ground; drop:

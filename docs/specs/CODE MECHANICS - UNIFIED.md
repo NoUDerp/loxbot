@@ -776,7 +776,9 @@ the content-safety layer (§7c) before it is posted.
     `DoOutcome {ok, narration?: {facts, keep}, fallbackLine?, subtext?,
     privateReply}`; no `narration` for moves, looks, deaths and failures that
     need no public line. `describeScene` is the code-written look.
-  - **run.ts** — `runDo(deps)`: `screenPlayerText` → `withTools` → `parseDoCall`
+  - **run.ts** — `runDo(deps)`: `screenPlayerText` (a gore-only flag goes on,
+    `log.input.passedAsGore`; names and bios keep the strict screen, as the
+    pass is here) → `withTools` → `parseDoCall`
     → clarify (`deps.ask.choice`) → manner/summary through `checkAiOutput`
     (≤ 120 chars; a flagged or malformed manner is dropped and the action
     runs, `log.mannerDropped`; a flagged roleplay summary refuses) →
@@ -790,7 +792,8 @@ the content-safety layer (§7c) before it is posted.
     `strikePlayer` (off: `DO_STRIKES` in `doFlow.ts`); a flagged narration
     counts a server flag, as narration does. `onlyGore(verdict)` — every unsafe
     category is the gore rule's label (`GORE_LABEL` in `classifier.ts`, as
-    classifiers echo it, possibly cut short), no other reason — means no mod
+    classifiers echo it, possibly cut short), every other classifier answered
+    SAFE (an error is not enough), no other reason — means no mod
     alert and no strike at any stage (the narration still falls back and still
     counts toward the server pause). Any other or missing category alerts.
   - **gate.ts** — `openDoGate(db,userId,ai,now)`: narration on → clients and
