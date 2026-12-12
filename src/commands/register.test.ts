@@ -19,6 +19,14 @@ function world() {
 }
 
 describe('registerCharacter', () => {
+  it('refuses a name or bio with a blocked word, creating nothing', () => {
+    const db = world();
+    expect(registerCharacter(db, { userId: 'u1', name: 'Heil Hitler', species: 'vulpine', now: 1 }, () => 0)).toMatchObject({ ok: false });
+    const res = registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: 1, profile: { bio: 'k1ll y0urself' } }, () => 0);
+    expect(res).toMatchObject({ ok: false, message: expect.stringMatching(/bio/) });
+    expect(getPlayer(db, 'u1')).toBeUndefined();
+  });
+
   it('creates a player at spawn', () => {
     const db = world();
     const res = registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: 1 }, () => 0);

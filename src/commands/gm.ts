@@ -89,6 +89,7 @@ import { cancelSession } from '../world/mining.js';
 import { setConsumableEffect } from '../db/repositories/mood.js';
 import { feedWho, postModFeed, syncBotNickname } from '../discord/aiIdentity.js';
 import { aiSpendToday, narrationClientStatus } from '../ai/llmClient.js';
+import { isAiPaused } from '../ai/safety/strikes.js';
 import {
   getAiBlockedPlayers, getNarrationDailyCap, getNarrationPlayerHourly, getNarrationUsage, isNarrationEnabled,
   playerDailyShare, setAiBlocked, setNarrationDailyCap, setNarrationEnabled, setNarrationPlayerHourly,
@@ -582,6 +583,11 @@ const gm: Command = {
           lines.push('⛔ The bot-wide daily AI budget is spent; lines are static until 00:00 UTC.');
         } else if (isNarrationEnabled(db) && client === 'paused') {
           lines.push('⏸️ Paused for a few minutes after repeated API failures; lines are static until it retries.');
+        } else if (isNarrationEnabled(db) && client === 'no-safety') {
+          lines.push('⚠️ No safety classifier is configured (`AI_SAFETY_MODELS`), so every line stays static: AI text is never posted unchecked.');
+        }
+        if (isNarrationEnabled(db) && isAiPaused(db, Date.now())) {
+          lines.push('⏸️ AI is paused on this server after repeated safety flags; see `/ai status`.');
         }
         await interaction.editReply({ content: lines.join('\n') });
         return;

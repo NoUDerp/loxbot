@@ -1,0 +1,55 @@
+import type { MessageReaction, PartialMessageReaction, PartialUser, User } from 'discord.js';
+import { getDb } from '../db/connection.js';
+import { AUDIT_RETENTION_MS, findPostedInMessage, recordAudit } from '../db/repositories/aiAudit.js';
+import { HOUR_MS, RollingQuota } from '../ai/throttle.js';
+import { feedWhere, feedWho, postModFeed } from './aiIdentity.js';
+
+/**
+ * Reporting a bot message (Discord Developer Policy: apps must give users a
+ * way to report problems, and developers must review reports). Reacting 🚩 to
+ * any message the bot wrote sends a line to the server's mod-feed — who
+ * reported, a link, and whether the text was AI-written — and records it in
+ * the AI audit trail. The 🚩 is then removed so the report stays discreet.
+ * The mod-feed line links to the message instead of quoting it.
+ */
+
+export const REPORT_EMOJI = '🚩';
+const REPORTS_PER_HOUR = 5;
+
+const quota = new RollingQuota(HOUR_MS);
+const seen = new Set<string>();
+
+export async function handleReportReaction(
+  reaction: MessageReaction | PartialMessageReaction,
+  user: User | PartialUser,
+  now: number = Date.now(),
+): Promise<void> {
+  if (user.bot || user.id === reaction.client.user?.id) return;
+  if (reaction.emoji.name?.replace(/\uFE0F/g, '') !== REPORT_EMOJI) return;
+  try {
+    if (reaction.partial) await reaction.fetch();
+    if (reaction.message.partial) await reaction.message.fetch();
+  } catch {
+    return;
+  }
+  const message = reaction.message;
+  const guildId = message.guildId;
+  if (!guildId || message.author?.id !== reaction.client.user?.id) return;
+  await reaction.users.remove(user.id).catch(() => {});
+
+  const key = `${message.id}:${user.id}`;
+  if (seen.has(key) || !quota.tryTake(user.id, REPORTS_PER_HOUR, now)) return;
+  seen.add(key);
+
+  const db = getDb(guildId);
+  const ai = findPostedInMessage(db, message.content ?? '', now - AUDIT_RETENTION_MS);
+  recordAudit(db, {
+    at: now, kind: 'report', userId: user.id, locationId: message.channelId, outcome: 'reported', messageId: message.id,
+    verdict: { aiWritten: !!ai, auditId: ai?.id ?? null },
+  });
+  await postModFeed(
+    reaction.client,
+    db,
+    `🚩 ${feedWho(db, user.id)} reported ${ai ? 'an **AI-written** message' : 'a bot message'}${feedWhere(message.channelId)}: ${message.url}`,
+  );
+}
