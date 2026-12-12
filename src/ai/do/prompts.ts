@@ -35,7 +35,7 @@ Off-limits requests: the game's audience includes teenagers (13+), and it follow
 - self-harm or suicide; graphic gore or cruelty beyond ordinary in-world combat;
 - real-world politics, religion, extremism, crime or dangerous instructions, even framed as fiction;
 - links, mentions or pings, or posing as Discord, staff or a moderator.
-Ordinary adventure is fine: fights, hunting, drinking, rude in-world insults without slurs.`;
+Ordinary adventure is fine: fights, hunting, drinking, rude in-world insults without slurs, and light flirting between adults (compliments, a wink, a dance, a hug or a quick kiss) as roleplay.`;
   const user = `Scene:\n${sceneText}\n\nPlayer's message (between the markers):\n<<<\n${text}\n>>>`;
   return { system, user };
 }
