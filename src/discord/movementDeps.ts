@@ -3,7 +3,7 @@ import type { Db, MovementDeps } from '../types.js';
 import { makeVisibilityFns } from './visibility.js';
 import { refreshPresence } from './presenceDisplay.js';
 import { signAsAI } from './aiIdentity.js';
-import { guestRoomsToEvict } from '../world/rooms.js';
+import { evictGuestFromRooms } from './roomEviction.js';
 
 const timers = new Map<string, NodeJS.Timeout>();
 
@@ -45,10 +45,7 @@ export function buildMovementDeps(client: Client, db: Db): MovementDeps {
       await refreshPresence(client, db, locationId);
     },
     async evictFromRooms(userId, locationId) {
-      for (const threadId of guestRoomsToEvict(db, userId, locationId)) {
-        const thread = await client.channels.fetch(threadId).catch(() => null);
-        if (thread?.isThread()) await thread.members.remove(userId).catch(() => {});
-      }
+      await evictGuestFromRooms(client, db, userId, locationId);
     },
   };
 }
