@@ -998,10 +998,11 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   someone else must answer. Pure parts: `renderQuestion`, `choiceEmojis`,
   `readChoiceReaction`, `readYesNoReaction`, `questionComponents`. Used by
   `pickup`, `buy`, `loot`, `charter` (destination), `move`, `trade` (the target's
-  accept), `harvestFlow`, `encounterFlow`, `roomFlow` in the channel; and with
+  accept), `harvestFlow`, `encounterFlow` in the channel; and with
   `private: true` wherever the list would reveal the asker's own belongings or a
   secret: `drop`, `give`, `sell`, `craft` (its list marks missing ingredients),
-  `charter`'s ship pick, `trade`'s offer, and `steal`. Not used by
+  `charter`'s ship pick, `trade`'s offer, `roomFlow` (`/room enter`'s room
+  pick), and `steal`. Not used by
   orientation or `/character` Edit: a modal can only be opened from a component
   interaction. The boarding handler in `messageReactionAdd` ignores these
   messages (wrong emoji, no flight for the message ID).
@@ -1022,7 +1023,8 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   calls `resolveGamble(...Math.random)`, replies with the win/loss/reject outcome.
 - **roomFlow.ts** — `runRoomCreate`/`runRoomEnter`/`runRoomDisband`/`runRoomKey(
   interaction, 'grant'|'revoke')`: create/delete private threads, add/remove thread
-  members, and enforce co-location + lock via `canEnterRoom`. All thread I/O is
+  members, and enforce co-location + lock via `canEnterRoom`. `/room enter`'s
+  pick among several rooms is a private question. All thread I/O is
   best-effort (missing thread permissions → a friendly message, never a crash).
 - **moodFormat.ts** — `formatDeltas(applied)` + `MOOD_EMOJI`: the shared
   mood-delta rendering (😊 ⚡ 🛋 💬), used by both mood flows.
