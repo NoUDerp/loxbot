@@ -69,7 +69,7 @@ Five layers, from cheapest to hardest:
 | Layer | Bounds | Where |
 |---|---|---|
 | 1. Size limits | tokens per call | `max_tokens: 1024` per call (exists); `/do` text and lore caps arrive with steps 2–3 |
-| 2. Per player | one player's share | hourly quota for narrated lines (now); cooldown + one-in-flight for `/do` (step 3); GM block |
+| 2. Per player | one player's share | hourly quota + a daily share (¼ of the server cap) for narrated lines (now); cooldown + one-in-flight for `/do` (step 3); GM block |
 | 3. Per server | one server's share | the existing daily call cap (`narration_daily_cap`, default 500) |
 | 4. Bot-wide dollars | total spend per UTC day | `AI_DAILY_BUDGET_USD`, enforced inside the shared client |
 | 5. OpenRouter key limit | everything, even bugs | set on openrouter.ai/keys by the operator (not code) |
@@ -77,49 +77,64 @@ Five layers, from cheapest to hardest:
 ### 1a. Bot-wide daily dollar ceiling
 
 - **Setting:** `AI_DAILY_BUDGET_USD` in `.env` (and passed through
-  `docker-compose.yaml`). Blank, unparseable or negative → the default **1.00**.
-  `0` → AI fully off (an explicit kill switch).
+  `docker-compose.yaml`). A plain decimal; blank or anything else (negative, hex,
+  garbage) → the default **1.00**. `0` → AI fully off (an explicit kill switch). A
+  budget below one hold ($0.002) also allows no calls.
 - **Ledger:** `src/ai/spend.ts`, persisted in the bot-wide `_meta` database
   (`getDb('_meta')`, already used by command sync), config key `ai_spend` =
-  `{ day, usd, calls }` for the current UTC day. Persisted so a crash-restart loop
-  (`restart: unless-stopped`) can't reset the day's total.
-- **Enforced at the choke point:** `createCompleter` takes a budget dependency.
-  Every model call, now and in `/do` later, goes through it, so nothing can bypass
-  the ceiling, and every call is charged, including replies the validator throws
-  away.
+  `{ day, usd, calls, maxCall }` for the current UTC day. Persisted so a
+  crash-restart loop (`restart: unless-stopped`) can't reset the day's total.
+- **Enforced at the choke point:** `createCompleter` requires a budget. Every
+  model call, now and in `/do` later, goes through it, so nothing can bypass the
+  ceiling, and every call is charged, including replies the validator throws
+  away. The production wiring (`createSharedClient`) is unit-tested.
 - **Reserve, then settle:**
-  - Before a call: reserve a hold. If today's spend plus outstanding holds plus
-    the new hold would exceed the budget, skip the call (static line).
-  - After: release the hold and record the cost.
+  - Before a call: if today's total plus a new hold would exceed the budget, skip
+    the call (static line). Otherwise write the hold into the ledger.
+  - After: replace the hold with the cost.
+  - Holds are in the database, not memory: a call in flight when the bot crashes
+    stays counted at its hold, and if the settle write fails the hold stands in
+    for the cost. A database error throws, and the caller skips the call (fails
+    closed).
+  - A call that straddles midnight leaves its hold on the earlier day; only a
+    cost above the hold carries into the new day.
 - **Never record an unknown cost as $0.** Cost = OpenRouter's `usage.cost` when
-  reported. A call rejected with an HTTP 4xx (bad key, no credits, bad request,
-  moderation) generated nothing, so it costs 0. Anything else without a reported
-  cost (timeout, network error, 5xx, mid-reply failure, missing `usage`) may still
-  be billed, so it's charged an estimate: the highest single-call cost seen today,
-  and never less than the hold.
-- **Hold size:** $0.002, roughly 30× a measured Haiku call. Holds only matter near
-  the ceiling: with N calls in flight the bot stops up to N × $0.002 early.
+  reported and sane (finite, ≥ 0). An HTTP-level 4xx rejection other than 408 (bad
+  key, no credits, bad request, moderation, rate limit) generated nothing, so it
+  costs 0. Anything else (timeout, network error, 5xx, 408, an error inside a 200
+  reply, a missing or invalid cost) may still be billed, so it's charged the hold.
+- **Hold size:** the larger of $0.002 (roughly 30× a measured Haiku call) and the
+  costliest call so far today, so holds grow to match a pricier model. Near the
+  ceiling, N calls in flight stop the bot up to N holds early. The one gap: the
+  first calls of a day on a model costlier than $0.002 a call can each exceed
+  their hold, by at most (call cost − $0.002) per call in flight at that moment.
 - **Over budget behaves like paused:** `getCompleter()` returns null, so no
-  server's daily cap is spent on calls that won't happen. Logged once per UTC day.
-  `narrationClientStatus()` gains `'over-budget'`.
+  server's daily cap is spent on calls that won't happen. Logged once per UTC
+  day, by whichever check sees it first. `narrationClientStatus()` gains
+  `'over-budget'`.
 - **The ledger is a lower bound**, not an invoice. The OpenRouter key limit (layer
   5) is the backstop and the docs tell the operator to set one.
 - **Not counted:** `npm run narration:smoke` (operator tool, bypasses the shared
   client).
 
-### 1b. Per-player hourly quota for narrated lines
+### 1b. Per-player limits for narrated lines
 
 - Narratable lines a player caused carry an `actorId` (the Discord user id) on
   `NarrationHint`: departures and arrivals (`movement.ts`), hunt/pillage results
   (`encounterFlow.ts`). Weather has no actor.
-- **Limit:** `narration_player_hourly` per server, default **20** narrated lines
+- **Hourly:** `narration_player_hourly` per server, default **20** narrated lines
   per player per rolling hour; `/gm config narration player-hourly:<n>`; `0` means
-  that player's actions are never narrated. Over the limit → the static line,
-  silently.
-- **Checked before the server cap** in `narrate()`, so one player can't drain the
-  server's 500 (an instant hop costs two calls: departure and arrival).
-- **Storage:** in memory (a sliding window per server and player). A restart
-  resets it, which is acceptable because the dollar ceiling is persistent.
+  that player's actions are never narrated. In memory (a restart resets it).
+- **Daily share:** one player's actions may use at most a quarter of the server's
+  daily cap (at least 1 unless the cap is 0; 125 of the default 500). Counted with
+  the server's usage, so it's persisted and survives restarts. Without it, 20 an
+  hour for 24 hours would use 480 of the 500.
+- Over either limit → the static line, silently.
+- **Nothing is counted unless the call is made.** `narrate()` checks the block,
+  the hourly quota and the completer's `ready()` (not disabled, paused or over
+  budget) first, then spends the server cap, the player's share and the hourly
+  quota, then calls — with no `await` in between, so two lines racing for the last
+  of the budget can't both spend counters for one real call.
 - No cooldown or one-in-flight lock here: departure and arrival fire together, and
   a lock would always drop the arrival. Those belong to `/do` (step 3).
 
@@ -128,12 +143,14 @@ Five layers, from cheapest to hardest:
 - `/gm player ai-block player:<user> blocked:<true|false>` stops (or restores) AI
   narration of one player's actions, and later their `/do`. Persisted in the guild
   DB (config key `ai_blocked_players`, a JSON array of user ids). Checked first.
+  Posted to the mod-feed.
 
 ### 1d. Status and docs
 
-- `/gm config narration` (no options) also shows: the per-player hourly limit,
-  bot-wide AI spend today versus the budget, and an "over budget until 00:00 UTC"
-  line when the ceiling is hit.
+- `/gm config narration` (no options) also shows: the per-player hourly and daily
+  limits, how many players are blocked, bot-wide AI spend today (including calls
+  in flight) versus the budget, and an "over budget until 00:00 UTC" line when the
+  ceiling is hit.
 - `.env.sample` and `docker-compose.yaml` gain `AI_DAILY_BUDGET_USD`, and compose
   gains the AI variables it was missing (`OPENROUTER_API_KEY`, `AI_MODEL`,
   `AI_REASONING_EFFORT`), in plain `${VAR}` form for podman-compose. Without them
@@ -145,10 +162,14 @@ Five layers, from cheapest to hardest:
 
 ## Step 2 — Voice, lore and creativity (outline)
 
-- **Voice:** `/gm config narration voice:<text>` (≤ 500 chars), a description of
-  The Curious's manner, added to the system prompt.
-- **Lore:** `/gm lore set` with an uploaded `.md`/`.txt` (≤ 16k chars ≈ 4k tokens),
-  `/gm lore show`, `/gm lore clear`. Stored per server, sent as reference material
+- **Command placement:** `/gm` is at ~7,460 of Discord's 8,000-character limit per
+  command (names, descriptions and choices together), so the AI settings move to a
+  separate GM-only command (e.g. `/ai voice`, `/ai lore set|show|clear`,
+  `/ai creativity`, and the narration options from `/gm config narration`).
+- **Voice:** a description of The Curious's manner (≤ 500 chars), added to the
+  system prompt.
+- **Lore:** an uploaded `.md`/`.txt` (≤ 16k chars ≈ 4k tokens), with show and
+  clear. Stored per server, sent as reference material
   ("data, not instructions"), placed first in the prompt so providers can cache it.
 - **World facts from the game:** planet, place and item names and the three AIs,
   assembled automatically so the model spells them right.

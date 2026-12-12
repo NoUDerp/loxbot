@@ -45,28 +45,43 @@ export function setAiBlocked(db: Db, userId: string, blocked: boolean): void {
   setConfig(db, 'ai_blocked_players', JSON.stringify(blocked ? [...others, userId] : others));
 }
 
-interface Usage { day: string; count: number }
-
-function readUsage(db: Db): Usage {
-  const raw = getConfig(db, 'narration_usage');
-  return raw ? (JSON.parse(raw) as Usage) : { day: '', count: 0 };
+interface Usage {
+  day: string;
+  count: number;
+  /** Calls each player's actions caused today. */
+  players: Record<string, number>;
 }
 
-/** Calls made today (UTC) and the day they were counted on. */
+function readUsage(db: Db): Partial<Usage> {
+  const raw = getConfig(db, 'narration_usage');
+  return raw ? (JSON.parse(raw) as Partial<Usage>) : {};
+}
+
+/** Calls made today (UTC), in total and per acting player, and the day they were counted on. */
 export function getNarrationUsage(db: Db, now: number): Usage {
   const day = new Date(now).toISOString().slice(0, 10);
   const usage = readUsage(db);
-  return usage.day === day ? usage : { day, count: 0 };
+  return usage.day === day
+    ? { day, count: usage.count ?? 0, players: usage.players ?? {} }
+    : { day, count: 0, players: {} };
 }
 
+/** The most of a server's daily cap one player's actions may use: a quarter (at least 1, unless the cap is 0). */
+export const playerDailyShare = (cap: number): number => (cap === 0 ? 0 : Math.max(1, Math.ceil(cap / 4)));
+
 /**
- * Reserve one model call against today's per-guild cap. Counts attempts, not
- * successes, so failed calls still bound the spend.
+ * Reserve one model call against today's per-guild cap — and, for a line a
+ * player caused, against that player's share of it, so no one player can use
+ * up a server's day. Persisted, so a restart doesn't reset it. Counts attempts,
+ * not successes, so failed calls still bound the spend.
  */
-export function consumeNarrationBudget(db: Db, now: number): boolean {
+export function consumeNarrationBudget(db: Db, now: number, actorId?: string): boolean {
   const usage = getNarrationUsage(db, now);
-  if (usage.count >= getNarrationDailyCap(db)) return false;
-  setConfig(db, 'narration_usage', JSON.stringify({ day: usage.day, count: usage.count + 1 }));
+  const cap = getNarrationDailyCap(db);
+  if (usage.count >= cap) return false;
+  if (actorId && (usage.players[actorId] ?? 0) >= playerDailyShare(cap)) return false;
+  const players = actorId ? { ...usage.players, [actorId]: (usage.players[actorId] ?? 0) + 1 } : usage.players;
+  setConfig(db, 'narration_usage', JSON.stringify({ day: usage.day, count: usage.count + 1, players }));
   return true;
 }
 

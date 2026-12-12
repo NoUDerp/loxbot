@@ -45,7 +45,8 @@ location you currently occupy.
   came from, and hunt loot is always listed by the game beneath the prose. If the
   AI is slow, unsure, or unavailable, the ordinary line is posted instead.
   Spending is capped at several levels: each player's actions are narrated at
-  most 20 times an hour (`player-hourly`), each server has a daily call cap
+  most 20 times an hour (`player-hourly`) and never use more than a quarter of the
+  server's daily calls, each server has a daily call cap
   (`daily-cap`, default 500), and the whole bot stops calling the AI once its
   daily dollar budget is spent (set by the operator; back to normal at 00:00 UTC).
   Past any limit, lines simply post plain. A GM can take one player out of AI

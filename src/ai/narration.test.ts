@@ -5,6 +5,7 @@ import { setConfig } from '../db/repositories/config.js';
 import {
   buildNarrationPrompt,
   consumeNarrationBudget,
+  playerDailyShare,
   getNarrationDailyCap,
   getNarrationUsage,
   getAiBlockedPlayers,
@@ -93,6 +94,28 @@ describe('consumeNarrationBudget', () => {
     expect(consumeNarrationBudget(db, DAY1)).toBe(false);
     expect(getNarrationUsage(db, DAY2).count).toBe(0);
     expect(consumeNarrationBudget(db, DAY2)).toBe(true);
+  });
+
+  it("limits each player to a quarter of the cap, persisted, while unattributed lines use the rest", () => {
+    const db = freshDb();
+    setNarrationDailyCap(db, 8); // share = 2
+    expect(consumeNarrationBudget(db, DAY1, 'u1')).toBe(true);
+    expect(consumeNarrationBudget(db, DAY1, 'u1')).toBe(true);
+    expect(consumeNarrationBudget(db, DAY1, 'u1')).toBe(false);
+    expect(consumeNarrationBudget(db, DAY1, 'u2')).toBe(true);
+    expect(consumeNarrationBudget(db, DAY1)).toBe(true);
+    expect(getNarrationUsage(db, DAY1)).toEqual({ day: '2026-12-12', count: 4, players: { u1: 2, u2: 1 } });
+  });
+
+  it('gives each player at least one call unless the cap is 0', () => {
+    expect([0, 1, 2, 4, 5, 500].map(playerDailyShare)).toEqual([0, 1, 1, 1, 2, 125]);
+  });
+
+  it('reads usage saved before per-player counts existed', () => {
+    const db = freshDb();
+    setConfig(db, 'narration_usage', JSON.stringify({ day: '2026-12-12', count: 3 }));
+    expect(getNarrationUsage(db, DAY1)).toEqual({ day: '2026-12-12', count: 3, players: {} });
+    expect(consumeNarrationBudget(db, DAY1, 'u1')).toBe(true);
   });
 });
 

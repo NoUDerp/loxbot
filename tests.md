@@ -138,8 +138,8 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
   `/gm config narration` shows a spend line (not the "No `OPENROUTER_API_KEY`"
   warning), proving compose passed the key through.
 - [ ] Restart the bot. `/gm config narration` (no options) → "off · 0/500 calls",
-  "Up to 20 narrated lines per player per hour", and "Bot-wide AI spend today:
-  $0.0000 of $1.00".
+  "Each player: up to 20 narrated lines an hour and 125 a day", and "Bot-wide AI
+  spend today: $0.0000 of $1.00".
 - [ ] `/gm config narration enabled:true` → arrivals and departures now read as a
   narrated sentence in italics, signed **The Curious**, still naming the character
   (and the destination, for departures). Moving is **not** slower than before.
@@ -152,13 +152,17 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 - [ ] `/gm config narration player-hourly:2` → one player walks back and forth:
   their first two lines are narrated, the rest plain; a second player's moves are
   still narrated.
+- [ ] `/gm config narration daily-cap:8` → one player's first two narrated lines
+  of the day work, then theirs post plain (a quarter of the cap), while another
+  player's are still narrated.
 - [ ] `/gm player ai-block player:@someone blocked:true` → their moves and hunts
   post plain; `blocked:false` restores narration; the status line counts blocked
-  players.
-- [ ] Spend ceiling: set `AI_DAILY_BUDGET_USD=0.001` and restart → after a call or
-  two, lines go plain, the log says the daily budget was reached (once), and
-  `/gm config narration` shows ⛔ "budget is spent". Restarting doesn't reset it.
-  `AI_DAILY_BUDGET_USD=0` → no AI calls at all. Put it back to 1.00 afterwards.
+  players; the mod-feed (if set) logs both.
+- [ ] Spend ceiling: set `AI_DAILY_BUDGET_USD=0.0025` and restart → after roughly
+  eight narrated lines (on Haiku), lines go plain, the log says the daily budget
+  was reached (once), and `/gm config narration` shows ⛔ "budget is spent".
+  Restarting doesn't reset it. `AI_DAILY_BUDGET_USD=0` → no AI calls at all. Put it
+  back to 1.00 afterwards.
 - [ ] Put a bad key in `.env` and restart → lines stay static, one "OpenRouter
   rejected the API key" error in the log, and `/gm config narration` shows the ⚠️
   warning.

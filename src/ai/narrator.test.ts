@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { setWorldAiName } from '../db/repositories/config.js';
 import { upsertLocation } from '../db/repositories/locations.js';
@@ -12,7 +12,10 @@ import {
   type NarrationRequest,
 } from './narration.js';
 import { narrate, settingFor } from './narrator.js';
-import type { Completer } from './llmClient.js';
+import { createSharedClient, type Completer } from './llmClient.js';
+import { SPEND_HOLD_USD } from './spend.js';
+
+afterEach(() => vi.restoreAllMocks());
 
 function freshDb(enabled = true) {
   const db = new Database(':memory:');
@@ -114,6 +117,55 @@ describe('narrate — per-player limits', () => {
     const db = freshDb();
     setNarrationPlayerHourly(db, 0);
     expect(await narrate(db, byVael, stub('Vael arrives in style.'), NOW)).toBeNull();
+  });
+
+  it("doesn't use up a player's hourly quota when the server cap refuses the call", async () => {
+    const db = freshDb();
+    setNarrationPlayerHourly(db, 1);
+    setNarrationDailyCap(db, 0);
+    expect(await narrate(db, byVael, stub('Vael arrives in style.'), NOW)).toBeNull();
+    setNarrationDailyCap(db, 10);
+    expect(await narrate(db, byVael, stub('Vael arrives in style.'), NOW)).not.toBeNull();
+  });
+
+  it("caps one player's actions at a quarter of the server's daily calls", async () => {
+    const db = freshDb();
+    setNarrationDailyCap(db, 8); // share = 2
+    const c = stub('Vael arrives in style.');
+    for (let i = 0; i < 3; i += 1) await narrate(db, byVael, c, NOW + i * 60 * 60_000);
+    expect(c.calls).toHaveLength(2);
+    expect(await narrate(db, byKor, stub('Kor arrives in style.'), NOW)).not.toBeNull();
+  });
+
+  it("spends no counters when the completer says it can't call right now", async () => {
+    const db = freshDb();
+    const c = Object.assign(stub('Vael arrives in style.'), { ready: () => false });
+    expect(await narrate(db, byVael, c, NOW)).toBeNull();
+    expect(c.calls).toHaveLength(0);
+    expect(getNarrationUsage(db, NOW).count).toBe(0);
+  });
+
+  it('two lines racing for the last of the budget spend the server cap once, for the one real call', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const db = freshDb();
+    const meta = freshDb();
+    let release!: () => void;
+    const fetchImpl = vi.fn(() => new Promise<Response>((r) => {
+      release = () => r(new Response(JSON.stringify({
+        choices: [{ finish_reason: 'stop', message: { content: 'Vael arrives in style.' } }],
+        usage: { cost: 0.00006 },
+      }), { status: 200 }));
+    }));
+    const { client } = createSharedClient(
+      { apiKey: 'k', model: 'm', budgetUsd: SPEND_HOLD_USD * 1.5 }, meta, fetchImpl as unknown as typeof fetch,
+    );
+    const a = narrate(db, byVael, client.complete, NOW);
+    const b = narrate(db, byKor, client.complete, NOW);
+    expect(await b).toBeNull();
+    release();
+    expect(await a).not.toBeNull();
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(getNarrationUsage(db, NOW).count).toBe(1);
   });
 
   it("never sends a blocked player's actions to the model", async () => {

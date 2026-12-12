@@ -17,6 +17,14 @@ describe('RollingQuota', () => {
     expect(q.tryTake('a', 1, HOUR_MS)).toBe(true);
   });
 
+  it('canTake checks without counting', () => {
+    const q = new RollingQuota(HOUR_MS);
+    expect(q.canTake('a', 1, 0)).toBe(true);
+    expect(q.canTake('a', 1, 0)).toBe(true);
+    q.tryTake('a', 1, 0);
+    expect(q.canTake('a', 1, 1)).toBe(false);
+  });
+
   it('a limit of 0 allows nothing', () => {
     expect(new RollingQuota(HOUR_MS).tryTake('a', 0, 0)).toBe(false);
   });

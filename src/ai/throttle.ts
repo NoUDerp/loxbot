@@ -8,13 +8,22 @@ export class RollingQuota {
 
   constructor(private readonly windowMs: number) {}
 
+  private recent(key: string, now: number): number[] {
+    const recent = (this.hits.get(key) ?? []).filter((t) => now - t < this.windowMs);
+    if (recent.length) this.hits.set(key, recent);
+    else this.hits.delete(key);
+    return recent;
+  }
+
+  /** Whether `key` is under `limit` in the current window, without counting a use. */
+  canTake(key: string, limit: number, now: number): boolean {
+    return this.recent(key, now).length < limit;
+  }
+
   /** Count one use for `key` if it's under `limit` in the current window; false if not. */
   tryTake(key: string, limit: number, now: number): boolean {
-    const recent = (this.hits.get(key) ?? []).filter((t) => now - t < this.windowMs);
-    if (recent.length >= limit) {
-      this.hits.set(key, recent);
-      return false;
-    }
+    const recent = this.recent(key, now);
+    if (recent.length >= limit) return false;
     recent.push(now);
     this.hits.set(key, recent);
     return true;

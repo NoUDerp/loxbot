@@ -91,8 +91,9 @@ import { feedWho, postModFeed, syncBotNickname } from '../discord/aiIdentity.js'
 import { aiSpendToday, narrationClientStatus } from '../ai/llmClient.js';
 import {
   getAiBlockedPlayers, getNarrationDailyCap, getNarrationPlayerHourly, getNarrationUsage, isNarrationEnabled,
-  setAiBlocked, setNarrationDailyCap, setNarrationEnabled, setNarrationPlayerHourly,
+  playerDailyShare, setAiBlocked, setNarrationDailyCap, setNarrationEnabled, setNarrationPlayerHourly,
 } from '../ai/narration.js';
+import { formatUsd } from '../ai/spend.js';
 import type { Command, Db } from '../types.js';
 
 export function makeRouteId(hubId: string, destId: string): string {
@@ -567,11 +568,12 @@ const gm: Command = {
         const blocked = getAiBlockedPlayers(db).length;
         const lines = [
           `AI narration is **${isNarrationEnabled(db) ? 'on' : 'off'}** · ${usage.count}/${getNarrationDailyCap(db)} calls used today (UTC).`,
-          `Up to ${getNarrationPlayerHourly(db)} narrated lines per player per hour` +
+          `Each player: up to ${getNarrationPlayerHourly(db)} narrated lines an hour and ` +
+            `${playerDailyShare(getNarrationDailyCap(db))} a day` +
             (blocked ? ` · ${blocked} player${blocked === 1 ? '' : 's'} blocked from the AI.` : '.'),
         ];
         const spend = await aiSpendToday();
-        if (spend) lines.push(`Bot-wide AI spend today: $${spend.usd.toFixed(4)} of $${spend.budget.toFixed(2)} (all servers).`);
+        if (spend) lines.push(`Bot-wide AI spend today: $${spend.usd.toFixed(4)} of ${formatUsd(spend.budget)} (all servers).`);
         if (isNarrationEnabled(db) && client === 'no-key') {
           lines.push('⚠️ No `OPENROUTER_API_KEY` is configured, so every line stays static until the bot is restarted with one.');
         } else if (isNarrationEnabled(db) && client === 'disabled') {
@@ -832,6 +834,8 @@ const gm: Command = {
             : `${p}'s actions can be narrated by the AI again.`,
           allowedMentions: { parse: [] },
         });
+        await postModFeed(interaction.client, db,
+          `${blocked ? '🔇 AI blocked' : '🔈 AI unblocked'}: ${feedWho(db, p.id)} by GM <@${interaction.user.id}>.`);
         return;
       }
     } else if (group === 'map') {
