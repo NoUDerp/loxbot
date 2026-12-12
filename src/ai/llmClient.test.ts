@@ -265,6 +265,49 @@ describe('costOf', () => {
   });
 });
 
+describe('createCompleter.withTools', () => {
+  const NOON = Date.parse('2026-12-12T12:00:00Z');
+  const tools = [{ name: 'move', description: 'Go somewhere', parameters: { type: 'object', properties: { destination: { type: 'string' } } } }];
+  const budget = () => { const db = new Database(':memory:'); applySchema(db); return createSpendLedger(db, 1); };
+  const called = (usd = 0.0001) => reply(200, {
+    choices: [{ finish_reason: 'tool_calls', message: { role: 'assistant', content: null, tool_calls: [
+      { id: 'c1', type: 'function', function: { name: 'move', arguments: '{"destination":"Refinery"}' } },
+    ] } }],
+    usage: { prompt_tokens: 10, completion_tokens: 5, cost: usd },
+  });
+
+  it('offers the tools, returns the calls, and charges the ledger', async () => {
+    const ledger = budget();
+    const fetchImpl = vi.fn(async () => called());
+    const { complete } = createCompleter(opts(fetchImpl), { now: () => NOON, budget: ledger });
+    const r = await complete.withTools!('S', 'U', tools);
+    expect(r.calls).toEqual([{ name: 'move', args: { destination: 'Refinery' }, raw: '{"destination":"Refinery"}' }]);
+    expect(r.moderated).toBe(false);
+    const body = JSON.parse((fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
+    expect(body.tools).toEqual([{ type: 'function', function: tools[0] }]);
+    expect(body.tool_choice).toBe('auto');
+    expect(ledger.today(NOON).calls).toBe(1);
+    // A plain call on the same client offers no tools.
+    await complete('S', 'U');
+    expect(JSON.parse((fetchImpl.mock.calls[1] as unknown as [string, RequestInit])[1].body as string)).not.toHaveProperty('tools');
+  });
+
+  it('reports moderation without counting it toward the breaker, and skips the call when paused', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const moderated = () => reply(403, { error: { code: 403, message: 'flagged', metadata: { reasons: ['hate'], flagged_input: 'x' } } });
+    const failing = () => reply(500, { error: { code: 500, message: 'down' } });
+    const replies = [moderated(), moderated(), moderated(), failing(), failing(), failing()];
+    const fetchImpl = vi.fn(async () => replies.shift()!);
+    const client = createCompleter(opts(fetchImpl), { now: () => NOON, budget: budget() });
+    for (let i = 0; i < 3; i++) expect((await client.complete.withTools!('S', 'U', tools)).moderated).toBe(true);
+    expect(client.status()).toBe('ready');
+    for (let i = 0; i < 3; i++) await client.complete.withTools!('S', 'U', tools);
+    expect(client.status()).toBe('paused');
+    expect(await client.complete.withTools!('S', 'U', tools)).toEqual({ text: null, calls: [], moderated: false });
+    expect(fetchImpl).toHaveBeenCalledTimes(6);
+  });
+});
+
 describe('createCompleter with a spend budget', () => {
   const NOON = Date.parse('2026-12-12T12:00:00Z');
   function ledger(budgetUsd: number) {

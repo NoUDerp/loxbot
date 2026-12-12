@@ -8,10 +8,22 @@ import type { Db } from '../types.js';
 import { createSpendLedger, type SpendBudget, type SpendToday } from './spend.js';
 import type { SafetyClassifier } from './safety/classifier.js';
 
+/** A budgeted call's reply when tools were offered. */
+export interface ToolReply {
+  text: string | null;
+  calls: ToolCall[];
+  moderated: boolean;
+}
+
 /** One prompt in, one line of text out — or null when there's nothing usable. */
 export type Completer = ((system: string, user: string) => Promise<string | null>) & {
   /** The same call, also saying whether the provider's moderation blocked it. */
   detailed?: (system: string, user: string) => Promise<{ text: string | null; moderated: boolean }>;
+  /**
+   * The same call offering the model functions to call (the `/do` interpreter).
+   * `calls` holds what it called; never trust their arguments.
+   */
+  withTools?: (system: string, user: string, tools: ToolSpec[], toolChoice?: 'auto' | 'required') => Promise<ToolReply>;
   /**
    * Whether a call made right now would actually go out (not disabled, paused
    * or over budget). Synchronous, so a caller that checks it, spends its own
@@ -261,20 +273,21 @@ export function createCompleter(
     return 'ready';
   }
 
-  const detailed = async (system: string, user: string): Promise<{ text: string | null; moderated: boolean }> => {
+  const nothing: ToolReply = { text: null, calls: [], moderated: false };
+  const call = async (system: string, user: string, tools?: { tools: ToolSpec[]; toolChoice: 'auto' | 'required' }): Promise<ToolReply> => {
     // Everything up to the request runs synchronously (see Completer.ready).
-    if (status() !== 'ready') return { text: null, moderated: false };
+    if (status() !== 'ready') return nothing;
     const hold = budget.tryReserve(now());
-    if (hold === null) return { text: null, moderated: false };
-    const res = await requestCompletion(opts, system, user);
+    if (hold === null) return nothing;
+    const res = await requestCompletion(tools ? { ...opts, ...tools } : opts, system, user);
     budget.settle(hold, costOf(res), now());
     if (res.moderated) {
       console.warn(`AI: a call was blocked by moderation${res.error ? ` (${res.error.message})` : ''}.`);
-      return { text: null, moderated: true };
+      return { ...nothing, moderated: true };
     }
     if (!res.error) {
       failures = 0;
-      return { text: res.text, moderated: false };
+      return { text: res.text, calls: res.toolCalls ?? [], moderated: false };
     }
     const { status: code, message } = res.error;
     if (code === 401) {
@@ -291,10 +304,15 @@ export function createCompleter(
         );
       }
     }
-    return { text: null, moderated: false };
+    return nothing;
+  };
+  const detailed = async (system: string, user: string) => {
+    const r = await call(system, user);
+    return { text: r.text, moderated: r.moderated };
   };
   const complete: Completer = async (system, user) => (await detailed(system, user)).text;
   complete.detailed = detailed;
+  complete.withTools = (system, user, tools, toolChoice = 'auto') => call(system, user, { tools, toolChoice });
   complete.ready = () => status() === 'ready';
 
   return { complete, status };
