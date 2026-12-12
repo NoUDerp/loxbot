@@ -789,8 +789,13 @@ counts as a failed check.
 - **alerts.ts** — `setSafetyAlertSink` (wired in `ready` to `postModFeed`) and
   `alertMods(db, text)`. Alerts never quote the flagged text.
 - **Audit:** `src/db/repositories/aiAudit.ts` — `recordAudit` (prunes rows older
-  than `AUDIT_RETENTION_MS`, 30 days, on every insert), `listAudit({userId?,
-  limit})` (≤ 50), `findPostedInMessage(db, content, since)`.
+  than `AUDIT_RETENTION_MS`, 30 days, on every insert), `pruneAudit(db, now)`,
+  `listAudit({userId?, limit})` (≤ 50), `findPostedInMessage(db, content, since)`.
+- **Retention:** `retention.ts` `pruneSafetyRecords(db, now)` = `pruneAudit` +
+  `pruneSafetyState` (strike and flag times older than an hour). Runs in
+  `setupGuild`, on an hourly per-guild timer in `guildSchedules`, and before `/ai
+  audit` lists rows — so the privacy policy's 30-day promise holds on a quiet
+  server too.
 - **Reports:** `src/discord/reportReactions.ts` `handleReportReaction` (called from
   `messageReactionAdd`): a 🚩 on a bot-written guild message posts a mod-feed line
   (reporter, jump link, whether the audit shows it was AI-written — never the

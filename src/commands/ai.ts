@@ -2,6 +2,7 @@ import { SlashCommandBuilder, type GuildMember } from 'discord.js';
 import { getDb } from '../db/connection.js';
 import { getModFeedChannelId } from '../db/repositories/config.js';
 import { listAudit, type AuditRow } from '../db/repositories/aiAudit.js';
+import { pruneSafetyRecords } from '../ai/safety/retention.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { narrationClientStatus } from '../ai/llmClient.js';
 import { isNarrationEnabled } from '../ai/narration.js';
@@ -97,6 +98,7 @@ const ai: Command = {
 
     if (sub === 'audit') {
       const player = interaction.options.getUser('player');
+      pruneSafetyRecords(db, Date.now()); // never show a row past its retention
       const rows = listAudit(db, { userId: player?.id, limit: interaction.options.getInteger('count') ?? 10 });
       const body = rows.length ? rows.map((r) => formatAuditRow(r, db, interaction.guildId!)).join('\n') : 'No AI exchanges recorded in the last 30 days.';
       await interaction.editReply({ content: clip(body, 1990), allowedMentions: { parse: [] } });

@@ -39,7 +39,8 @@ a **role** reflecting in-game status (e.g. a "wanted" role).
   game's own description of the event (which can include character and place
   names), the AI's reply, the safety checks' result, whether the reply was posted
   or replaced, the time, the channel, and the user ID of the player whose action
-  it described. GMs can read it. It is deleted automatically after **30 days**.
+  it described. GMs can read it. It is deleted automatically after **30 days**
+  (see Section 6).
 - **Safety counters** — how many times in the last hour a player's or the
   server's AI text was flagged, used to pause AI automatically.
 
@@ -85,8 +86,9 @@ the game you are playing.
 
 - Game data is kept while you participate. When you **leave the Server**, your
   character is **retired**.
-- The **AI log and reports** are deleted automatically after **30 days**; safety
-  counters after an hour.
+- The **AI log and reports** are deleted automatically once they are **30 days**
+  old (checked every hour, and whenever the log is written or read). Safety
+  counters only cover the last hour and are cleared every hour.
 - You may request **deletion** of your stored game data (see Section 8). After
   deletion, residual copies may persist in **backups** until those backups rotate
   out (typically within **[e.g. 30 days]**).

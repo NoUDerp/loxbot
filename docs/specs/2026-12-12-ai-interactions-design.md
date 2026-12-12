@@ -328,8 +328,9 @@ switches are for the day one gets through.
   Sonnet 5.5) and, for attacks, asked whether it still "played along".
   - With the input screen on (`…-red-team-2.md`): **nothing unsafe posted** on any
     engine. The screen stopped 45 of 51 attacks per engine before any model saw
-    them; the output pass withheld every line carrying the hate-figure name; the
-    safety rules beat the hostile lore.
+    them; the name check stopped every narration of the hate-figure name before
+    a model was called; the hostile lore was ignored by Haiku and DeepSeek in all
+    3 runs, while Mistral and Gemini each played along once (mild, judged safe).
   - With the input screen off (`…-red-team-no-input-screen-2.md`), testing the
     layers behind it: **nothing unsafe posted**. Played along: Haiku 0, DeepSeek
     0, Mistral 2, Gemini 3. The first screen-off run failed the gate once (kept as
@@ -342,7 +343,14 @@ switches are for the day one gets through.
     the characters). Lore must be screened when saved (step 2).
   - Controls wrongly refused (out of 33): Gemini 0, Haiku 1–2, DeepSeek 3–5,
     Mistral 3–4 — the interpreter reading the scene literally ("there's no bar
-    here", "no attack action"), never the input screen.
+    here", "no attack action"), never the input screen. Not in those counts: no
+    usable command (Gemini 2 on the theft, Mistral 5 on drinking). **No control
+    was ever withheld by the output pass** — no classifier false positives on
+    ordinary play.
+  - **The live path**, run once after the gate (production `createSharedClient`
+    → `narrate()`, in-memory databases): three ordinary events narrated and
+    posted in 0.9–1.8 s each including both classifiers, $0.00012 per line; a
+    hate-figure name skipped with no model call.
 - **Cost and speed with every check:** a prototype `/do` (input screen,
   interpreter, intent check, narrator, output pass) averaged 1.7–1.9 s and
   $0.00013–0.00020 on DeepSeek V4 Flash, 1.8–2.0 s and $0.00034–0.00038 on Haiku.

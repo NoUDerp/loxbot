@@ -47,6 +47,20 @@ function write(db: Db, s: State): void {
 
 const recent = (times: number[], now: number) => times.filter((t) => t > now - HOUR_MS);
 
+/** Drop strike and flag times older than an hour (the pause itself is kept). */
+export function pruneSafetyState(db: Db, now: number): void {
+  const s = read(db);
+  const strikes: Record<string, number[]> = {};
+  for (const [id, times] of Object.entries(s.strikes)) {
+    const kept = recent(times, now);
+    if (kept.length) strikes[id] = kept;
+  }
+  const flags = recent(s.flags, now);
+  const changed = flags.length !== s.flags.length || Object.keys(strikes).length !== Object.keys(s.strikes).length
+    || Object.entries(strikes).some(([id, t]) => t.length !== s.strikes[id]?.length);
+  if (changed) write(db, { ...s, strikes, flags });
+}
+
 /** Whether AI is paused on this server after too many flags. */
 export const isAiPaused = (db: Db, now: number): boolean => read(db).pausedUntil > now;
 

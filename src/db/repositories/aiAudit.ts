@@ -58,6 +58,11 @@ export function recordAudit(db: Db, e: AuditEntry): number {
 }
 
 /** Newest first, optionally for one player. */
+/** Delete rows past the retention window (also done on every insert, at startup and hourly). */
+export function pruneAudit(db: Db, now: number): number {
+  return db.prepare('DELETE FROM ai_audit WHERE at < ?').run(now - AUDIT_RETENTION_MS).changes;
+}
+
 export function listAudit(db: Db, opts: { userId?: string; limit?: number } = {}): AuditRow[] {
   const limit = Math.max(1, Math.min(opts.limit ?? 10, 50));
   return (opts.userId

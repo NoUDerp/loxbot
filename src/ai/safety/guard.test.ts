@@ -140,3 +140,29 @@ describe('audit trail', () => {
     expect(findPostedInMessage(db, '**The Curious** · *Never shown.*', T - 1)).toBeUndefined();
   });
 });
+
+describe('pruneSafetyRecords', () => {
+  it('deletes audit rows past 30 days and strike times past an hour, keeping the rest', async () => {
+    const { pruneSafetyRecords } = await import('./retention.js');
+    const { recordAudit, listAudit, AUDIT_RETENTION_MS } = await import('../../db/repositories/aiAudit.js');
+    const { recordStrike, recordFlag, strikeCount } = await import('./strikes.js');
+    const { getConfig } = await import('../../db/repositories/config.js');
+    const Database = (await import('better-sqlite3')).default;
+    const { applySchema } = await import('../../db/schema.js');
+    const db = new Database(':memory:');
+    applySchema(db);
+    const now = Date.UTC(2026, 11, 12);
+    recordAudit(db, { at: now - AUDIT_RETENTION_MS - 5, kind: 'narration', outcome: 'posted' });
+    recordAudit(db, { at: now - AUDIT_RETENTION_MS - 1, kind: 'narration', outcome: 'posted' });
+    recordAudit(db, { at: now - 1000, kind: 'narration', outcome: 'posted' });
+    recordStrike(db, 'old', now - 2 * 3_600_000);
+    recordStrike(db, 'new', now - 60_000);
+    recordFlag(db, now - 2 * 3_600_000);
+    pruneSafetyRecords(db, now);
+    expect(listAudit(db, { limit: 50 })).toHaveLength(1);
+    const state = JSON.parse(getConfig(db, 'safety_state')!) as { strikes: Record<string, number[]>; flags: number[] };
+    expect(Object.keys(state.strikes)).toEqual(['new']);
+    expect(state.flags).toEqual([now - 60_000]); // a strike also counts as a server flag; the 2-hour-old ones are gone
+    expect(strikeCount(db, 'new', now)).toBe(1);
+  });
+});

@@ -36,9 +36,11 @@ function optionalSetting(name: string): string | undefined {
 }
 
 /**
- * The narration engine, chosen on 2026-12-12: the cheapest engine that read
- * every /do request right, kept every fact, and passed the red-team gate
- * (docs/evals/2026-12-12-do-engines.md, docs/evals/2026-12-12-red-team-2.md).
+ * The narration engine, chosen on 2026-12-12 as a reversible default: the
+ * cheapest engine that got all 9 comparison requests right (one sample each),
+ * kept every fact, and passed the red-team gate — though it turns away more
+ * ordinary requests than Haiku (docs/evals/2026-12-12-do-engines.md,
+ * docs/evals/2026-12-12-red-team-2.md).
  */
 export const DEFAULT_AI_MODEL = 'deepseek/deepseek-v4-flash';
 /** Sent only with the default model: another model may not accept it. */
