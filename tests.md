@@ -117,6 +117,27 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
   mentioned player gets **no notification**.
 - [ ] With **no** mod-feed channel configured, all of the above still work and
   post nothing (silent).
+- [ ] **Archived rooms:** let a room sit idle until Discord auto-archives it, then
+  have a guest walk away → they're still removed from the thread (and `/room
+  revoke` / `/room enter` work on an archived room too).
+
+## 8. AI narration (first slice)
+
+- [ ] Add `ANTHROPIC_API_KEY` to `.env`, run `npm run narration:smoke` → three
+  sample lines print, and most say "passed validation".
+- [ ] Restart the bot. `/gm config narration` (no options) → "off · 0/500 calls".
+- [ ] `/gm config narration enabled:true` → arrivals and departures now read as a
+  narrated sentence in italics, signed **The Curious**, still naming the character
+  (and the destination, for departures). Moving is **not** slower than before.
+- [ ] A weather shift at an occupied location is narrated and still auto-deletes.
+- [ ] `/hunt` win → a narrated sentence plus small grey `Victory · Loot: …` text
+  that matches what landed in `/inventory`. A loss → `Defeated · you escaped…`.
+- [ ] Death announcements, shuttle notices and mining lines are **unchanged**.
+- [ ] `/gm config narration daily-cap:2` → after two narrated lines, the rest post
+  as plain static text until the next UTC day.
+- [ ] Put a bad key in `.env` and restart → lines stay static, one "API key was
+  rejected" error in the log, and `/gm config narration` shows the ⚠️ warning.
+- [ ] `/gm config narration enabled:false` → everything back to static lines.
 
 ---
 

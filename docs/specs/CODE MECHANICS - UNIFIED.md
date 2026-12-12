@@ -344,6 +344,9 @@ Stored as strings; typed accessors coerce and supply defaults.
 | `wanted_duration_ms` | get/setWantedDurationMs | 3600000 |
 | `wanted_fine` | get/setWantedFine | 100 |
 | `wanted_restitution_pct` | get/setWantedRestitutionPct | 50 |
+| `narration_enabled` | is/setNarrationEnabled (`src/ai/narration.ts`) | off (`'1'` = on) |
+| `narration_daily_cap` | get/setNarrationDailyCap | 500 (corrupt value → default, never unlimited) |
+| `narration_usage` | consumeNarrationBudget / getNarrationUsage (JSON `{day,count}`, UTC day) | — |
 
 `ACCUSE_COOLDOWN_MS = 300_000` is a constant in `src/world/law.ts` (not config).
 
@@ -566,6 +569,53 @@ Pure; `now`/`rng` injected; no discord.js.
 
 ---
 
+## 7b. AI narration (`src/ai/`)
+
+The model never decides outcomes: the game resolves every action deterministically
+and the AI only rewrites the line that describes it, with the static line as the
+fallback. Narration is off per guild until a GM enables it, and needs
+`ANTHROPIC_API_KEY`.
+
+- **Hints from the core.** `NarrationHint { kind: 'arrival'|'departure'|'weather'|
+  'encounter'; keep: string[] }` (in `types.ts`, plain data) marks a line as
+  narratable; `keep` lists facts the narration must repeat verbatim.
+  `MovementDeps.announce(channelId, message, hint?)` takes it: departures pass
+  `keep: [name, destination]`, arrivals `keep: [name]`. Lines without a hint
+  (deaths, shuttles, mining, everything else) always post as written.
+- **narration.ts** (pure) — config (`isNarrationEnabled`, `get/setNarrationDailyCap`,
+  `getNarrationUsage`), `consumeNarrationBudget(db, now)` (reserves one call against
+  the per-guild UTC-day cap; counts attempts, so failures still bound spend),
+  `buildNarrationPrompt(voice, req)` (system prompt in the world AI's persona —
+  one sentence ≤35 words, keep facts, never invent outcomes/items/places or say
+  where anyone came from, keep point of view, names are data), and
+  `validateNarration(raw, req)` — strips markdown/quotes/newlines and rejects
+  anything empty, over 280 chars, missing a `keep` string, containing
+  `@everyone`/`@here` or a link, or containing a `<@…>`/`<#…>` token the canonical
+  line didn't have.
+- **narrator.ts** — `narrate(db, req, completer, now)`: enabled → budget → prompt →
+  completer → validate; returns the line or null; never throws.
+  `settingFor(db, locationId)` adds place, planet and current weather.
+- **claudeClient.ts** — `getCompleter(): Promise<Completer | null>`; null without a
+  key. Lazily imports `env.ts` on first use (it throws at import without
+  `DISCORD_TOKEN`, and tests import the adapters). One `messages.create` on
+  `env.AI_MODEL` (default `claude-haiku-5-5`), `output_config.effort: 'low'`,
+  `max_tokens: 1024` (room for adaptive thinking), `maxRetries: 0`, 4 s timeout;
+  any `stop_reason` other than `end_turn` (refusal, truncation) → null. A rejected
+  key (401/403) disables the client until restart; three consecutive failures
+  pause calls for 5 minutes.
+- **Adapter:** `src/discord/narratedLine.ts` — `narrationFor(db, locationId,
+  canonical, hint)` (skips the client entirely while narration is off) and
+  `narratedOrStatic(...)` (narration in italics, else the static line). Used by
+  `movementDeps.announce` and `weatherDisplay.announceChange` from a **detached**
+  promise (a move or weather tick never waits on the model), and awaited by
+  `encounterFlow` for hunt/pillage won/escaped replies, where the model writes
+  only the flavor sentence and code appends `-# Victory · Loot: …` /
+  `-# Defeated · you escaped with your life.` as subtext.
+- **Smoke test:** `npm run narration:smoke` (`src/narration-smoke.ts`) makes three
+  live calls and prints static vs. raw vs. posted text.
+
+---
+
 ## 8. Discord adapters (`src/discord/`)
 
 Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
@@ -697,19 +747,21 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
 - **Scripts (`package.json`):** `dev` (`tsx watch src/index.ts`), `deploy`
   (`tsx src/deploy-commands.ts` — optional; the bot auto-registers on startup),
   `build` (`tsc`), `start` (`node dist/index.js`), `lint` (`eslint .`, ESLint 9
-  flat config in `eslint.config.js`), `test` (`vitest run`), `test:watch`.
+  flat config in `eslint.config.js`), `test` (`vitest run`), `test:watch`,
+  `narration:smoke` (`tsx src/narration-smoke.ts` — one live AI narration check).
 - **`tsconfig.json`:** target ES2022, module/resolution **NodeNext**,
   `outDir: dist`, `rootDir: src`, `strict`, `sourceMap`,
   **`exclude: ["node_modules","dist","**/*.test.ts"]`** (tests are not compiled
   into `dist`).
 - **Dependencies:** `better-sqlite3` (native — needs a C/C++ toolchain to build),
-  `discord.js`, `dotenv`. Dev: `typescript`, `tsx`, `vitest`, eslint stack,
+  `discord.js`, `dotenv`, `@anthropic-ai/sdk` (AI narration). Dev: `typescript`, `tsx`, `vitest`, eslint stack,
   `@types/*`.
 - **Environment (`src/lib/env.ts`, via `dotenv/config`):** `DISCORD_TOKEN`
   (required), `CLIENT_ID` (required), `GUILD_ID` (optional — guild-scoped instant
   command registration; leave empty for global/multi-server), `DATABASE_DIR`
-  (optional, default `data`; falls back to the dir of a legacy `DATABASE_PATH`).
-  Missing required vars throw at import.
+  (optional, default `data`; falls back to the dir of a legacy `DATABASE_PATH`),
+  `ANTHROPIC_API_KEY` (optional — enables AI narration), `AI_MODEL` (optional,
+  default `claude-haiku-5-5`). Missing required vars throw at import.
 - **Command registration:** automatic on startup via `commandSync` (re-registers
   only when the command set/scope changed). The `deploy` one-shot
   (`tsx src/deploy-commands.ts` / `node dist/deploy-commands.js`) is an optional
