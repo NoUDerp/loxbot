@@ -124,6 +124,35 @@ function setup() {
   return db;
 }
 
+describe('evictFromRooms on leave', () => {
+  it('calls evictFromRooms with (userId, fromId) when leaving a location', async () => {
+    const deps = makeDeps(1000);
+    upsertEdge(deps.db, '1', '2', { methods: 'walk', walkSeconds: 30 });
+    const evicted: [string, string][] = [];
+    const res = await beginTransit(
+      { ...deps, evictFromRooms: async (u, l) => { evicted.push([u, l]); } },
+      'u1',
+      '2',
+    );
+    expect(res.ok).toBe(true);
+    expect(evicted).toContainEqual(['u1', '1']);
+  });
+
+  it('also evicts on an instant (zero-second) hop', async () => {
+    const deps = makeDeps(1000);
+    upsertEdge(deps.db, '1', '2', { methods: 'walk', walkSeconds: 0 });
+    const evicted: [string, string][] = [];
+    const res = await beginTransit(
+      { ...deps, evictFromRooms: async (u, l) => { evicted.push([u, l]); } },
+      'u1',
+      '2',
+    );
+    expect(res.ok).toBe(true);
+    expect(getPlayer(deps.db, 'u1')?.current_location_id).toBe('2'); // arrived instantly
+    expect(evicted).toContainEqual(['u1', '1']);
+  });
+});
+
 describe('beginTransit method + fare', () => {
   it('rejects vehicle on a walk-only edge', async () => {
     const db = setup();

@@ -17,6 +17,7 @@ import {
   removeRoomKey,
 } from '../db/repositories/rooms.js';
 import { canEnterRoom } from '../world/rooms.js';
+import { addRoomMember, removeRoomMember } from './roomThreads.js';
 import type { Db, RoomRow } from '../types.js';
 
 function resolveOwnedRoom(
@@ -66,10 +67,7 @@ async function joinRoom(
   room: RoomRow,
   opts: { fromPicker: boolean },
 ): Promise<void> {
-  const thread = await interaction.client.channels.fetch(room.thread_id).catch(() => null);
-  if (thread?.isThread()) {
-    await thread.members.add(interaction.user.id).catch(() => {});
-  }
+  await addRoomMember(interaction.client, room.thread_id, interaction.user.id);
   await interaction.editReply({
     content: `Entered "${room.name}".`,
     ...(opts.fromPicker ? { components: [] } : {}),
@@ -181,9 +179,6 @@ export async function runRoomKey(interaction: ChatInputCommandInteraction, actio
     return;
   }
   removeRoomKey(db, room.thread_id, target);
-  const thread = await interaction.client.channels.fetch(room.thread_id).catch(() => null);
-  if (thread?.isThread()) {
-    await thread.members.remove(target).catch(() => {});
-  }
+  await removeRoomMember(interaction.client, room.thread_id, target);
   await interaction.editReply(`Revoked <@${target}>'s key.`);
 }

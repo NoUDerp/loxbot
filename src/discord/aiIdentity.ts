@@ -1,5 +1,6 @@
 import { ChannelType, type Client, type Guild } from 'discord.js';
-import { getModFeedChannelId, getWorldAiName } from '../db/repositories/config.js';
+import { getModFeedChannelId, getSafetyAiName, getWorldAiName } from '../db/repositories/config.js';
+import { getPlayer } from '../db/repositories/players.js';
 import type { Db } from '../types.js';
 
 /** Best-effort: set the bot's own server nickname to the configured AI name. */
@@ -18,16 +19,37 @@ export function aiFooter(db: Db): { text: string } {
   return { text: getWorldAiName(db) };
 }
 
+/** Prefix a system message with the world AI name so it "speaks" as the AI. */
+export function signAsAI(db: Db, message: string): string {
+  return `**${getWorldAiName(db)}** · ${message}`;
+}
+
+/** Sign a mod-feed line as the private watcher voice (The Safety). */
+export function formatModFeed(db: Db, text: string): string {
+  return `**${getSafetyAiName(db)}** · ${text}`;
+}
+
+/** "Vael (<@id>)" — character name for context, mention so admins can click through. */
+export function feedWho(db: Db, userId: string): string {
+  const name = getPlayer(db, userId)?.character_name;
+  return name ? `${name} (<@${userId}>)` : `<@${userId}>`;
+}
+
+/** " at <#channel>" for a known location, or "" when there isn't one. */
+export function feedWhere(locationId: string | null | undefined): string {
+  return locationId ? ` at <#${locationId}>` : '';
+}
+
 /**
- * Deferred anonymous-watcher seam: mirror a flagged event into the private
- * mod-feed channel if one is configured. No-op until `mod_feed_channel_id` is
- * set. Not wired to any event this phase.
+ * Anonymous watcher: mirror a flagged event into the private mod-feed channel.
+ * No-op until `mod_feed_channel_id` is set. Mentions render but never ping, so
+ * logging a player doesn't notify them.
  */
 export async function postModFeed(client: Client, db: Db, text: string): Promise<void> {
   const channelId = getModFeedChannelId(db);
   if (!channelId) return;
   const channel = await client.channels.fetch(channelId).catch(() => null);
-  if (channel && 'isSendable' in channel && channel.type === ChannelType.GuildText) {
-    await channel.send(text).catch(() => {});
+  if (channel && channel.type === ChannelType.GuildText) {
+    await channel.send({ content: formatModFeed(db, text), allowedMentions: { parse: [] } }).catch(() => {});
   }
 }

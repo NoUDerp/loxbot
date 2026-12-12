@@ -321,9 +321,10 @@ Stored as strings; typed accessors coerce and supply defaults.
 | `drip_cap_per_window` | get/setDripCapPerWindow | 50 (max drip per window) |
 | `drip_window_seconds` | get/setDripWindowSeconds | 3600 (drip window length) |
 | `gambling_location_ids` | get/add/removeGamblingLocation (JSON) + isGamblingLocation | `[]` |
-| `world_ai_name` | get/setWorldAiName | 'The Mesh' (bot's in-story AI name) |
-| `mud_ai_name` | get/setMudAiName | falls back to `world_ai_name` (reserved MUD voice) |
-| `mod_feed_channel_id` | get/setModFeedChannelId | — (deferred anonymous mod-feed) |
+| `world_ai_name` | get/setWorldAiName | 'The Curious' (public world voice: nickname + signed announcements) |
+| `mud_ai_name` | get/setMudAiName | 'The Order' (reserved MUD/law voice; unused) |
+| `safety_ai_name` | get/setSafetyAiName | 'The Safety' (signs mod-feed lines) |
+| `mod_feed_channel_id` | get/setModFeedChannelId | — (mod-feed is a no-op until set) |
 | `weather_interval_seconds` | read in guildSchedules (per guild) | 900 |
 | `weather_announcement_ttl_seconds` | read in weatherDisplay | 600 |
 | `map_detail_threshold` | read in mapView | 0.5 |
@@ -477,6 +478,11 @@ Pure; `now`/`rng` injected; no discord.js.
   owner). `lockOwnerRooms`/`unlockOwnerRooms` are called from `movement.ts` (walk
   leave/arrive) and `transit.ts` (shuttle depart/arrive), so a room locks whenever
   its owner leaves its location and unlocks when they return by any means.
+  `guestRoomsToEvict(db, userId, locationId)` returns the thread ids at that
+  location where the user holds a key but isn't the owner; the optional
+  `evictFromRooms?(userId, locationId)` dep (on `MovementDeps` and `TransitDeps`)
+  is awaited right after `lockOwnerRooms` at all three leave sites (`startTransit`,
+  `arriveInstantly`, `departFlight`).
 - **mapView.ts** — `buildMapModel(db,userId,now)` (status + planets + per-entry
   detail tier via `discovery_modifier ≥ threshold`, current always clear,
   neighbor travel times weather-adjusted), `renderMapText(model)`.
@@ -596,9 +602,23 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `syncBotNickname` (renames the bot to the AI name on startup + join).
 - **aiIdentity.ts** — `syncBotNickname(guild,db)` (best-effort: set the bot's OWN
   server nickname to `getWorldAiName(db)`), `aiFooter(db)` (`{ text }` embed footer
-  with the AI name, added to the weather/error/character embeds), and
-  `postModFeed(client,db,text)` — the **deferred** anonymous-watcher seam (no-op
-  unless `mod_feed_channel_id` is set; wired to no events yet).
+  with the AI name, added to the weather/error/character embeds), `signAsAI(db,msg)`
+  (`**<world AI>** · msg` — wraps every `announce`/`dmUser`/`openBoarding` send in
+  the movement/transit/mining deps plus the weather-change and steal-caught sends),
+  and the mod-feed: `postModFeed(client,db,text)` sends `formatModFeed(db,text)`
+  (signed by `getSafetyAiName`) to `mod_feed_channel_id` with
+  `allowedMentions: { parse: [] }` (no-op if unset). Helpers `feedWho(db,id)`
+  (`Name (<@id>)`) and `feedWhere(locId)` (` at <#id>`). Called after the player's
+  own reply in `steal` (caught), `apprehend`, `accuse`, `payfine`, and `/gm player
+  set-wanted|clear-wanted` (records the acting GM).
+- **roomThreads.ts** — all room-thread membership changes go through here:
+  `addRoomMember` / `removeRoomMember(client,threadId,userId)` (best-effort;
+  Discord rejects member changes on archived threads, so both reopen an archived
+  thread first, and `removeRoomMember` re-archives it afterwards), and
+  `evictGuestFromRooms(client,db,userId,locationId)` — `removeRoomMember` for each
+  thread from `guestRoomsToEvict`; the `evictFromRooms` impl in both
+  `movementDeps` and `transitDeps`. `roomFlow` uses the add/remove helpers for
+  `/room enter` and `/room revoke`.
 - **guildSchedules.ts** — `startGuildSchedules(guild)` / `stopGuildSchedules(id)`:
   per-guild background timers on that guild's configured cadences.
 - **wantedRole.ts** — `wantedRoleActions` (pure diff), `setMemberWantedRole(

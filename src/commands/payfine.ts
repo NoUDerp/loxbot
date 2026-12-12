@@ -3,6 +3,7 @@ import { SlashCommandBuilder } from 'discord.js';
 import { getDb } from '../db/connection.js';
 import { payFine } from '../world/law.js';
 import { setMemberWantedRole } from '../discord/wantedRole.js';
+import { feedWho, postModFeed } from '../discord/aiIdentity.js';
 import type { Command } from '../types.js';
 
 const payfine: Command = {
@@ -15,7 +16,11 @@ const payfine: Command = {
       content: res.ok
         ? `Fine paid. ${res.paidVictim ? `${res.paidVictim} in restitution, ` : ''}${res.paidSink} to the state. You are no longer wanted.`
         : `Cannot pay fine: ${res.reason}`,
-          });
+    });
+    if (res.ok) {
+      await postModFeed(interaction.client, db,
+        `💰 Fine paid: ${feedWho(db, interaction.user.id)} — ${res.paidVictim ?? 0} restitution, ${res.paidSink ?? 0} to the state.`);
+    }
   },
 };
 export default payfine;

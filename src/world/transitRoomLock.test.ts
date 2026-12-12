@@ -69,4 +69,19 @@ describe('transit room lock hooks', () => {
 
     expect(getRoom(db, 't1')?.locked).toBe(0);
   });
+
+  it('asks to evict a departing passenger from rooms at the hub', async () => {
+    const db = new Database(':memory:');
+    applySchema(db);
+    createRoute(db, outbound);
+    createPlayer(db, { userId: 'guest', characterName: 'Coriad', species: 's', locationId: 'hub', now: 1 });
+    createFlight(db, { route_id: 'hub:dest', kind: 'scheduled', phase: 'boarding', depart_at: 1000, arrive_at: 1060 });
+    expect(boardFlight(db, 'guest', 'hub:dest', 1000).ok).toBe(true);
+
+    const evicted: [string, string][] = [];
+    const deps = { ...makeDeps(db, 1000), evictFromRooms: async (u: string, l: string) => { evicted.push([u, l]); } };
+    await tickTransit(deps);
+
+    expect(evicted).toEqual([['guest', 'hub']]);
+  });
 });

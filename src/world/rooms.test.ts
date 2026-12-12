@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { createRoom, getRoom, addRoomKey } from '../db/repositories/rooms.js';
-import { lockOwnerRooms, unlockOwnerRooms, canEnterRoom } from './rooms.js';
+import { lockOwnerRooms, unlockOwnerRooms, canEnterRoom, guestRoomsToEvict } from './rooms.js';
 
 function db0() { const db = new Database(':memory:'); applySchema(db); return db; }
 
@@ -35,5 +35,20 @@ describe('canEnterRoom', () => {
     lockOwnerRooms(db, 'owner', 'L');
     expect(canEnterRoom(db, 'guest', room(), 'L').ok).toBe(false);
     expect(canEnterRoom(db, 'owner', room(), 'L').ok).toBe(true);
+  });
+});
+
+describe('guestRoomsToEvict', () => {
+  it('returns rooms where the user is a guest, never owned or keyless rooms', () => {
+    const db = db0();
+    createRoom(db, { threadId: 'owned', locationId: 'L', ownerId: 'u1', name: 'Mine' });
+    createRoom(db, { threadId: 'guest', locationId: 'L', ownerId: 'u2', name: 'Theirs' });
+    createRoom(db, { threadId: 'nokey', locationId: 'L', ownerId: 'u3', name: 'Locked out' });
+    createRoom(db, { threadId: 'elsewhere', locationId: 'M', ownerId: 'u2', name: 'Away' });
+    addRoomKey(db, 'guest', 'u1');       // u1 is a guest here
+    addRoomKey(db, 'elsewhere', 'u1');   // guest, but different location
+    expect(guestRoomsToEvict(db, 'u1', 'L')).toEqual(['guest']);
+    expect(guestRoomsToEvict(db, 'u1', 'M')).toEqual(['elsewhere']);
+    expect(guestRoomsToEvict(db, 'stranger', 'L')).toEqual([]);
   });
 });

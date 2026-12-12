@@ -38,6 +38,7 @@ export async function startTransit(
     await deps.announce(fromId, `*${who} departs${phrase ? ' ' + phrase : ''}, heading to ${where}.*`);
     await deps.revokeView(userId, fromId);
     lockOwnerRooms(db, userId, fromId);
+    await deps.evictFromRooms?.(userId, fromId);
     await deps.refreshPresence?.(fromId);
   }
   db.transaction(() => {
@@ -110,6 +111,7 @@ async function arriveInstantly(
   await deps.announce(fromId, `*${who} departs for ${where}.*`);
   await deps.revokeView(userId, fromId);
   lockOwnerRooms(db, userId, fromId);
+  await deps.evictFromRooms?.(userId, fromId);
   await deps.refreshPresence?.(fromId);
   setPlayerLocation(db, userId, toId);
   await announceArrival(deps, userId, toId);

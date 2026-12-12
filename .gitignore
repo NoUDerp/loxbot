@@ -15,6 +15,7 @@ data/*
 /data_old/
 /data_backup/
 
-# Local Claude Code / MCP state
+# Local Claude Code / MCP state (.claude-config holds credentials — never track)
 .claude/
+.claude-config/
 .mcp-memory/

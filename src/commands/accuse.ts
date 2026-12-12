@@ -2,7 +2,9 @@
 import { SlashCommandBuilder } from 'discord.js';
 import { getDb } from '../db/connection.js';
 import { accuse } from '../world/law.js';
+import { getPlayer } from '../db/repositories/players.js';
 import { setMemberWantedRole } from '../discord/wantedRole.js';
+import { feedWhere, feedWho, postModFeed } from '../discord/aiIdentity.js';
 import type { Command } from '../types.js';
 
 const accuseCmd: Command = {
@@ -24,6 +26,9 @@ const accuseCmd: Command = {
     // (mirrors the old public-on-success behaviour).
     await interaction.editReply({ content: `You accuse ${target}. They are now WANTED.` });
     await interaction.followUp({ content: `${interaction.user} accuses ${target} — they are now WANTED.` });
+    const where = getPlayer(db, interaction.user.id)?.current_location_id;
+    await postModFeed(interaction.client, db,
+      `📣 Report: ${feedWho(db, interaction.user.id)} accuses ${feedWho(db, target.id)}${feedWhere(where)} — now wanted.`);
   },
 };
 export default accuseCmd;
