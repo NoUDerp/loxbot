@@ -34,7 +34,8 @@ location you currently occupy.
   Some questions stay private, as a dropdown on your own reply (◀️ ▶️ page
   through long lists): any that would list **your own belongings** — `/drop`,
   `/give`, `/sell`, `/craft`, `/trade`'s "offer what?", and `/charter`'s ship
-  pick — and `/steal`'s "take what?" (a public question would announce the theft
+  pick — `/room enter`'s room pick (it would show which rooms you can get into),
+  and `/steal`'s "take what?" (a public question would announce the theft
   and list the victim's belongings). `/trade`'s "Accept?" is still asked in the
   channel, because the other player answers it, and it names only the item on
   offer. Orientation and `/character` Edit keep their buttons, because Discord
@@ -496,8 +497,8 @@ All three require both characters to be **co-located, active, and not in transit
 - **Keys are access grants.** **`/room key user:@someone`** gives that person the
   right to enter; **`/room revoke user:@someone`** takes it back (and removes them
   from the room). Granting a key doesn't drag them in — they choose to enter.
-- **`/room enter`** joins a room here that you own or hold a key for (a picker
-  appears if several are open to you). You must be **at the room's location** to
+- **`/room enter`** joins a room here that you own or hold a key for (a private
+  picker appears if several are open to you). You must be **at the room's location** to
   enter — you can't slip into a room from across the map.
 - **Rooms lock when the owner steps out.** While the owner is away from the
   location, **no new people can enter**; it **unlocks when the owner returns** —

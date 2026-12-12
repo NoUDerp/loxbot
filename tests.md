@@ -98,8 +98,9 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
   you're in it. A second `/room create` at the same place is refused.
 - [ ] `/room key user:@friend`, then **@friend** (co-located) `/room enter` → they
   join the thread. `/room revoke user:@friend` removes them.
-- [ ] `/room enter` with several open rooms shows a **picker**; entering requires
-  being **at** the room's location.
+- [ ] `/room enter` with several open rooms shows a **picker** as a dropdown on
+  your own reply ("only you can see this"), never in the channel; entering
+  requires being **at** the room's location.
 - [ ] **Lock on leave:** owner walks away → a new key-holder can't `/room enter`
   ("locked while the owner is away"); anyone already inside stays. Owner returns
   (walk **or** shuttle) → entry works again. The owner can always enter their own.

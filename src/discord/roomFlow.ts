@@ -90,7 +90,8 @@ export async function runRoomEnter(interaction: ChatInputCommandInteraction): Pr
     return;
   }
 
-  const threadId = await askChoice(interaction, 'Which room do you want to enter?', enterable.map((r) => ({ label: r.name, value: r.thread_id })));
+  // Private: the list would show everyone which rooms you can get into.
+  const threadId = await askChoice(interaction, 'Which room do you want to enter?', enterable.map((r) => ({ label: r.name, value: r.thread_id })), { private: true });
   if (!threadId) {
     await interaction.editReply({ content: 'Room entry cancelled (timed out).', components: [] });
     return;
