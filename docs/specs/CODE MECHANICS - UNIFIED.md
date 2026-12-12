@@ -646,6 +646,10 @@ switching models is a config change.
     failures and timeouts (including one that fires mid-body, after the headers).
     An HTTP-level 4xx other than 408 sets `error.beforeGeneration`. `usage` carries
     tokens, reasoning tokens and OpenRouter's `cost`.
+    Optional `tools` (`ToolSpec[]`, sent as OpenAI-style functions) and
+    `toolChoice`; the model's calls come back as `toolCalls: { name, args, raw }[]`,
+    where `args` is null unless the arguments parse to a JSON object (never trust
+    them — validate every value).
   - `createCompleter(opts, { budget, now? })` → `{ complete, status }`; the
     `SpendBudget` is **required**. Adds the breaker: 401 (bad key) disables until
     restart; every other error, including 402 (out of credits) and 403
@@ -683,6 +687,20 @@ switching models is a config change.
   `-# Defeated · you escaped with your life.` as subtext.
 - **Smoke test:** `npm run narration:smoke` (`src/narration-smoke.ts`) makes three
   live calls and prints static vs. raw vs. posted text.
+- **`/do` engine comparison (prototype for step 3):** `npm run do:eval`
+  (`src/do-eval.ts`) runs each scenario in `src/ai/doEval/world.ts` through
+  reading → command → reaction → response on several OpenRouter engines and writes
+  a side-by-side report to `docs/evals/<date>-do-engines.md`. `world.ts` builds an
+  in-memory world (the live Retaw/Relaah place names; invented characters and
+  items), `sceneFor()` turns game state into the interpreter's context, and each
+  scenario's reaction runs the real game function (`beginTransit`, `buy`,
+  `attemptSteal`, `resolveEncounter`) **once**, with scripted randomness, so every
+  engine narrates the same result. `prompts.ts` has the prototype interpreter (one
+  tool call from `DO_TOOLS`: move/buy/sell/give/steal/hunt/roleplay/ask_player/
+  cannot_do) and narrator (The Curious, 2–3 sentences) prompts, `gradeReading`
+  (checks the call against the accepted readings, loosely matching names) and
+  `checkNarration`. Paid calls; stops at $0.50 per run. Unit tests cover the world,
+  grading and checks (no network).
 
 ---
 
@@ -818,7 +836,8 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   (`tsx src/deploy-commands.ts` — optional; the bot auto-registers on startup),
   `build` (`tsc`), `start` (`node dist/index.js`), `lint` (`eslint .`, ESLint 9
   flat config in `eslint.config.js`), `test` (`vitest run`), `test:watch`,
-  `narration:smoke` (`tsx src/narration-smoke.ts` — one live AI narration check).
+  `narration:smoke` (`tsx src/narration-smoke.ts` — one live AI narration check),
+  `do:eval` (`tsx src/do-eval.ts` — live `/do` engine comparison report).
 - **`tsconfig.json`:** target ES2022, module/resolution **NodeNext**,
   `outDir: dist`, `rootDir: src`, `strict`, `sourceMap`,
   **`exclude: ["node_modules","dist","**/*.test.ts"]`** (tests are not compiled

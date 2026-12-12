@@ -15,7 +15,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "narration:smoke": "tsx src/narration-smoke.ts"
+    "narration:smoke": "tsx src/narration-smoke.ts",
+    "do:eval": "tsx src/do-eval.ts"
   },
   "dependencies": {
     "better-sqlite3": "^12.11.1",
