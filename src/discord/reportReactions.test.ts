@@ -1,0 +1,71 @@
+import Database from 'better-sqlite3';
+import { describe, expect, it, vi } from 'vitest';
+import { applySchema } from '../db/schema.js';
+import { listAudit, recordAudit } from '../db/repositories/aiAudit.js';
+import { setModFeedChannelId } from '../db/repositories/config.js';
+
+const db = new Database(':memory:');
+applySchema(db);
+vi.mock('../db/connection.js', () => ({ getDb: () => db }));
+const { handleReportReaction } = await import('./reportReactions.js');
+
+function fakeReaction(opts: { emoji?: string; authorId?: string; content?: string; messageId?: string }) {
+  const feedSends: unknown[] = [];
+  const removed: string[] = [];
+  const feed = { type: 0, send: vi.fn(async (p: unknown) => { feedSends.push(p); }) };
+  const client = { user: { id: 'bot' }, channels: { fetch: vi.fn(async () => feed) } };
+  const reaction = {
+    partial: false,
+    client,
+    emoji: { name: opts.emoji ?? '🚩' },
+    users: { remove: vi.fn(async (id: string) => { removed.push(id); }) },
+    message: {
+      partial: false, guildId: 'g1', channelId: 'c1', id: opts.messageId ?? 'm1', url: 'https://discord.com/channels/g1/c1/m1',
+      author: { id: opts.authorId ?? 'bot' }, content: opts.content ?? '**The Curious** · *Vael slips in.*',
+    },
+  };
+  return { reaction: reaction as never, feedSends, removed };
+}
+const reporter = (id = 'u1') => ({ id, bot: false }) as never;
+
+describe('handleReportReaction', () => {
+  it('logs a 🚩 on a bot message to the mod-feed and the audit, without quoting it, and removes the 🚩', async () => {
+    setModFeedChannelId(db, 'feed');
+    recordAudit(db, { at: Date.now(), kind: 'narration', output: 'Vael slips in.', outcome: 'posted' });
+    const { reaction, feedSends, removed } = fakeReaction({});
+    await handleReportReaction(reaction, reporter());
+    expect(removed).toEqual(['u1']);
+    const sent = feedSends[0] as { content: string; allowedMentions: unknown };
+    expect(sent.content).toContain('AI-written');
+    expect(sent.content).toContain('https://discord.com/channels/g1/c1/m1');
+    expect(sent.content).not.toContain('slips in');
+    expect(sent.allowedMentions).toEqual({ parse: [] });
+    expect(listAudit(db)[0]).toMatchObject({ kind: 'report', outcome: 'reported', user_id: 'u1', message_id: 'm1' });
+  });
+
+  it('counts one report per person per message', async () => {
+    const { reaction, feedSends } = fakeReaction({});
+    await handleReportReaction(reaction, reporter());
+    expect(feedSends).toHaveLength(0);
+  });
+
+  it('ignores other emoji and messages the bot did not write', async () => {
+    const a = fakeReaction({ emoji: '👍', messageId: 'm2' });
+    await handleReportReaction(a.reaction, reporter());
+    const b = fakeReaction({ authorId: 'someone', messageId: 'm3' });
+    await handleReportReaction(b.reaction, reporter());
+    expect(a.feedSends).toHaveLength(0);
+    expect(b.feedSends).toHaveLength(0);
+    expect(a.removed).toHaveLength(0);
+  });
+
+  it('limits each reporter to five reports an hour', async () => {
+    let sent = 0;
+    for (let i = 0; i < 7; i++) {
+      const r = fakeReaction({ messageId: `x${i}` });
+      await handleReportReaction(r.reaction, reporter('u9'));
+      sent += r.feedSends.length;
+    }
+    expect(sent).toBe(5);
+  });
+});

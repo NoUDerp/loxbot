@@ -8,6 +8,7 @@ import { makeVisibilityFns } from '../discord/visibility.js';
 import { refreshPresence } from '../discord/presenceDisplay.js';
 import { recordDiscovery } from '../world/discovery.js';
 import { startingPlacement } from '../world/prison.js';
+import { profileTextProblem } from '../ai/safety/blocklist.js';
 import type { Command, Db } from '../types.js';
 
 export function registerCharacter(
@@ -28,6 +29,10 @@ export function registerCharacter(
   if (!speciesExists(db, input.species)) {
     return { ok: false, message: `Unknown species "${input.species}".` };
   }
+  const nameProblem = profileTextProblem(db, input.name);
+  if (nameProblem) return { ok: false, message: `That name ${nameProblem}. Please choose another.` };
+  const bioProblem = input.profile?.bio ? profileTextProblem(db, input.profile.bio) : null;
+  if (bioProblem) return { ok: false, message: `Your bio ${bioProblem}. Please change it.` };
   const placement = startingPlacement(db, rng);
   if (!placement) {
     return { ok: false, message: 'No starting location is configured. Ask a GM to set one.' };

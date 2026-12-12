@@ -26,6 +26,13 @@ describe('editCharacter', () => {
     expect(sheet.species).toBe('thren'); // unchanged
   });
 
+  it('refuses a blocked name or bio and changes nothing', () => {
+    const db = setup();
+    expect(editCharacter(db, 'u1', { name: 'Heil Hitler', bio: 'fine' })).toMatchObject({ ok: false, reason: expect.stringMatching(/name/) });
+    expect(editCharacter(db, 'u1', { name: 'Vael', bio: 'go back to your country' })).toMatchObject({ ok: false, reason: expect.stringMatching(/bio/) });
+    expect(buildCharacterSheet(db, 'u1')!.name).toBe('Vael');
+  });
+
   it('rejects when there is no character', () => {
     const db = setup();
     expect(editCharacter(db, 'nobody', { bio: 'x' }).ok).toBe(false);

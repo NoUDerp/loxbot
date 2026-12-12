@@ -6,9 +6,12 @@
 import { getDb } from '../db/connection.js';
 import type { Db } from '../types.js';
 import { createSpendLedger, type SpendBudget, type SpendToday } from './spend.js';
+import type { SafetyClassifier } from './safety/classifier.js';
 
 /** One prompt in, one line of text out — or null when there's nothing usable. */
 export type Completer = ((system: string, user: string) => Promise<string | null>) & {
+  /** The same call, also saying whether the provider's moderation blocked it. */
+  detailed?: (system: string, user: string) => Promise<{ text: string | null; moderated: boolean }>;
   /**
    * Whether a call made right now would actually go out (not disabled, paused
    * or over budget). Synchronous, so a caller that checks it, spends its own
@@ -69,11 +72,17 @@ export interface CompletionResult {
   usage?: { promptTokens?: number; completionTokens?: number; reasoningTokens?: number; cost?: number };
   /** Function calls the model made, in order (only when the request offered tools). */
   toolCalls?: ToolCall[];
+  /**
+   * The provider's or OpenRouter's moderation blocked the content: a 403 whose
+   * error carries moderation metadata (`reasons`, `flagged_input`), or
+   * `finish_reason: content_filter`. About the text, not the key or the service.
+   */
+  moderated?: true;
   ms: number;
 }
 
 interface ChatResponse {
-  error?: { code?: number; message?: string };
+  error?: { code?: number; message?: string; metadata?: { reasons?: unknown; flagged_input?: unknown } };
   choices?: {
     finish_reason?: string | null;
     message?: { content?: unknown; tool_calls?: { function?: { name?: unknown; arguments?: unknown } }[] };
@@ -136,6 +145,9 @@ export async function requestCompletion(opts: LlmOptions, system: string, user: 
     ],
     // Roomy enough for a reasoning model's thinking before its one sentence.
     max_tokens: 1024,
+    // Only providers that neither store nor train on prompts (Discord Developer
+    // Policy 21: message content must not train AI models).
+    provider: { data_collection: 'deny' },
   };
   if (opts.reasoningEffort) body.reasoning = { effort: opts.reasoningEffort, exclude: true };
   if (opts.tools?.length) {
@@ -153,7 +165,10 @@ export async function requestCompletion(opts: LlmOptions, system: string, user: 
       // Error bodies may not be JSON (a proxy's HTML page); the status is what matters.
       const json = (await res.json().catch(() => ({}))) as ChatResponse;
       const rejected = res.status >= 400 && res.status < 500 && res.status !== 408;
+      const meta = json.error?.metadata;
+      const moderated = res.status === 403 && !!meta && (Array.isArray(meta.reasons) || typeof meta.flagged_input === 'string');
       return {
+        ...(moderated ? { moderated: true as const } : {}),
         text: null,
         finishReason: null,
         error: {
@@ -187,7 +202,11 @@ export async function requestCompletion(opts: LlmOptions, system: string, user: 
     // Truncation, content filters and anything unexpected all mean "use the static line".
     const text = finishReason === 'stop' ? contentText(choice.message?.content).trim() || null : null;
     const toolCalls = opts.tools?.length ? parseToolCalls(choice.message?.tool_calls) : undefined;
-    return { text, finishReason, usage, ms, ...(toolCalls ? { toolCalls } : {}) };
+    return {
+      text, finishReason, usage, ms,
+      ...(toolCalls ? { toolCalls } : {}),
+      ...(finishReason === 'content_filter' ? { moderated: true as const } : {}),
+    };
   } catch (err) {
     const message = err instanceof Error && err.name === 'TimeoutError' ? 'timed out' : String(err);
     return { text: null, finishReason: null, error: { status: null, message }, ms: Date.now() - started };
@@ -214,7 +233,9 @@ export function costOf(res: CompletionResult): number | undefined {
  * disables it until restart. Three failed calls in a row (out of credits, rate
  * limits, outages, a bad model name, moderation blocks) pause it for 5 minutes,
  * so lines don't each wait out a timeout or spend the cap. A moderation block
- * (403) is about the content, not the key, so it never disables. Every call
+ * is about the content, not the key or the service, so it neither disables nor
+ * counts toward the pause — otherwise one player could pause AI on every
+ * server on purpose. Callers learn of it through `detailed`. Every call
  * reserves a hold on the budget first and settles its cost after; when the
  * budget can't cover a call, the call is skipped. The budget is required, so no
  * caller can make an uncounted call.
@@ -240,16 +261,20 @@ export function createCompleter(
     return 'ready';
   }
 
-  const complete: Completer = async (system, user) => {
+  const detailed = async (system: string, user: string): Promise<{ text: string | null; moderated: boolean }> => {
     // Everything up to the request runs synchronously (see Completer.ready).
-    if (status() !== 'ready') return null;
+    if (status() !== 'ready') return { text: null, moderated: false };
     const hold = budget.tryReserve(now());
-    if (hold === null) return null;
+    if (hold === null) return { text: null, moderated: false };
     const res = await requestCompletion(opts, system, user);
     budget.settle(hold, costOf(res), now());
+    if (res.moderated) {
+      console.warn(`AI: a call was blocked by moderation${res.error ? ` (${res.error.message})` : ''}.`);
+      return { text: null, moderated: true };
+    }
     if (!res.error) {
       failures = 0;
-      return res.text;
+      return { text: res.text, moderated: false };
     }
     const { status: code, message } = res.error;
     if (code === 401) {
@@ -258,7 +283,7 @@ export function createCompleter(
     } else {
       failures += 1;
       if (code === 402) console.warn('AI narration: the OpenRouter account is out of credits.');
-      if (code === 403) console.warn(`AI narration: a line was blocked by moderation (${message}).`);
+      if (code === 403) console.warn(`AI narration: a call was refused (${message}).`);
       if (failures === BREAKER_THRESHOLD) {
         pausedUntil = now() + BREAKER_COOLDOWN_MS;
         console.warn(
@@ -266,8 +291,10 @@ export function createCompleter(
         );
       }
     }
-    return null;
+    return { text: null, moderated: false };
   };
+  const complete: Completer = async (system, user) => (await detailed(system, user)).text;
+  complete.detailed = detailed;
   complete.ready = () => status() === 'ready';
 
   return { complete, status };
@@ -276,6 +303,20 @@ export function createCompleter(
 export interface SharedClient {
   client: ReturnType<typeof createCompleter>;
   ledger: ReturnType<typeof createSpendLedger>;
+  /** The safety classifiers, each its own completer on the same ledger (its own breaker). */
+  safety: { name: string; client: ReturnType<typeof createCompleter> }[];
+}
+
+/** What the AI features need: the writer and the safety pass that checks it. */
+export interface AiClients {
+  narrator: Completer;
+  safety: SafetyClassifier[];
+}
+
+/** `slug` or `slug@effort`, as in AI_SAFETY_MODELS and the eval scripts. */
+export function parseModelSpec(spec: string): { model: string; effort?: string } {
+  const [model, effort] = spec.trim().split('@');
+  return effort ? { model, effort } : { model };
 }
 
 /**
@@ -284,7 +325,7 @@ export interface SharedClient {
  * restarts). Separate from the env lookup so tests can check the guard is on.
  */
 export function createSharedClient(
-  cfg: { apiKey: string; model: string; reasoningEffort?: string; budgetUsd: number },
+  cfg: { apiKey: string; model: string; reasoningEffort?: string; budgetUsd: number; safetyModels?: string[] },
   metaDb: Db,
   fetchImpl?: typeof fetch,
 ): SharedClient {
@@ -293,7 +334,14 @@ export function createSharedClient(
     { apiKey: cfg.apiKey, model: cfg.model, reasoningEffort: cfg.reasoningEffort, fetch: fetchImpl },
     { budget: ledger },
   );
-  return { client, ledger };
+  const safety = (cfg.safetyModels ?? []).map((spec) => {
+    const { model, effort } = parseModelSpec(spec);
+    return {
+      name: model,
+      client: createCompleter({ apiKey: cfg.apiKey, model, reasoningEffort: effort, fetch: fetchImpl }, { budget: ledger }),
+    };
+  });
+  return { client, ledger, safety };
 }
 
 let shared: SharedClient | null | undefined;
@@ -310,6 +358,7 @@ async function sharedClient(): Promise<SharedClient | null> {
           model: env.AI_MODEL,
           reasoningEffort: env.AI_REASONING_EFFORT,
           budgetUsd: env.AI_DAILY_BUDGET_USD,
+          safetyModels: env.AI_SAFETY_MODELS,
         },
         getDb('_meta'),
       )
@@ -319,9 +368,12 @@ async function sharedClient(): Promise<SharedClient | null> {
 }
 
 /** For GM status: whether the model can be reached right now, and if not, why. */
-export async function narrationClientStatus(): Promise<ClientStatus | 'no-key'> {
+export async function narrationClientStatus(): Promise<ClientStatus | 'no-key' | 'no-safety'> {
   const s = await sharedClient();
-  return s ? s.client.status() : 'no-key';
+  if (!s) return 'no-key';
+  if (s.safety.length === 0) return 'no-safety';
+  const worst = [s.client, ...s.safety.map((c) => c.client)].map((c) => c.status()).find((st) => st !== 'ready');
+  return worst ?? 'ready';
 }
 
 /** Bot-wide AI spend so far today (UTC), or null when no key is configured. */
@@ -338,4 +390,16 @@ export async function aiSpendToday(now: number = Date.now()): Promise<SpendToday
 export async function getCompleter(): Promise<Completer | null> {
   const s = await sharedClient();
   return s && s.client.status() === 'ready' ? s.client.complete : null;
+}
+
+/**
+ * The writer and its safety classifiers, or null when any of them can't make
+ * a call right now — no AI text may go out unchecked, so no classifier means
+ * no AI.
+ */
+export async function getAiClients(): Promise<AiClients | null> {
+  const s = await sharedClient();
+  if (!s || s.safety.length === 0) return null;
+  if (s.client.status() !== 'ready' || s.safety.some((c) => c.client.status() !== 'ready')) return null;
+  return { narrator: s.client.complete, safety: s.safety.map((c) => ({ name: c.name, complete: c.client.complete })) };
 }

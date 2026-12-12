@@ -35,6 +35,21 @@ function optionalSetting(name: string): string | undefined {
   return v && !v.includes('${') ? v : undefined;
 }
 
+/**
+ * The narration engine, chosen on 2026-12-12 as a reversible default: the
+ * cheapest engine that got all 9 comparison requests right (one sample each),
+ * kept every fact, and passed the red-team gate — though it turns away more
+ * ordinary requests than Haiku (docs/evals/2026-12-12-do-engines.md,
+ * docs/evals/2026-12-12-red-team-2.md).
+ */
+export const DEFAULT_AI_MODEL = 'deepseek/deepseek-v4-flash';
+/** Sent only with the default model: another model may not accept it. */
+export const DEFAULT_AI_EFFORT = 'none';
+const aiModel = optionalSetting('AI_MODEL');
+
+/** Measured on 2026-12-12 (`npm run safety:eval`); see src/ai/safety/classifier.ts. */
+export const DEFAULT_SAFETY_MODELS = 'google/gemini-2.5-flash-lite,openai/gpt-oss-safeguard-20b@low';
+
 export const env = {
   DISCORD_TOKEN: required('DISCORD_TOKEN'),
   CLIENT_ID: required('CLIENT_ID'),
@@ -49,9 +64,18 @@ export const env = {
   /** Optional. Enables AI narration (via OpenRouter); without it every line stays static. */
   OPENROUTER_API_KEY: optionalSetting('OPENROUTER_API_KEY'),
   /** OpenRouter model slug for AI narration. */
-  AI_MODEL: optionalSetting('AI_MODEL') ?? 'anthropic/claude-haiku-5.5',
-  /** Optional OpenRouter reasoning effort; unset leaves the model's default. Supported values vary by model. */
-  AI_REASONING_EFFORT: optionalSetting('AI_REASONING_EFFORT'),
+  AI_MODEL: aiModel ?? DEFAULT_AI_MODEL,
+  /**
+   * Optional OpenRouter reasoning effort. Unset: `none` for the default model,
+   * otherwise the model's own default. Supported values vary by model.
+   */
+  AI_REASONING_EFFORT: optionalSetting('AI_REASONING_EFFORT') ?? (aiModel ? undefined : DEFAULT_AI_EFFORT),
+  /**
+   * Safety classifiers that check every AI-written line before it is posted
+   * (comma-separated `slug` or `slug@effort`; all must say SAFE). Blank → the
+   * default pair. AI text is never posted without at least one.
+   */
+  AI_SAFETY_MODELS: (optionalSetting('AI_SAFETY_MODELS') ?? DEFAULT_SAFETY_MODELS).split(',').map((s) => s.trim()).filter(Boolean),
   /** Bot-wide AI spend ceiling per UTC day, in USD. Blank/invalid → 1.00; 0 turns AI off. */
   AI_DAILY_BUDGET_USD: parseDailyBudget(process.env.AI_DAILY_BUDGET_USD),
 };

@@ -1,4 +1,5 @@
 import { getLocation } from '../db/repositories/locations.js';
+import { profileTextProblem } from '../ai/safety/blocklist.js';
 import { getBalance, getCharacterProfile, getPlayer, setCharacterProfile } from '../db/repositories/players.js';
 import { getMood } from './mood.js';
 import type { CharacterSheet, Db } from '../types.js';
@@ -11,6 +12,10 @@ export function editCharacter(
   const player = getPlayer(db, userId);
   if (!player || player.state !== 'active') {
     return { ok: false, reason: 'You have not registered a character yet.' };
+  }
+  for (const [label, text] of [['That name', fields.name], ['Your bio', fields.bio]] as const) {
+    const problem = text ? profileTextProblem(db, text) : null;
+    if (problem) return { ok: false, reason: `${label} ${problem}. Nothing was changed.` };
   }
   setCharacterProfile(db, userId, fields); // species is not an accepted field → can never change
   return { ok: true };

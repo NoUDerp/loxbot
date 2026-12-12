@@ -85,7 +85,11 @@ const character: Command = {
       const bio = sub.fields.getTextInputValue('bio');
       const portrait = sub.fields.getTextInputValue('portrait');
 
-      editCharacter(db, interaction.user.id, { name, bio: bio || null, portraitUrl: portrait || null });
+      const edited = editCharacter(db, interaction.user.id, { name, bio: bio || null, portraitUrl: portrait || null });
+      if (!edited.ok) {
+        await sub.reply({ content: edited.reason ?? 'Could not update your character.', flags: MessageFlags.Ephemeral });
+        return;
+      }
 
       if (!sub.isFromMessage()) throw new Error('modal submit did not originate from a message component');
       await sub.update({

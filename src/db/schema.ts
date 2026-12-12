@@ -287,6 +287,19 @@ CREATE TABLE IF NOT EXISTS room_keys (
   user_id TEXT NOT NULL,
   PRIMARY KEY (thread_id, user_id)
 );
+CREATE TABLE IF NOT EXISTS ai_audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  user_id TEXT,
+  location_id TEXT,
+  input TEXT,
+  output TEXT,
+  verdict TEXT,
+  outcome TEXT NOT NULL,
+  message_id TEXT
+);
+CREATE INDEX IF NOT EXISTS ai_audit_at ON ai_audit (at);
 `;
 
 /** Create all tables if they do not exist. Safe to call repeatedly. */

@@ -26,6 +26,7 @@ services:
       AI_MODEL: ${AI_MODEL}
       AI_REASONING_EFFORT: ${AI_REASONING_EFFORT}
       AI_DAILY_BUDGET_USD: ${AI_DAILY_BUDGET_USD}
+      AI_SAFETY_MODELS: ${AI_SAFETY_MODELS}
       # Directory for the per-guild SQLite files (data/guild-<id>.db), on the
       # persistent volume regardless of .env.
       DATABASE_DIR: /app/data

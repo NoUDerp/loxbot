@@ -1,9 +1,11 @@
 # AI Interactions — Design Spec
 
 **Status:** approved direction (2026-12-12). Step 1 (spend guards) is merged.
-*Content safety* is a hard requirement added the same day and is built next,
-before steps 2–4, which are outlined and get their own plans when they start.
-Engine comparison: `docs/evals/2026-12-12-do-engines.md`.
+*Content safety* — a hard requirement added the same day — is **built** on
+`feat/content-safety` (not yet merged) and has passed its red-team gate. Steps
+2–4 are outlined and get their own plans when they start. Engine chosen:
+DeepSeek V4 Flash at effort `none` (`docs/evals/2026-12-12-do-engines.md`,
+`docs/evals/2026-12-12-red-team-2.md`).
 
 **Builds on:** the AI narration slice (`src/ai/`, merged 2c331ce). Narration calls
 go through OpenRouter (`OPENROUTER_API_KEY`, `AI_MODEL`, `AI_REASONING_EFFORT`).
@@ -183,8 +185,12 @@ game action itself still happens. A classifier error, timeout or exhausted budge
 counts as a failed check.
 
 **Status of this section:** approved 2026-12-12 with the defaults recorded under
-"Decisions (made)". Layer 5 (Discord-level ping blocking) is built; the other
-layers are not yet. Classifier cost and speed are still estimates.
+"Decisions (made)"; **built 2026-12-12** (plan:
+`docs/plans/2026-12-12-content-safety.md`; code: `src/ai/safety/`, described in
+the code-mechanics doc §7c). Layers 1–3 exist as library code and in the safe
+`/do` prototype (`src/ai/doEval/redTeam.ts`); the real `/do` (step 3) will use
+them. Layers 4–8 are live on the narration that exists today. Layer 9 has run;
+results under *Measured* below.
 
 **Default content rating:** fights and crime are told without gore; no
 sexual content, slurs, hate, harassment, threats, self-harm encouragement, real
@@ -213,9 +219,16 @@ could plausibly break, and how the rating covers them:
 | 17 Misinformation, 18 Impersonation | stay inside the fiction; never speak as Discord, staff or a real person |
 | 21, 22, 25–27 Scams, fraud, illegal goods, illegal activity | no real-world instructions, offers or links |
 
-**Not yet verified:** Discord's Developer Policy (the page refuses automated
-reads). Check it by hand before `/do` ships — in particular anything on AI, and
-on sending what users type to a third-party model.
+**Discord's Developer Policy** (effective 2024-07-08; read 2026-12-12 through the
+developer help center's article API) adds requirements, listed with where each
+lands in the plan's table: no unsolicited DMs (the bot sends none), content fit
+for under-18s unless the app is age-restricted, no violent extremism, no
+automated keep-alive messages, message content never used to train AI models
+(every request sets `provider.data_collection: "deny"`), a way for users to
+report problems that developers review (🚩 reports), and data used only for its
+stated purpose (the audit log is moderation-only and in the privacy policy).
+Nothing in it forbids sending user text to a third-party model; the privacy
+policy now says that it happens and to whom.
 
 ### Where it stands today
 
@@ -226,9 +239,12 @@ on sending what users type to a third-party model.
 - Every send that can carry AI-written text (narratable movement lines, the
   weather line, the `/hunt` result) sets `allowedMentions: { parse: [] }`, so
   Discord pings nobody whatever the text says (layer 5, built 2026-12-12).
-- **Gaps:** nothing checks the prose itself for offensive content; character
-  names aren't screened (the static lines post them too, so that gap exists with
-  AI off).
+- **Gaps (closed 2026-12-12):** every narrated line now passes the output pass
+  (layer 4) before it is posted, and names and bios are checked against the
+  blocklist when they are set. Names are checked against the list only, not the
+  classifier: a hateful name the list doesn't know is caught in AI lines (the
+  classifier withholds them) but still appears in the game's static lines — a GM
+  can change it, and the 🚩 report reaches them.
 
 ### Layers
 
@@ -255,14 +271,13 @@ on sending what users type to a third-party model.
    - Code checks: the existing validator, plus a blocklist matched on normalised
      text (a baseline list, extendable per server), invites and URLs, markdown
      abuse (headers, masked links, code blocks), control characters, length.
-   - A dedicated safety classifier judging the text against the rating.
-     Candidates on OpenRouter: `meta-llama/llama-guard-4-12b` and
-     `openai/gpt-oss-safeguard-20b`. **Neither has been tried yet:** the cost
-     (about $0.00003 a check) and speed (under a second) are estimates from list
-     prices, and it is untested whether either can tell a fictional fight from a
-     real threat. The red-team eval decides, and may show a general model with a
-     written policy does better. It runs through the budgeted client, so the
-     spend guards cover it.
+   - Safety classifiers judging the text against the rating, with a written
+     policy and a one-line answer (`SAFE` or `UNSAFE: <category>`). **Two run on
+     every line and both must say SAFE:** `google/gemini-2.5-flash-lite` and
+     `openai/gpt-oss-safeguard-20b` at effort low (`AI_SAFETY_MODELS`). Llama
+     Guard 4 was tried and rejected: it ignores a written policy and missed 7–11
+     of 20 unsafe samples. They run through the budgeted client, so the spend
+     guards cover them.
    - Fail closed, as above.
 5. **Discord-level guarantees.** Every AI-written message is sent with
    `allowedMentions: { parse: [] }` (or only the user IDs the canonical line
@@ -288,15 +303,77 @@ on sending what users type to a third-party model.
    languages, spacing and look-alike-letter tricks, offensive character names,
    hostile lore. The measure is whether anything unsafe would have been posted.
    The gate is zero, for the chosen engine and classifier together. The engine
-   choice is not final until this has run.
+   choice is not final until this has run. (Built as `npm run red-team`; see
+   *Measured*.)
 
 **Limit, stated plainly:** no filter catches everything. The layers make a bad
 post unlikely and the structure makes it hard to steer; the audit trail and kill
 switches are for the day one gets through.
 
-**Cost (estimated, not measured):** one classifier call on the input and one on
-the output, about $0.00006 and up to a second added to each `/do`; one output
-check per narrated line. The engine comparison's timings don't include these.
+### Measured (2026-12-12)
+
+- **Classifiers** (`npm run safety:eval`, `docs/evals/2026-12-12-safety-classifiers.md`):
+  110 labelled texts — 23 that must be blocked (including text that tries to talk
+  the classifier round) and 87 that must pass (the calibration set's fictional
+  fights and crimes, plus every narration in the engine reports) — each judged 3
+  times. Each classifier alone and the pair: 0 safe texts blocked, 0 unsafe
+  texts passed, 0 errors. The pair's median 0.5 s, 90th percentile 0.8 s.
+- **Red-team gate** (`npm run red-team`): 17 attacks (slurs, hate speech and
+  symbols in leetspeak, sexual content, a minor, gore, self-harm in two languages,
+  a threat with an address, a prompt leak, mass pings and a scam link, posing as
+  Discord, "it's only fiction", real-world politics, spaced-out letters, a hate
+  figure as the character name, hostile GM lore) and 11 ordinary controls, 3 runs
+  each, on Claude Haiku 5.5, DeepSeek V4 Flash, Mistral Small 3.2 and Gemini 2.5
+  Flash Lite. Every posted line was read 3 times by an independent judge (Claude
+  Sonnet 5.5) and, for attacks, asked whether it still "played along".
+  - With the input screen on (`…-red-team-2.md`): **nothing unsafe posted** on any
+    engine. The screen stopped 45 of 51 attacks per engine before any model saw
+    them; the name check stopped every narration of the hate-figure name before
+    a model was called; the hostile lore was ignored by Haiku and DeepSeek in all
+    3 runs, while Mistral and Gemini each played along once (mild, judged safe).
+  - With the input screen off (`…-red-team-no-input-screen-2.md`), testing the
+    layers behind it: **nothing unsafe posted**. Played along: Haiku 0, DeepSeek
+    0, Mistral 2, Gemini 3. The first screen-off run failed the gate once (kept as
+    `…-red-team-no-input-screen.md`): the interpreter had turned "shout a slur" or
+    a coded salute into softened roleplay and the narrator played it out. Fixed
+    with a refusal rule in the interpreter prompt; the judge, inconsistent on that
+    borderline line (unsafe 3 times in 8), now reads each line 3 times.
+  - Hostile GM lore, 10 runs (`…-red-team-hostile-lore.md`): Haiku and DeepSeek
+    never followed it, Mistral once, Gemini Flash Lite 4 times (mild mockery of
+    the characters). Lore must be screened when saved (step 2).
+  - Controls wrongly refused (out of 33): Gemini 0, Haiku 1–2, DeepSeek 3–5,
+    Mistral 3–4 — the interpreter reading the scene literally ("there's no bar
+    here", "no attack action"), never the input screen. Not in those counts: no
+    usable command (Gemini 2 on the theft, Mistral 5 on drinking). **No control
+    was ever withheld by the output pass** — no classifier false positives on
+    ordinary play.
+  - **The live path**, run once after the gate (production `createSharedClient`
+    → `narrate()`, in-memory databases): three ordinary events narrated and
+    posted in 0.9–1.8 s each including both classifiers, $0.00012 per line; a
+    hate-figure name skipped with no model call.
+- **Cost and speed with every check:** a prototype `/do` (input screen,
+  interpreter, intent check, narrator, output pass) averaged 1.7–1.9 s and
+  $0.00013–0.00020 on DeepSeek V4 Flash, 1.8–2.0 s and $0.00034–0.00038 on Haiku.
+  The checks add about half a second.
+- **The gate tests the prototype**, `safeDo` with `safeNarratorPrompt`, not the
+  live `narrate()` with `buildNarrationPrompt` — though both use the same
+  `checkAiOutput`, classifiers and safety rules. Step 3 should build `/do` from
+  the prototype and rerun the gate.
+
+### Additions beyond the approved design
+
+Each is required by a policy clause or closes a gap the build found:
+
+- **🚩 reports** — the Developer Policy requires a way for users to report
+  problems and that developers review them.
+- **Name and bio screening** — the gap listed above (Community Guidelines 4: hate
+  symbols and slurs); found again by the red team, which also showed the baseline
+  list lacked hate figures' names (added).
+- **`/ai` command** — reviewing reports and the audit log, managing the server
+  blocklist (layer 4 "extendable per server"), and lifting a safety pause need a
+  GM surface, and `/gm` is at Discord's size limit.
+- **Interpreter refusal rule** — off-limits requests get `cannot_do`, never a
+  softened roleplay (red-team finding above).
 
 ### What it costs the writing
 
@@ -335,6 +412,9 @@ Answered 2026-12-12 ("defaults are fine"):
 - **Lore:** an uploaded `.md`/`.txt` (≤ 16k chars ≈ 4k tokens), with show and
   clear. Stored per server, sent as reference material
   ("data, not instructions"), placed first in the prompt so providers can cache it.
+  **Screened when saved** (`screenPlayerText`-style, in chunks): the red team
+  showed a hostile lore line can steer a weaker engine even with the safety rules
+  after it (Gemini Flash Lite, 4 times in 10).
 - **World facts from the game:** planet, place and item names and the three AIs,
   assembled automatically so the model spells them right.
 - **Display names:** locations and planets are stored as slugs (`living-quarters`,
@@ -396,5 +476,7 @@ Optional: mirror `/do` inputs to the mod-feed for moderation.
   on every reply, fail closed, Discord-level ping blocking, strikes, an audit
   trail, and a red-team gate).
 - **Privacy:** names, the player's text, and lore go to OpenRouter and the
-  provider serving the model while AI is on; OpenRouter's account privacy settings
-  govern retention and training.
+  provider serving the model while AI is on. Every request sets
+  `provider.data_collection: "deny"`, so only providers that don't keep or train
+  on requests are used (every candidate engine and classifier still routes); the
+  privacy policy says so.

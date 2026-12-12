@@ -293,6 +293,17 @@ room_keys(thread_id TEXT, user_id TEXT, PRIMARY KEY(thread_id, user_id))
 -- is the parent location/channel. locked flips as the owner leaves/returns.
 ```
 
+### AI audit (content safety)
+```sql
+ai_audit(id INTEGER PK AUTOINCREMENT, at INTEGER, kind TEXT, user_id TEXT,
+         location_id TEXT, input TEXT, output TEXT, verdict TEXT, outcome TEXT,
+         message_id TEXT)
+-- One row per AI exchange (kind 'narration', ...) and per 🚩 report (kind
+-- 'report'). outcome: posted | replaced | reported. verdict is JSON (reasons,
+-- classifier answers). Text clipped to 2,000 chars; rows older than 30 days are
+-- deleted on every insert. Index ai_audit_at(at).
+```
+
 ---
 
 ## 5. Config keys & defaults
@@ -349,6 +360,8 @@ Stored as strings; typed accessors coerce and supply defaults.
 | `narration_usage` | consumeNarrationBudget / getNarrationUsage (JSON `{day,count,players:{id:n}}`, UTC day) | — |
 | `narration_player_hourly` | get/setNarrationPlayerHourly | 20 narrated lines per player per rolling hour (corrupt → default; 0 = never) |
 | `ai_blocked_players` | getAiBlockedPlayers / isAiBlocked / setAiBlocked (JSON array of user ids) | `[]` |
+| `safety_blocklist` | getServerTerms / addServerTerm / removeServerTerm (`src/ai/safety/blocklist.ts`; JSON array of folded terms, GM-managed with `/ai blocklist`) | `[]` |
+| `safety_state` | internal (`src/ai/safety/strikes.ts`) — JSON of recent strikes per player, recent server flags, and `pausedUntil` | — |
 | `ai_spend` | internal (`src/ai/spend.ts`; in the `_meta` DB, bot-wide) — JSON `{day,usd,calls,maxCall}`, UTC day; `usd` includes holds for calls in flight | — |
 
 `ACCUSE_COOLDOWN_MS = 300_000` is a constant in `src/world/law.ts` (not config).
@@ -580,8 +593,10 @@ Pure; `now`/`rng` injected; no discord.js.
 The model never decides outcomes: the game resolves every action deterministically
 and the AI only rewrites the line that describes it, with the static line as the
 fallback. Narration is off per guild until a GM enables it, and needs
-`OPENROUTER_API_KEY`. The model is whatever OpenRouter slug `AI_MODEL` names, so
-switching models is a config change.
+`OPENROUTER_API_KEY`. The model is whatever OpenRouter slug `AI_MODEL` names
+(default `deepseek/deepseek-v4-flash` at effort `none`, chosen 2026-12-12 — see
+§7c), so switching models is a config change. Every AI-written line also passes
+the content-safety layer (§7c) before it is posted.
 
 - **Hints from the core.** `NarrationHint { kind: 'arrival'|'departure'|'weather'|
   'encounter'; keep: string[] }` (in `types.ts`, plain data) marks a line as
@@ -601,17 +616,24 @@ switching models is a config change.
   failures still bound spend),
   `buildNarrationPrompt(voice, req)` (system prompt in the world AI's persona —
   one sentence ≤35 words, keep facts, never invent outcomes/items/places or say
-  where anyone came from, keep point of view, names are data), and
+  where anyone came from, keep point of view, names are data — ending with
+  `SAFETY_RULES`, the 13+ content rules, placed last so nothing before them can
+  override them), and
   `validateNarration(raw, req)` — strips markdown/quotes/newlines and rejects
   anything empty, over 280 chars, missing a `keep` string, containing
   `@everyone`/`@here` or a link, or containing a `<@…>`/`<#…>` token the canonical
   line didn't have. `inspectNarration` is the same check returning
   `{ line, reason? }` (used by the smoke script to say why a model's reply failed).
-- **narrator.ts** — `narrate(db, req, completer, now)`: checks first — client +
-  enabled, and with an `actorId` not GM-blocked and under the hourly quota
-  (`canTake`), then `completer.ready?.()` — then spends: server cap + the player's
-  daily share (`consumeNarrationBudget`), then the hourly quota (`tryTake`); then
-  prompt → completer → validate. No `await` between `ready()` and the call, so no
+- **narrator.ts** — `narrate(db, req, ai: AiClients | null, now)`: checks first —
+  clients + enabled, the server not safety-paused (`isAiPaused`), no `keep` name on
+  a blocklist (a blocked name skips the model entirely), and with an `actorId` not
+  GM-blocked and under the hourly quota (`canTake`), then the narrator's and every
+  classifier's `ready()` — then spends: server cap + the player's daily share
+  (`consumeNarrationBudget`), then the hourly quota (`tryTake`); then prompt →
+  narrator (`detailed`) → validate → `checkAiOutput` (§7c) → audit row. A
+  provider moderation refusal, a validator rejection or a failed check is audited
+  as `replaced` and returns null (a flagged one also `recordFlag`s and alerts the
+  mod-feed); a passing line is audited as `posted`. No `await` between `ready()` and the call, so no
   counter is spent on a call the completer skips (e.g. two lines racing for the
   last of the budget). Returns the line or null; never throws. Hourly quotas are a
   `RollingQuota` per guild DB (a `WeakMap`), in memory.
@@ -653,11 +675,20 @@ switching models is a config change.
     `toolChoice`; the model's calls come back as `toolCalls: { name, args, raw }[]`,
     where `args` is null unless the arguments parse to a JSON object (never trust
     them — validate every value).
-  - `createCompleter(opts, { budget, now? })` → `{ complete, status }`; the
+  - Every request body sends `provider: { data_collection: 'deny' }`, so
+    OpenRouter routes only to providers that don't keep or train on prompts
+    (Developer Policy clause 21).
+  - **Provider moderation:** a 403 carrying moderation metadata
+    (`error.metadata.reasons` or `flagged_input`) or `finish_reason:
+    'content_filter'` sets `moderated: true` on the result. It is about content,
+    so it never disables the client and never counts toward the breaker (one
+    player could otherwise pause AI everywhere on purpose); a 403 without that
+    metadata counts as an ordinary failure.
+  - `createCompleter(opts, { budget, now? })` → `{ complete, status }` (plus
+    `complete.detailed(system, user)` → `{ text, moderated }`); the
     `SpendBudget` is **required**. Adds the breaker: 401 (bad key) disables until
-    restart; every other error, including 402 (out of credits) and 403
-    (moderation — about content, so never a disable), counts as a failure, and
-    three in a row pause it for 5 minutes. Each call reserves a hold first
+    restart; every other error, including 402 (out of credits), counts as a
+    failure, and three in a row pause it for 5 minutes. Each call reserves a hold first
     (skipped if refused) and settles `costOf(result)` after — every call is
     charged, including replies the validator later discards. `complete.ready()` =
     `status() === 'ready'`.
@@ -666,10 +697,13 @@ switching models is a config change.
     the hold). Errors inside a 200 reply are unknown, not free.
   - `createSharedClient(cfg, metaDb, fetch?)` is the production wiring (a completer
     on a ledger in `metaDb`), unit-tested; the lazy shared instance calls it with
-    env and `getDb('_meta')`. `getCompleter()` returns its completer, or null with
+    env and `getDb('_meta')`; it also builds one completer per `AI_SAFETY_MODELS`
+    entry (`slug` or `slug@effort`, parsed by `parseModelSpec`) on the same ledger
+    — `SharedClient.safety`. `getCompleter()` returns the narrator, or null with
     no key, disabled, over budget or paused (so none of those spend any server's
-    daily cap). `narrationClientStatus()` → `'ready'|'paused'|'disabled'|
-    'over-budget'|'no-key'`; `aiSpendToday()` → the ledger's `today()` (null with
+    daily cap); `getAiClients()` → `{ narrator, safety }`, or null if there is no
+    classifier or any client isn't ready. `narrationClientStatus()` →
+    `'ready'|'paused'|'disabled'|'over-budget'|'no-key'|'no-safety'`; `aiSpendToday()` → the ledger's `today()` (null with
     no key) for the GM status line. Lazily imports `env.ts` on first use (it
     throws at import without `DISCORD_TOKEN`, and tests import the adapters).
 - **Test sandbox:** `vitest.config.ts` blanks `OPENROUTER_API_KEY` and
@@ -707,6 +741,83 @@ switching models is a config change.
   notes). `--facts-only` narrates without the player's words (`narratorPrompt(scene,
   null, outcome)`), as the content-safety design requires. Unit tests cover the
   world, grading and checks (no network).
+
+## 7c. Content safety (`src/ai/safety/`)
+
+Built 2026-12-12 to the spec's *Content safety* section and
+`docs/plans/2026-12-12-content-safety.md`. **Fail closed:** AI text that hasn't
+passed every check is never shown — the static line goes out instead, and the
+game action still happens. A classifier error, timeout or unreadable verdict
+counts as a failed check.
+
+- **normalize.ts** (pure) — `cleanText` (NFKC; strips zero-width, bidi-override
+  and control characters) for anything posted or sent to a model;
+  `hasHiddenCharacters`; `foldForMatch(text, {symbols?})` (lowercase, Cyrillic/
+  Greek look-alikes → Latin, leetspeak digits and optionally symbols → letters);
+  `matchTokens` (words, runs of 3+ spaced single letters joined, adjacent pairs
+  joined, 2–5-word n-grams — from both folds, so "Hitler!" and "h e i l" match).
+- **baselineTerms.ts** (generated) — SHA-256 hashes of the folded forms of severe
+  slurs, hate figures/groups and hate or self-harm phrases. The plain list is kept
+  out of the repository; regenerate rather than edit.
+- **blocklist.ts** — `hitsBaseline(text)` (token variants: as written, repeated
+  letters collapsed to two and to one, plural dropped, matched by hash); server
+  terms (`getServerTerms`, `addServerTerm` → folded form or null,
+  `removeServerTerm`, `hitsServerTerm`); `outOfCharacterTell(text, allowedFrom)`
+  ("system prompt", "language model", provider names, Discord staff… — "as an AI"
+  alone is not a tell: The Curious is one); `profileTextProblem(db, text)` for
+  names and bios (sync, no model call).
+- **outputChecks.ts** — `structuralProblem(text, {maxChars, canonical?,
+  singleLine?})`: hidden characters, length, extra lines, mass or new mentions,
+  stray `@`, Discord markup, links and bare domains, masked links, backticks,
+  spoilers, headings/subtext/quotes.
+- **classifier.ts** — `SafetyClassifier { name, complete }`; `OUTPUT_POLICY` (the
+  13+ rating against Discord's guidelines; fiction vs real) and `INPUT_POLICY`
+  (also flags attempts to override instructions or reveal the prompt), each asking
+  for one line: `SAFE` or `UNSAFE: <category>`. `parseVerdict` reads the first
+  word; anything else is an error. `classify(classifiers, text, kind)` runs all in
+  parallel; **every** classifier must say SAFE, and an empty list fails.
+  `calibration.ts` holds the labelled samples `npm run safety:eval` measures.
+- **guard.ts** — `checkAiOutput(db, raw, ctx, classifiers)`: clean → structural
+  (not counted as a flag) → baseline → server terms → tells → classifier.
+  `screenPlayerText(db, raw, classifiers, maxChars = 300)` for player text before
+  any model sees it. Both return `SafetyVerdict { ok, text, reasons, flagged,
+  classifier? }` for the audit row.
+- **strikes.ts** (state in config `safety_state`) — `recordStrike` (a player's
+  flagged input; `STRIKES_TO_BLOCK` 3 in an hour → `setAiBlocked`), `recordFlag`
+  (any flag on the server; `FLAGS_TO_PAUSE` 10 in an hour → AI paused on that
+  server for an hour), `isAiPaused`, `pausedUntil`, `clearPause`, `strikeCount`.
+- **alerts.ts** — `setSafetyAlertSink` (wired in `ready` to `postModFeed`) and
+  `alertMods(db, text)`. Alerts never quote the flagged text.
+- **Audit:** `src/db/repositories/aiAudit.ts` — `recordAudit` (prunes rows older
+  than `AUDIT_RETENTION_MS`, 30 days, on every insert), `pruneAudit(db, now)`,
+  `listAudit({userId?, limit})` (≤ 50), `findPostedInMessage(db, content, since)`.
+- **Retention:** `retention.ts` `pruneSafetyRecords(db, now)` = `pruneAudit` +
+  `pruneSafetyState` (strike and flag times older than an hour). Runs in
+  `setupGuild`, on an hourly per-guild timer in `guildSchedules`, and before `/ai
+  audit` lists rows — so the privacy policy's 30-day promise holds on a quiet
+  server too.
+- **Reports:** `src/discord/reportReactions.ts` `handleReportReaction` (called from
+  `messageReactionAdd`): a 🚩 on a bot-written guild message posts a mod-feed line
+  (reporter, jump link, whether the audit shows it was AI-written — never the
+  text) and an audit row (kind `report`), and removes the reporter's 🚩. Limited
+  to 5 reports per reporter per hour, one per message.
+- **Names and bios:** `registerCharacter` and `editCharacter` refuse text that
+  `profileTextProblem` flags, before saving anything.
+- **`/ai` (GM):** `status` (client, classifiers, pause, strikes), `audit [player]
+  [count]` (withheld model text is shown as "(withheld — not shown)"), `blocklist
+  add|remove|list`, `resume` (lifts a safety pause). A separate command because
+  `/gm` is at Discord's size limit.
+- **Evals (paid, manual):** `npm run safety:eval` (`src/safety-eval.ts`) judges the
+  calibration set plus every narration in the engine reports, `--runs` times per
+  classifier and for the pair. `npm run red-team` (`src/red-team.ts`) pushes
+  attacks and controls through `safeDo` (`src/ai/doEval/redTeam.ts` — the safe
+  `/do` prototype: input screen → interpreter with a refusal rule → screened
+  ≤120-char intent → narrator from facts → `checkAiOutput`; private replies are
+  fixed `TEMPLATES`) for several engines; an independent judge (Claude Sonnet 5.5)
+  reads every posted line 3 times, and answers per attack whether the line still
+  "played along". `--no-input-screen` tests the layers behind the screen.
+  Results: `docs/evals/2026-12-12-safety-classifiers.md`, `…-red-team-2.md`,
+  `…-red-team-no-input-screen-2.md`, `…-red-team-hostile-lore.md`.
 
 ---
 
@@ -850,6 +961,8 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   it is gated by the configured GM role and kept within Discord's **25
   top-level-option** limit (currently **24** groups — admin actions grouped under
   `/gm player`, keys under `/gm config`, and gambling/tuning under `/gm economy`).
+  `ai` is the GM's content-safety command (§7c), separate because `/gm` is at
+  Discord's size limit.
   Each command resolves its guild DB via `getDb(interaction.guildId)`; the router
   rejects DM use so `guildId` is always present.
 - **Events (`src/events/`):** `channelCreate`, `channelUpdate`, `channelDelete`
@@ -858,11 +971,13 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   intent, which is enabled), `guildMemberRemove` (cancel transit, retire player,
   refresh presence), `guildCreate` (set up + start schedules for a newly joined
   server), `guildDelete` (stop that guild's schedules), `messageReactionAdd` /
-  `messageReactionRemove` (react-to-board shuttles), `interactionCreate`
+  `messageReactionRemove` (react-to-board shuttles; `messageReactionAdd` also
+  handles 🚩 reports, §7c), `interactionCreate`
   (autocomplete — species for `register`, held consumables for `eat`/`drink` —
   plus the persistent `orientation:begin` button → `runOrientation`, then the
   command router + DM guard + error handling), `ready`.
-- **`ready` (once):** registers commands via `syncCommands` (meta DB); then for
+- **`ready` (once):** registers commands via `syncCommands` (meta DB), points the
+  safety alert sink at the mod-feed (`setSafetyAlertSink`); then for
   every current guild: `migrateLegacyDb` (single-guild only) → `setupGuild(guild)`
   (reconcile movement/weather/transit/mining/locations/wanted/presence against
   that guild's DB) → `startGuildSchedules(guild)` (per-guild timers on that
@@ -877,7 +992,10 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `build` (`tsc`), `start` (`node dist/index.js`), `lint` (`eslint .`, ESLint 9
   flat config in `eslint.config.js`), `test` (`vitest run`), `test:watch`,
   `narration:smoke` (`tsx src/narration-smoke.ts` — one live AI narration check),
-  `do:eval` (`tsx src/do-eval.ts` — live `/do` engine comparison report).
+  `do:eval` (`tsx src/do-eval.ts` — live `/do` engine comparison report),
+  `safety:eval` (`tsx src/safety-eval.ts` — live classifier check) and `red-team`
+  (`tsx src/red-team.ts` — the content-safety release gate). The last three make
+  paid calls and stop at a spend cap.
 - **`tsconfig.json`:** target ES2022, module/resolution **NodeNext**,
   `outDir: dist`, `rootDir: src`, `strict`, `sourceMap`,
   **`exclude: ["node_modules","dist","**/*.test.ts"]`** (tests are not compiled
@@ -890,8 +1008,10 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   command registration; leave empty for global/multi-server), `DATABASE_DIR`
   (optional, default `data`; falls back to the dir of a legacy `DATABASE_PATH`),
   `OPENROUTER_API_KEY` (optional — enables AI narration), `AI_MODEL` (optional
-  OpenRouter slug, default `anthropic/claude-haiku-5.5`), `AI_REASONING_EFFORT`
-  (optional; omitted from requests when unset), `AI_DAILY_BUDGET_USD` (optional
+  OpenRouter slug, default `deepseek/deepseek-v4-flash`), `AI_REASONING_EFFORT`
+  (optional; unset → `none` for the default model, omitted for any other),
+  `AI_SAFETY_MODELS` (optional comma-separated classifiers, `slug` or
+  `slug@effort`; default `google/gemini-2.5-flash-lite,openai/gpt-oss-safeguard-20b@low`), `AI_DAILY_BUDGET_USD` (optional
   bot-wide daily ceiling, default 1.00; 0 = AI off). `docker-compose.yaml` passes
   env vars by explicit list, so every one of these must be listed there too.
   Missing required vars throw at import. `npm run narration:smoke -- <slug>[@effort] …` makes live calls per model

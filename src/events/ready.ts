@@ -2,6 +2,8 @@ import { Events, type Client } from 'discord.js';
 import { getDb, migrateLegacyDb } from '../db/connection.js';
 import { syncCommands } from '../discord/commandSync.js';
 import { setupGuild } from '../discord/guildSetup.js';
+import { postModFeed } from '../discord/aiIdentity.js';
+import { setSafetyAlertSink } from '../ai/safety/alerts.js';
 import { startGuildSchedules } from '../discord/guildSchedules.js';
 import type { BotClient } from '../types.js';
 import type { BotEvent } from '../lib/loadEvents.js';
@@ -12,6 +14,9 @@ const ready: BotEvent = {
   async execute(...args: unknown[]) {
     const client = args[0] as Client<true> & BotClient;
     console.log(`✅ Logged in as ${client.user.tag} (${client.guilds.cache.size} guild(s))`);
+
+    // The Safety reports to each server's mod-feed.
+    setSafetyAlertSink((db, text) => postModFeed(client, db, text));
 
     // Slash commands are application-level; register once, hashed in a meta DB.
     await syncCommands(client, getDb('_meta'));

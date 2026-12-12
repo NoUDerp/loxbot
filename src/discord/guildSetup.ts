@@ -1,4 +1,5 @@
 import { ChannelType, type Guild } from 'discord.js';
+import { pruneSafetyRecords } from '../ai/safety/retention.js';
 import { getDb } from '../db/connection.js';
 import { getGmRoleId } from '../db/repositories/config.js';
 import { syncBotNickname } from './aiIdentity.js';
@@ -46,4 +47,5 @@ export async function setupGuild(guild: Guild): Promise<void> {
   await reconcileMining(buildMiningDeps(client, db));
   await reconcileWantedRoles(guild, db, Date.now());
   await tickPresence(client, db);
+  pruneSafetyRecords(db, Date.now());
 }

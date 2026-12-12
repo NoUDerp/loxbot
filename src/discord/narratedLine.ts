@@ -1,4 +1,4 @@
-import { getCompleter } from '../ai/llmClient.js';
+import { getAiClients } from '../ai/llmClient.js';
 import { isNarrationEnabled } from '../ai/narration.js';
 import { narrate, settingFor } from '../ai/narrator.js';
 import type { Db, NarrationHint } from '../types.js';
@@ -15,7 +15,7 @@ export async function narrationFor(
 ): Promise<string | null> {
   try {
     if (!isNarrationEnabled(db)) return null;
-    return await narrate(db, { ...hint, canonical, setting: settingFor(db, locationId) }, await getCompleter());
+    return await narrate(db, { ...hint, canonical, locationId, setting: settingFor(db, locationId) }, await getAiClients());
   } catch (err) {
     console.warn('AI narration skipped:', err);
     return null;

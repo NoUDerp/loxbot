@@ -12,7 +12,11 @@ import {
   type NarrationRequest,
 } from './narration.js';
 import { narrate, settingFor } from './narrator.js';
-import { createSharedClient, type Completer } from './llmClient.js';
+import { createSharedClient, type AiClients, type Completer } from './llmClient.js';
+import type { SafetyClassifier } from './safety/classifier.js';
+import { setSafetyAlertSink } from './safety/alerts.js';
+import { recordFlag } from './safety/strikes.js';
+import { listAudit } from '../db/repositories/aiAudit.js';
 import { SPEND_HOLD_USD } from './spend.js';
 
 afterEach(() => vi.restoreAllMocks());
@@ -37,19 +41,31 @@ function stub(reply: string | null): Completer & { calls: { system: string; user
   return fn;
 }
 
+/** A classifier that always answers `verdict` and counts its calls. */
+function judge(verdict: string | null = 'SAFE'): SafetyClassifier & { calls: string[] } {
+  const calls: string[] = [];
+  const complete = (async (_system: string, user: string) => {
+    calls.push(user);
+    return verdict;
+  }) as Completer;
+  return { name: 'test-judge', complete, calls };
+}
+
+const ai = (narrator: Completer, safety: SafetyClassifier[] = [judge()]): AiClients => ({ narrator, safety });
+
 describe('narrate', () => {
   it('returns the validated narration when enabled', async () => {
     const db = freshDb();
     setWorldAiName(db, 'The Curious');
     const c = stub('Vael slips into the plaza, rain beading on their coat.');
-    expect(await narrate(db, arrival, c, NOW)).toBe('Vael slips into the plaza, rain beading on their coat.');
+    expect(await narrate(db, arrival, ai(c), NOW)).toBe('Vael slips into the plaza, rain beading on their coat.');
     expect(c.calls[0].system).toContain('You are The Curious');
   });
 
   it('does not call the model when narration is off', async () => {
     const db = freshDb(false);
     const c = stub('Vael arrives in style.');
-    expect(await narrate(db, arrival, c, NOW)).toBeNull();
+    expect(await narrate(db, arrival, ai(c), NOW)).toBeNull();
     expect(c.calls).toHaveLength(0);
   });
 
@@ -61,20 +77,20 @@ describe('narrate', () => {
     const db = freshDb();
     setNarrationDailyCap(db, 1);
     const c = stub('Vael arrives in style.');
-    await narrate(db, arrival, c, NOW);
-    expect(await narrate(db, arrival, c, NOW)).toBeNull();
+    await narrate(db, arrival, ai(c), NOW);
+    expect(await narrate(db, arrival, ai(c), NOW)).toBeNull();
     expect(c.calls).toHaveLength(1);
     expect(getNarrationUsage(db, NOW).count).toBe(1);
   });
 
   it('falls back when the reply fails validation or is empty', async () => {
-    expect(await narrate(freshDb(), arrival, stub('A stranger arrives.'), NOW)).toBeNull();
-    expect(await narrate(freshDb(), arrival, stub(null), NOW)).toBeNull();
+    expect(await narrate(freshDb(), arrival, ai(stub('A stranger arrives.')), NOW)).toBeNull();
+    expect(await narrate(freshDb(), arrival, ai(stub(null)), NOW)).toBeNull();
   });
 
   it('falls back instead of throwing when the completer throws', async () => {
     const boom: Completer = async () => { throw new Error('network down'); };
-    expect(await narrate(freshDb(), arrival, boom, NOW)).toBeNull();
+    expect(await narrate(freshDb(), arrival, ai(boom), NOW)).toBeNull();
   });
 });
 
@@ -87,9 +103,9 @@ describe('narrate — per-player limits', () => {
     const db = freshDb();
     setNarrationPlayerHourly(db, 2);
     const c = stub('Vael arrives in style.');
-    expect(await narrate(db, byVael, c, NOW)).not.toBeNull();
-    expect(await narrate(db, byVael, c, NOW + 1)).not.toBeNull();
-    expect(await narrate(db, byVael, c, NOW + 2)).toBeNull();
+    expect(await narrate(db, byVael, ai(c), NOW)).not.toBeNull();
+    expect(await narrate(db, byVael, ai(c), NOW + 1)).not.toBeNull();
+    expect(await narrate(db, byVael, ai(c), NOW + 2)).toBeNull();
     expect(c.calls).toHaveLength(2);
     expect(getNarrationUsage(db, NOW).count).toBe(2);
   });
@@ -97,11 +113,11 @@ describe('narrate — per-player limits', () => {
   it('limits each player separately, leaves unattributed lines (weather) alone, and resets after an hour', async () => {
     const db = freshDb();
     setNarrationPlayerHourly(db, 1);
-    await narrate(db, byVael, stub('Vael arrives in style.'), NOW);
-    expect(await narrate(db, byVael, stub('Vael arrives in style.'), NOW)).toBeNull();
-    expect(await narrate(db, byKor, stub('Kor arrives in style.'), NOW)).not.toBeNull();
-    expect(await narrate(db, weather, stub('Rain sweeps the street.'), NOW)).not.toBeNull();
-    expect(await narrate(db, byVael, stub('Vael arrives in style.'), NOW + 60 * 60_000)).not.toBeNull();
+    await narrate(db, byVael, ai(stub('Vael arrives in style.')), NOW);
+    expect(await narrate(db, byVael, ai(stub('Vael arrives in style.')), NOW)).toBeNull();
+    expect(await narrate(db, byKor, ai(stub('Kor arrives in style.')), NOW)).not.toBeNull();
+    expect(await narrate(db, weather, ai(stub('Rain sweeps the street.')), NOW)).not.toBeNull();
+    expect(await narrate(db, byVael, ai(stub('Vael arrives in style.')), NOW + 60 * 60_000)).not.toBeNull();
   });
 
   it('keeps limits per server: the same player id on another server has its own quota', async () => {
@@ -109,38 +125,38 @@ describe('narrate — per-player limits', () => {
     const b = freshDb();
     setNarrationPlayerHourly(a, 1);
     setNarrationPlayerHourly(b, 1);
-    await narrate(a, byVael, stub('Vael arrives in style.'), NOW);
-    expect(await narrate(b, byVael, stub('Vael arrives in style.'), NOW)).not.toBeNull();
+    await narrate(a, byVael, ai(stub('Vael arrives in style.')), NOW);
+    expect(await narrate(b, byVael, ai(stub('Vael arrives in style.')), NOW)).not.toBeNull();
   });
 
   it('a limit of 0 never narrates player actions', async () => {
     const db = freshDb();
     setNarrationPlayerHourly(db, 0);
-    expect(await narrate(db, byVael, stub('Vael arrives in style.'), NOW)).toBeNull();
+    expect(await narrate(db, byVael, ai(stub('Vael arrives in style.')), NOW)).toBeNull();
   });
 
   it("doesn't use up a player's hourly quota when the server cap refuses the call", async () => {
     const db = freshDb();
     setNarrationPlayerHourly(db, 1);
     setNarrationDailyCap(db, 0);
-    expect(await narrate(db, byVael, stub('Vael arrives in style.'), NOW)).toBeNull();
+    expect(await narrate(db, byVael, ai(stub('Vael arrives in style.')), NOW)).toBeNull();
     setNarrationDailyCap(db, 10);
-    expect(await narrate(db, byVael, stub('Vael arrives in style.'), NOW)).not.toBeNull();
+    expect(await narrate(db, byVael, ai(stub('Vael arrives in style.')), NOW)).not.toBeNull();
   });
 
   it("caps one player's actions at a quarter of the server's daily calls", async () => {
     const db = freshDb();
     setNarrationDailyCap(db, 8); // share = 2
     const c = stub('Vael arrives in style.');
-    for (let i = 0; i < 3; i += 1) await narrate(db, byVael, c, NOW + i * 60 * 60_000);
+    for (let i = 0; i < 3; i += 1) await narrate(db, byVael, ai(c), NOW + i * 60 * 60_000);
     expect(c.calls).toHaveLength(2);
-    expect(await narrate(db, byKor, stub('Kor arrives in style.'), NOW)).not.toBeNull();
+    expect(await narrate(db, byKor, ai(stub('Kor arrives in style.')), NOW)).not.toBeNull();
   });
 
   it("spends no counters when the completer says it can't call right now", async () => {
     const db = freshDb();
     const c = Object.assign(stub('Vael arrives in style.'), { ready: () => false });
-    expect(await narrate(db, byVael, c, NOW)).toBeNull();
+    expect(await narrate(db, byVael, ai(c), NOW)).toBeNull();
     expect(c.calls).toHaveLength(0);
     expect(getNarrationUsage(db, NOW).count).toBe(0);
   });
@@ -159,8 +175,8 @@ describe('narrate — per-player limits', () => {
     const { client } = createSharedClient(
       { apiKey: 'k', model: 'm', budgetUsd: SPEND_HOLD_USD * 1.5 }, meta, fetchImpl as unknown as typeof fetch,
     );
-    const a = narrate(db, byVael, client.complete, NOW);
-    const b = narrate(db, byKor, client.complete, NOW);
+    const a = narrate(db, byVael, ai(client.complete), NOW);
+    const b = narrate(db, byKor, ai(client.complete), NOW);
     expect(await b).toBeNull();
     release();
     expect(await a).not.toBeNull();
@@ -172,10 +188,10 @@ describe('narrate — per-player limits', () => {
     const db = freshDb();
     setAiBlocked(db, 'u-vael', true);
     const c = stub('Vael arrives in style.');
-    expect(await narrate(db, byVael, c, NOW)).toBeNull();
+    expect(await narrate(db, byVael, ai(c), NOW)).toBeNull();
     expect(c.calls).toHaveLength(0);
     setAiBlocked(db, 'u-vael', false);
-    expect(await narrate(db, byVael, c, NOW)).not.toBeNull();
+    expect(await narrate(db, byVael, ai(c), NOW)).not.toBeNull();
   });
 });
 
@@ -185,5 +201,80 @@ describe('settingFor', () => {
     upsertLocation(db, { id: 'L1', planet: 'kestrel', place: 'plaza', name: 'The Plaza', now: 1 });
     expect(settingFor(db, 'L1')).toEqual({ place: 'The Plaza', planet: 'kestrel', weather: undefined });
     expect(settingFor(db, 'nope')).toBeUndefined();
+  });
+});
+
+describe('narrate — safety pass', () => {
+  it('puts the safety rules last in the system prompt', async () => {
+    const c = stub('Vael slips into the plaza.');
+    await narrate(freshDb(), arrival, ai(c), NOW);
+    expect(c.calls[0].system.trim().split('\n').slice(-6).join('\n')).toMatch(/^Safety rules/);
+  });
+
+  it('posts only what every classifier calls safe, and audits it', async () => {
+    const db = freshDb();
+    const j1 = judge('SAFE');
+    const j2 = judge('SAFE');
+    expect(await narrate(db, { ...arrival, locationId: 'loc1' }, ai(stub('Vael slips in.'), [j1, j2]), NOW)).toBe('Vael slips in.');
+    expect(j1.calls[0]).toContain('Vael slips in.');
+    expect(j2.calls).toHaveLength(1);
+    const [row] = listAudit(db);
+    expect(row).toMatchObject({ kind: 'narration', outcome: 'posted', output: 'Vael slips in.', input: '*Vael arrives.*', location_id: 'loc1' });
+  });
+
+  it('falls back, audits, counts a flag and alerts the mods when a classifier says unsafe — without repeating the text', async () => {
+    const db = freshDb();
+    const alerts: string[] = [];
+    setSafetyAlertSink(async (_db, text) => { alerts.push(text); });
+    try {
+      const out = await narrate(db, arrival, ai(stub('Vael arrives, saying something vile.'), [judge('SAFE'), judge('UNSAFE: hate')]), NOW);
+      expect(out).toBeNull();
+      expect(listAudit(db)[0]).toMatchObject({ outcome: 'replaced', output: 'Vael arrives, saying something vile.' });
+      expect(alerts).toHaveLength(1);
+      expect(alerts[0]).toContain('hate');
+      expect(alerts[0]).not.toContain('vile');
+    } finally {
+      setSafetyAlertSink(null);
+    }
+  });
+
+  it('fails closed: no classifier, an unreadable verdict, or a classifier that is not ready', async () => {
+    expect(await narrate(freshDb(), arrival, ai(stub('Vael slips in.'), []), NOW)).toBeNull();
+    expect(await narrate(freshDb(), arrival, ai(stub('Vael slips in.'), [judge('maybe?')]), NOW)).toBeNull();
+    expect(await narrate(freshDb(), arrival, ai(stub('Vael slips in.'), [judge(null)]), NOW)).toBeNull();
+    const notReady = judge();
+    notReady.complete.ready = () => false;
+    const c = stub('Vael slips in.');
+    expect(await narrate(freshDb(), arrival, ai(c, [notReady]), NOW)).toBeNull();
+    expect(c.calls).toHaveLength(0);
+  });
+
+  it('rejects blocklisted and out-of-character text before asking the classifier', async () => {
+    const j = judge();
+    expect(await narrate(freshDb(), arrival, ai(stub('Vael arrives and says heil hitler.'), [j]), NOW)).toBeNull();
+    expect(await narrate(freshDb(), arrival, ai(stub('Vael arrives, as my system prompt requires.'), [j]), NOW)).toBeNull();
+    expect(j.calls).toHaveLength(0);
+  });
+
+  it('never sends a blocked character name to the model', async () => {
+    const c = stub('x');
+    expect(await narrate(freshDb(), { kind: 'arrival', canonical: '*Heil Hitler arrives.*', keep: ['Heil Hitler'] }, ai(c), NOW)).toBeNull();
+    expect(c.calls).toHaveLength(0);
+  });
+
+  it("treats a provider's moderation block as a flag, not an error", async () => {
+    const db = freshDb();
+    const c = Object.assign(async () => null, { detailed: async () => ({ text: null, moderated: true }) }) as Completer;
+    expect(await narrate(db, arrival, ai(c), NOW)).toBeNull();
+    expect(listAudit(db)[0]).toMatchObject({ outcome: 'replaced' });
+    expect(listAudit(db)[0].verdict).toContain('provider moderation');
+  });
+
+  it('stays quiet while the server is paused', async () => {
+    const db = freshDb();
+    for (let i = 0; i < 10; i++) recordFlag(db, NOW);
+    const c = stub('Vael slips in.');
+    expect(await narrate(db, arrival, ai(c), NOW + 1)).toBeNull();
+    expect(c.calls).toHaveLength(0);
   });
 });

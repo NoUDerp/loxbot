@@ -1,6 +1,6 @@
 # Privacy Policy — loxbot
 
-**Last updated: 2026-06-23**
+**Last updated: 2026-12-12**
 
 > **Fill in the placeholders** in `[BRACKETS]` before publishing. This is a
 > plain-language template describing how loxbot actually handles data — it is
@@ -20,8 +20,8 @@ controlled by the Server operator:
 
 - **Discord user ID** — the numeric ID of your account (not your username,
   email, or password). It is the key that links you to your character.
-- **Character data you create** — chosen character name and species, current
-  location, imprisonment status.
+- **Character data you create** — chosen character name, species, traits, bio
+  and portrait image link, current location, imprisonment status.
 - **Gameplay state** — your inventory (item stacks and unique items, including
   each unique item's history of events such as created/traded/stolen/looted),
   credit balance, mining/travel/flight state, and discovered locations.
@@ -33,9 +33,27 @@ loxbot also reads server/channel/role/membership information from Discord as
 needed to manage **channel visibility** (per-user view permissions) and to assign
 a **role** reflecting in-game status (e.g. a "wanted" role).
 
+**If a GM turns on AI narration** (it is off by default), loxbot also keeps:
+
+- **An AI log**, for moderation only: for each line the AI was asked to write, the
+  game's own description of the event (which can include character and place
+  names), the AI's reply, the safety checks' result, whether the reply was posted
+  or replaced, the time, the channel, and the user ID of the player whose action
+  it described. GMs can read it. It is deleted automatically after **30 days**
+  (see Section 6).
+- **Safety counters** — how many times in the last hour a player's or the
+  server's AI text was flagged, used to pause AI automatically.
+
+**If you report a message** by reacting 🚩 to it, loxbot records your user ID, the
+message's ID and channel, and the time, in the same 30-day log, and tells the
+server's moderators who reported which message (the report does not copy the
+message's text).
+
 ## 2. What we do NOT collect
 
-- We do **not** store the **content of your messages**.
+- We do **not** store the **content of your chat messages**. (What you type into
+  the bot as part of the game — a character name or bio — is stored as game data;
+  see Section 1.)
 - We do **not** collect real names, email addresses, phone numbers, IP
   addresses, passwords, or payment information.
 - We do **not** use tracking cookies or advertising identifiers.
@@ -46,6 +64,8 @@ a **role** reflecting in-game status (e.g. a "wanted" role).
 Your data is used **only** to operate the game: to place and move your character,
 maintain your inventory and economy state, enforce rules (law/"wanted",
 anti-abuse), persist progress across restarts, and let GMs administer the world.
+The AI log, safety counters and reports exist only to keep the AI's output safe
+and to let moderators look into a report; they are not used to profile anyone.
 
 ## 4. Legal basis (where applicable)
 
@@ -55,7 +75,7 @@ the game you are playing.
 
 ## 5. How it is stored and protected
 
-- Data lives in a single **SQLite database file** hosted by the Server operator
+- Data lives in **SQLite database files** (one per Discord server) hosted by the operator
   (for example, in a container volume). It is not a public service.
 - Access is limited to the operator and the bot process. The operator may keep
   **backups** of the database for reliability.
@@ -66,6 +86,9 @@ the game you are playing.
 
 - Game data is kept while you participate. When you **leave the Server**, your
   character is **retired**.
+- The **AI log and reports** are deleted automatically once they are **30 days**
+  old (checked every hour, and whenever the log is written or read). Safety
+  counters only cover the last hour and are cleared every hour.
 - You may request **deletion** of your stored game data (see Section 8). After
   deletion, residual copies may persist in **backups** until those backups rotate
   out (typically within **[e.g. 30 days]**).
@@ -75,7 +98,14 @@ the game you are playing.
 We do not share your data except:
 
 - with **Discord**, as inherent in the bot operating on their platform (subject
-  to Discord's Privacy Policy); and
+  to Discord's Privacy Policy);
+- **when AI narration is on:** the game's description of each event — including
+  character names, place names and the weather — is sent to **OpenRouter**
+  (openrouter.ai) and the AI provider it routes the request to, which write the
+  narration and run the safety checks on it. No Discord IDs are sent. loxbot asks
+  OpenRouter to use only providers that do not store requests or train on them,
+  and nothing you send is used to train AI models. OpenRouter's and the
+  provider's own terms apply; and
 - where **required by law** or to protect the rights, safety, or security of the
   Server and its members.
 

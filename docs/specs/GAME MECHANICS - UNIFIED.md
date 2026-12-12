@@ -66,7 +66,24 @@ location you currently occupy.
   narration entirely with `/gm player ai-block`. Running `/gm config narration`
   with no options shows status, including today's bot-wide spend. The bot
   operator picks the model (any model on OpenRouter). Character and place names are sent to
-  OpenRouter and the model's provider while narration is on.
+  OpenRouter and the model's provider while narration is on — only to providers
+  that don't keep or train on what they're sent.
+- **Content safety.** Everything the AI writes is checked before anyone sees it:
+  rules for a teen (13+) audience in the AI's instructions, code checks (no links,
+  pings, formatting tricks or hidden characters), a blocklist of slurs and hate
+  terms (plus any words the server adds), and two separate safety AIs that must
+  both agree the line is fine. If any check fails — or a check can't run — the
+  ordinary line is posted instead. In the fiction this is **The Safety** auditing
+  The Curious. Repeated trouble on a server pauses its AI for an hour and tells the
+  mod-feed; a GM can lift the pause.
+  - **Names and bios** can't contain blocklisted words (registration and the
+    `/character` Edit refuse them).
+  - **🚩 Report:** react 🚩 to any message the bot wrote and the mods get a link to
+    it in the mod-feed (the 🚩 is removed again, so reporting stays discreet).
+  - **The log:** every AI exchange is kept for 30 days, readable by GMs, as the
+    record if something is ever reported.
+  - **`/ai`** (GMs): `status`, `audit [player] [count]`, `blocklist
+    add|remove|list`, `resume`.
 
 ---
 
@@ -494,6 +511,7 @@ All three require both characters to be **co-located, active, and not in transit
 | `/gm species` | `add`, `remove` |
 | `/gm travel` | `seconds` (default walk time for edges without an explicit walk time) |
 | `/gm player` | `move`, `release`, `restore`, `backup`, `kill`, `grant`, `set-wanted`, `clear-wanted`, `ai-block` |
+| `/ai` (own command) | `status`, `audit [player] [count]`, `blocklist add\|remove\|list`, `resume` — content safety |
 | `/gm condition` | `add`, `remove` |
 | `/gm biome` | `add`, `remove`, `condition`, `transition` |
 | `/gm planet` | `climate` |

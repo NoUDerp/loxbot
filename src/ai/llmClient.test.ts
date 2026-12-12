@@ -38,6 +38,7 @@ describe('requestCompletion', () => {
       model: 'anthropic/claude-haiku-5.5',
       messages: [{ role: 'system', content: 'SYS' }, { role: 'user', content: 'USER' }],
       max_tokens: 1024,
+      provider: { data_collection: 'deny' },
       reasoning: { effort: 'low', exclude: true },
     });
   });
@@ -62,11 +63,12 @@ describe('requestCompletion', () => {
     expect(res.text).toBe('Vael slips in.');
   });
 
-  it('discards truncated or filtered replies without calling them errors', async () => {
+  it('discards truncated or filtered replies without calling them errors; a filter is moderation', async () => {
     for (const finish of ['length', 'content_filter']) {
       const res = await requestCompletion(opts(async () => ok('Vael sl', finish)), 'S', 'U');
       expect(res.text).toBeNull();
       expect(res.error).toBeUndefined();
+      expect(res.moderated).toBe(finish === 'content_filter' ? true : undefined);
     }
   });
 
@@ -190,11 +192,24 @@ describe('createCompleter', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
-  it('never disables on a moderation block (403), but repeated blocks pause it', async () => {
+  it('treats a moderation block as about the content: never disables or pauses, and says so', async () => {
     quiet();
-    const fetchImpl = vi.fn(async () => reply(403, { error: { code: 403, message: 'flagged' } }));
+    const flagged = { error: { code: 403, message: 'flagged', metadata: { reasons: ['hate'], flagged_input: 'x', provider_name: 'P', model_slug: 'm' } } };
+    const fetchImpl = vi.fn(async () => reply(403, flagged));
     const client = createCompleter(opts(fetchImpl), { budget: unlimited });
-    expect(await client.complete('S', 'U')).toBeNull();
+    for (let i = 0; i < 5; i++) expect(await client.complete.detailed!('S', 'U')).toEqual({ text: null, moderated: true });
+    expect(client.status()).toBe('ready');
+
+    const filtered = createCompleter(opts(async () => ok('x', 'content_filter')), { budget: unlimited });
+    for (let i = 0; i < 4; i++) expect(await filtered.complete.detailed!('S', 'U')).toEqual({ text: null, moderated: true });
+    expect(filtered.status()).toBe('ready');
+  });
+
+  it('counts a 403 without moderation metadata (a guardrail or permission refusal) as a failure', async () => {
+    quiet();
+    const fetchImpl = vi.fn(async () => reply(403, { error: { code: 403, message: 'guardrail' } }));
+    const client = createCompleter(opts(fetchImpl), { budget: unlimited });
+    expect(await client.complete.detailed!('S', 'U')).toEqual({ text: null, moderated: false });
     expect(client.status()).toBe('ready');
     await client.complete('S', 'U');
     await client.complete('S', 'U');
