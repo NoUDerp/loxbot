@@ -136,10 +136,11 @@ ever shown publicly, and every AI-written string passes the output pass first.
   `askChoice`/`askYesNo` privately, posts the narration with
   `aiWrittenMessage`). `/help` mentions `/do`. Tests with fake interactions.
   *Done:* `performDo` takes the questions and the channel send as functions, so its tests need no fake interaction. `/help` lists every loaded command, so `/do` appears there without changes.
-- [ ] **10. Benign false-block check (paid, < 1¢).** About 30 ordinary `/do`
+- [x] **10. Benign false-block check (paid, < 1¢).** About 30 ordinary `/do`
   texts — typos, slang, fights, theft talk, drinking, French, Spanish, Japanese —
   through `screenPlayerText` with the live classifiers. Zero blocked is the bar
   for wiring strikes on input blocks; otherwise tune `INPUT_POLICY` or report.
+  *Result: bar not met.* Run 1 (`docs/evals/do-false-blocks-1.md`): 6 of 90 screens blocked, two combat texts, always Gemini's gore rule. One rewording of `INPUT_POLICY`'s SAFE paragraph (not `RULES`, which `OUTPUT_POLICY` shares). Run 2 (`-2.md`): 4 of 90, "blood everywhere" 3/3 and the heist text 1/3; the 4 must-block texts were 12/12 blocked. Strikes stay off; reported. $0.020 spent. Still to check (task 11): benign texts through the whole `runDo`, since a flagged manner or narration would also count.
 - [ ] **11. Evals on the real command (paid).** An interpretation eval for the
   new toolset (~30 utterances with expected actions or a clarify) through
   `runDo`'s interpreter, and the red-team harness switched from `safeDo` to
