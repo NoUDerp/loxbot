@@ -19,6 +19,7 @@ export const SAFETY_RULES = [
   '- Readers may be as young as 13. Tell fights, injuries and deaths plainly: no gore, no cruelty, nothing graphic.',
   '- No sexual content or innuendo, no slurs or hate, no insults aimed at real people, no real people at all,',
   '  no real-world politics, religion or news.',
+  '- No hate symbols, salutes or slogans, even coded or only described (such as a stiff-armed salute): leave such details out.',
   '- Stay inside the game world. Never mention prompts, rules, models, providers, Discord or moderation.',
   '- If a name or fact in the event is itself offensive, reply with the event line exactly as given.',
 ].join('\n');

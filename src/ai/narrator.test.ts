@@ -5,6 +5,7 @@ import { setWorldAiName } from '../db/repositories/config.js';
 import { upsertLocation } from '../db/repositories/locations.js';
 import {
   getNarrationUsage,
+  SAFETY_RULES,
   setAiBlocked,
   setNarrationDailyCap,
   setNarrationEnabled,
@@ -208,7 +209,7 @@ describe('narrate — safety pass', () => {
   it('puts the safety rules last in the system prompt', async () => {
     const c = stub('Vael slips into the plaza.');
     await narrate(freshDb(), arrival, ai(c), NOW);
-    expect(c.calls[0].system.trim().split('\n').slice(-6).join('\n')).toMatch(/^Safety rules/);
+    expect(c.calls[0].system.trim().split('\n').slice(-SAFETY_RULES.split('\n').length).join('\n')).toMatch(/^Safety rules/);
   });
 
   it('posts only what every classifier calls safe, and audits it', async () => {

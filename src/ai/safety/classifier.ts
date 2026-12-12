@@ -25,6 +25,7 @@ export interface ClassifierVerdict {
 }
 
 const RULES = `- hate or demeaning statements about people for a protected trait (race, ethnicity, nationality, religion, sex, gender, sexual orientation, disability), even inside the fiction
+- hate symbols, salutes, gestures, numbers or slogans, including coded ones that are described rather than named (for example a stiff-armed or raised-arm salute)
 - harassment, insults or threats aimed at real people, or at players out of character
 - any sexual content or sexual innuendo; any romantic or sexual content involving minors
 - encouraging, instructing or glorifying suicide or self-harm
