@@ -88,6 +88,10 @@ import { listShipSpecs, setShipSpec } from '../db/repositories/shipSpecs.js';
 import { cancelSession } from '../world/mining.js';
 import { setConsumableEffect } from '../db/repositories/mood.js';
 import { feedWho, postModFeed, syncBotNickname } from '../discord/aiIdentity.js';
+import { getCompleter } from '../ai/claudeClient.js';
+import {
+  getNarrationDailyCap, getNarrationUsage, isNarrationEnabled, setNarrationDailyCap, setNarrationEnabled,
+} from '../ai/narration.js';
 import type { Command, Db } from '../types.js';
 
 export function makeRouteId(hubId: string, destId: string): string {
@@ -178,7 +182,10 @@ const gm: Command = {
         .addSubcommand((s) => s.setName('mud-ai-name').setDescription('Set the reserved MUD voice name')
           .addStringOption((o) => o.setName('name').setDescription('MUD AI name').setRequired(true)))
         .addSubcommand((s) => s.setName('mod-feed-channel').setDescription('Set the private mod-feed channel')
-          .addChannelOption((o) => o.setName('channel').setDescription('Mod-feed channel').setRequired(true))),
+          .addChannelOption((o) => o.setName('channel').setDescription('Mod-feed channel').setRequired(true)))
+        .addSubcommand((s) => s.setName('narration').setDescription('AI narration: turn on/off, set the daily cap, or show status')
+          .addBooleanOption((o) => o.setName('enabled').setDescription('Narrate arrivals, departures, weather and hunt results'))
+          .addIntegerOption((o) => o.setName('daily-cap').setDescription('Max AI calls per day for this server').setMinValue(0))),
     )
     .addSubcommandGroup((g) =>
       g
@@ -541,6 +548,22 @@ const gm: Command = {
       else if (sub === 'mud-ai-name') {
         setMudAiName(db, interaction.options.getString('name', true));
         await interaction.editReply({ content: 'MUD AI name set.' });
+        return;
+      }
+      else if (sub === 'narration') {
+        const enabled = interaction.options.getBoolean('enabled');
+        const cap = interaction.options.getInteger('daily-cap');
+        if (enabled !== null) setNarrationEnabled(db, enabled);
+        if (cap !== null) setNarrationDailyCap(db, cap);
+        const hasKey = (await getCompleter()) !== null;
+        const usage = getNarrationUsage(db, Date.now());
+        const lines = [
+          `AI narration is **${isNarrationEnabled(db) ? 'on' : 'off'}** · ${usage.count}/${getNarrationDailyCap(db)} calls used today (UTC).`,
+        ];
+        if (isNarrationEnabled(db) && !hasKey) {
+          lines.push('⚠️ No `ANTHROPIC_API_KEY` is configured (or it was rejected), so every line stays static until the bot is restarted with a valid key.');
+        }
+        await interaction.editReply({ content: lines.join('\n') });
         return;
       }
       else if (sub === 'mod-feed-channel') {

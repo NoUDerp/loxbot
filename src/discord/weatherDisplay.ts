@@ -5,6 +5,7 @@ import { listActivePlayersAt } from '../db/repositories/players.js';
 import { getCondition } from '../db/repositories/weatherConditions.js';
 import type { Db } from '../types.js';
 import { aiFooter, signAsAI } from './aiIdentity.js';
+import { narratedOrStatic } from './narratedLine.js';
 
 const DEFAULT_TTL_SECONDS = 600;
 const deletionTimers = new Map<string, NodeJS.Timeout>();
@@ -60,13 +61,19 @@ export async function announceChange(client: Client, db: Db, locationId: string,
   const cond = getCondition(db, conditionName);
   const emoji = cond?.emoji ? ` ${cond.emoji}` : '';
   const ttl = Number(getConfig(db, 'weather_announcement_ttl_seconds') ?? DEFAULT_TTL_SECONDS);
-  const sent = await (channel as unknown as { send(o: unknown): Promise<{ id: string; delete(): Promise<unknown> }> })
-    .send(signAsAI(db, `The weather shifts to **${conditionName}**${emoji}.`)).catch(() => null);
-  if (!sent) return;
-  const prior = deletionTimers.get(locationId);
-  if (prior) clearTimeout(prior);
-  deletionTimers.set(locationId, setTimeout(() => {
-    deletionTimers.delete(locationId);
-    void sent.delete().catch(() => {});
-  }, ttl * 1000));
+  const canonical = `The weather shifts to **${conditionName}**${emoji}.`;
+  // Detached: the weather tick walks every location, and must not wait on narration for each.
+  void narratedOrStatic(db, locationId, canonical, { kind: 'weather', keep: [conditionName] })
+    .then(async (text) => {
+      const sent = await (channel as unknown as { send(o: unknown): Promise<{ id: string; delete(): Promise<unknown> }> })
+        .send(signAsAI(db, text)).catch(() => null);
+      if (!sent) return;
+      const prior = deletionTimers.get(locationId);
+      if (prior) clearTimeout(prior);
+      deletionTimers.set(locationId, setTimeout(() => {
+        deletionTimers.delete(locationId);
+        void sent.delete().catch(() => {});
+      }, ttl * 1000));
+    })
+    .catch(() => {});
 }

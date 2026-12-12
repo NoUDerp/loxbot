@@ -35,7 +35,11 @@ export async function startTransit(
   if (fromId) {
     const who = getPlayer(db, userId)?.character_name ?? 'Someone';
     const phrase = travelPhrase(method);
-    await deps.announce(fromId, `*${who} departs${phrase ? ' ' + phrase : ''}, heading to ${where}.*`);
+    await deps.announce(
+      fromId,
+      `*${who} departs${phrase ? ' ' + phrase : ''}, heading to ${where}.*`,
+      { kind: 'departure', keep: [who, where] },
+    );
     await deps.revokeView(userId, fromId);
     lockOwnerRooms(db, userId, fromId);
     await deps.evictFromRooms?.(userId, fromId);
@@ -108,7 +112,7 @@ async function arriveInstantly(
   const { db } = deps;
   const who = getPlayer(db, userId)?.character_name ?? 'Someone';
   const where = getLocation(db, toId)?.name ?? 'parts unknown';
-  await deps.announce(fromId, `*${who} departs for ${where}.*`);
+  await deps.announce(fromId, `*${who} departs for ${where}.*`, { kind: 'departure', keep: [who, where] });
   await deps.revokeView(userId, fromId);
   lockOwnerRooms(db, userId, fromId);
   await deps.evictFromRooms?.(userId, fromId);
@@ -134,7 +138,7 @@ async function announceArrival(
   if (firstVisit) grantDrip(db, userId, deps.now());
   await deps.grantView(userId, toId);
   unlockOwnerRooms(db, userId, toId);
-  await deps.announce(toId, `*${who} arrives.*`);
+  await deps.announce(toId, `*${who} arrives.*`, { kind: 'arrival', keep: [who] });
   await deps.refreshPresence?.(toId);
 }
 

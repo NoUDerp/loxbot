@@ -35,4 +35,8 @@ export const env = {
   DATABASE_DIR:
     process.env.DATABASE_DIR ??
     (process.env.DATABASE_PATH ? dirname(process.env.DATABASE_PATH) : 'data'),
+  /** Optional. Enables AI narration; without it every line stays static. */
+  ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY || undefined,
+  /** Model for AI narration. */
+  AI_MODEL: process.env.AI_MODEL || 'claude-haiku-5-5',
 };
