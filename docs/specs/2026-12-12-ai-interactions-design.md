@@ -3,8 +3,8 @@
 **Status:** approved direction (2026-12-12). Step 1 (spend guards) is merged.
 *Content safety* — a hard requirement added the same day — is **built and
 merged** and has passed its red-team gate. **Step 3 (`/do`, safe actions) is
-built** on `feat/do-interpreter` (plan `docs/plans/2026-12-12-do-interpreter.md`)
-and passed its gate on the real command; not yet merged. Steps 2 and 4 are
+built and merged** (plan `docs/plans/2026-12-12-do-interpreter.md`) and passed
+its gate on the real command; not yet tested in live Discord. Steps 2 and 4 are
 outlined and get their own plans when they start. Engine chosen:
 DeepSeek V4 Flash at effort `none` (`docs/evals/2026-12-12-do-engines.md`,
 `docs/evals/2026-12-12-red-team-2.md`).
@@ -432,7 +432,7 @@ Answered 2026-12-12 ("defaults are fine"):
 
 ## Step 3 — `/do` interpreter, safe actions
 
-**Built (2026-12-12), on `feat/do-interpreter`.** Code in `src/ai/do/`
+**Built and merged (2026-12-12).** Code in `src/ai/do/`
 (`scene`, `tools`, `prompts`, `execute`, `run`, `gate`), `src/discord/doFlow.ts`
 and `src/commands/do.ts`; the decisions are in the plan. Where it differs from
 the outline below:
@@ -466,7 +466,9 @@ the outline below:
 - Player strikes for blocked `/do` text are **off**. The benign false-block
   check first blocked some ordinary combat text; the latest run
   (`docs/evals/do-false-blocks-5.md`) blocked none, so turning strikes on is
-  the user's decision.
+  the user's decision. But one ordinary text, "plan a heist on the refinery
+  vault", is blocked now and then by gpt-oss-safeguard as real-world crime: 3
+  of about 23 screens across all runs, most recently in the final gate.
 - The scene lists only places the player has discovered or can walk to (fog of
   war). Before acting, the location is rechecked (a question may wait while the
   player `/move`s away). A blocklisted name in the facts means no public line.
