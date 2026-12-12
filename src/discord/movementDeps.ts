@@ -3,7 +3,7 @@ import type { Db, MovementDeps } from '../types.js';
 import { makeVisibilityFns } from './visibility.js';
 import { refreshPresence } from './presenceDisplay.js';
 import { signAsAI } from './aiIdentity.js';
-import { evictGuestFromRooms } from './roomEviction.js';
+import { evictGuestFromRooms } from './roomThreads.js';
 
 const timers = new Map<string, NodeJS.Timeout>();
 

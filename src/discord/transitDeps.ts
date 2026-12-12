@@ -4,7 +4,7 @@ import { makeVisibilityFns } from './visibility.js';
 import { refreshPresence } from './presenceDisplay.js';
 import { BOARDING_EMOJI } from '../world/transit.js';
 import { signAsAI } from './aiIdentity.js';
-import { evictGuestFromRooms } from './roomEviction.js';
+import { evictGuestFromRooms } from './roomThreads.js';
 
 export function buildTransitDeps(client: Client, db: Db): TransitDeps {
   const { grantView, revokeView } = makeVisibilityFns(client);

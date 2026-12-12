@@ -1,9 +1,10 @@
 import Database from 'better-sqlite3';
+import { ChannelType, type Client } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
-import { setSafetyAiName, setWorldAiName } from '../db/repositories/config.js';
+import { setModFeedChannelId, setSafetyAiName, setWorldAiName } from '../db/repositories/config.js';
 import { createPlayer } from '../db/repositories/players.js';
-import { feedWhere, feedWho, formatModFeed, signAsAI } from './aiIdentity.js';
+import { feedWhere, feedWho, formatModFeed, postModFeed, signAsAI } from './aiIdentity.js';
 
 function freshDb() {
   const db = new Database(':memory:');
@@ -40,5 +41,31 @@ describe('mod-feed formatting', () => {
     expect(feedWhere('123')).toBe(' at <#123>');
     expect(feedWhere(null)).toBe('');
     expect(feedWhere(undefined)).toBe('');
+  });
+});
+
+describe('postModFeed', () => {
+  function fakeClient() {
+    const sent: unknown[] = [];
+    const fetched: string[] = [];
+    const channel = { type: ChannelType.GuildText, send: async (o: unknown) => { sent.push(o); } };
+    const client = { channels: { fetch: async (id: string) => { fetched.push(id); return channel; } } } as unknown as Client;
+    return { client, sent, fetched };
+  }
+
+  it('does nothing until a mod-feed channel is configured', async () => {
+    const { client, sent, fetched } = fakeClient();
+    await postModFeed(client, freshDb(), 'Theft');
+    expect(fetched).toEqual([]);
+    expect(sent).toEqual([]);
+  });
+
+  it('posts the signed line to the configured channel without pinging anyone', async () => {
+    const db = freshDb();
+    setModFeedChannelId(db, 'feed');
+    const { client, sent, fetched } = fakeClient();
+    await postModFeed(client, db, 'Theft by <@1>');
+    expect(fetched).toEqual(['feed']);
+    expect(sent).toEqual([{ content: '**The Safety** · Theft by <@1>', allowedMentions: { parse: [] } }]);
   });
 });

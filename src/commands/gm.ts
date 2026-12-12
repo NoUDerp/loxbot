@@ -51,7 +51,7 @@ import {
 import { getShopItem, listShopItems, removeShopItem, upsertShopItem } from '../db/repositories/shopItems.js';
 import { releasePlayer } from '../world/prison.js';
 import { killPlayer } from '../world/death.js';
-import { markWanted, clearWanted } from '../world/law.js';
+import { markWanted, clearWanted, isWanted } from '../world/law.js';
 import { setMemberWantedRole } from '../discord/wantedRole.js';
 import {
   removeBiome, setBiomeCondition, setTransition, upsertBiome,
@@ -772,11 +772,14 @@ const gm: Command = {
         return;
       } else if (sub === 'clear-wanted') {
         const p = interaction.options.getUser('player', true);
+        const wasWanted = isWanted(db, p.id, Date.now());
         clearWanted(db, p.id);
         if (interaction.guild) await setMemberWantedRole(interaction.guild, db, p.id, false);
         await interaction.editReply({ content: `${p} is no longer wanted.` });
-        await postModFeed(interaction.client, db,
-          `✅ Wanted cleared: ${feedWho(db, p.id)} by GM <@${interaction.user.id}>.`);
+        if (wasWanted) {
+          await postModFeed(interaction.client, db,
+            `✅ Wanted cleared: ${feedWho(db, p.id)} by GM <@${interaction.user.id}>.`);
+        }
         return;
       }
     } else if (group === 'map') {

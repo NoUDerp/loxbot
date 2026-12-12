@@ -611,9 +611,14 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   (`Name (<@id>)`) and `feedWhere(locId)` (` at <#id>`). Called after the player's
   own reply in `steal` (caught), `apprehend`, `accuse`, `payfine`, and `/gm player
   set-wanted|clear-wanted` (records the acting GM).
-- **roomEviction.ts** — `evictGuestFromRooms(client,db,userId,locationId)`:
-  best-effort `thread.members.remove` for each thread from `guestRoomsToEvict`;
-  the `evictFromRooms` impl in both `movementDeps` and `transitDeps`.
+- **roomThreads.ts** — all room-thread membership changes go through here:
+  `addRoomMember` / `removeRoomMember(client,threadId,userId)` (best-effort;
+  Discord rejects member changes on archived threads, so both reopen an archived
+  thread first, and `removeRoomMember` re-archives it afterwards), and
+  `evictGuestFromRooms(client,db,userId,locationId)` — `removeRoomMember` for each
+  thread from `guestRoomsToEvict`; the `evictFromRooms` impl in both
+  `movementDeps` and `transitDeps`. `roomFlow` uses the add/remove helpers for
+  `/room enter` and `/room revoke`.
 - **guildSchedules.ts** — `startGuildSchedules(guild)` / `stopGuildSchedules(id)`:
   per-guild background timers on that guild's configured cadences.
 - **wantedRole.ts** — `wantedRoleActions` (pure diff), `setMemberWantedRole(
