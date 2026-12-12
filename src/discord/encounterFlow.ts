@@ -1,4 +1,3 @@
-import { ActionRowBuilder, ComponentType, StringSelectMenuBuilder } from 'discord.js';
 import type { ChatInputCommandInteraction } from 'discord.js';
 import { getDb } from '../db/connection.js';
 import { getPlayer } from '../db/repositories/players.js';
@@ -7,6 +6,7 @@ import { buildMovementDeps } from './movementDeps.js';
 import { availableEncounters, resolveEncounter } from '../world/encounters.js';
 import { narrationFor } from './narratedLine.js';
 import { NO_PINGS } from './aiIdentity.js';
+import { askChoice } from './reactionPrompt.js';
 
 /**
  * The AI writes one flavor sentence; the outcome and loot always come from code,
@@ -69,19 +69,11 @@ export async function runEncounter(interaction: ChatInputCommandInteraction, met
     await interaction.editReply({ content: await resolveAndReport(interaction, method, options[0].id, options[0].name), allowedMentions: NO_PINGS });
     return;
   }
-  const select = new StringSelectMenuBuilder().setCustomId('encounter:pick').setPlaceholder(`What to ${verb}?`)
-    .addOptions(options.slice(0, 25).map((e) => ({ label: e.name, value: e.id })));
-  await interaction.editReply({ content: `Choose your target:`, components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)] });
-  const reply = await interaction.fetchReply();
-  const collector = reply.createMessageComponentCollector({ componentType: ComponentType.StringSelect, time: 60_000, filter: (i) => i.user.id === userId });
-  collector.on('collect', async (i) => {
-    collector.stop('done');
-    await i.deferUpdate();
-    const enc = options.find((e) => e.id === i.values[0]);
-    const content = enc ? await resolveAndReport(interaction, method, enc.id, enc.name) : 'That target is gone.';
-    await interaction.editReply({ content, components: [], allowedMentions: NO_PINGS });
-  });
-  collector.on('end', async (_c, reason) => {
-    if (reason !== 'done') await interaction.editReply({ content: 'You stand down (timed out).', components: [] }).catch(() => {});
-  });
+  const enc = await askChoice(interaction, `What to ${verb}?`, options.map((e) => ({ label: e.name, value: e })));
+  if (!enc) {
+    await interaction.editReply({ content: 'You stand down (timed out).', components: [] }).catch(() => {});
+    return;
+  }
+  const content = await resolveAndReport(interaction, method, enc.id, enc.name);
+  await interaction.editReply({ content, components: [], allowedMentions: NO_PINGS });
 }

@@ -1,4 +1,5 @@
-import { ActionRowBuilder, ComponentType, SlashCommandBuilder, StringSelectMenuBuilder } from 'discord.js';
+import { SlashCommandBuilder } from 'discord.js';
+import { askChoice } from '../discord/reactionPrompt.js';
 import { getDb } from '../db/connection.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { dropInstance, dropStack, holderContents } from '../world/inventory.js';
@@ -23,22 +24,16 @@ const drop: Command = {
       await interaction.editReply({ content: 'You have nothing to drop.' });
       return;
     }
-    const select = new StringSelectMenuBuilder().setCustomId('drop:item').setPlaceholder('Drop what?').addOptions(options.slice(0, 25));
-    await interaction.editReply({ content: 'Choose an item to drop:', components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)] });
-    const reply = await interaction.fetchReply();
-    const collector = reply.createMessageComponentCollector({ componentType: ComponentType.StringSelect, time: 60_000, filter: (i) => i.user.id === userId });
-    collector.on('collect', async (i) => {
-      collector.stop('done');
-      await i.deferUpdate();
-      const [kind, ref] = i.values[0].split(':');
-      const result = kind === 'instance'
-        ? dropInstance(db, userId, Number(ref), Date.now())
-        : dropStack(db, userId, ref, 1);
-      await interaction.editReply({ content: result.ok ? 'Dropped.' : `Cannot drop: ${result.reason}`, components: [] });
-    });
-    collector.on('end', async (_c, reason) => {
-      if (reason !== 'done') await interaction.editReply({ content: 'Drop cancelled (timed out).', components: [] }).catch(() => {});
-    });
+    const picked = await askChoice(interaction, 'Drop what?', options);
+    if (!picked) {
+      await interaction.editReply({ content: 'Drop cancelled (timed out).', components: [] }).catch(() => {});
+      return;
+    }
+    const [kind, ref] = picked.split(':');
+    const result = kind === 'instance'
+      ? dropInstance(db, userId, Number(ref), Date.now())
+      : dropStack(db, userId, ref, 1);
+    await interaction.editReply({ content: result.ok ? 'Dropped.' : `Cannot drop: ${result.reason}`, components: [] });
   },
 };
 

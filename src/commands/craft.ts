@@ -1,4 +1,5 @@
-import { ActionRowBuilder, ComponentType, SlashCommandBuilder, StringSelectMenuBuilder } from 'discord.js';
+import { SlashCommandBuilder } from 'discord.js';
+import { askChoice } from '../discord/reactionPrompt.js';
 import { getDb } from '../db/connection.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { getItemDef } from '../db/repositories/itemDefs.js';
@@ -28,23 +29,17 @@ const craftCommand: Command = {
       await interaction.editReply({ content: 'Nothing can be crafted here.' });
       return;
     }
-    const options = recipes.slice(0, 25).map((r) => {
+    const options = recipes.map((r) => {
       const affordable = missingInputs(db, userId, r.id).length === 0;
       return { label: `${r.name}${affordable ? '' : ' (missing items)'}`, description: summarise(db, r.id), value: r.id };
     });
-    const select = new StringSelectMenuBuilder().setCustomId('craft:recipe').setPlaceholder('Craft what?').addOptions(options);
-    await interaction.editReply({ content: 'Choose a recipe:', components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)] });
-    const reply = await interaction.fetchReply();
-    const collector = reply.createMessageComponentCollector({ componentType: ComponentType.StringSelect, time: 60_000, filter: (i) => i.user.id === userId });
-    collector.on('collect', async (i) => {
-      collector.stop('done');
-      await i.deferUpdate();
-      const result = craft(db, userId, i.values[0], Date.now());
-      await interaction.editReply({ content: result.ok ? 'You craft it.' : `Cannot craft: ${result.reason}`, components: [] });
-    });
-    collector.on('end', async (_c, reason) => {
-      if (reason !== 'done') await interaction.editReply({ content: 'Crafting cancelled (timed out).', components: [] }).catch(() => {});
-    });
+    const recipeId = await askChoice(interaction, 'Craft what?', options);
+    if (!recipeId) {
+      await interaction.editReply({ content: 'Crafting cancelled (timed out).', components: [] }).catch(() => {});
+      return;
+    }
+    const result = craft(db, userId, recipeId, Date.now());
+    await interaction.editReply({ content: result.ok ? 'You craft it.' : `Cannot craft: ${result.reason}`, components: [] });
   },
 };
 

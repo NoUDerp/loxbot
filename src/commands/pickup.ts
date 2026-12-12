@@ -1,4 +1,5 @@
-import { ActionRowBuilder, ComponentType, SlashCommandBuilder, StringSelectMenuBuilder } from 'discord.js';
+import { SlashCommandBuilder } from 'discord.js';
+import { askChoice } from '../discord/reactionPrompt.js';
 import { getDb } from '../db/connection.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { holderContents, pickUpInstance, pickUpStack } from '../world/inventory.js';
@@ -23,22 +24,16 @@ const pickup: Command = {
       await interaction.editReply({ content: 'There is nothing here to pick up.' });
       return;
     }
-    const select = new StringSelectMenuBuilder().setCustomId('pickup:item').setPlaceholder('Pick up what?').addOptions(options.slice(0, 25));
-    await interaction.editReply({ content: 'Choose an item to pick up:', components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)] });
-    const reply = await interaction.fetchReply();
-    const collector = reply.createMessageComponentCollector({ componentType: ComponentType.StringSelect, time: 60_000, filter: (i) => i.user.id === userId });
-    collector.on('collect', async (i) => {
-      collector.stop('done');
-      await i.deferUpdate();
-      const [kind, ref] = i.values[0].split(':');
-      const result = kind === 'instance'
-        ? pickUpInstance(db, userId, Number(ref), Date.now())
-        : pickUpStack(db, userId, ref, 1);
-      await interaction.editReply({ content: result.ok ? 'Picked up.' : `Cannot pick up: ${result.reason}`, components: [] });
-    });
-    collector.on('end', async (_c, reason) => {
-      if (reason !== 'done') await interaction.editReply({ content: 'Pick-up cancelled (timed out).', components: [] }).catch(() => {});
-    });
+    const picked = await askChoice(interaction, 'Pick up what?', options);
+    if (!picked) {
+      await interaction.editReply({ content: 'Pick-up cancelled (timed out).', components: [] }).catch(() => {});
+      return;
+    }
+    const [kind, ref] = picked.split(':');
+    const result = kind === 'instance'
+      ? pickUpInstance(db, userId, Number(ref), Date.now())
+      : pickUpStack(db, userId, ref, 1);
+    await interaction.editReply({ content: result.ok ? 'Picked up.' : `Cannot pick up: ${result.reason}`, components: [] });
   },
 };
 

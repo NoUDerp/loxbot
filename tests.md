@@ -183,6 +183,35 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 
 ---
 
+## 9. Reaction questions
+
+- [ ] `/move` with two or more exits → the bot posts "@you Where to?" in the
+  channel with a numbered list and reacts 1️⃣ 2️⃣ …; your private reply says to
+  answer below. Click a number → the question disappears and you travel; the
+  result is on your private reply.
+- [ ] Click a number **before** the bot has finished adding reactions → it still
+  counts.
+- [ ] Another player clicks a number on your question → nothing happens.
+- [ ] Leave a question unanswered for a minute → it disappears and your private
+  reply says it timed out.
+- [ ] `/buy` (or `/drop`) with more than ten options → ◀️ ▶️ appear; clicking
+  (or un-clicking) one turns the page, and a number picks from the page shown.
+- [ ] `/trade` → the **target** is asked "Accept?" with 👍 👎; the offerer's
+  reaction does nothing; 👍 completes the trade and the result is posted.
+- [ ] Also answered by reaction: `/pickup`, `/give`, `/sell`, `/craft`, `/loot`
+  (two questions in a row), `/charter`, `/mine`/`/gather`, `/hunt`/`/pillage`,
+  `/room enter`.
+- [ ] `/steal` success → "take what?" is still a private dropdown; nothing about
+  it appears in the channel.
+- [ ] Remove the bot's **Add Reactions** permission in one channel → `/move`
+  there falls back to a private dropdown. Restore the permission afterwards.
+- [ ] Shuttle boarding by reaction still works, and reacting to a question with
+  the boarding emoji does nothing.
+- [ ] `/mine` and `/gather` reply normally (they previously answered with
+  `interaction.reply` after the router had already deferred).
+
+---
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

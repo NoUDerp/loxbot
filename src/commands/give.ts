@@ -1,4 +1,5 @@
-import { ActionRowBuilder, ComponentType, SlashCommandBuilder, StringSelectMenuBuilder } from 'discord.js';
+import { SlashCommandBuilder } from 'discord.js';
+import { askChoice } from '../discord/reactionPrompt.js';
 import { getDb } from '../db/connection.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { getItemDef } from '../db/repositories/itemDefs.js';
@@ -31,23 +32,18 @@ const give: Command = {
       await interaction.editReply({ content: 'You have nothing to give.' });
       return;
     }
-    const select = new StringSelectMenuBuilder().setCustomId('give:item').setPlaceholder('Give what?').addOptions(options.slice(0, 25));
-    await interaction.editReply({ content: `Choose an item to give to ${target}:`, components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)] });
-    const reply = await interaction.fetchReply();
-    const collector = reply.createMessageComponentCollector({ componentType: ComponentType.StringSelect, time: 60_000, filter: (i) => i.user.id === userId });
-    collector.on('collect', async (i) => {
-      collector.stop('done');
-      await i.deferUpdate();
-      const [kind, ref] = i.values[0].split(':');
-      const result = kind === 'instance'
-        ? giveOne(db, userId, target.id, { kind: 'instance', instanceId: Number(ref) }, Date.now())
-        : giveOne(db, userId, target.id, { kind: 'stack', itemId: ref, qty: 1 }, Date.now());
-      const name = kind === 'instance' ? 'the item' : getItemDef(db, ref)?.name ?? ref;
-      await interaction.editReply({ content: result.ok ? `You give ${name} to ${target}.` : `Cannot give: ${result.reason}`, components: [] });
-    });
-    collector.on('end', async (_c, reason) => {
-      if (reason !== 'done') await interaction.editReply({ content: 'Give cancelled (timed out).', components: [] }).catch(() => {});
-    });
+    const targetName = getPlayer(db, target.id)?.character_name ?? target.username;
+    const picked = await askChoice(interaction, `Give what to ${targetName}?`, options);
+    if (!picked) {
+      await interaction.editReply({ content: 'Give cancelled (timed out).', components: [] }).catch(() => {});
+      return;
+    }
+    const [kind, ref] = picked.split(':');
+    const result = kind === 'instance'
+      ? giveOne(db, userId, target.id, { kind: 'instance', instanceId: Number(ref) }, Date.now())
+      : giveOne(db, userId, target.id, { kind: 'stack', itemId: ref, qty: 1 }, Date.now());
+    const name = kind === 'instance' ? 'the item' : getItemDef(db, ref)?.name ?? ref;
+    await interaction.editReply({ content: result.ok ? `You give ${name} to ${target}.` : `Cannot give: ${result.reason}`, components: [] });
   },
 };
 

@@ -1,6 +1,8 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType, SlashCommandBuilder, StringSelectMenuBuilder } from 'discord.js';
+import { SlashCommandBuilder } from 'discord.js';
+import { askChoice, askYesNo } from '../discord/reactionPrompt.js';
 import { getDb } from '../db/connection.js';
 import { getItemDef } from '../db/repositories/itemDefs.js';
+import { getPlayer } from '../db/repositories/players.js';
 import { holderContents } from '../world/inventory.js';
 import { executeTrade, sharedLocation } from '../world/trading.js';
 import type { TradeItem } from '../types.js';
@@ -41,41 +43,38 @@ const trade: Command = {
       await interaction.editReply({ content: 'You have nothing to offer.' });
       return;
     }
-    const select = new StringSelectMenuBuilder().setCustomId('trade:offer').setPlaceholder('Offer what?').addOptions(options.slice(0, 25));
-    await interaction.editReply({ content: 'Choose the item you offer:', components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)] });
-    const reply = await interaction.fetchReply();
-    const offer = await reply.awaitMessageComponent({ componentType: ComponentType.StringSelect, time: 60_000, filter: (i) => i.user.id === userId }).catch(() => null);
-    if (!offer) {
+    const offered = await askChoice(interaction, 'Offer what?', options);
+    if (!offered) {
       await interaction.editReply({ content: 'Trade cancelled (timed out).', components: [] }).catch(() => {});
       return;
     }
-    await offer.deferUpdate();
-    const [kind, ref] = offer.values[0].split(':');
+    const [kind, ref] = offered.split(':');
     const give: TradeItem = kind === 'instance' ? { kind: 'instance', instanceId: Number(ref) } : { kind: 'stack', itemId: ref, qty: offerQty };
     const want: TradeItem = { kind: 'stack', itemId: wantItem, qty: wantQty };
     const giveLabel = kind === 'instance' ? (getItemDef(db, instances.find((i) => i.instanceId === Number(ref))?.itemId ?? '')?.name ?? 'a unique item') : `${offerQty}× ${getItemDef(db, ref)?.name ?? ref}`;
     const wantLabel = `${wantQty}× ${getItemDef(db, wantItem)?.name ?? wantItem}`;
     await interaction.editReply({ content: 'Proposal sent.', components: [] });
 
-    const accept = new ButtonBuilder().setCustomId('trade:accept').setLabel('Accept').setStyle(ButtonStyle.Success);
-    const decline = new ButtonBuilder().setCustomId('trade:decline').setLabel('Decline').setStyle(ButtonStyle.Danger);
-    // Public (followUp's default) so the target can see and click the buttons —
-    // the command's own deferred reply is ephemeral to the initiator.
-    const proposal = await interaction.followUp({
-      content: `${target}, ${interaction.user} offers **${giveLabel}** for your **${wantLabel}**. Accept?`,
-      components: [new ActionRowBuilder<ButtonBuilder>().addComponents(accept, decline)],
-    });
-    const decision = await proposal.awaitMessageComponent({ componentType: ComponentType.Button, time: 120_000, filter: (i) => i.user.id === target.id }).catch(() => null);
-    if (!decision) {
-      await proposal.edit({ content: 'The trade offer expired.', components: [] }).catch(() => {});
+    // Asked in the channel so the target can answer; only their reaction counts.
+    const offerer = getPlayer(db, userId)?.character_name ?? interaction.user.username;
+    const accepted = await askYesNo(
+      interaction,
+      `${offerer} offers **${giveLabel}** for your **${wantLabel}**. Accept?`,
+      { userId: target.id, timeoutMs: 120_000 },
+    );
+    if (accepted === null) {
+      await interaction.editReply({ content: 'The trade offer expired.', components: [] }).catch(() => {});
       return;
     }
-    if (decision.customId === 'trade:decline') {
-      await decision.update({ content: `${target} declined the trade.`, components: [] });
+    if (!accepted) {
+      await interaction.editReply({ content: `${target} declined the trade.`, components: [] });
       return;
     }
     const result = executeTrade(db, userId, target.id, [give], [want], Date.now());
-    await decision.update({ content: result.ok ? `Trade complete: ${interaction.user} ↔ ${target}.` : `Trade failed: ${result.reason}`, components: [] });
+    const outcome = result.ok ? `Trade complete: ${interaction.user} ↔ ${target}.` : `Trade failed: ${result.reason}`;
+    await interaction.editReply({ content: outcome, components: [] });
+    // The target can't see the offerer's private reply, so the result is also posted.
+    await interaction.followUp({ content: outcome, allowedMentions: { parse: [] } }).catch(() => {});
   },
 };
 

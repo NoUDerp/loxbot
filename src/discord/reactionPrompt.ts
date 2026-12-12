@@ -1,0 +1,320 @@
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  ComponentType,
+  StringSelectMenuBuilder,
+  type ChatInputCommandInteraction,
+} from 'discord.js';
+
+/**
+ * Questions answered with one click on a reaction.
+ *
+ * The bot posts the question in the channel, addressed to one user, and reacts
+ * to its own message with the possible answers: 👍/👎 for yes/no, 1️⃣…🔟 for a
+ * list. The first valid reaction from that user is the answer, and the question
+ * is then deleted. Everyone else's reactions are ignored.
+ *
+ * Discord doesn't allow reactions on private ("only you can see this")
+ * messages, so a reaction question is always visible to the channel until it is
+ * answered. A question that must stay secret asks with `private: true`, which
+ * uses a dropdown or buttons on the private reply instead; the same transport is
+ * the fallback when the bot can't post or react in the channel.
+ */
+
+export const YES = '👍';
+export const NO = '👎';
+export const NUMBERS = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣', '🔟'];
+export const PREV = '◀️';
+export const NEXT = '▶️';
+export const PAGE_SIZE = NUMBERS.length;
+export const DEFAULT_TIMEOUT_MS = 60_000;
+
+export interface Choice<T> {
+  label: string;
+  description?: string;
+  value: T;
+}
+
+/**
+ * Emoji as Discord reports them vary: the variation selector may be missing
+ * ("1⃣" for "1️⃣") and 👍 may carry a skin tone. Strip both before comparing.
+ */
+export function normalizeEmoji(name: string | null | undefined): string {
+  return (name ?? '').replace(/\uFE0F|\u{1F3FB}|\u{1F3FC}|\u{1F3FD}|\u{1F3FE}|\u{1F3FF}/gu, '');
+}
+
+const same = (a: string | null | undefined, b: string) => normalizeEmoji(a) === normalizeEmoji(b);
+
+export function pageCount(total: number): number {
+  return Math.max(1, Math.ceil(total / PAGE_SIZE));
+}
+
+/** The reactions the bot seeds: one number per row of the fullest page, plus page turners. */
+export function choiceEmojis(total: number): string[] {
+  const numbers = NUMBERS.slice(0, Math.min(total, PAGE_SIZE));
+  return pageCount(total) > 1 ? [...numbers, PREV, NEXT] : numbers;
+}
+
+/** What a reaction means on a given page of a numbered list. */
+export function readChoiceReaction(
+  emoji: string | null | undefined,
+  page: number,
+  total: number,
+): { kind: 'pick'; index: number } | { kind: 'page'; page: number } | null {
+  const pages = pageCount(total);
+  if (pages > 1 && same(emoji, NEXT)) return { kind: 'page', page: (page + 1) % pages };
+  if (pages > 1 && same(emoji, PREV)) return { kind: 'page', page: (page + pages - 1) % pages };
+  const n = NUMBERS.findIndex((e) => same(emoji, e));
+  if (n < 0) return null;
+  const index = page * PAGE_SIZE + n;
+  return index < total ? { kind: 'pick', index } : null;
+}
+
+/** 0 for 👍, 1 for 👎, else null. */
+export function readYesNoReaction(emoji: string | null | undefined): 0 | 1 | null {
+  if (same(emoji, YES)) return 0;
+  if (same(emoji, NO)) return 1;
+  return null;
+}
+
+function clip(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+/** The question as posted: who it is for, then (for a list) the numbered options of one page. */
+export function renderQuestion(
+  userId: string,
+  question: string,
+  choices: { label: string; description?: string }[] | null,
+  page = 0,
+): string {
+  const head = `<@${userId}> ${question}`;
+  if (!choices) return head;
+  const rows = choices.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((c, i) => {
+    const description = c.description ? ` — ${clip(c.description, 80)}` : '';
+    return `${NUMBERS[i]} ${clip(c.label, 80)}${description}`;
+  });
+  const pages = pageCount(choices.length);
+  const foot = pages > 1 ? [`-# Page ${page + 1} of ${pages} · ${PREV} ${NEXT} turn the page`] : [];
+  return [head, ...rows, ...foot].join('\n');
+}
+
+// --- the reaction transport, behind small interfaces so it can be tested ---
+
+export interface PromptPayload {
+  content: string;
+  /** Only the asked user is pinged; names inside option labels never ping. */
+  allowedMentions: { users: string[] };
+}
+
+export interface ReactionEvents {
+  on(event: 'collect' | 'remove', listener: (reaction: { emoji: { name: string | null } }, user: { id: string }) => void): unknown;
+  on(event: 'end', listener: () => void): unknown;
+  stop(): void;
+}
+
+export interface PromptMessage {
+  react(emoji: string): Promise<unknown>;
+  edit(payload: PromptPayload): Promise<unknown>;
+  delete(): Promise<unknown>;
+  createReactionCollector(options: { time: number; dispose: boolean }): ReactionEvents;
+}
+
+export type PromptOutcome =
+  | { status: 'answered'; index: number }
+  | { status: 'timeout' }
+  /** The bot couldn't post or react here; ask another way. */
+  | { status: 'unavailable' };
+
+/**
+ * Post one question and wait for the asked user's first valid reaction.
+ * `choices: null` asks yes/no (index 0 = yes, 1 = no). Never throws.
+ */
+export async function runReactionPrompt(
+  send: (payload: PromptPayload) => Promise<PromptMessage>,
+  userId: string,
+  question: string,
+  choices: { label: string; description?: string }[] | null,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+): Promise<PromptOutcome> {
+  const payload = (page: number): PromptPayload => ({
+    content: renderQuestion(userId, question, choices, page),
+    allowedMentions: { users: [userId] },
+  });
+
+  let message: PromptMessage;
+  try {
+    message = await send(payload(0));
+  } catch {
+    return { status: 'unavailable' };
+  }
+
+  let settled = false;
+  let page = 0;
+  const outcome = await new Promise<PromptOutcome>((resolve) => {
+    const finish = (result: PromptOutcome) => {
+      if (settled) return;
+      settled = true;
+      collector.stop();
+      resolve(result);
+    };
+
+    // Listen before seeding the reactions: seeding ten takes a few seconds and
+    // the user may click the first one as soon as it appears.
+    const collector = message.createReactionCollector({ time: timeoutMs, dispose: true });
+    const onReaction = (emoji: string | null, reactorId: string, added: boolean) => {
+      if (settled || reactorId !== userId) return;
+      if (!choices) {
+        const answer = added ? readYesNoReaction(emoji) : null;
+        if (answer !== null) finish({ status: 'answered', index: answer });
+        return;
+      }
+      const read = readChoiceReaction(emoji, page, choices.length);
+      if (!read) return;
+      if (read.kind === 'pick') {
+        if (added) finish({ status: 'answered', index: read.index });
+        return;
+      }
+      // Page turners work on click and on un-click, so the bot never needs the
+      // permission to remove someone else's reaction.
+      page = read.page;
+      void message.edit(payload(page)).catch(() => {});
+    };
+    collector.on('collect', (reaction, user) => onReaction(reaction.emoji.name, user.id, true));
+    collector.on('remove', (reaction, user) => onReaction(reaction.emoji.name, user.id, false));
+    collector.on('end', () => finish({ status: 'timeout' }));
+
+    void (async () => {
+      const emojis = choices ? choiceEmojis(choices.length) : [YES, NO];
+      for (const [i, emoji] of emojis.entries()) {
+        if (settled) return;
+        try {
+          await message.react(emoji);
+        } catch {
+          // Failing on the very first reaction means the bot may not react here.
+          if (i === 0) finish({ status: 'unavailable' });
+          return;
+        }
+      }
+    })();
+  });
+
+  await message.delete().catch(() => {});
+  return outcome;
+}
+
+// --- asking from a slash command ---
+
+export interface AskOptions {
+  /** Who may answer. Defaults to the user who ran the command. */
+  userId?: string;
+  timeoutMs?: number;
+  /** Keep the question out of the channel: ask on the private reply instead. */
+  private?: boolean;
+}
+
+const POINTER = 'Answer the question below ⬇️';
+
+async function askByReaction(
+  interaction: ChatInputCommandInteraction,
+  userId: string,
+  question: string,
+  choices: { label: string; description?: string }[] | null,
+  timeoutMs: number,
+): Promise<PromptOutcome> {
+  const channel = interaction.channel;
+  if (!channel || !channel.isSendable()) return { status: 'unavailable' };
+  if (userId === interaction.user.id) await interaction.editReply({ content: POINTER, components: [] }).catch(() => {});
+  return runReactionPrompt(
+    async (payload) => (await channel.send(payload)) as unknown as PromptMessage,
+    userId,
+    question,
+    choices,
+    timeoutMs,
+  );
+}
+
+/**
+ * The same question as message components. The asker gets it on their private
+ * reply; anyone else gets a public message, deleted once answered.
+ */
+async function askByComponents(
+  interaction: ChatInputCommandInteraction,
+  userId: string,
+  question: string,
+  choices: { label: string; description?: string }[] | null,
+  timeoutMs: number,
+): Promise<number | null> {
+  const row = choices
+    ? new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+      new StringSelectMenuBuilder().setCustomId('ask:choice').setPlaceholder(clip(question, 150)).addOptions(
+        choices.slice(0, 25).map((c, i) => ({
+          label: clip(c.label, 100),
+          ...(c.description ? { description: clip(c.description, 100) } : {}),
+          value: String(i),
+        })),
+      ),
+    )
+    : new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder().setCustomId('ask:0').setEmoji(YES).setStyle(ButtonStyle.Success),
+      new ButtonBuilder().setCustomId('ask:1').setEmoji(NO).setStyle(ButtonStyle.Danger),
+    );
+  const own = userId === interaction.user.id;
+  const message = own
+    ? await interaction.editReply({ content: question, components: [row] })
+    : await interaction.followUp({ content: `<@${userId}> ${question}`, components: [row], allowedMentions: { users: [userId] } });
+  const done = async () => {
+    if (own) await interaction.editReply({ content: '…', components: [] }).catch(() => {});
+    else await message.delete().catch(() => {});
+  };
+  const picked = await message
+    .awaitMessageComponent({ time: timeoutMs, filter: (i) => i.user.id === userId })
+    .catch(() => null);
+  if (!picked) {
+    await done();
+    return null;
+  }
+  await picked.deferUpdate().catch(() => {});
+  await done();
+  if (picked.componentType === ComponentType.StringSelect) return Number(picked.values[0]);
+  return picked.customId === 'ask:0' ? 0 : 1;
+}
+
+async function ask(
+  interaction: ChatInputCommandInteraction,
+  question: string,
+  choices: { label: string; description?: string }[] | null,
+  options: AskOptions,
+): Promise<number | null> {
+  const userId = options.userId ?? interaction.user.id;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  if (!options.private) {
+    const outcome = await askByReaction(interaction, userId, question, choices, timeoutMs);
+    if (outcome.status === 'answered') return outcome.index;
+    if (outcome.status === 'timeout') return null;
+  }
+  return askByComponents(interaction, userId, question, choices, timeoutMs);
+}
+
+/** Ask a yes/no question. `true`/`false`, or `null` if nobody answered in time. */
+export async function askYesNo(
+  interaction: ChatInputCommandInteraction,
+  question: string,
+  options: AskOptions = {},
+): Promise<boolean | null> {
+  const index = await ask(interaction, question, null, options);
+  return index === null ? null : index === 0;
+}
+
+/** Ask the user to pick one of a list. The chosen value, or `null` if nobody answered in time. */
+export async function askChoice<T>(
+  interaction: ChatInputCommandInteraction,
+  question: string,
+  choices: Choice<T>[],
+  options: AskOptions = {},
+): Promise<T | null> {
+  if (choices.length === 0) return null;
+  const index = await ask(interaction, question, choices, options);
+  return index === null ? null : choices[index]?.value ?? null;
+}
