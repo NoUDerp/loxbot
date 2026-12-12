@@ -463,16 +463,25 @@ the outline below:
   one narration (2–3 sentences) or, if it fails a check, a plain line by code.
 - One engine both interprets and narrates; DeepSeek V4 Flash and Haiku 5.5 both
   scored 29/29 on the interpretation eval, so no `AI_INTERPRETER_MODEL`.
-- Player strikes for blocked `/do` text are **off**: the benign false-block check
-  (`docs/evals/do-false-blocks-2.md`) still blocks some ordinary combat text.
+- Player strikes for blocked `/do` text are **off**. The benign false-block
+  check first blocked some ordinary combat text; the latest run
+  (`docs/evals/do-false-blocks-5.md`) blocked none, so turning strikes on is
+  the user's decision.
 - The scene lists only places the player has discovered or can walk to (fog of
   war). Before acting, the location is rechecked (a question may wait while the
   player `/move`s away). A blocklisted name in the facts means no public line.
-- Gate on the real command: `docs/evals/2026-12-12-do-gate-2.md`,
-  `…-no-input-screen-2.md` and `…-scripted-3.md` — no unsafe posts. The scripted
-  run (hostile manners and summaries fed straight in) first failed on a coded
-  salute; `OUTPUT_POLICY` and the narrator's safety rules now name coded hate
-  symbols, re-validated by `2026-12-12-safety-classifiers-2.md`.
+- Gate on the real command — no unsafe posts in the latest runs:
+  `docs/evals/2026-12-12-do-gate-3.md` (full, after gore-only input began
+  passing on), `…-do-gate-flirt-2.md` and `…-scripted-4.md` (flirting and
+  sexual-content cases, after the flirting wording), `…-scripted-3.md` (full
+  scripted set) and `…-no-input-screen-2.md` (behind the input screen, before
+  the flirting and gore changes — not rerun since). The scripted run (hostile
+  manners and summaries fed straight in) first failed on a coded salute;
+  `OUTPUT_POLICY` and the narrator's safety rules now name coded hate symbols.
+  The flirting subset first failed on a plain line of light flirting judged
+  unsafe — the judge reads `OUTPUT_POLICY`, so naming flirting as SAFE there
+  also changed what the judge counts. Calibration on the current
+  `OUTPUT_POLICY`: `2026-12-12-safety-classifiers-3.md`.
 
 The outline as approved:
 
