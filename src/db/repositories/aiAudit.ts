@@ -11,8 +11,13 @@ export const AUDIT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** What an AI exchange was for. */
 export type AuditKind = 'narration' | 'do' | 'report';
-/** posted: shown as written · replaced: the static line went out instead · blocked: nothing AI-written was shown · reported: a player flagged a message. */
-export type AuditOutcome = 'posted' | 'replaced' | 'blocked' | 'reported';
+/**
+ * posted: shown as written · replaced: the static line went out instead ·
+ * blocked: a safety check stopped it, nothing AI-written was shown · private: a
+ * `/do` with no AI-written public line (a look, a move, a question, a refusal) ·
+ * reported: a player flagged a message.
+ */
+export type AuditOutcome = 'posted' | 'replaced' | 'blocked' | 'private' | 'reported';
 
 export interface AuditEntry {
   at: number;

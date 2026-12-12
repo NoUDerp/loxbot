@@ -4,7 +4,10 @@
  * a model), ends any harvest session (its partial haul goes into the pack),
  * then starts the journey.
  */
-import type { MovementDeps } from '../types.js';
+import { getVehicleFareDefault } from '../db/repositories/config.js';
+import { getPlayer } from '../db/repositories/players.js';
+import { edgeAllows, getRoute } from '../db/repositories/routes.js';
+import type { Db, MovementDeps } from '../types.js';
 import { cancelSession } from './mining.js';
 import { beginTransit } from './movement.js';
 import { reachableForPlayer } from './prison.js';
@@ -25,4 +28,11 @@ export async function departFor(deps: MovementDeps, userId: string, destId: stri
   const ended = cancelSession(db, userId, deps.now());
   const result = await beginTransit(deps, userId, destId, method);
   return { ...result, ...(ended && ended.deposited > 0 ? { harvested: ended.deposited } : {}) };
+}
+
+/** The vehicle fare from where the player is to a place, or null when no vehicle runs there. */
+export function vehicleFare(db: Db, userId: string, destId: string): number | null {
+  const from = getPlayer(db, userId)?.current_location_id;
+  const edge = from ? getRoute(db, from, destId) : undefined;
+  return edgeAllows(edge, 'vehicle') ? (edge?.vehicle_fare ?? getVehicleFareDefault(db)) : null;
 }

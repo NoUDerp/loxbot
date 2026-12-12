@@ -7,7 +7,7 @@ import { upsertEdge } from '../db/repositories/routes.js';
 import { setBiomeResource } from '../db/repositories/biomeResources.js';
 import { getSession } from '../db/repositories/miningSessions.js';
 import type { MovementDeps } from '../types.js';
-import { departFor } from './depart.js';
+import { departFor, vehicleFare } from './depart.js';
 import { startSession } from './mining.js';
 
 function setup() {
@@ -54,5 +54,12 @@ describe('departFor', () => {
     expect(r.ok).toBe(true);
     expect(getSession(db, 'u1')).toBeUndefined();
     expect(r.harvested).toBeGreaterThan(0);
+  });
+
+  it('reports the vehicle fare only where a vehicle runs', () => {
+    const { db } = setup();
+    expect(vehicleFare(db, 'u1', 'camp')).toBeNull();
+    upsertEdge(db, 'forest', 'camp', { walkSeconds: 0, methods: 'walk,vehicle', vehicleFare: 7 });
+    expect(vehicleFare(db, 'u1', 'camp')).toBe(7);
   });
 });

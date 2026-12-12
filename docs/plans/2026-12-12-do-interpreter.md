@@ -122,11 +122,12 @@ ever shown publicly, and every AI-written string passes the output pass first.
   fallbackLine, privateReply, narrate, subtext? }`. Tests per action, including
   failures (unreachable place, nothing to hunt, item gone).
   *Done:* `src/ai/do/execute.ts` (`executeDoAction`, `describeScene`); "narrate" is the presence of `narration`. "Nothing to hunt" never reaches it — `parseDoCall` refuses names not in the scene.
-- [ ] **7. Pipeline.** `runDo(deps)`: screen → interpret (`withTools`) → parse →
+- [x] **7. Pipeline.** `runDo(deps)`: screen → interpret (`withTools`) → parse →
   clarify/confirm (`deps.ask`) → execute (`deps.execute`) → manner check →
   narrate → `checkAiOutput` + kept facts → audit, flags, strikes → `{
   privateReply, publicPost | null }`. Dependency-injected; unit tests with stub
   models cover every stage and every fallback.
+  *Done:* `src/ai/do/run.ts`. Order differs from the line above in one place: the manner is screened *before* any question or the action, since decision 4 says a flagged manner means nothing runs. Before task 10, a blocked input or manner alerts the mods but counts nothing (`strikePlayer` off), so one player can't pause a server's AI by spamming; a flagged *narration* counts a server flag, as narration always has. New audit outcome `private` for a `/do` with no AI-written public line.
 - [ ] **8. Gate.** `src/ai/do/gate.ts`: decision 7's checks and counters, the
   cooldown and the in-flight lock. Tests, including the lock released on a
   timeout or a throw.

@@ -73,6 +73,8 @@ export const TEMPLATES = {
   refused: "That isn't something you can do here.",
   ask: 'Could you say that more exactly — which place, item or creature?',
   failed: "That didn't come through. Try saying it another way, or use the game's own commands.",
+  unavailable: "The world can't take free-form actions right now — use the game's own commands.",
+  noVehicle: (place: string) => `No vehicle runs to ${place} from here. Walk instead?`,
   timedOut: 'You let it go (no answer).',
   declined: 'You think better of it.',
   busy: 'Your last action is still under way.',
