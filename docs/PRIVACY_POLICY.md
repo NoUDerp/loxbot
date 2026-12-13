@@ -1,6 +1,6 @@
 # Privacy Policy — loxbot
 
-**Last updated: 2026-12-12**
+**Last updated: 2026-12-13**
 
 > **Fill in the placeholders** in `[BRACKETS]` before publishing. This is a
 > plain-language template describing how loxbot actually handles data — it is
@@ -33,7 +33,7 @@ loxbot also reads server/channel/role/membership information from Discord as
 needed to manage **channel visibility** (per-user view permissions) and to assign
 a **role** reflecting in-game status (e.g. a "wanted" role).
 
-**If a GM turns on AI narration** (it is off by default), loxbot also keeps:
+**While AI narration is on** (it is on by default wherever the bot's operator has set up an AI service; a GM can turn it off with `/gm config narration enabled:false`), loxbot also keeps:
 
 - **An AI log**, for moderation only: for each line the AI was asked to write, the
   game's own description of the event (which can include character and place

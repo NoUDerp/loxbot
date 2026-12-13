@@ -1,6 +1,6 @@
 # Terms of Service — loxbot
 
-**Last updated: 2026-12-12**
+**Last updated: 2026-12-13**
 
 > **Fill in the placeholders** in `[BRACKETS]` before publishing. This is a
 > plain-language template tailored to how loxbot works — it is **not legal
@@ -82,7 +82,7 @@ You agree not to:
   violence isn't reported to them; graphic gore is simply left out of what's
   posted.)
 
-**`/do`.** When a server turns AI features on, `/do` lets you describe what your
+**`/do`.** While a server has AI narration on (the default), `/do` lets you describe what your
 character does in your own words. An AI picks the matching game action and
 narrates the result; the game itself decides every outcome. What you type is
 checked for safety, sent to an AI service (see the Privacy Policy), and kept in

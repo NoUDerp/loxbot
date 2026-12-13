@@ -37,11 +37,12 @@ describe('buildMovementDeps announce', () => {
 
   it('sends a narratable line with pings blocked at the Discord level', async () => {
     const { deps, send } = setup();
+    // Narration is on by default, so the line is queued, not awaited; with no AI client the static line goes out.
     await deps.announce('c1', '*Vael arrives.*', { kind: 'arrival', keep: ['Vael'] });
-    expect(send).toHaveBeenCalledWith({
+    await vi.waitFor(() => expect(send).toHaveBeenCalledWith({
       content: '**The Curious** · *Vael arrives.*',
       allowedMentions: { parse: [] },
-    });
+    }));
   });
 
   it('leaves game-written lines without a hint able to mention players', async () => {
