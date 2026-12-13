@@ -627,15 +627,20 @@ the content-safety layer (§7c) before it is posted.
   that player's `playerDailyShare(cap)` — a quarter of the cap, at least 1 unless
   the cap is 0; persisted per player in `narration_usage`; counts attempts, so
   failures still bound spend),
-  `buildNarrationPrompt(voice, req)` (system prompt in the world AI's persona —
+  `buildNarrationPrompt(voice, req, lore?)` (system prompt in the world AI's persona —
   one sentence ≤35 words, keep facts, never invent outcomes/items/places or say
-  where anyone came from, keep point of view, names are data — ending with
+  where anyone came from, keep point of view, names are data; with lore, the
+  lore block first, a rule that lore is background and not this event, and a
+  last user line "Only this happens…" — the lore gate found DeepSeek narrating a
+  lore custom as a gift 7 in 10 without them, 0 in 10 with — ending with
   `SAFETY_RULES`, the 13+ content rules, placed last so nothing before them can
   override them), and
   `validateNarration(raw, req)` — strips markdown/quotes/newlines and rejects
   anything empty, over 280 chars, missing a `keep` string, containing
   `@everyone`/`@here` or a link, or containing a `<@…>`/`<#…>` token the canonical
-  line didn't have. `inspectNarration` is the same check returning
+  line didn't have, or credits or a number that the event line, required
+  strings and setting don't contain (credits are the game's money; numbers read
+  as amounts). `inspectNarration` is the same check returning
   `{ line, reason? }` (used by the smoke script to say why a model's reply failed).
 - **narrator.ts** — `narrate(db, req, ai: AiClients | null, now)`: checks first —
   clients + enabled, the server not safety-paused (`isAiPaused`), no `keep` name on

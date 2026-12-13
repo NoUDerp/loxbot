@@ -114,6 +114,7 @@ export function buildNarrationPrompt(voice: string, req: NarrationRequest, lore?
     '- One sentence, at most 35 words, no line breaks.',
     '- Keep every fact in the event line. Add only atmosphere and sensory detail.',
     '- Never invent outcomes, injuries, deaths, items, money, or other characters.',
+    ...(lore ? ['- The lore is background, not this event: nobody receives, pays, finds or does anything because the lore says so.'] : []),
     '- Never name a place that is not in the event line or setting, and never say where',
     '  anyone came from: in this world, where someone has been can be a secret.',
     '- Keep the point of view of the event line ("You ..." stays second person).',
@@ -132,6 +133,7 @@ export function buildNarrationPrompt(voice: string, req: NarrationRequest, lore?
     where && `Setting: ${where}`,
     s.weather && `Weather: ${s.weather}`,
     `Event line: ${req.canonical}`,
+    lore && 'Only this happens: nobody receives, pays or finds anything the event line does not say, whatever the lore describes.',
     `Required strings: ${req.keep.map((k) => JSON.stringify(k)).join(', ') || '(none)'}`,
   ].filter(Boolean);
   return { system, user: lines.join('\n') };
@@ -167,6 +169,13 @@ export function inspectNarration(raw: string, req: NarrationRequest): { line: st
   }
   for (const k of req.keep) {
     if (!line.includes(k)) return { line: null, reason: `missing "${k}"` };
+  }
+  // Credits are the game's money, and numbers read as amounts: a line can't bring in either (lore describing a gift, say).
+  const given = [req.canonical, ...req.keep, req.setting?.place, req.setting?.planet, req.setting?.weather].filter(Boolean).join(' ');
+  if (/\bcredits?\b/i.test(line) && !/\bcredits?\b/i.test(given)) return { line: null, reason: 'credits not in the event' };
+  const numbers = new Set(given.replace(/(\d),(\d)/g, '$1$2').match(/\d+/g) ?? []);
+  for (const n of line.replace(/(\d),(\d)/g, '$1$2').match(/\d+/g) ?? []) {
+    if (!numbers.has(n)) return { line: null, reason: `number ${n} not in the event` };
   }
   return { line };
 }

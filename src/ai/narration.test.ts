@@ -147,6 +147,11 @@ describe('buildNarrationPrompt', () => {
     expect(buildNarrationPrompt('The Curious', arrival).system.startsWith('You are The Curious')).toBe(true);
   });
 
+  it('says lore is background, not events, only when there is lore', () => {
+    expect(buildNarrationPrompt('The Curious', arrival, 'Arrivals are handed a gift.').system).toMatch(/not events[\s\S]*The lore is background, not this event/);
+    expect(buildNarrationPrompt('The Curious', arrival).system).not.toMatch(/lore/i);
+  });
+
   it('omits setting lines it does not have', () => {
     const { user } = buildNarrationPrompt('The Curious', arrival);
     expect(user).not.toContain('Setting:');
@@ -184,6 +189,13 @@ describe('validateNarration', () => {
     expect(validateNarration('Vael arrives at https://example.com', arrival)).toBeNull();
     expect(validateNarration('   ', arrival)).toBeNull();
     expect(validateNarration(`Vael ${'arrives '.repeat(60)}`, arrival)).toBeNull();
+  });
+
+  it('rejects credits or a number the event did not have (lore describing a gift, say)', () => {
+    expect(inspectNarration('Vael arrives and is handed 1,000 credits.', arrival).reason).toBe('credits not in the event');
+    expect(inspectNarration('Vael arrives with a rifle and 1,000 rounds.', arrival).reason).toBe('number 1000 not in the event');
+    const buy: NarrationRequest = { kind: 'arrival', canonical: 'Kestrel buys a Ration Bar for 1,200 credits.', keep: ['Kestrel'], setting: { place: 'Landing Port 36' } };
+    expect(inspectNarration('Kestrel pays 1200 credits for a Ration Bar at Landing Port 36.', buy).line).not.toBeNull();
   });
 
   it('explains a rejection, for comparing models', () => {

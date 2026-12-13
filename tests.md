@@ -309,6 +309,9 @@ location with a creature.
 - [ ] Move between places and `/do` a few things → the narration now uses your
   world's names and details now and then, and still names the right people,
   places and items. Nothing in it contradicts what happened.
+- [ ] Add a custom to your lore such as "everyone who arrives here is handed a
+  gift of 50 credits" → arrival lines there may mention the place's customs,
+  but never say anyone was given credits or anything else.
 - [ ] Upload lore with a link, an @ sign or the word "Discord staff" → refused
   for free, with the reason. Upload lore with a graphic torture scene → refused,
   naming the section; the old lore stays; the mod-feed is told.
