@@ -14,6 +14,7 @@ import {
   NARRATION_MAX_CHARS,
   type NarrationRequest,
 } from './narration.js';
+import { loreForPrompt } from './lore.js';
 import { alertMods } from './safety/alerts.js';
 import { profileTextProblem } from './safety/blocklist.js';
 import { classifiersReady } from './safety/classifier.js';
@@ -81,7 +82,7 @@ export async function narrate(
     if (!classifiersReady(ai.safety)) return null;
     if (!consumeNarrationBudget(db, now, actor)) return null;
     if (actor) hourlyQuota(db).tryTake(actor, hourly, now);
-    const { system, user } = buildNarrationPrompt(getWorldAiName(db), req);
+    const { system, user } = buildNarrationPrompt(getWorldAiName(db), req, loreForPrompt(db));
     const res = ai.narrator.detailed
       ? await ai.narrator.detailed(system, user)
       : { text: await ai.narrator(system, user), moderated: false };

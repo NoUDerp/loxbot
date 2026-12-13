@@ -18,6 +18,8 @@ import type { SafetyClassifier } from './safety/classifier.js';
 import { setSafetyAlertSink } from './safety/alerts.js';
 import { flagCount, recordFlag } from './safety/strikes.js';
 import { listAudit } from '../db/repositories/aiAudit.js';
+import { setLore } from './lore.js';
+import { addServerTerm } from './safety/blocklist.js';
 import { SPEND_HOLD_USD } from './spend.js';
 
 afterEach(() => vi.restoreAllMocks());
@@ -210,6 +212,32 @@ describe('narrate — safety pass', () => {
     const c = stub('Vael slips into the plaza.');
     await narrate(freshDb(), arrival, ai(c), NOW);
     expect(c.calls[0].system.trim().split('\n').slice(-SAFETY_RULES.split('\n').length).join('\n')).toMatch(/^Safety rules/);
+  });
+
+  it("gives the narrator the server's lore, but never the classifiers", async () => {
+    const db = freshDb();
+    setLore(db, 'Retaw is a frozen world of ice-miners.', 'gm1', NOW);
+    const narrator = stub('Vael slips in from the cold.');
+    const j = judge('SAFE');
+    expect(await narrate(db, arrival, ai(narrator, [j]), NOW)).toBe('Vael slips in from the cold.');
+    expect(narrator.calls[0].system).toContain('Retaw is a frozen world of ice-miners.');
+    expect(j.calls.join(' ')).not.toContain('ice-miners');
+  });
+
+  it('never treats lore as fact: a word lore uses is still out of character in a narrated line', async () => {
+    const db = freshDb();
+    setLore(db, 'The old founder was called Claude.', 'gm1', NOW);
+    expect(await narrate(db, arrival, ai(stub('Vael arrives, thinking of Claude.')), NOW)).toBeNull();
+    expect(JSON.parse(listAudit(db)[0].verdict!).reasons[0]).toMatch(/out of character/);
+  });
+
+  it('narrates without lore that now hits a server blocklist term', async () => {
+    const db = freshDb();
+    setLore(db, 'The miners call outsiders grubworms.', 'gm1', NOW);
+    addServerTerm(db, 'grubworm');
+    const narrator = stub('Vael slips in.');
+    expect(await narrate(db, arrival, ai(narrator), NOW)).toBe('Vael slips in.');
+    expect(narrator.calls[0].system).not.toContain('grubworm');
   });
 
   it('posts only what every classifier calls safe, and audits it', async () => {

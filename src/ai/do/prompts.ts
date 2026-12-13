@@ -3,6 +3,7 @@
  * confirmations are templates built by code — never model-written — so the
  * only AI text a player can read is narration that has passed the output pass.
  */
+import { loreBlock } from '../lore.js';
 import { SAFETY_RULES } from '../narration.js';
 import type { DoScene, SceneItem } from './scene.js';
 import { MANNER_WORDS, type ActionName, type DoAction } from './tools.js';
@@ -46,8 +47,8 @@ export interface NarrationFacts {
   keep: string[];
 }
 
-export function narratorPrompt(voice: string, scene: Pick<DoScene, 'place' | 'planet'>, facts: NarrationFacts, intent?: string): { system: string; user: string } {
-  const system = `You are ${voice}, one of the three AIs of the Administration Assembly in Stellarmeshed, and the voice that narrates the game.
+export function narratorPrompt(voice: string, scene: Pick<DoScene, 'place' | 'planet'>, facts: NarrationFacts, intent?: string, lore?: string | null): { system: string; user: string } {
+  const system = `${lore ? `${loreBlock(lore)}\n\n` : ''}You are ${voice}, one of the three AIs of the Administration Assembly in Stellarmeshed, and the voice that narrates the game.
 
 ${LORE}
 

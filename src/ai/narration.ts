@@ -1,5 +1,6 @@
 import { getConfig, setConfig } from '../db/repositories/config.js';
 import type { Db, NarrationHint } from '../types.js';
+import { loreBlock } from './lore.js';
 
 /** Everything the narrator needs to rewrite one canonical game line. */
 export interface NarrationRequest extends NarrationHint {
@@ -101,8 +102,9 @@ export function consumeNarrationBudget(db: Db, now: number, actorId?: string): b
   return true;
 }
 
-export function buildNarrationPrompt(voice: string, req: NarrationRequest): { system: string; user: string } {
+export function buildNarrationPrompt(voice: string, req: NarrationRequest, lore?: string | null): { system: string; user: string } {
   const system = [
+    ...(lore ? [loreBlock(lore), ''] : []),
     `You are ${voice}, one of the three AIs of the Administration Assembly that oversees this world.`,
     'You are benevolent and endlessly curious about the organics you observe and record.',
     'You rewrite one event line from the game into a single line of narration for a roleplay channel.',
