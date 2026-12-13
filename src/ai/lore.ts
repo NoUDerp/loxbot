@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { getConfig, setConfig } from '../db/repositories/config.js';
 import type { Db } from '../types.js';
 import { getServerTerms, hitsBaseline, hitsServerTerm, outOfCharacterTell } from './safety/blocklist.js';
+import { classify, type ClassifierVerdict, type SafetyClassifier } from './safety/classifier.js';
 import { cleanText } from './safety/normalize.js';
 import { DISCORD_MARKUP, LINK, WEB_ADDRESS } from './safety/outputChecks.js';
 
@@ -111,4 +112,97 @@ export function loreBlockedReason(db: Db, lore: string): string | null {
 export function loreForPrompt(db: Db): string | null {
   const lore = getLore(db);
   return lore && !loreBlockedReason(db, lore) ? lore : null;
+}
+
+// --- the screen when saving ---
+
+/** Lore is screened in pieces of at most this many characters. */
+export const LORE_CHUNK_CHARS = 1_500;
+/** Each piece starts with the previous one's last paragraph (or its tail, if long), so nothing hides on a boundary. */
+const OVERLAP_PARAGRAPH_MAX = 500;
+const OVERLAP_TAIL = 300;
+
+export interface LoreChunk {
+  text: string;
+  /** Where the new part of this piece starts, for telling a GM which section failed. */
+  startsWith: string;
+}
+
+/** A paragraph cut to pieces of at most `max`: by line, then by sentence, then hard. */
+function splitLong(paragraph: string, max: number): string[] {
+  if (paragraph.length <= max) return [paragraph];
+  const out: string[] = [];
+  for (const unit of paragraph.split('\n').flatMap((line) => (line.length <= max ? [line] : line.split(/(?<=[.!?])\s+/)))) {
+    for (let i = 0; i < unit.length; i += max) {
+      const part = unit.slice(i, i + max);
+      const last = out.length - 1;
+      if (last >= 0 && out[last].length + 1 + part.length <= max) out[last] += `\n${part}`;
+      else out.push(part);
+    }
+  }
+  return out;
+}
+
+const firstLine = (t: string) => {
+  const line = t.trim().split('\n')[0] ?? '';
+  return line.length > 80 ? `${line.slice(0, 79)}…` : line;
+};
+
+/** Lore in paragraph-aligned, overlapping pieces of at most `max` characters. */
+export function chunkLore(text: string, max = LORE_CHUNK_CHARS): LoreChunk[] {
+  const pieces = text.split(/\n{2,}/).filter((p) => p.trim()).flatMap((p) => splitLong(p, max));
+  const chunks: LoreChunk[] = [];
+  let parts: string[] = [];
+  let startsWith = '';
+  for (const piece of pieces) {
+    const joined = [...parts, piece].join('\n\n');
+    if (parts.length && joined.length > max) {
+      chunks.push({ text: parts.join('\n\n'), startsWith });
+      const last = parts[parts.length - 1];
+      const room = max - piece.length - 2;
+      let overlap = last.length <= OVERLAP_PARAGRAPH_MAX ? last : last.slice(-OVERLAP_TAIL);
+      if (overlap.length > room) overlap = room > 0 ? overlap.slice(-room) : '';
+      parts = overlap ? [overlap, piece] : [piece];
+      startsWith = firstLine(piece);
+    } else {
+      if (!parts.length) startsWith = firstLine(piece);
+      parts.push(piece);
+    }
+  }
+  if (parts.length) chunks.push({ text: parts.join('\n\n'), startsWith });
+  return chunks;
+}
+
+export interface LoreScreen {
+  ok: boolean;
+  /** Why not: "classifier: unsafe" (with categories) or "classifier unavailable". */
+  reason?: string;
+  /** The first refused piece: its number (from 1) and where it starts. */
+  chunk?: { index: number; startsWith: string };
+  /** A content flag (unsafe), as opposed to an outage. */
+  flagged: boolean;
+  categories: string[];
+}
+
+/**
+ * Every piece of the lore past every classifier, under `LORE_POLICY`. Fails
+ * closed: one UNSAFE, error or unreadable answer anywhere refuses the save. The
+ * free checks (`loreTextProblem`) come first, in the caller.
+ */
+export async function screenLore(text: string, classifiers: SafetyClassifier[]): Promise<LoreScreen> {
+  const chunks = chunkLore(text);
+  if (chunks.length === 0 || classifiers.length === 0) return { ok: false, reason: 'classifier unavailable', flagged: false, categories: [] };
+  const results = await Promise.all(chunks.map((c) => classify(classifiers, c.text, 'lore')));
+  const unsafe = (v: ClassifierVerdict[]) => v.filter((x) => x.verdict === 'unsafe');
+  const firstUnsafe = results.findIndex((r) => unsafe(r.verdicts).length > 0);
+  const firstBad = firstUnsafe >= 0 ? firstUnsafe : results.findIndex((r) => !r.ok);
+  if (firstBad < 0) return { ok: true, flagged: false, categories: [] };
+  const flagged = firstUnsafe >= 0;
+  return {
+    ok: false,
+    reason: flagged ? 'classifier: unsafe' : 'classifier unavailable',
+    chunk: { index: firstBad + 1, startsWith: chunks[firstBad].startsWith },
+    flagged,
+    categories: unsafe(results[firstBad].verdicts).map((x) => x.category ?? 'unsafe'),
+  };
 }

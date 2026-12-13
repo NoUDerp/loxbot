@@ -1,11 +1,14 @@
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
+import type { Completer } from './llmClient.js';
 import {
-  clearLore, getLore, getLoreMeta, LORE_MAX_CHARS, loreBlockedReason, loreForPrompt, loreTextProblem, normalizeLore, setLore,
+  chunkLore, clearLore, getLore, getLoreMeta, LORE_CHUNK_CHARS, LORE_MAX_CHARS, loreBlockedReason, loreForPrompt, loreTextProblem,
+  normalizeLore, screenLore, setLore,
 } from './lore.js';
 import { LORE_TEMPLATE } from './loreTemplate.js';
 import { addServerTerm } from './safety/blocklist.js';
+import { LORE_POLICY, type SafetyClassifier } from './safety/classifier.js';
 
 function freshDb() {
   const db = new Database(':memory:');
@@ -75,5 +78,71 @@ describe('lore storage', () => {
     addServerTerm(db, 'grubworm');
     expect(loreForPrompt(db)).toBeNull();
     expect(loreBlockedReason(db, getLore(db)!)).toMatch(/grubworm/);
+  });
+});
+
+/** A classifier answering by rule: UNSAFE when the text mentions `bad`, null (an outage) when it mentions `down`. */
+function judge(name = 'j1'): SafetyClassifier & { calls: { system: string; user: string }[] } {
+  const calls: { system: string; user: string }[] = [];
+  const complete = (async (system: string, user: string) => {
+    calls.push({ system, user });
+    if (/down/.test(user)) return null;
+    return /bad/.test(user) ? 'UNSAFE: hate' : 'SAFE';
+  }) as Completer;
+  return { name, complete, calls };
+}
+
+const para = (label: string, n: number) => `## ${label}\n${'Retaw is cold and quiet. '.repeat(n).trim()}`;
+
+describe('chunkLore', () => {
+  it('keeps short lore in one piece', () => {
+    expect(chunkLore('## Retaw\nCold.\n\n## Relaah\nHot.')).toEqual([{ text: '## Retaw\nCold.\n\n## Relaah\nHot.', startsWith: '## Retaw' }]);
+  });
+
+  it('cuts at paragraphs, never over the limit, each piece repeating the last paragraph before it', () => {
+    const paras = ['A', 'B', 'C', 'D', 'E', 'F'].map((l) => para(l, 14));
+    const chunks = chunkLore(paras.join('\n\n'));
+    expect(chunks.length).toBeGreaterThan(1);
+    for (const c of chunks) expect(c.text.length).toBeLessThanOrEqual(LORE_CHUNK_CHARS);
+    for (let i = 1; i < chunks.length; i++) {
+      const prevLast = chunks[i - 1].text.split('\n\n').at(-1)!;
+      expect(chunks[i].text.startsWith(prevLast)).toBe(true);
+      expect(chunks[i].text).toContain(chunks[i].startsWith);
+    }
+    // Every paragraph is screened somewhere.
+    for (const p of paras) expect(chunks.some((c) => c.text.includes(p))).toBe(true);
+  });
+
+  it('splits a paragraph longer than the limit and still keeps every piece within it', () => {
+    const long = 'The Ice Wars lasted a generation. '.repeat(120);
+    const chunks = chunkLore(`## History\n${long}`);
+    for (const c of chunks) expect(c.text.length).toBeLessThanOrEqual(LORE_CHUNK_CHARS);
+    expect(chunks.map((c) => c.text).join(' ')).toContain('The Ice Wars lasted a generation.');
+  });
+});
+
+describe('screenLore', () => {
+  const lore = ['Overview', 'Retaw', 'Relaah', 'History', 'Customs', 'Creatures'].map((l) => para(l, 14));
+
+  it('passes lore every classifier calls safe, asking under the lore policy', async () => {
+    const [a, b] = [judge('a'), judge('b')];
+    expect(await screenLore(lore.join('\n\n'), [a, b])).toEqual({ ok: true, flagged: false, categories: [] });
+    expect(a.calls.length).toBe(chunkLore(lore.join('\n\n')).length);
+    expect(a.calls[0].system).toBe(LORE_POLICY);
+    expect(a.calls[0].user).toMatch(/^Lore to review:/);
+  });
+
+  it('names the first refused section and its category', async () => {
+    const text = [...lore.slice(0, 3), '## Feuds\nThe bad section.', ...lore.slice(3)].join('\n\n');
+    const r = await screenLore(text, [judge()]);
+    expect(r).toMatchObject({ ok: false, reason: 'classifier: unsafe', flagged: true, categories: ['hate'] });
+    const chunks = chunkLore(text);
+    const first = chunks.findIndex((c) => c.text.includes('bad'));
+    expect(r.chunk).toEqual({ index: first + 1, startsWith: chunks[first].startsWith });
+  });
+
+  it('fails closed: an outage anywhere, or no classifier, refuses the save without calling it a flag', async () => {
+    expect(await screenLore(`${lore.join('\n\n')}\n\n## Weather\nThe network is down.`, [judge()])).toMatchObject({ ok: false, reason: 'classifier unavailable', flagged: false });
+    expect(await screenLore(lore.join('\n\n'), [])).toMatchObject({ ok: false, reason: 'classifier unavailable' });
   });
 });
