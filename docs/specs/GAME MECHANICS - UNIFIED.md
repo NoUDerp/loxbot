@@ -52,10 +52,10 @@ location you currently occupy.
     the private **mod-feed** ([Ch. 17](#17-law--policing)).
   - **The Order** — keeper of the law; reserved for a future dungeon/law voice
     (`/gm config mud-ai-name`).
-- **Optional AI narration.** With an OpenRouter API key on the bot, a GM can turn on
-  `/gm config narration enabled:true`: The Curious then narrates **arrivals,
-  departures, weather shifts, and hunt/pillage results** in its own voice
-  (*"Vael slips into the Night Market, rain beading on their coat."*). The game
+- **AI narration (on by default).** With an OpenRouter API key on the bot, The
+  Curious narrates **arrivals, departures, weather shifts, and hunt/pillage
+  results** in its own voice (a GM turns it off with `/gm config narration
+  enabled:false`): *"Vael slips into the Night Market, rain beading on their coat."* The game
   still decides everything — the AI only describes what already happened, must
   repeat the facts (names, destinations, the creature), never says where someone
   came from, and hunt loot is always listed by the game beneath the prose. If the

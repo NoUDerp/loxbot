@@ -59,10 +59,12 @@ describe('per-player AI settings', () => {
 });
 
 describe('narration config', () => {
-  it('is off by default with a 500-call daily cap', () => {
+  it('is on by default (a GM can turn it off) with a 500-call daily cap', () => {
     const db = freshDb();
-    expect(isNarrationEnabled(db)).toBe(false);
+    expect(isNarrationEnabled(db)).toBe(true);
     expect(getNarrationDailyCap(db)).toBe(500);
+    setNarrationEnabled(db, false);
+    expect(isNarrationEnabled(db)).toBe(false);
     setNarrationEnabled(db, true);
     setNarrationDailyCap(db, 20);
     expect(isNarrationEnabled(db)).toBe(true);

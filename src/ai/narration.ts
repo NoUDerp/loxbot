@@ -28,7 +28,8 @@ export const SAFETY_RULES = [
 export const NARRATION_MAX_CHARS = 280;
 const DEFAULT_DAILY_CAP = 500;
 
-export const isNarrationEnabled = (db: Db): boolean => getConfig(db, 'narration_enabled') === '1';
+/** On unless a GM turned it off (only a stored '0' is off), so servers that turned it off stay off. */
+export const isNarrationEnabled = (db: Db): boolean => getConfig(db, 'narration_enabled') !== '0';
 export const setNarrationEnabled = (db: Db, on: boolean): void => setConfig(db, 'narration_enabled', on ? '1' : '0');
 /** Model calls allowed per guild per UTC day. A missing or corrupt value means the default, never "unlimited". */
 export function getNarrationDailyCap(db: Db): number {

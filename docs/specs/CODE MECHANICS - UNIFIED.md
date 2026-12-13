@@ -358,7 +358,7 @@ Stored as strings; typed accessors coerce and supply defaults.
 | `wanted_duration_ms` | get/setWantedDurationMs | 3600000 |
 | `wanted_fine` | get/setWantedFine | 100 |
 | `wanted_restitution_pct` | get/setWantedRestitutionPct | 50 |
-| `narration_enabled` | is/setNarrationEnabled (`src/ai/narration.ts`) | off (`'1'` = on) |
+| `narration_enabled` | is/setNarrationEnabled (`src/ai/narration.ts`) | on (`'0'` = off) |
 | `narration_daily_cap` | get/setNarrationDailyCap | 500 (corrupt value → default, never unlimited) |
 | `narration_usage` | consumeNarrationBudget / getNarrationUsage (JSON `{day,count,players:{id:n}}`, UTC day) | — |
 | `narration_player_hourly` | get/setNarrationPlayerHourly | 20 narrated lines per player per rolling hour (corrupt → default; 0 = never) |
@@ -604,7 +604,8 @@ Pure; `now`/`rng` injected; no discord.js.
 
 The model never decides outcomes: the game resolves every action deterministically
 and the AI only rewrites the line that describes it, with the static line as the
-fallback. Narration is off per guild until a GM enables it, and needs
+fallback. Narration is on per guild unless a GM turns it off (only a stored
+`'0'` is off, so servers that turned it off stay off), and needs
 `OPENROUTER_API_KEY`. The model is whatever OpenRouter slug `AI_MODEL` names
 (default `deepseek/deepseek-v4-flash` at effort `none`, chosen 2026-12-12 — see
 §7c), so switching models is a config change. Every AI-written line also passes

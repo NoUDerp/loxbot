@@ -19,7 +19,7 @@ import { TEMPLATES } from './prompts.js';
 export const DO_COOLDOWN_MS = 15_000;
 
 export const GATE_REPLIES = {
-  off: "Free-form actions aren't switched on in this world. Use the game's commands.",
+  off: "Free-form actions are switched off in this world. Use the game's commands.",
   paused: 'Free-form actions are paused in this world for now. Use the game\'s commands.',
   unregistered: 'Register a character first (`/register`).',
   travelling: "You're on the move — try again when you arrive.",
@@ -39,8 +39,9 @@ const of = <T>(map: WeakMap<Db, T>, db: Db, make: () => T): T => {
 
 export function openDoGate(db: Db, userId: string, ai: AiClients | null, now: number): Gate {
   const no = (reply: string): Gate => ({ ok: false, reply });
-  if (!ai || !isNarrationEnabled(db)) return no(GATE_REPLIES.off);
-  if (!ai.narrator.withTools || (ai.narrator.ready && !ai.narrator.ready()) || !classifiersReady(ai.safety)) return no(TEMPLATES.unavailable);
+  if (!isNarrationEnabled(db)) return no(GATE_REPLIES.off);
+  // No AI on this bot (no key, budget spent, paused): not a GM's choice, so not "switched off".
+  if (!ai || !ai.narrator.withTools || (ai.narrator.ready && !ai.narrator.ready()) || !classifiersReady(ai.safety)) return no(TEMPLATES.unavailable);
   if (isAiPaused(db, now)) return no(GATE_REPLIES.paused);
   const player = getPlayer(db, userId);
   if (!player || player.state !== 'active') return no(GATE_REPLIES.unregistered);

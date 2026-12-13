@@ -145,10 +145,10 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 - [ ] Docker: `.env` holds the AI variables → rebuild and start the container →
   `/gm config narration` shows a spend line (not the "No `OPENROUTER_API_KEY`"
   warning), proving compose passed the key through.
-- [ ] Restart the bot. `/gm config narration` (no options) → "off · 0/500 calls",
+- [ ] Restart the bot. `/gm config narration` (no options) → "on · 0/500 calls" (on by default),
   "Each player: up to 20 narrated lines an hour and 125 a day", and "Bot-wide AI
   spend today: $0.0000 of $1.00".
-- [ ] `/gm config narration enabled:true` → arrivals and departures now read as a
+- [ ] With narration on (the default) → arrivals and departures read as a
   narrated sentence in italics, signed **The Curious**, still naming the character
   (and the destination, for departures). Moving is **not** slower than before.
 - [ ] A weather shift at an occupied location is narrated and still auto-deletes.
@@ -221,8 +221,8 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 
 ## 10. Content safety
 
-Needs `OPENROUTER_API_KEY` and narration on (`/gm config narration
-enabled:true`), and a mod-feed channel (`/gm config mod-feed-channel`).
+Needs `OPENROUTER_API_KEY` and narration on (the default), and a mod-feed
+channel (`/gm config mod-feed-channel`).
 
 - [ ] Narrated lines still appear (walk somewhere): the safety pass adds about
   half a second, and a normal arrival is posted in italics as before.
