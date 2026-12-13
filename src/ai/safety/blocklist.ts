@@ -20,11 +20,16 @@ import { foldForMatch, matchTokens, squeeze } from './normalize.js';
 const BASELINE = new Set(BASELINE_SHA256);
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
-/** The spellings of one token worth looking up: as written, stretched letters undone, a plural "s" dropped. */
+/**
+ * The spellings of one token worth looking up: as written, stretched letters
+ * undone, a plural "s" dropped, and a plural "es" dropped where English adds
+ * one (after s, x, z, ch, sh or o) — never elsewhere, so "spices" isn't read
+ * as a stem plus "es".
+ */
 function variants(token: string): string[] {
   const forms = new Set([token, token.replace(/([a-z])\1{2,}/g, '$1$1'), token.replace(/([a-z])\1{2,}/g, '$1'), squeeze(token)]);
   for (const f of [...forms]) {
-    if (f.length > 3 && f.endsWith('es')) forms.add(f.slice(0, -2));
+    if (f.length > 3 && /([sxzo]|ch|sh)es$/.test(f)) forms.add(f.slice(0, -2));
     if (f.length > 3 && f.endsWith('s')) forms.add(f.slice(0, -1));
   }
   return [...forms];
