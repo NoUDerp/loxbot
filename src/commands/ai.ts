@@ -4,10 +4,11 @@ import { getModFeedChannelId } from '../db/repositories/config.js';
 import { listAudit, type AuditRow } from '../db/repositories/aiAudit.js';
 import { pruneSafetyRecords } from '../ai/safety/retention.js';
 import { getPlayer } from '../db/repositories/players.js';
-import { narrationClientStatus } from '../ai/llmClient.js';
+import { getAiClients, narrationClientStatus } from '../ai/llmClient.js';
 import { isNarrationEnabled } from '../ai/narration.js';
 import { addServerTerm, getServerTerms, removeServerTerm } from '../ai/safety/blocklist.js';
 import { clearPause, isAiPaused, pausedUntil } from '../ai/safety/strikes.js';
+import { clearServerLore, fetchAttachmentText, loreStatus, saveLore, showLoreReply, templateReply } from '../discord/loreFlow.js';
 import { isGm } from './gm.js';
 import type { Command } from '../types.js';
 
@@ -64,7 +65,7 @@ export function formatAuditRow(row: AuditRow, db: ReturnType<typeof getDb>, guil
 const ai: Command = {
   data: new SlashCommandBuilder()
     .setName('ai')
-    .setDescription('GM: the AI safety layer — status, audit trail, blocklist')
+    .setDescription('GM: the AI — safety status, audit trail, blocklist, world lore')
     .addSubcommand((s) => s.setName('status').setDescription('Safety status: classifiers, pause, mod-feed, blocklist'))
     .addSubcommand((s) => s.setName('audit').setDescription('Recent AI exchanges (30 days are kept)')
       .addUserOption((o) => o.setName('player').setDescription('Only this player'))
@@ -75,7 +76,13 @@ const ai: Command = {
       .addSubcommand((s) => s.setName('remove').setDescription('Unblock a word or phrase')
         .addStringOption((o) => o.setName('term').setDescription('Word or phrase').setRequired(true).setMaxLength(60)))
       .addSubcommand((s) => s.setName('list').setDescription("List this server's blocked words")))
-    .addSubcommand((s) => s.setName('resume').setDescription('Lift an automatic safety pause early')),
+    .addSubcommand((s) => s.setName('resume').setDescription('Lift an automatic safety pause early'))
+    .addSubcommandGroup((g) => g.setName('lore').setDescription('World lore the narrator draws on')
+      .addSubcommand((s) => s.setName('set').setDescription('Upload lore (checked before it is saved)')
+        .addAttachmentOption((o) => o.setName('file').setDescription('A .md or .txt file, up to 16,000 characters').setRequired(true)))
+      .addSubcommand((s) => s.setName('show').setDescription('Send back the saved lore'))
+      .addSubcommand((s) => s.setName('clear').setDescription('Remove the saved lore'))
+      .addSubcommand((s) => s.setName('template').setDescription('A starter lore file to fill in'))),
   async execute(interaction) {
     const db = getDb(interaction.guildId!);
     const member = interaction.member as GuildMember | null;
@@ -86,6 +93,25 @@ const ai: Command = {
     const now = Date.now();
     const group = interaction.options.getSubcommandGroup(false);
     const sub = interaction.options.getSubcommand();
+
+    if (group === 'lore') {
+      if (sub === 'set') {
+        const file = interaction.options.getAttachment('file', true);
+        const ai = await getAiClients();
+        const content = await saveLore({
+          db, gmId: interaction.user.id, now,
+          file: { name: file.name, size: file.size, contentType: file.contentType, url: file.url },
+          fetchText: fetchAttachmentText,
+          classifiers: ai?.safety ?? null,
+        });
+        await interaction.editReply({ content, allowedMentions: { parse: [] } });
+      } else if (sub === 'clear') {
+        await interaction.editReply({ content: await clearServerLore(db, interaction.user.id, now) });
+      } else {
+        await interaction.editReply(sub === 'show' ? showLoreReply(db) : templateReply());
+      }
+      return;
+    }
 
     if (group === 'blocklist') {
       if (sub === 'list') {
@@ -124,8 +150,9 @@ const ai: Command = {
       isAiPaused(db, now) ? `⏸️ Paused after repeated safety flags until ${time(pausedUntil(db))} (\`/ai resume\` lifts it).` : 'Not paused.',
       getModFeedChannelId(db) ? 'Mod-feed: set — safety alerts and 🚩 reports go there.' : '⚠️ Mod-feed not set: safety alerts and 🚩 reports are only in `/ai audit`. Set it with `/gm config mod-feed-channel`.',
       `Server blocklist: ${getServerTerms(db).length} term(s).`,
+      loreStatus(db),
     ];
-    await interaction.editReply({ content: lines.join('\n') });
+    await interaction.editReply({ content: lines.join('\n'), allowedMentions: { parse: [] } });
   },
 };
 

@@ -72,22 +72,23 @@ export function normalizeLore(raw: string): string {
 
 /**
  * Why lore can't be saved, before any classifier is asked, in words a GM can
- * act on — or null. Free. Markdown is fine: lore goes to the model, never to a
- * channel.
+ * act on — or null. Free. A blocklist hit is a content flag; the rest are
+ * things to fix. Markdown is fine: lore goes to the model, never to a channel.
  */
-export function loreTextProblem(db: Db, text: string): string | null {
-  if (!text) return 'The file has no text in it.';
+export function loreTextProblem(db: Db, text: string): { reason: string; flagged: boolean } | null {
+  const fix = (reason: string) => ({ reason, flagged: false });
+  if (!text) return fix('The file has no text in it.');
   if (text.length > LORE_MAX_CHARS) {
-    return `It is ${text.length.toLocaleString('en')} characters after cleanup; the limit is ${LORE_MAX_CHARS.toLocaleString('en')}.`;
+    return fix(`It is ${text.length.toLocaleString('en')} characters after cleanup; the limit is ${LORE_MAX_CHARS.toLocaleString('en')}.`);
   }
-  if (hitsBaseline(text)) return 'It contains a word on the built-in blocklist.';
+  if (hitsBaseline(text)) return { reason: 'It contains a word on the built-in blocklist.', flagged: true };
   const term = hitsServerTerm(db, text);
-  if (term) return `It contains "${term}", which is on this server's blocklist.`;
-  if (LINK.test(text) || WEB_ADDRESS.test(text)) return 'It contains a link or a web address.';
-  if (DISCORD_MARKUP.test(text)) return 'It contains Discord mentions or markup.';
-  if (text.includes('@')) return 'It contains an @ sign, which could turn into a ping.';
+  if (term) return { reason: `It contains "${term}", which is on this server's blocklist.`, flagged: true };
+  if (LINK.test(text) || WEB_ADDRESS.test(text)) return fix('It contains a link or a web address.');
+  if (DISCORD_MARKUP.test(text)) return fix('It contains Discord mentions or markup.');
+  if (text.includes('@')) return fix('It contains an @ sign, which could turn into a ping.');
   const tell = outOfCharacterTell(text);
-  if (tell) return `It contains "${tell}", which reads as stepping outside the game. Reword or remove it.`;
+  if (tell) return fix(`It contains "${tell}", which reads as stepping outside the game. Reword or remove it.`);
   return null;
 }
 
