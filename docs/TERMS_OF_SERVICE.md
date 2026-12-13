@@ -103,6 +103,11 @@ characters and items (for example: moving or releasing characters, granting or
 removing items/credits, setting a "wanted" status, and creating backups). GM
 decisions about gameplay and moderation are final.
 
+GMs can upload **world lore** for the AI narrator. GMs are responsible for what
+they upload: it must follow these Terms and Discord's rules, and it is checked
+before it is saved. Lore that fails the check is refused, and the server's
+moderators are told who tried to upload it.
+
 ## 8. Data we store
 
 To run the game, loxbot stores the minimum data it needs in a database

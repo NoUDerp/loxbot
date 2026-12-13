@@ -90,7 +90,17 @@ location you currently occupy.
   - **The log:** every AI exchange is kept for 30 days, readable by GMs, as the
     record if something is ever reported.
   - **`/ai`** (GMs): `status`, `audit [player] [count]`, `blocklist
-    add|remove|list`, `resume`.
+    add|remove|list`, `resume`, `lore set|show|clear|template`.
+  - **World lore.** A GM can upload a lore file (`/ai lore set`, a `.md` or
+    `.txt` up to 16,000 characters): the world's history, planets, places,
+    peoples, customs and words. The Curious draws on it when it narrates, to
+    colour the description; the game still decides every fact, and the lore
+    can't change The Curious's character or its rules. Lore is checked before
+    it is saved — no graphic gore, sexual content, hate, real people or
+    real-world politics, links or pings, and no instructions to the AI — and a
+    refusal names the section to fix. `/ai lore template` gives a starter file
+    with suggested headings; `show` sends the saved lore back; `clear`
+    removes it. The mod-feed hears of every save and clear.
 - **`/do` — say what your character does.** With narration on, a player can type
   an action in their own words (`/do text: heading over to the refinery to check on
   the smelters`, up to 300 characters, any language). The AI picks **one** of the
@@ -553,7 +563,7 @@ All three require both characters to be **co-located, active, and not in transit
 | `/gm species` | `add`, `remove` |
 | `/gm travel` | `seconds` (default walk time for edges without an explicit walk time) |
 | `/gm player` | `move`, `release`, `restore`, `backup`, `kill`, `grant`, `set-wanted`, `clear-wanted`, `ai-block` |
-| `/ai` (own command) | `status`, `audit [player] [count]`, `blocklist add\|remove\|list`, `resume` — content safety |
+| `/ai` (own command) | `status`, `audit [player] [count]`, `blocklist add\|remove\|list`, `resume`, `lore set\|show\|clear\|template` — content safety and world lore |
 | `/gm condition` | `add`, `remove` |
 | `/gm biome` | `add`, `remove`, `condition`, `transition` |
 | `/gm planet` | `climate` |

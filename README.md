@@ -124,7 +124,9 @@ characters present, and tracks players moving between them.
 
 ### GM tools
 `/gm route cut|open|duration`, `/gm travel seconds`, `/gm species add|remove`,
-`/gm player restore`, `/gm player backup`.
+`/gm player restore`, `/gm player backup`. World lore for the narrator:
+`/ai lore template` (a starter file), `/ai lore set file:` (checked before it is
+saved), `/ai lore show`, `/ai lore clear`.
 
 ### Weather (Phase 2A)
 

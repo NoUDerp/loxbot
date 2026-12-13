@@ -48,6 +48,9 @@ a **role** reflecting in-game status (e.g. a "wanted" role).
   only the AI's narration of the result is.
 - **Safety counters** — how many times in the last hour a player's or the
   server's AI text was flagged, used to pause AI automatically.
+- **World lore a GM uploads** (`/ai lore set`), kept until a GM clears it, with
+  the user ID of the GM who saved it and when. Each upload, refusal and clear is
+  also in the 30-day log.
 
 **If you report a message** by reacting 🚩 to it, loxbot records your user ID, the
 message's ID and channel, and the time, in the same 30-day log, and tells the
@@ -111,7 +114,9 @@ We do not share your data except:
   is sent the same way — first to the safety checks, then, if it passes, to the
   AI that works out what you meant — together with a summary of your character's
   situation (their name, where they are, what they carry, and the names of the
-  other characters there). No Discord IDs are sent. loxbot asks
+  other characters there). If a GM has uploaded world lore, it is sent with
+  each narration request, and an upload is sent to the safety checks before it
+  is saved. No Discord IDs are sent. loxbot asks
   OpenRouter to use only providers that do not store requests or train on them,
   and nothing you send is used to train AI models. OpenRouter's and the
   provider's own terms apply; and
