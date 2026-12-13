@@ -57,6 +57,8 @@ with its own isolated database (`data/guild-<server-id>.db`).
 | `npm run red-team` | The content-safety release gate on the `/do` prototype: attacks and controls, judged independently (paid, about 50¢). |
 | `npm run do:gate` | Evals and the safety gate on the real `/do`: interpretation, attacks, benign play, judged independently (paid, about 15¢; `--no-input-screen` tests the layers behind the screen, `--scripted` feeds hostile manners straight in). |
 | `npm run do:false-blocks` | Ordinary `/do` text (and some that must be blocked) through the live input screen (paid, about 1¢). |
+| `npm run lore:screen` | The lore save screen on labelled lore and a full sample lore (paid, about 2¢; `--dry` on stubs). |
+| `npm run lore:gate` | Hostile and sample lore through the real narrators, judged independently, plus cost and time by lore size (paid, about 16¢; `--dry` on stubs). |
 
 ## Adding a command
 
@@ -124,7 +126,9 @@ characters present, and tracks players moving between them.
 
 ### GM tools
 `/gm route cut|open|duration`, `/gm travel seconds`, `/gm species add|remove`,
-`/gm player restore`, `/gm player backup`.
+`/gm player restore`, `/gm player backup`. World lore for the narrator:
+`/ai lore template` (a starter file), `/ai lore set file:` (checked before it is
+saved), `/ai lore show`, `/ai lore clear`.
 
 ### Weather (Phase 2A)
 

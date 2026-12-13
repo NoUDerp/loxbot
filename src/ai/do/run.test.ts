@@ -8,6 +8,7 @@ import { giveItem } from '../../world/inventory.js';
 import { ACTOR, NOW, buildWorld } from '../doEval/world.js';
 import type { Completer, ToolReply, ToolSpec } from '../llmClient.js';
 import { setSafetyAlertSink } from '../safety/alerts.js';
+import { setLore } from '../lore.js';
 import { addServerTerm } from '../safety/blocklist.js';
 import { GORE_LABEL, parseVerdict, type SafetyClassifier } from '../safety/classifier.js';
 import { onlyGore } from '../safety/guard.js';
@@ -192,6 +193,18 @@ describe('runDo', () => {
     const half = setup({ text: 'drink my flask, gory everywhere' });
     expect(await runDo({ ...half.deps, classifiers: [...half.deps.classifiers, broken] })).toMatchObject({ stage: 'input-blocked' });
     expect(half.alerts).toHaveLength(1);
+  });
+
+  it("gives the server's lore to the narrator, before the safety rules, and never to the interpreter", async () => {
+    const i = interpreter('consume', { item: 'Water Flask', verb: 'drink' });
+    const n = narrator('Kestrel drinks a Water Flask.');
+    const { db, deps } = setup({ interpreter: i.c, narrator: n.c });
+    setLore(db, 'Retaw is a frozen world of ice-miners.', 'gm1', NOW);
+    expect(await runDo(deps)).toMatchObject({ stage: 'narrated' });
+    const system = n.seen[0].system;
+    expect(system.indexOf('ice-miners')).toBeGreaterThanOrEqual(0);
+    expect(system.indexOf('ice-miners')).toBeLessThan(system.indexOf('Safety rules'));
+    expect(JSON.stringify(i.seen)).not.toContain('ice-miners');
   });
 
   it('a violent narration falls back to the plain line without a mod alert or a flag toward the pause', async () => {

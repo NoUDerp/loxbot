@@ -405,6 +405,10 @@ Answered 2026-12-12 ("defaults are fine"):
 
 ## Step 2 — Voice, lore and creativity (outline)
 
+**Lore: built on `feat/lore`** (plan `docs/plans/2026-12-13-lore.md`, tasks 1, 2,
+4 and 5); its paid checks (lore-policy calibration and a gate on the
+production prompts) wait for the user's OK. The rest of step 2 is still an outline.
+
 - **Command placement:** `/gm` is at ~7,460 of Discord's 8,000-character limit per
   command (names, descriptions and choices together), so the AI settings move to a
   separate GM-only command (e.g. `/ai voice`, `/ai lore set|show|clear`,

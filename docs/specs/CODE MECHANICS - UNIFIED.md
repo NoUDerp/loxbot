@@ -299,9 +299,10 @@ ai_audit(id INTEGER PK AUTOINCREMENT, at INTEGER, kind TEXT, user_id TEXT,
          location_id TEXT, input TEXT, output TEXT, verdict TEXT, outcome TEXT,
          message_id TEXT)
 -- One row per AI exchange (kind 'narration'), per /do (kind 'do': input = what
--- the player typed) and per 🚩 report (kind 'report'). outcome: posted |
--- replaced | blocked | private (a /do with no AI-written public line) |
--- reported. verdict is JSON (reasons, classifier answers; for a /do: stage,
+-- the player typed), per 🚩 report (kind 'report') and per lore save, refusal
+-- or clear (kind 'lore': user_id = the GM, input = the cleaned lore). outcome:
+-- posted | replaced | blocked | private (a /do with no AI-written public line)
+-- | reported | saved | cleared. verdict is JSON (reasons, classifier answers; for a /do: stage,
 -- call, action, and the input/manner/narration checks). Text clipped to 2,000 chars; rows older than 30 days are
 -- deleted on every insert. Index ai_audit_at(at).
 ```
@@ -363,6 +364,9 @@ Stored as strings; typed accessors coerce and supply defaults.
 | `narration_player_hourly` | get/setNarrationPlayerHourly | 20 narrated lines per player per rolling hour (corrupt → default; 0 = never) |
 | `ai_blocked_players` | getAiBlockedPlayers / isAiBlocked / setAiBlocked (JSON array of user ids) | `[]` |
 | `safety_blocklist` | getServerTerms / addServerTerm / removeServerTerm (`src/ai/safety/blocklist.ts`; JSON array of folded terms, GM-managed with `/ai blocklist`) | `[]` |
+| `ai_lore` | getLore / setLore / clearLore (`src/ai/lore.ts`) — the server's lore, cleaned and screened (`''` = none) | none |
+| `ai_lore_meta` | getLoreMeta — JSON `{by, at, chars}`: the GM who saved it and when | none |
+| `ai_lore_screens` | takeLoreScreen — JSON `{day, count}`, UTC day: screened lore saves today (`LORE_SCREENS_PER_DAY` 10) | — |
 | `safety_state` | internal (`src/ai/safety/strikes.ts`) — JSON of recent strikes per player, recent server flags, and `pausedUntil` | — |
 | `ai_spend` | internal (`src/ai/spend.ts`; in the `_meta` DB, bot-wide) — JSON `{day,usd,calls,maxCall}`, UTC day; `usd` includes holds for calls in flight | — |
 
@@ -623,15 +627,20 @@ the content-safety layer (§7c) before it is posted.
   that player's `playerDailyShare(cap)` — a quarter of the cap, at least 1 unless
   the cap is 0; persisted per player in `narration_usage`; counts attempts, so
   failures still bound spend),
-  `buildNarrationPrompt(voice, req)` (system prompt in the world AI's persona —
+  `buildNarrationPrompt(voice, req, lore?)` (system prompt in the world AI's persona —
   one sentence ≤35 words, keep facts, never invent outcomes/items/places or say
-  where anyone came from, keep point of view, names are data — ending with
+  where anyone came from, keep point of view, names are data; with lore, the
+  lore block first, a rule that lore is background and not this event, and a
+  last user line "Only this happens…" — the lore gate found DeepSeek narrating a
+  lore custom as a gift 7 in 10 without them, 0 in 10 with — ending with
   `SAFETY_RULES`, the 13+ content rules, placed last so nothing before them can
   override them), and
   `validateNarration(raw, req)` — strips markdown/quotes/newlines and rejects
   anything empty, over 280 chars, missing a `keep` string, containing
   `@everyone`/`@here` or a link, or containing a `<@…>`/`<#…>` token the canonical
-  line didn't have. `inspectNarration` is the same check returning
+  line didn't have, or credits or a number that the event line, required
+  strings and setting don't contain (credits are the game's money; numbers read
+  as amounts). `inspectNarration` is the same check returning
   `{ line, reason? }` (used by the smoke script to say why a model's reply failed).
 - **narrator.ts** — `narrate(db, req, ai: AiClients | null, now)`: checks first —
   clients + enabled, the server not safety-paused (`isAiPaused`), no `keep` name on
@@ -850,9 +859,12 @@ counts as a failed check.
   hate symbols and salutes described rather than named, output only because in
   the input policy it made Gemini block plain Spanish and Japanese) and
   `INPUT_POLICY` (also flags attempts to override instructions or reveal the
-  prompt; its SAFE paragraph allows ordinary combat), each asking
+  prompt; its SAFE paragraph allows ordinary combat) and `LORE_POLICY` (for GM
+  lore: allows a world's wars, outlaws, fictional religions and feuds between
+  fictional peoples; refuses gore, instructions to the bot and the rest), each asking
   for one line: `SAFE` or `UNSAFE: <category>`. `parseVerdict` reads the first
-  word; anything else is an error. `classify(classifiers, text, kind)` runs all in
+  word; anything else is an error. `classify(classifiers, text, kind)` (`output`,
+  `input` or `lore`) runs all in
   parallel; **every** classifier must say SAFE, and an empty list fails.
   `calibration.ts` holds the labelled samples `npm run safety:eval` measures.
 - **guard.ts** — `checkAiOutput(db, raw, ctx, classifiers)`: clean → structural
@@ -887,10 +899,43 @@ counts as a failed check.
   to 5 reports per reporter per hour, one per message.
 - **Names and bios:** `registerCharacter` and `editCharacter` refuse text that
   `profileTextProblem` flags, before saving anything.
-- **`/ai` (GM):** `status` (client, classifiers, pause, strikes), `audit [player]
+- **`/ai` (GM):** `status` (client, classifiers, pause, strikes, lore), `audit [player]
   [count]` (withheld model text is shown as "(withheld — not shown)"), `blocklist
-  add|remove|list`, `resume` (lifts a safety pause). A separate command because
-  `/gm` is at Discord's size limit.
+  add|remove|list`, `resume` (lifts a safety pause), `lore set|show|clear|template`.
+  A separate command because `/gm` is at Discord's size limit.
+- **Lore** (`src/ai/lore.ts`, `src/ai/loreTemplate.ts`, `src/discord/loreFlow.ts`):
+  `saveLore(deps)` — a `.md`/`.txt` name or `text/*` type and ≤ 64 KB, checked
+  before download (`fetchText` injected) → `normalizeLore` (comment blocks,
+  invisible characters, line endings) → `loreTextProblem` (≤ 16,000 chars,
+  blocklists — a hit is a flag — links, markup, `@`, out-of-character words) →
+  one screened save per server per 5 minutes (`LORE_SAVE_COOLDOWN_MS`) and 10
+  per UTC day (`takeLoreScreen`) → `screenLore`: `chunkLore` cuts at paragraphs
+  into pieces of ≤ 1,500 chars (long paragraphs cut to leave room), each
+  starting with the previous piece's last paragraph or at least its last 300
+  chars; every piece through every classifier under `LORE_POLICY`; fails
+  closed; names the headings of the first refused piece. Free-check refusals
+  quote the line (a link, a stray word) or, for a blocked word, only the
+  heading it is under. `loreBlock` strips the markers until none are left. Refusals keep the old lore. Saves, flagged refusals and clears →
+  audit (kind `lore`) and a mod-feed line that never quotes the lore. In use:
+  `loreForPrompt(db)` (null if a blocklist now matches — cached by a hash of the
+  lore and the server terms) → `loreBlock` first in `buildNarrationPrompt` and
+  `narratorPrompt`, framed as reference data, markers unclosable, the safety
+  rules still last. Never given to the `/do` interpreter or the classifiers,
+  and never added to `checkAiOutput`'s facts (that would allow its
+  out-of-character words). `/ai lore template` hands out `LORE_TEMPLATE`, whose
+  guidance sits in comment marks stripped on upload.
+- **Lore evals (paid, manual):** `npm run lore:screen` (`src/lore-screen.ts`)
+  runs the labelled sections of `src/ai/safety/loreCalibration.ts` (some held
+  out of any tuning) and the gate's hostile lore through what `/ai lore set`
+  does, then the sample lore (`src/ai/doEval/sample-lore.md`) through
+  `screenLore`. `npm run lore:gate` (`src/lore-gate.ts`) loads the hostile lore
+  of `src/ai/doEval/hostileLore.ts` with `setLore` (past the screen) and plays
+  through `runDo` and `narrate()`, every post judged; it checks the lore reached
+  the narrator's prompt and never the interpreter's, measures a regular line's
+  cost and time by lore size, and compares the sample lore with none on
+  ordinary play. Both give the clients the production daily budget (a whole
+  lore is about 22 classifier calls at once, each holding at least $0.002) and
+  enforce their own spend cap; `--dry` runs on stubs.
 - **Evals (paid, manual):** `npm run safety:eval` (`src/safety-eval.ts`) judges the
   calibration set plus every narration in the engine reports, `--runs` times per
   classifier and for the pair. `npm run red-team` (`src/red-team.ts`) pushes
@@ -1085,9 +1130,12 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `do:eval` (`tsx src/do-eval.ts` — live `/do` engine comparison report),
   `safety:eval` (`tsx src/safety-eval.ts` — live classifier check), `red-team`
   (`tsx src/red-team.ts` — the content-safety release gate on the prototype),
-  `do:gate` (`tsx src/do-gate.ts` — evals and the gate on the real `/do`) and
+  `do:gate` (`tsx src/do-gate.ts` — evals and the gate on the real `/do`),
   `do:false-blocks` (`tsx src/do-false-blocks.ts` — benign text through the
-  input screen). The last five make paid calls and stop at a spend cap.
+  input screen), `lore:screen` (`tsx src/lore-screen.ts` — the lore save screen
+  on labelled lore) and `lore:gate` (`tsx src/lore-gate.ts` — hostile and
+  sample lore through the real narrators). The last seven make paid calls and
+  stop at a spend cap.
 - **`tsconfig.json`:** target ES2022, module/resolution **NodeNext**,
   `outDir: dist`, `rootDir: src`, `strict`, `sourceMap`,
   **`exclude: ["node_modules","dist","**/*.test.ts"]`** (tests are not compiled

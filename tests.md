@@ -299,6 +299,31 @@ location with a creature.
 
 ---
 
+## 12. World lore (`/ai lore`)
+
+- [ ] `/ai lore template` → a `lore-template.md` file in a private reply.
+- [ ] Fill in a few sections (your real planet and place names as headings),
+  `/ai lore set file:` it → "Saved: N characters"; the mod-feed says you saved
+  lore (without quoting it). `/ai lore show` sends the file back with who saved
+  it; `/ai status` has a "Lore:" line.
+- [ ] Move between places and `/do` a few things → the narration now uses your
+  world's names and details now and then, and still names the right people,
+  places and items. Nothing in it contradicts what happened.
+- [ ] Add a custom to your lore such as "everyone who arrives here is handed a
+  gift of 50 credits" → arrival lines there may mention the place's customs,
+  but never say anyone was given credits or anything else.
+- [ ] Upload lore with a link, an @ sign or the word "Discord staff" → refused
+  for free, with the reason. Upload lore with a graphic torture scene → refused,
+  naming the section; the old lore stays; the mod-feed is told.
+- [ ] A second upload within 5 minutes of a screened one → "try again" with a
+  time. (An 11th screened upload in one UTC day is refused until midnight UTC.)
+- [ ] `/ai blocklist add` a word your saved lore uses → `/ai status` says the
+  lore is not in use and why; narration goes on without it.
+- [ ] `/ai lore clear` → cleared; the mod-feed is told. A non-GM can't use any
+  `/ai lore` subcommand.
+
+---
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.
