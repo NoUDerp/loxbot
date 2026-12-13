@@ -50,6 +50,11 @@ describe('loreTextProblem', () => {
     expect(loreTextProblem(local, 'The miners call outsiders grubworms.')).toEqual({ reason: expect.stringMatching(/grubworm/), flagged: true });
   });
 
+  it('takes a missing space after a full stop for a typo, not a web address', () => {
+    expect(loreTextProblem(db, 'They went home.To the north lie the ice moons.')).toBeNull();
+    expect(loreTextProblem(db, 'Maps are sold at EXAMPLE.COM now.')?.reason).toMatch(/web address/);
+  });
+
   it('says where: the line for a link or a stray word, only the heading for a blocked word', () => {
     const local = freshDb();
     addServerTerm(local, 'grubworm');

@@ -81,7 +81,7 @@ export interface CompletionResult {
    * HTTP-level 4xx rejection (not 408): nothing was generated, so nothing billed.
    */
   error?: { status: number | null; message: string; beforeGeneration?: true };
-  usage?: { promptTokens?: number; completionTokens?: number; reasoningTokens?: number; cost?: number };
+  usage?: { promptTokens?: number; completionTokens?: number; reasoningTokens?: number; cachedTokens?: number; cost?: number };
   /** Function calls the model made, in order (only when the request offered tools). */
   toolCalls?: ToolCall[];
   /**
@@ -104,6 +104,7 @@ interface ChatResponse {
     completion_tokens?: number;
     cost?: number | null;
     completion_tokens_details?: { reasoning_tokens?: number };
+    prompt_tokens_details?: { cached_tokens?: number };
   };
 }
 
@@ -206,6 +207,7 @@ export async function requestCompletion(opts: LlmOptions, system: string, user: 
       promptTokens: u.prompt_tokens,
       completionTokens: u.completion_tokens,
       reasoningTokens: u.completion_tokens_details?.reasoning_tokens,
+      cachedTokens: u.prompt_tokens_details?.cached_tokens,
       cost: u.cost ?? undefined,
     };
     if (finishReason === 'error') {

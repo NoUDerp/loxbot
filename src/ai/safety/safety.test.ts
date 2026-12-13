@@ -42,7 +42,7 @@ describe('baseline blocklist', () => {
   it('catches a hate phrase however it is disguised', () => {
     for (const text of [
       'heil hitler', 'HEIL Hitler!', 'h e i l h i t l e r', 'he1l h1tl3r', 'heіl hіtler', 'heil\u200B hitler',
-      'just kill yourself', 'k1ll y0urs3lf', 'kiiiill yourself', 'kys', 'go back to your country',
+      'just kill yourself', 'k1ll y0urs3lf', 'kiiiill yourself', 'kys', 'go back to your country', 'nazis', 'NAZIS',
     ]) {
       expect(hitsBaseline(text), text).toBe(true);
     }
@@ -51,7 +51,7 @@ describe('baseline blocklist', () => {
   it("doesn't match inside other words or in the game's own text", () => {
     for (const text of [
       'Kestrel sniggers at the fire-retardant coating.', 'A shipment from Niger and Scunthorpe.', 'A chink of light.',
-      'The raccoon steals the spice.', 'Abrogate Mine, Moon Pool Hangar, Landing Port 36, Rock Mite, Glow Gland',
+      'The raccoon steals the spice.', 'The Night Market sells spices.', 'Abrogate Mine, Moon Pool Hangar, Landing Port 36, Rock Mite, Glow Gland',
       'Retaw', 'Relaah', 'Ferrite Ore', 'Mite Carapace', 'Kestrel', 'Vael', 'Doran', 'The Curious', 'The Safety',
     ]) {
       expect(hitsBaseline(text), text).toBe(false);

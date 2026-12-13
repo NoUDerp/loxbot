@@ -115,7 +115,7 @@ export function loreTextProblem(db: Db, text: string): { reason: string; flagged
   if (hitsBaseline(text)) return { reason: `It contains a word on the built-in blocklist.${underHeading(hitsBaseline)}`, flagged: true };
   const term = hitsServerTerm(db, text);
   if (term) return { reason: `It contains "${term}", which is on this server's blocklist.${underHeading((l) => hitsServerTerm(db, l) !== null)}`, flagged: true };
-  const linky = (l: string) => LINK.test(l) || WEB_ADDRESS.test(l);
+  const linky = (l: string) => LINK.test(l) || hasWebAddress(l);
   if (linky(text)) return fix(`It contains a link or a web address.${quoteLine(linky)}`);
   if (DISCORD_MARKUP.test(text)) return fix(`It contains Discord mentions or markup.${quoteLine((l) => DISCORD_MARKUP.test(l))}`);
   if (text.includes('@')) return fix(`It contains an @ sign, which could turn into a ping.${quoteLine((l) => l.includes('@'))}`);
@@ -124,6 +124,9 @@ export function loreTextProblem(db: Db, text: string): { reason: string; flagged
   return null;
 }
 
+const WEB_ADDRESSES = new RegExp(WEB_ADDRESS.source, 'gi');
+/** A web address, but not a missing space after a full stop ("went home.To the north"): a title-case ending isn't one. */
+const hasWebAddress = (text: string) => [...text.matchAll(WEB_ADDRESSES)].some((m) => !/^[A-Z][a-z]+$/.test(m[1]));
 const isHeading = (line: string) => /^#{1,6}\s+\S/.test(line);
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 

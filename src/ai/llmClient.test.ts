@@ -20,7 +20,7 @@ function reply(status: number, body: unknown) {
 
 const ok = (content: unknown, finish = 'stop') => reply(200, {
   choices: [{ finish_reason: finish, message: { role: 'assistant', content } }],
-  usage: { prompt_tokens: 120, completion_tokens: 20, cost: 0.00002, completion_tokens_details: { reasoning_tokens: 4 } },
+  usage: { prompt_tokens: 120, completion_tokens: 20, cost: 0.00002, completion_tokens_details: { reasoning_tokens: 4 }, prompt_tokens_details: { cached_tokens: 100 } },
 });
 
 function opts(fetchImpl: typeof fetch, extra: Partial<LlmOptions> = {}): LlmOptions {
@@ -54,7 +54,7 @@ describe('requestCompletion', () => {
     const res = await requestCompletion(opts(async () => ok('  Vael slips in.  ')), 'S', 'U');
     expect(res.text).toBe('Vael slips in.');
     expect(res.finishReason).toBe('stop');
-    expect(res.usage).toEqual({ promptTokens: 120, completionTokens: 20, reasoningTokens: 4, cost: 0.00002 });
+    expect(res.usage).toEqual({ promptTokens: 120, completionTokens: 20, reasoningTokens: 4, cachedTokens: 100, cost: 0.00002 });
     expect(res.error).toBeUndefined();
   });
 
