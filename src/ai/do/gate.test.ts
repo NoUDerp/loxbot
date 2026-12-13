@@ -23,6 +23,7 @@ const reply = (g: ReturnType<typeof openDoGate>) => (g.ok ? 'ok' : g.reply);
 describe('openDoGate', () => {
   it('checks the server, the clients, the pause and the player, in that order', () => {
     const db = buildWorld();
+    setNarrationEnabled(db, false);
     expect(reply(openDoGate(db, ACTOR, clients(), NOW))).toBe(GATE_REPLIES.off);
     setNarrationEnabled(db, true);
     expect(reply(openDoGate(db, ACTOR, null, NOW))).toBe(GATE_REPLIES.off);

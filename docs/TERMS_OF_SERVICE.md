@@ -82,7 +82,7 @@ You agree not to:
   violence isn't reported to them; graphic gore is simply left out of what's
   posted.)
 
-**`/do`.** When a server turns AI features on, `/do` lets you describe what your
+**`/do`.** While a server has AI narration on (the default), `/do` lets you describe what your
 character does in your own words. An AI picks the matching game action and
 narrates the result; the game itself decides every outcome. What you type is
 checked for safety, sent to an AI service (see the Privacy Policy), and kept in
