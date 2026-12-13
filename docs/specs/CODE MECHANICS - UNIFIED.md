@@ -834,7 +834,8 @@ counts as a failed check.
   slurs, hate figures/groups and hate or self-harm phrases. The plain list is kept
   out of the repository; regenerate rather than edit.
 - **blocklist.ts** — `hitsBaseline(text)` (token variants: as written, repeated
-  letters collapsed to two and to one, plural dropped, matched by hash); server
+  letters collapsed to two and to one, a plural "s" dropped, and "es" only after
+  s, x, z, ch, sh or o — so "spices" isn't a stem plus "es" — matched by hash); server
   terms (`getServerTerms`, `addServerTerm` → folded form or null,
   `removeServerTerm`, `hitsServerTerm`); `outOfCharacterTell(text, allowedFrom)`
   ("system prompt", "language model", provider names, Discord staff… — "as an AI"
