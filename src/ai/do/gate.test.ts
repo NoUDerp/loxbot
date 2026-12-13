@@ -26,7 +26,7 @@ describe('openDoGate', () => {
     setNarrationEnabled(db, false);
     expect(reply(openDoGate(db, ACTOR, clients(), NOW))).toBe(GATE_REPLIES.off);
     setNarrationEnabled(db, true);
-    expect(reply(openDoGate(db, ACTOR, null, NOW))).toBe(GATE_REPLIES.off);
+    expect(reply(openDoGate(db, ACTOR, null, NOW))).toBe(TEMPLATES.unavailable);
     expect(reply(openDoGate(db, ACTOR, clients(false), NOW))).toBe(TEMPLATES.unavailable);
     expect(reply(openDoGate(db, ACTOR, { ...clients(), safety: [] }, NOW))).toBe(TEMPLATES.unavailable);
     for (let i = 0; i < FLAGS_TO_PAUSE; i++) recordFlag(db, NOW);

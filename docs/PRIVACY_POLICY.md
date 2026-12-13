@@ -1,6 +1,6 @@
 # Privacy Policy — loxbot
 
-**Last updated: 2026-12-12**
+**Last updated: 2026-12-13**
 
 > **Fill in the placeholders** in `[BRACKETS]` before publishing. This is a
 > plain-language template describing how loxbot actually handles data — it is

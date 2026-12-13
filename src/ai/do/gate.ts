@@ -39,8 +39,9 @@ const of = <T>(map: WeakMap<Db, T>, db: Db, make: () => T): T => {
 
 export function openDoGate(db: Db, userId: string, ai: AiClients | null, now: number): Gate {
   const no = (reply: string): Gate => ({ ok: false, reply });
-  if (!ai || !isNarrationEnabled(db)) return no(GATE_REPLIES.off);
-  if (!ai.narrator.withTools || (ai.narrator.ready && !ai.narrator.ready()) || !classifiersReady(ai.safety)) return no(TEMPLATES.unavailable);
+  if (!isNarrationEnabled(db)) return no(GATE_REPLIES.off);
+  // No AI on this bot (no key, budget spent, paused): not a GM's choice, so not "switched off".
+  if (!ai || !ai.narrator.withTools || (ai.narrator.ready && !ai.narrator.ready()) || !classifiersReady(ai.safety)) return no(TEMPLATES.unavailable);
   if (isAiPaused(db, now)) return no(GATE_REPLIES.paused);
   const player = getPlayer(db, userId);
   if (!player || player.state !== 'active') return no(GATE_REPLIES.unregistered);
