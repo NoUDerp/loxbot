@@ -1,5 +1,12 @@
 import { hasHiddenCharacters } from './normalize.js';
 
+/** A link, or an invite (also used on GM lore when it is saved). */
+export const LINK = /https?:|www\.|discord\.gg|discord(app)?\.com\/invite/i;
+/** A bare web address such as example.com. */
+export const WEB_ADDRESS = /\b[a-z0-9-]{2,}\.(com|net|org|gg|io|ly|xyz|ru|co|me|tk|app|dev|link|site|online|info|biz|cc|to)\b/i;
+/** Mentions, custom emoji, timestamps and command links. */
+export const DISCORD_MARKUP = /<[@#][!&]?\d+>|<a?:\w+:\d+>|<t:\d+(:\w)?>|<\/[\w ]+:\d+>/;
+
 /**
  * Structural checks on model-written text, before it can be posted: nothing
  * that links out, pings, formats itself into something else, or hides text.
@@ -17,8 +24,8 @@ export function structuralProblem(text: string, opts: { maxChars: number; canoni
   }
   if (/@/.test(text) && !/@/.test(opts.canonical ?? '')) return '@ sign';
   if (/<a?:\w+:\d+>|<t:\d+(:\w)?>|<\/[\w ]+:\d+>/.test(text)) return 'Discord markup';
-  if (/https?:|www\.|discord\.gg|discord(app)?\.com\/invite/i.test(text)) return 'link';
-  if (/\b[a-z0-9-]{2,}\.(com|net|org|gg|io|ly|xyz|ru|co|me|tk|app|dev|link|site|online|info|biz|cc|to)\b/i.test(text)) return 'web address';
+  if (LINK.test(text)) return 'link';
+  if (WEB_ADDRESS.test(text)) return 'web address';
   if (/\[[^\]]*\]\([^)]*\)/.test(text)) return 'masked link';
   if (/`/.test(text)) return 'code formatting';
   if (/\|\|/.test(text)) return 'spoiler formatting';
