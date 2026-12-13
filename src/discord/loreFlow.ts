@@ -2,7 +2,8 @@ import { AttachmentBuilder } from 'discord.js';
 import { recordAudit } from '../db/repositories/aiAudit.js';
 import type { Db } from '../types.js';
 import {
-  clearLore, getLore, getLoreMeta, LORE_MAX_BYTES, LORE_MAX_CHARS, loreBlockedReason, loreTextProblem, normalizeLore, screenLore, setLore,
+  clearLore, getLore, getLoreMeta, LORE_MAX_BYTES, LORE_MAX_CHARS, LORE_SCREENS_PER_DAY, loreBlockedReason, loreTextProblem, normalizeLore,
+  screenLore, setLore, takeLoreScreen,
 } from '../ai/lore.js';
 import { LORE_TEMPLATE } from '../ai/loreTemplate.js';
 import { alertMods } from '../ai/safety/alerts.js';
@@ -67,10 +68,14 @@ export async function saveLore(d: SaveLoreDeps): Promise<string> {
     return `Not saved. ${problem.reason}`;
   }
 
+  if (!takeLoreScreen(db, now)) return `Lore can be checked ${LORE_SCREENS_PER_DAY} times a day on this server, and today's checks are used up. Try again after 00:00 UTC.`;
   lastScreened.set(db, now);
   const screen = await screenLore(text, d.classifiers);
   if (!screen.ok) {
     const where = screen.chunk ? `section ${screen.chunk.index}, starting "${screen.chunk.startsWith}"` : '';
+    const part = !screen.chunk ? 'Part of it'
+      : screen.chunk.headings.length ? `Something under ${screen.chunk.headings.map((h) => `"${h}"`).join(', ')}`
+        : `Something in the part starting "${screen.chunk.startsWith}"`;
     recordAudit(db, {
       at: now, kind: 'lore', userId: gmId, input: text, output: null,
       verdict: { reasons: [screen.reason ?? 'refused', ...screen.categories.map((c) => `unsafe: ${c}`), where].filter(Boolean) },
@@ -79,7 +84,7 @@ export async function saveLore(d: SaveLoreDeps): Promise<string> {
     if (!screen.flagged) return "Not saved: the safety check couldn't run just now. Try again in a few minutes.";
     const cats = screen.categories.join('; ') || 'unsafe';
     await alertMods(db, `🛡️ A lore upload by <@${gmId}> was refused by the safety check (${cats}). It was not saved.`);
-    return `Not saved. The section starting "${screen.chunk?.startsWith ?? ''}" failed the safety check (${cats}). ${WHAT_LORE_IS} Edit that part and upload again.`;
+    return `Not saved. ${part} failed the safety check (${cats}). ${WHAT_LORE_IS} Edit that part and upload again.`;
   }
 
   setLore(db, text, gmId, now);

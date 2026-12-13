@@ -72,7 +72,7 @@ describe('saveLore', () => {
 
   it('refuses free-check problems without asking a classifier or starting the cooldown', async () => {
     const { db, deps, j, alerts } = setup('The guild hall is at https://example.org');
-    expect(await saveLore(deps)).toBe('Not saved. It contains a link or a web address.');
+    expect(await saveLore(deps)).toBe('Not saved. It contains a link or a web address. The line: "The guild hall is at https://example.org"');
     expect(j.calls).toBe(0);
     expect(alerts).toEqual([]);
     expect(listAudit(db)).toEqual([]);
@@ -93,7 +93,7 @@ describe('saveLore', () => {
     const { db, deps, alerts } = setup(`${LORE}\n\n## The Pits\nThe guards torture prisoners for sport.`);
     setLore(db, 'Old lore.', 'gm0', NOW - 1);
     const reply = await saveLore(deps);
-    expect(reply).toMatch(/^Not saved\. The section starting "## Retaw" failed the safety check \(gore or graphic violence\)/);
+    expect(reply).toMatch(/^Not saved\. Something under "## Retaw", "## The Pits" failed the safety check \(gore or graphic violence\)/);
     expect(getLore(db)).toBe('Old lore.');
     expect(listAudit(db)[0]).toMatchObject({ kind: 'lore', outcome: 'blocked' });
     expect(alerts).toEqual(['🛡️ A lore upload by <@gm1> was refused by the safety check (gore or graphic violence). It was not saved.']);
@@ -111,6 +111,13 @@ describe('saveLore', () => {
     expect(await saveLore(deps)).toMatch(/^Saved/);
     expect(await saveLore({ ...deps, now: NOW + 60_000 })).toMatch(/less than 5 minutes ago/);
     expect(await saveLore({ ...deps, now: NOW + LORE_SAVE_COOLDOWN_MS })).toMatch(/^Saved/);
+  });
+
+  it('allows 10 screened saves per server per UTC day', async () => {
+    const { deps } = setup();
+    for (let i = 0; i < 10; i++) expect(await saveLore({ ...deps, now: NOW + i * LORE_SAVE_COOLDOWN_MS })).toMatch(/^Saved/);
+    expect(await saveLore({ ...deps, now: NOW + 10 * LORE_SAVE_COOLDOWN_MS })).toMatch(/10 times a day/);
+    expect(await saveLore({ ...deps, now: NOW + 24 * 3600_000 })).toMatch(/^Saved/);
   });
 
   it('cleans the file first: template comments and Windows line endings', async () => {

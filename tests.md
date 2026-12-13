@@ -313,7 +313,7 @@ location with a creature.
   for free, with the reason. Upload lore with a graphic torture scene → refused,
   naming the section; the old lore stays; the mod-feed is told.
 - [ ] A second upload within 5 minutes of a screened one → "try again" with a
-  time.
+  time. (An 11th screened upload in one UTC day is refused until midnight UTC.)
 - [ ] `/ai blocklist add` a word your saved lore uses → `/ai status` says the
   lore is not in use and why; narration goes on without it.
 - [ ] `/ai lore clear` → cleared; the mod-feed is told. A non-GM can't use any

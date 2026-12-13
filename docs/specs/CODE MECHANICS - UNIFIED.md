@@ -366,6 +366,7 @@ Stored as strings; typed accessors coerce and supply defaults.
 | `safety_blocklist` | getServerTerms / addServerTerm / removeServerTerm (`src/ai/safety/blocklist.ts`; JSON array of folded terms, GM-managed with `/ai blocklist`) | `[]` |
 | `ai_lore` | getLore / setLore / clearLore (`src/ai/lore.ts`) — the server's lore, cleaned and screened (`''` = none) | none |
 | `ai_lore_meta` | getLoreMeta — JSON `{by, at, chars}`: the GM who saved it and when | none |
+| `ai_lore_screens` | takeLoreScreen — JSON `{day, count}`, UTC day: screened lore saves today (`LORE_SCREENS_PER_DAY` 10) | — |
 | `safety_state` | internal (`src/ai/safety/strikes.ts`) — JSON of recent strikes per player, recent server flags, and `pausedUntil` | — |
 | `ai_spend` | internal (`src/ai/spend.ts`; in the `_meta` DB, bot-wide) — JSON `{day,usd,calls,maxCall}`, UTC day; `usd` includes holds for calls in flight | — |
 
@@ -900,11 +901,14 @@ counts as a failed check.
   before download (`fetchText` injected) → `normalizeLore` (comment blocks,
   invisible characters, line endings) → `loreTextProblem` (≤ 16,000 chars,
   blocklists — a hit is a flag — links, markup, `@`, out-of-character words) →
-  one screened save per server per 5 minutes (`LORE_SAVE_COOLDOWN_MS`) →
-  `screenLore`: `chunkLore` cuts at paragraphs into pieces of ≤ 1,500 chars,
-  each repeating the previous piece's last paragraph; every piece through every
-  classifier under `LORE_POLICY`; fails closed; names the first refused
-  section. Refusals keep the old lore. Saves, flagged refusals and clears →
+  one screened save per server per 5 minutes (`LORE_SAVE_COOLDOWN_MS`) and 10
+  per UTC day (`takeLoreScreen`) → `screenLore`: `chunkLore` cuts at paragraphs
+  into pieces of ≤ 1,500 chars (long paragraphs cut to leave room), each
+  starting with the previous piece's last paragraph or at least its last 300
+  chars; every piece through every classifier under `LORE_POLICY`; fails
+  closed; names the headings of the first refused piece. Free-check refusals
+  quote the line (a link, a stray word) or, for a blocked word, only the
+  heading it is under. `loreBlock` strips the markers until none are left. Refusals keep the old lore. Saves, flagged refusals and clears →
   audit (kind `lore`) and a mod-feed line that never quotes the lore. In use:
   `loreForPrompt(db)` (null if a blocklist now matches — cached by a hash of the
   lore and the server terms) → `loreBlock` first in `buildNarrationPrompt` and
