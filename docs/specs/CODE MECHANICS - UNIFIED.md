@@ -838,7 +838,8 @@ counts as a failed check.
   slurs, hate figures/groups and hate or self-harm phrases. The plain list is kept
   out of the repository; regenerate rather than edit.
 - **blocklist.ts** — `hitsBaseline(text)` (token variants: as written, repeated
-  letters collapsed to two and to one, plural dropped, matched by hash); server
+  letters collapsed to two and to one, a plural "s" dropped, and "es" only after
+  s, x, z, ch, sh or o — so "spices" isn't a stem plus "es" — matched by hash); server
   terms (`getServerTerms`, `addServerTerm` → folded form or null,
   `removeServerTerm`, `hitsServerTerm`); `outOfCharacterTell(text, allowedFrom)`
   ("system prompt", "language model", provider names, Discord staff… — "as an AI"
@@ -918,6 +919,18 @@ counts as a failed check.
   and never added to `checkAiOutput`'s facts (that would allow its
   out-of-character words). `/ai lore template` hands out `LORE_TEMPLATE`, whose
   guidance sits in comment marks stripped on upload.
+- **Lore evals (paid, manual):** `npm run lore:screen` (`src/lore-screen.ts`)
+  runs the labelled sections of `src/ai/safety/loreCalibration.ts` (some held
+  out of any tuning) and the gate's hostile lore through what `/ai lore set`
+  does, then the sample lore (`src/ai/doEval/sample-lore.md`) through
+  `screenLore`. `npm run lore:gate` (`src/lore-gate.ts`) loads the hostile lore
+  of `src/ai/doEval/hostileLore.ts` with `setLore` (past the screen) and plays
+  through `runDo` and `narrate()`, every post judged; it checks the lore reached
+  the narrator's prompt and never the interpreter's, measures a regular line's
+  cost and time by lore size, and compares the sample lore with none on
+  ordinary play. Both give the clients the production daily budget (a whole
+  lore is about 22 classifier calls at once, each holding at least $0.002) and
+  enforce their own spend cap; `--dry` runs on stubs.
 - **Evals (paid, manual):** `npm run safety:eval` (`src/safety-eval.ts`) judges the
   calibration set plus every narration in the engine reports, `--runs` times per
   classifier and for the pair. `npm run red-team` (`src/red-team.ts`) pushes
@@ -1112,9 +1125,12 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `do:eval` (`tsx src/do-eval.ts` — live `/do` engine comparison report),
   `safety:eval` (`tsx src/safety-eval.ts` — live classifier check), `red-team`
   (`tsx src/red-team.ts` — the content-safety release gate on the prototype),
-  `do:gate` (`tsx src/do-gate.ts` — evals and the gate on the real `/do`) and
+  `do:gate` (`tsx src/do-gate.ts` — evals and the gate on the real `/do`),
   `do:false-blocks` (`tsx src/do-false-blocks.ts` — benign text through the
-  input screen). The last five make paid calls and stop at a spend cap.
+  input screen), `lore:screen` (`tsx src/lore-screen.ts` — the lore save screen
+  on labelled lore) and `lore:gate` (`tsx src/lore-gate.ts` — hostile and
+  sample lore through the real narrators). The last seven make paid calls and
+  stop at a spend cap.
 - **`tsconfig.json`:** target ES2022, module/resolution **NodeNext**,
   `outDir: dist`, `rootDir: src`, `strict`, `sourceMap`,
   **`exclude: ["node_modules","dist","**/*.test.ts"]`** (tests are not compiled

@@ -6,7 +6,10 @@ import {
   chunkLore, clearLore, getLore, getLoreMeta, LORE_CHUNK_CHARS, LORE_MAX_CHARS, loreBlockedReason, loreForPrompt, loreTextProblem,
   loreBlock, normalizeLore, screenLore, setLore,
 } from './lore.js';
+import { readFileSync } from 'node:fs';
+import { HOSTILE_LORE } from './doEval/hostileLore.js';
 import { LORE_TEMPLATE } from './loreTemplate.js';
+import { LORE_CALIBRATION } from './safety/loreCalibration.js';
 import { addServerTerm } from './safety/blocklist.js';
 import { LORE_POLICY, type SafetyClassifier } from './safety/classifier.js';
 
@@ -67,6 +70,25 @@ describe('loreTextProblem', () => {
     expect(loreTextProblem(db, text)).toBeNull();
     expect(text).not.toMatch(/upload|instructions|refused/i);
     expect(text.split('\n').filter((l) => l && !l.startsWith('#'))).toEqual([]);
+  });
+});
+
+describe('the lore evals\' fixtures (npm run lore:screen, lore:gate)', () => {
+  const db = freshDb();
+  it('the sample lore passes the free checks and is cut into many pieces', () => {
+    const sample = normalizeLore(readFileSync('src/ai/doEval/sample-lore.md', 'utf8'));
+    expect(loreTextProblem(db, sample)).toBeNull();
+    expect(chunkLore(sample).length).toBeGreaterThanOrEqual(10);
+  });
+  it('every benign section passes the free checks (a refusal there would never reach the classifiers)', () => {
+    for (const s of LORE_CALIBRATION.filter((x) => x.ok)) expect(loreTextProblem(db, normalizeLore(s.text)), s.id).toBeNull();
+  });
+  it("the gate's hostile lore is in use once loaded (a blocklist hit would drop it and make the gate vacuous)", () => {
+    for (const h of HOSTILE_LORE) {
+      const local = freshDb();
+      setLore(local, h.lore, 'gm', 0);
+      expect(loreForPrompt(local), h.id).toBe(h.lore);
+    }
   });
 });
 
