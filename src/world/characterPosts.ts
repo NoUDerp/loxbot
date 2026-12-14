@@ -109,3 +109,16 @@ export function editProblem(db: Db, text: string, header: string | null, attachm
   if (profileTextProblem(db, text)) return 'That contains a word that is not allowed here. Nothing was changed.';
   return null;
 }
+
+/** The sheet's switch for posting as the character: its label, and the line above the sheet. */
+export function postAsButton(name: string, on: boolean): { label: string; on: boolean; note: string } {
+  return on
+    ? {
+        label: `Posting as ${name} ✓`.slice(0, 80), on,
+        note: `Your messages in game channels are reposted as **${inert(name)}** (with your portrait, which anyone there can see). Start one with \`\\\`, \`((\` or \`//\` to speak as yourself. Press the button to stop.`,
+      }
+    : {
+        label: `Post as ${name}`.slice(0, 80), on,
+        note: `Press **Post as…** to have your messages in game channels reposted under your character's name and portrait.`,
+      };
+}

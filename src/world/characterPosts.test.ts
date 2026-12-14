@@ -7,7 +7,7 @@ import { createPlayer, retirePlayer, setPlayerLocation, setPostAsCharacter } fro
 import { createRoom } from '../db/repositories/rooms.js';
 import { addServerTerm } from '../ai/safety/blocklist.js';
 import {
-  editProblem, MAX_POST_ATTACHMENT_BYTES, MAX_POST_CHARS, planCharacterPost, replyHeader, splitReplyHeader, webhookName, type IncomingMessage,
+  editProblem, MAX_POST_ATTACHMENT_BYTES, postAsButton, MAX_POST_CHARS, planCharacterPost, replyHeader, splitReplyHeader, webhookName, type IncomingMessage,
 } from './characterPosts.js';
 
 function world() {
@@ -111,5 +111,16 @@ describe('editing a post', () => {
     expect(editProblem(db, 'x'.repeat(MAX_POST_CHARS - 10), 'h'.repeat(10), 0)).toMatch(/at most 1989/);
     addServerTerm(db, 'glowmoss');
     expect(editProblem(db, 'glowmoss', null, 0)).toMatch(/not allowed/);
+  });
+});
+
+describe("the sheet's switch", () => {
+  it('says what it does, both ways', () => {
+    expect(postAsButton('Vael', false)).toMatchObject({ label: 'Post as Vael', on: false });
+    const on = postAsButton('Vael_*', true);
+    expect(on.label).toBe('Posting as Vael_* ✓');
+    expect(on.note).toContain('**Vael\\_\\***');
+    expect(on.note).toContain('`\\`, `((` or `//`');
+    expect(on.note).toMatch(/anyone there can see/);
   });
 });
