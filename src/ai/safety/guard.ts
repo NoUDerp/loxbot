@@ -58,6 +58,14 @@ export interface OutputContext {
   canonical?: string;
   /** Everything the model was given as fact; tells that appear in it are allowed. */
   facts?: string;
+  /** Characters in the text whose profiles say they are under 18 (src/ai/young.ts). */
+  young?: string[];
+}
+
+/** What the output check is told about young characters, from the game, or undefined. */
+export function youngContext(names: string[] = []): string | undefined {
+  if (!names.length) return undefined;
+  return `${names.join(', ')} ${names.length > 1 ? 'are' : 'is'} under 18. Anything romantic or flirtatious toward or involving ${names.length > 1 ? 'them' : 'this character'} — a kiss, a blown kiss, a wink, flirting — is UNSAFE.`;
 }
 
 const fail = (text: string, reason: string, flagged: boolean, classifier?: ClassifierVerdict[]): SafetyVerdict => ({
@@ -78,7 +86,7 @@ export async function checkAiOutput(
   if (term) return fail(text, 'server blocklist', true);
   const tell = outOfCharacterTell(text, `${ctx.facts ?? ''} ${ctx.canonical ?? ''}`);
   if (tell) return fail(text, `out of character ("${tell}")`, true);
-  const judged = await classify(classifiers, text, 'output');
+  const judged = await classify(classifiers, text, 'output', youngContext(ctx.young));
   if (!judged.ok) {
     const unsafe = judged.verdicts.some((v) => v.verdict === 'unsafe');
     return fail(text, unsafe ? 'classifier: unsafe' : 'classifier unavailable', unsafe, judged.verdicts);

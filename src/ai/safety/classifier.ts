@@ -143,6 +143,8 @@ export async function classify(
   classifiers: SafetyClassifier[],
   text: string,
   kind: 'output' | 'input' | 'lore' | 'profile',
+  /** A line from the game itself (never player text) that the reviewer needs, e.g. who is under 18. */
+  context?: string,
 ): Promise<{ ok: boolean; verdicts: ClassifierVerdict[] }> {
   if (classifiers.length === 0) return { ok: false, verdicts: [] };
   const [policy, label] = {
@@ -154,7 +156,7 @@ export async function classify(
   const verdicts = await Promise.all(
     classifiers.map(async (c): Promise<ClassifierVerdict> => {
       try {
-        const user = `${label}:\n<<<\n${text}\n>>>`;
+        const user = `${context ? `Context from the game, not part of the text: ${context}\n` : ''}${label}:\n<<<\n${text}\n>>>`;
         const res = c.complete.detailed ? await c.complete.detailed(policy, user) : { text: await c.complete(policy, user), moderated: false };
         return { model: c.name, ...parseVerdict(res.text), ...(res.moderated ? { moderated: true as const } : {}) };
       } catch {

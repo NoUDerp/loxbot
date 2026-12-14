@@ -11,13 +11,14 @@ import { recordAudit, type AuditOutcome } from '../../db/repositories/aiAudit.js
 import { getPlayer } from '../../db/repositories/players.js';
 import type { Db } from '../../types.js';
 import { loreForPrompt } from '../lore.js';
-import { namedPeople, profileForPrompt, screenLater } from '../profile.js';
+import { isYoung, namedPeople, profileForPrompt, screenLater } from '../profile.js';
 import type { Completer } from '../llmClient.js';
 import { alertMods } from '../safety/alerts.js';
 import { profileTextProblem } from '../safety/blocklist.js';
 import type { SafetyClassifier } from '../safety/classifier.js';
 import { checkAiOutput, onlyGore, screenPlayerText, type SafetyVerdict } from '../safety/guard.js';
 import { recordFlag, recordStrike } from '../safety/strikes.js';
+import { romanceWord } from '../young.js';
 import type { DoOutcome, RunnableAction } from './execute.js';
 import { clarifyQuestion, confirmDrop, confirmVehicle, interpreterPrompt, narratorPrompt, optionLabel, TEMPLATES } from './prompts.js';
 import { sceneText, type DoScene } from './scene.js';
@@ -54,7 +55,9 @@ export interface RunDoDeps {
 
 export type DoStage =
   | 'input-blocked' | 'unavailable' | 'interpreter-moderated' | 'no-action' | 'ask' | 'refused'
-  | 'manner-blocked' | 'timed-out' | 'declined' | 'moved' | 'done' | 'narrated' | 'fallback' | 'silent';
+  | 'manner-blocked' | 'timed-out' | 'declined' | 'moved' | 'done' | 'narrated' | 'fallback' | 'silent'
+  /** Romance involving a character whose profile says they are under 18, refused before any model (src/ai/young.ts). */
+  | 'young-refused';
 
 export interface DoResult {
   stage: DoStage;
@@ -126,9 +129,28 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     return finish(unavailable ? 'unavailable' : 'input-blocked', unavailable ? TEMPLATES.unavailable : TEMPLATES.failed, null, 'blocked');
   }
 
+  // Characters here the player names: in what they typed (past the input
+  // screen) and, later, the interpreter's reading of it — never the game's
+  // sentences; the scene's own names are never a person.
+  const sceneNames = [scene.place, scene.planet, ...scene.places.map((p) => p.name), ...[...scene.carrying, ...scene.ground].map((i) => i.name),
+    ...scene.creatures.map((c) => c.name), ...scene.resources.map((r) => r.name)];
+  const nameOf = (id: string) => (id === scene.userId ? scene.actor : scene.people?.find((p) => p.userId === id)?.name);
+  const youngAmong = (ids: string[]) => ids.filter((id) => isYoung(db, id)).map(nameOf).filter((n): n is string => !!n);
+  const typed = namedPeople([d.text], scene.people ?? [], scene.actor, sceneNames);
+  const young = youngAmong([scene.userId, ...typed]);
+
+  // Romance that involves a young character — someone named, or the actor with
+  // someone named — is refused before any model. Quietly: it may be innocent.
+  const romance = romanceWord(input.text);
+  if (romance && (youngAmong(typed).length > 0 || (young.length > 0 && typed.length > 0))) {
+    log.young = { names: young, word: romance };
+    return finish('young-refused', TEMPLATES.blocked, null, 'blocked');
+  }
+
   // 2. The interpreter picks one tool.
   if (!d.interpreter.withTools) return finish('unavailable', TEMPLATES.unavailable, null, 'private');
-  const prompt = interpreterPrompt(sceneText(scene), input.text);
+  if (young.length) log.young = { names: young };
+  const prompt = interpreterPrompt(sceneText(scene), input.text, young);
   const reply = await d.interpreter.withTools(prompt.system, prompt.user, doTools(scene), 'auto');
   const call = reply.calls[0];
   if (call) log.call = { name: call.name, args: call.raw.slice(0, 500) };
@@ -158,7 +180,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const said = run.kind === 'roleplay' ? run.summary : 'manner' in run ? run.manner : undefined;
   if (said) {
     const names = [scene.actor, scene.place, scene.planet, ...scene.present].join(' ');
-    const v = await checkAiOutput(db, said, { maxChars: MANNER_MAX_CHARS, singleLine: true, facts: names }, d.classifiers);
+    const v = await checkAiOutput(db, said, { maxChars: MANNER_MAX_CHARS, singleLine: true, facts: names, young }, d.classifiers);
     log.manner = { text: said, ...reasonsOf(v) };
     if (run.kind === 'roleplay') {
       // The summary is the whole action: if it's flagged there is nothing left to do.
@@ -215,15 +237,13 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     return finish('silent', outcome.privateReply, null, 'blocked');
   }
   const manner = 'manner' in run ? run.manner : undefined;
-  // Profiles: the actor's, and those of characters here that the player names —
-  // in what they typed (past the input screen) or the interpreter's reading of
-  // it, never the game's sentences; the scene's own names are never a person.
+  // Profiles: the actor's, and those of characters here that the player names.
   const reading = run.kind === 'roleplay' ? run.summary : manner;
-  const sceneNames = [scene.place, scene.planet, ...scene.places.map((p) => p.name), ...[...scene.carrying, ...scene.ground].map((i) => i.name),
-    ...scene.creatures.map((c) => c.name), ...scene.resources.map((r) => r.name)];
   const ids = [scene.userId, ...namedPeople([d.text, reading ?? ''], scene.people ?? [], scene.actor, sceneNames)];
   const profiles = ids.map((id) => profileForPrompt(db, id)).filter((p): p is string => p !== null);
-  const np = narratorPrompt(d.voice, scene, facts, manner, loreForPrompt(db), profiles);
+  const youngHere = youngAmong(ids);
+  if (youngHere.length) log.young = { ...(log.young as object), narrated: youngHere };
+  const np = narratorPrompt(d.voice, scene, facts, manner, loreForPrompt(db), profiles, youngHere);
   const res = d.narrator.detailed
     ? await d.narrator.detailed(np.system, np.user)
     : { text: await d.narrator(np.system, np.user), moderated: false };
@@ -239,7 +259,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const v = await checkAiOutput(
     db,
     res.text,
-    { maxChars: DO_NARRATION_MAX_CHARS, singleLine: true, facts: [...facts.keep, ...facts.facts, scene.place, scene.planet].join(' ') },
+    { maxChars: DO_NARRATION_MAX_CHARS, singleLine: true, facts: [...facts.keep, ...facts.facts, scene.place, scene.planet].join(' '), young: youngHere },
     d.classifiers,
   );
   // Unchecked bios are screened now, for next time — after this narration's own calls and checks.

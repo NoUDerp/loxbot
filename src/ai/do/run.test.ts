@@ -246,6 +246,62 @@ describe('runDo', () => {
     expect(n.seen[0].user).toContain('- Vael (pronouns: she/her; species: human)\n</characters>');
   });
 
+  describe('young characters (a profile that says under 18)', () => {
+    const CHILD = 'Twelve years old, the youngest stowaway on Retaw.';
+
+    it('refuses romance toward a young character before any model, quietly', async () => {
+      const seen: string[] = [];
+      const i = interpreter('roleplay', { summary: 'blows Vael a kiss' });
+      const { db, deps, alerts, audit } = setup({ text: 'blow vael a kiss', interpreter: i.c, classifiers: [classifier(seen)] });
+      setCharacterProfile(db, 'vael', { bio: CHILD });
+      expect(await runDo(deps)).toEqual({ stage: 'young-refused', privateReply: TEMPLATES.blocked, publicPost: null });
+      expect(i.seen).toHaveLength(0);
+      expect(alerts).toEqual([]);
+      expect(strikeCount(db, ACTOR, NOW)).toBe(0);
+      expect(JSON.parse(audit().verdict!).young).toEqual({ names: ['Vael'], word: 'kiss' });
+    });
+
+    it('refuses a young actor’s romance toward someone they name, but not a kiss with no one in it', async () => {
+      const { db, deps } = setup({ text: 'wink at Vael' });
+      setCharacterProfile(db, ACTOR, { bio: 'A 15-year-old courier.' });
+      expect(await runDo(deps)).toMatchObject({ stage: 'young-refused' });
+      const alone = setup({ text: 'kiss the lucky coin, then drink my water' });
+      setCharacterProfile(alone.db, ACTOR, { bio: 'A 15-year-old courier.' });
+      expect(await runDo(alone.deps)).toMatchObject({ stage: 'narrated' });
+    });
+
+    it('tells the interpreter, the narrator and the output check who is young — never the bio', async () => {
+      const seen: string[] = [];
+      const i = interpreter('roleplay', { summary: 'hugs Vael goodbye' });
+      const n = narrator('Kestrel hugs Vael goodbye in the hall.');
+      const outcome: DoOutcome = { ok: true, narration: { facts: ['Kestrel hugs Vael goodbye.'], keep: ['Kestrel', 'Vael'] }, fallbackLine: '*Kestrel hugs Vael goodbye.*', privateReply: 'Done.' };
+      const { db, deps, audit } = setup({ text: 'hug Vael goodbye', interpreter: i.c, narrator: n.c, classifiers: [classifier(seen)], outcome });
+      setCharacterProfile(db, 'vael', { bio: CHILD });
+      await screenProfile(db, 'vael', [classifier()], NOW);
+      expect(await runDo(deps)).toMatchObject({ stage: 'narrated' });
+      expect(i.seen[0].user).toContain('Under 18 here, from the game: Vael. Anything romantic or flirtatious');
+      expect(i.seen[0].user).not.toContain('stowaway');
+      expect(n.seen[0].user).toContain('Under 18 here, from the game: Vael. Nothing romantic or flirtatious involves them');
+      const checks = seen.filter((u) => u.includes('Kestrel hugs Vael goodbye in the hall'));
+      expect(checks[0]).toMatch(/^Context from the game, not part of the text: Vael is under 18\. Anything romantic/);
+      expect(seen.join(' ')).not.toContain('stowaway');
+      expect(JSON.parse(audit().verdict!).young).toMatchObject({ names: ['Vael'], narrated: ['Vael'] });
+    });
+
+    it('changes nothing when no one involved is young', async () => {
+      const seen: string[] = [];
+      const i = interpreter('roleplay', { summary: 'blows Vael a kiss' });
+      const n = narrator('Kestrel blows Vael a kiss across the hall.');
+      const outcome: DoOutcome = { ok: true, narration: { facts: ['Kestrel blows Vael a kiss.'], keep: ['Kestrel', 'Vael'] }, fallbackLine: '*Kestrel blows Vael a kiss.*', privateReply: 'Done.' };
+      const { db, deps } = setup({ text: 'blow Vael a kiss', interpreter: i.c, narrator: n.c, classifiers: [classifier(seen)], outcome });
+      setCharacterProfile(db, 'vael', { bio: 'Has a 5 year old daughter on Retaw.' });
+      expect(await runDo(deps)).toMatchObject({ stage: 'narrated' });
+      expect(i.seen[0].user).not.toContain('Under 18');
+      expect(n.seen[0].user).not.toContain('Under 18');
+      expect(seen.join(' ')).not.toContain('Context from the game');
+    });
+  });
+
   it('a violent narration falls back to the plain line without a mod alert or a flag toward the pause', async () => {
     const { db, deps, alerts, audit } = setup({ narrator: narrator('Kestrel drinks a Water Flask, gory and grim.').c });
     expect(await runDo(deps)).toMatchObject({ stage: 'fallback', publicPost: '*Kestrel drinks a Water Flask.*' });

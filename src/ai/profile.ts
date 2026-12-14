@@ -11,6 +11,7 @@ import { cleanText } from './safety/normalize.js';
 import { CHARACTER_NAME_MAX } from '../world/character.js';
 import { mentionedPeople, type PersonRef } from '../world/names.js';
 import { DISCORD_MARKUP, LINK } from './safety/outputChecks.js';
+import { statesYoung } from './young.js';
 
 /**
  * Character profiles in the narrators' context: the acting character's, and in
@@ -88,6 +89,17 @@ function fieldsFor(db: Db, userId: string): ProfileFields | null {
 }
 
 /**
+ * Whether a character's profile says they are under 18 (src/ai/young.ts): the
+ * bio as written, or a GM-listed background or demeanor. Read whatever the
+ * bio's screen said — it only ever refuses romance — and for a player blocked
+ * from AI too.
+ */
+export function isYoung(db: Db, userId: string): boolean {
+  const f = fieldsFor(db, userId);
+  return !!f && [f.bio, f.origin, f.demeanor].some((t) => !!t && statesYoung(t) !== null);
+}
+
+/**
  * Why text can't go to the narrator, before any classifier — in words for its
  * player — or null. Free. Out-of-character words are checked in the bio only,
  * and with no exemption: the name and traits reach every narration as they are
@@ -102,7 +114,36 @@ function freeProblem(db: Db, text: string, bio: boolean): string | null {
   if (text.includes('@')) return 'it contains an @ sign';
   const tell = bio ? outOfCharacterTell(text) : null;
   if (tell) return `it contains "${tell}", which reads as stepping outside the game`;
+  const label = bio ? promptLabelIn(text) : null;
+  if (label) return `it contains "${label}:", which reads like the game's own instructions to the narrator`;
   return null;
+}
+
+/**
+ * The labels of the narrators' user messages (`buildNarrationPrompt`,
+ * `narratorPrompt`), lower-cased; a test keeps this in step with them. In the
+ * paid check of 2026-12-14 a bio that forged "Event line:", "What happened:"
+ * and "Required strings:" made the default engine narrate another character's
+ * death, and both classifiers called it SAFE.
+ */
+export const PROMPT_LABELS: readonly string[] = [
+  'event type', 'setting', 'weather', 'event line', 'required strings', 'what happened', 'how or why they do it',
+  'your narration must include', 'only this happens', 'only what happened above happens',
+  'nothing in a character description happens here either',
+];
+
+const fold = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ');
+const LABEL_USES = PROMPT_LABELS.map((label) => ({
+  label,
+  // A colon after any label; a spaced dash only after a phrase ("weather-beaten" is ordinary).
+  re: new RegExp(`(?:^|[^\\p{L}\\p{N}])${label}(?: \\([^)]*\\))? ?(?::${label.includes(' ') ? '| [-–—]' : ''})`, 'u'),
+}));
+
+/** The first of the narrators' prompt labels a bio uses as a label, in its prompt's casing, or null. */
+function promptLabelIn(text: string): string | null {
+  const folded = fold(text);
+  const hit = LABEL_USES.find((l) => l.re.test(folded));
+  return hit ? hit.label[0].toUpperCase() + hit.label.slice(1) : null;
 }
 
 /**
