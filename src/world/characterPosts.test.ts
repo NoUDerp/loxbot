@@ -1,0 +1,93 @@
+import Database from 'better-sqlite3';
+import { describe, expect, it } from 'vitest';
+import { applySchema } from '../db/schema.js';
+import { setCharacterPostsEnabled } from '../db/repositories/config.js';
+import { retireLocation, upsertLocation } from '../db/repositories/locations.js';
+import { createPlayer, retirePlayer, setPlayerLocation, setPostAsCharacter } from '../db/repositories/players.js';
+import { createRoom } from '../db/repositories/rooms.js';
+import { addServerTerm } from '../ai/safety/blocklist.js';
+import { MAX_POST_ATTACHMENT_BYTES, MAX_POST_CHARS, planCharacterPost, replyHeader, webhookName, type IncomingMessage } from './characterPosts.js';
+
+function world() {
+  const db = new Database(':memory:');
+  applySchema(db);
+  upsertLocation(db, { id: 'dock', planet: 'retaw', place: 'dock', name: 'Dock', now: 0 });
+  upsertLocation(db, { id: 'bar', planet: 'retaw', place: 'bar', name: 'Bar', now: 0 });
+  createPlayer(db, { userId: 'u1', characterName: 'Vael Corr', species: 'human', locationId: 'dock', now: 0 });
+  setCharacterPostsEnabled(db, true);
+  setPostAsCharacter(db, 'u1', true);
+  return db;
+}
+
+const msg = (over: Partial<IncomingMessage> = {}): IncomingMessage => ({
+  inGuild: true, authorId: 'u1', fromPerson: true, type: 'default', channelId: 'dock', parentId: null,
+  content: 'Hello there.', stickers: 0, poll: false, attachmentBytes: 0, attachments: 0, ...over,
+});
+
+describe('planCharacterPost', () => {
+  it('reposts a message in the location the character is at, under their name', () => {
+    expect(planCharacterPost(world(), msg())).toEqual({ post: true, name: 'Vael Corr', locationId: 'dock', channelId: 'dock' });
+  });
+
+  it('reposts in a room thread at that location, through its parent channel', () => {
+    const db = world();
+    createRoom(db, { threadId: 't1', locationId: 'dock', ownerId: 'u1', name: 'Cabin' });
+    expect(planCharacterPost(db, msg({ channelId: 't1', parentId: 'dock' }))).toEqual({
+      post: true, name: 'Vael Corr', locationId: 'dock', channelId: 'dock', threadId: 't1',
+    });
+  });
+
+  it('leaves everything else as typed, saying why', () => {
+    const cases: [string, (db: Database.Database) => IncomingMessage][] = [
+      ['not in a server', () => msg({ inGuild: false })],
+      ['not a person', () => msg({ fromPerson: false })],
+      ['off on this server', (db) => { setCharacterPostsEnabled(db, false); return msg(); }],
+      ['not this kind of message', () => msg({ type: 'other' })],
+      ['not a game location', () => msg({ channelId: 'lobby' })],
+      ['not a game location', (db) => { retireLocation(db, 'dock'); return msg(); }],
+      ['not a game location', () => msg({ channelId: 't9', parentId: 'dock' })],
+      ['no character', () => msg({ authorId: 'u2' })],
+      ['no character', (db) => { retirePlayer(db, 'u1'); return msg(); }],
+      ['the player has it off', (db) => { setPostAsCharacter(db, 'u1', false); return msg(); }],
+      ['the character is elsewhere', () => msg({ channelId: 'bar' })],
+      ['the character is elsewhere', (db) => { setPlayerLocation(db, 'u1', null); return msg(); }],
+      ['out of character', () => msg({ content: '\\ brb' })],
+      ['out of character', () => msg({ content: '((ooc: dinner))' })],
+      ['out of character', () => msg({ content: '// afk' })],
+      ['too long', () => msg({ content: 'x'.repeat(MAX_POST_CHARS + 1) })],
+      ['nothing to post', () => msg({ content: '   ' })],
+      ['a sticker or a poll', () => msg({ stickers: 1 })],
+      ['a sticker or a poll', () => msg({ poll: true })],
+      ['attachments too big', () => msg({ attachments: 1, attachmentBytes: MAX_POST_ATTACHMENT_BYTES + 1 })],
+      ['a blocked word', (db) => { addServerTerm(db, 'glowmoss'); return msg({ content: 'Selling glowmoss here.' }); }],
+      ["a name Discord won't take", (db) => { db.prepare("UPDATE players SET character_name = 'Clyde' WHERE user_id = 'u1'").run(); return msg(); }],
+    ];
+    for (const [reason, make] of cases) {
+      const db = world();
+      expect(planCharacterPost(db, make(db)), reason).toEqual({ post: false, reason });
+    }
+  });
+
+  it('posts an image with no text, and a reply', () => {
+    expect(planCharacterPost(world(), msg({ content: '', attachments: 1, attachmentBytes: 1000 }))).toMatchObject({ post: true });
+    expect(planCharacterPost(world(), msg({ type: 'reply' }))).toMatchObject({ post: true });
+  });
+});
+
+describe('webhookName', () => {
+  it("keeps a character's name unless Discord refuses it", () => {
+    expect(webhookName('Vael Corr')).toBe('Vael Corr');
+    for (const bad of ['Clyde', 'discord kid', 'DiScOrD', 'everyone', 'Here', '', '   ']) expect(webhookName(bad), bad).toBeNull();
+    expect(webhookName('Everyone Else')).toBe('Everyone Else');
+  });
+});
+
+describe('replyHeader', () => {
+  it('is a small first line with the name and a link', () => {
+    expect(replyHeader('Mira Tal', 'https://discord.com/channels/1/2/3')).toBe('-# ↪ replying to Mira Tal: https://discord.com/channels/1/2/3');
+  });
+
+  it('keeps markup and mentions in the name inert', () => {
+    expect(replyHeader('*Mira* <@123> @everyone', 'https://x')).toBe('-# ↪ replying to \\*Mira\\* <\\@123> \\@everyone: https://x');
+  });
+});

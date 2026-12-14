@@ -1,0 +1,94 @@
+/**
+ * Characters post their players' messages (like Tupperbox): a player's message
+ * in a game location — or a room thread there — is reposted under their
+ * character's name and portrait, and the original deleted
+ * (src/discord/characterPostFlow.ts). This is the decision, with no Discord in
+ * it: anything that doesn't fit stays exactly as typed, and the reason says
+ * why (for tests and logs, never shown).
+ */
+import { profileTextProblem } from '../ai/safety/blocklist.js';
+import { isCharacterPostsEnabled } from '../db/repositories/config.js';
+import { getLocation } from '../db/repositories/locations.js';
+import { getPlayer } from '../db/repositories/players.js';
+import { getRoom } from '../db/repositories/rooms.js';
+import type { Db } from '../types.js';
+
+/** A webhook message's limit (a member with Nitro can type 4,000). */
+export const MAX_POST_CHARS = 2000;
+/** Attachments re-uploaded through the webhook, in all: the smallest upload limit a server can have. */
+export const MAX_POST_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+/** Typed first, these keep a message out of character (left as typed). */
+export const OUT_OF_CHARACTER_PREFIXES = ['\\', '((', '//'];
+
+/** What the flow knows about a new message, from discord.js. */
+export interface IncomingMessage {
+  inGuild: boolean;
+  authorId: string;
+  /** A member, not a bot, a webhook or Discord itself. */
+  fromPerson: boolean;
+  /** Only ordinary messages and replies are reposted: forwards, voice messages, polls and system messages stay. */
+  type: 'default' | 'reply' | 'other';
+  channelId: string;
+  /** The thread's channel, when the message is in a thread. */
+  parentId: string | null;
+  content: string;
+  stickers: number;
+  poll: boolean;
+  attachments: number;
+  attachmentBytes: number;
+}
+
+export type PostPlan =
+  | { post: true; name: string; locationId: string; channelId: string; threadId?: string }
+  | { post: false; reason: string };
+
+const no = (reason: string): PostPlan => ({ post: false, reason });
+
+export function planCharacterPost(db: Db, m: IncomingMessage): PostPlan {
+  if (!m.inGuild) return no('not in a server');
+  if (!m.fromPerson) return no('not a person');
+  if (!isCharacterPostsEnabled(db)) return no('off on this server');
+  if (m.type === 'other') return no('not this kind of message');
+
+  // A location's channel, or a room thread there.
+  const room = m.parentId ? getRoom(db, m.channelId) : undefined;
+  const locationId = m.parentId ? (room?.location_id === m.parentId ? room.location_id : null) : m.channelId;
+  const location = locationId ? getLocation(db, locationId) : undefined;
+  if (!location || location.state !== 'active') return no('not a game location');
+
+  const player = getPlayer(db, m.authorId);
+  if (!player || player.state !== 'active') return no('no character');
+  if (!player.post_as_character) return no('the player has it off');
+  if (player.current_location_id !== location.id) return no('the character is elsewhere');
+
+  const text = m.content.trimStart();
+  if (OUT_OF_CHARACTER_PREFIXES.some((p) => text.startsWith(p))) return no('out of character');
+  if (m.content.length > MAX_POST_CHARS) return no('too long');
+  if (!m.content.trim() && m.attachments === 0) return no('nothing to post');
+  if (m.stickers > 0 || m.poll) return no('a sticker or a poll');
+  if (m.attachmentBytes > MAX_POST_ATTACHMENT_BYTES) return no('attachments too big');
+  // Left under the player's own name, for the mods: the bot never carries it.
+  if (profileTextProblem(db, m.content)) return no('a blocked word');
+
+  const name = webhookName(player.character_name);
+  if (!name) return no("a name Discord won't take");
+  return { post: true, name, locationId: location.id, channelId: location.id, ...(m.parentId ? { threadId: m.channelId } : {}) };
+}
+
+/**
+ * The name to post under, or null where Discord refuses it: a webhook name
+ * can't contain "discord" or "clyde", nor be "everyone" or "here".
+ */
+export function webhookName(name: string): string | null {
+  const n = name.trim();
+  if (!n || /discord|clyde/i.test(n) || /^(?:everyone|here)$/i.test(n)) return null;
+  return n;
+}
+
+/** Markdown and mention characters, inert in the reply line. */
+const inert = (s: string) => s.replace(/([\\*_~`|@])/g, '\\$1');
+
+/** A reply's first line: who it answers, and a link to it. */
+export function replyHeader(name: string, url: string): string {
+  return `-# ↪ replying to ${inert(name)}: ${url}`;
+}
