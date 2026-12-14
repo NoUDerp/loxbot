@@ -269,40 +269,21 @@ describe('profilesBlock', () => {
 describe('namedPeople', () => {
   const people = [{ name: 'Mira Tal', userId: 'u2' }, { name: 'Bob', userId: 'u3' }, { name: 'Ana Rook', userId: 'u4' }];
 
-  it('finds characters by full name or by a first name only they have, in the order named', () => {
-    expect(namedPeople('Kael hugs Mira.', people, 'Kael Voss')).toEqual(['u2']);
-    expect(namedPeople('Kael waves to Ana, then to Mira Tal.', people, 'Kael Voss')).toEqual(['u4', 'u2']);
+  it('finds characters in any casing and with small misspellings, in the order named', () => {
+    expect(namedPeople(['Kael hugs Mira.'], people, 'Kael Voss')).toEqual(['u2']);
+    expect(namedPeople(['waves to ana, then to mria tal'], people, 'Kael Voss')).toEqual(['u4', 'u2']);
   });
 
-  it('is case-sensitive, so everyday words are not names', () => {
-    const odd = [{ name: 'Will Tarn', userId: 'u7' }, { name: 'Salt', userId: 'u8' }, { name: 'The Baron', userId: 'u9' }];
-    expect(namedPeople('It will take a while to gather salt; the work is slow.', odd, 'Kael Voss')).toEqual([]);
-    expect(namedPeople('waves at Salt and The Baron', odd, 'Kael Voss')).toEqual(['u8', 'u9']);
+  it("reads the player's text and the interpreter's reading, once each", () => {
+    expect(namedPeople(['hug mria', 'hugs Mira Tal and Ana Rook'], people, 'Kael Voss')).toEqual(['u2', 'u4']);
   });
 
-  it("never finds a character inside the actor's own name", () => {
-    expect(namedPeople('Kael Doran stretches.', [{ name: 'Doran', userId: 'u3' }], 'Kael Doran')).toEqual([]);
-  });
-
-  it('skips first names that are short or everyday words, unless the full name is used', () => {
-    const titled = [{ name: 'Captain Rhee', userId: 'u10' }, { name: 'Bo Ma', userId: 'u11' }];
-    expect(namedPeople('salutes the Captain and nods at Bo', titled, 'Kael Voss')).toEqual([]);
-    expect(namedPeople('salutes Captain Rhee and nods at Bo Ma', titled, 'Kael Voss')).toEqual(['u10', 'u11']);
-  });
-
-  it('matches whole words only', () => {
-    expect(namedPeople('Kael admires Miranda and Bobby.', people, 'Kael Voss')).toEqual([]);
-  });
-
-  it('skips a first name two characters share, unless the full name is used', () => {
-    const twins = [...people, { name: 'Mira Vale', userId: 'u5' }];
-    expect(namedPeople('Kael hugs Mira.', twins, 'Kael Voss')).toEqual([]);
-    expect(namedPeople('Kael hugs Mira Vale.', twins, 'Kael Voss')).toEqual(['u5']);
-    expect(namedPeople('Kael Voss greets Kael.', [{ name: 'Kael Dorn', userId: 'u6' }], 'Kael Voss')).toEqual([]);
+  it("never takes a name from the scene's own names", () => {
+    expect(namedPeople(['gather salt'], [{ name: 'Salt', userId: 'u8' }], 'Kael Voss', ['Salt'])).toEqual([]);
   });
 
   it(`includes at most ${MAX_NAMED_PROFILES}`, () => {
-    expect(namedPeople('Kael greets Ana, Bob and Mira.', people, 'Kael Voss')).toHaveLength(MAX_NAMED_PROFILES);
+    expect(namedPeople(['Kael greets Ana, Bob and Mira.'], people, 'Kael Voss')).toHaveLength(MAX_NAMED_PROFILES);
   });
 });
 

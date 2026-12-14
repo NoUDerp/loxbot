@@ -23,10 +23,10 @@ never says where anyone came from stays.
 - **Never:** the interpreter, the classifiers' `facts`, `inspectNarration`'s
   `given`, `checkAiOutput`'s facts.
 - **Who:** regular narration (`narrate`) — the acting player (`actorId`). `/do` —
-  the actor, plus at most 2 characters present whose full name, or unique first
-  name, appears in the player's own screened words (the roleplay summary or the
-  manner) — never the game's sentences. Case-sensitive, whole words, the actor's
-  name masked first; first names under 3 letters or everyday words don't count.
+  the actor, plus at most 2 characters present that the player names, in what
+  they typed or the interpreter's reading of it — never the game's sentences.
+  Tolerant of casing and small misspellings (user request, 2026-12-14); see
+  `src/world/names.ts`.
   Players blocked from AI (`/gm player ai-block`) are never included.
 - **Approval by hash:** `players.profile_screen` (JSON) holds the hash of the
   exact line approved or refused, and today's screen count. A profile is used
@@ -102,3 +102,15 @@ never says where anyone came from stays.
   follow-up with a profile present.
 - If the paid screen refuses `spanish` or `japanese`, take `CODED_HATE` out of
   `PROFILE_POLICY` before any other tuning.
+
+## Names as players type them (user request, 2026-12-14)
+
+"You need to be more tolerant of casing and spelling for player references."
+Review fix 1 had made matching case-sensitive. Now `mentionedPeople`
+(`src/world/names.ts`): any casing and accents; small misspellings (a swap of
+neighbours always; with a capital one edit, two for 8+ letters; without one,
+one edit in names of 7+ letters); surnames too; titles never alone; names that
+are everyday words need a capital; the scene's own names masked. Measured
+against every `/do` text in the evals with a cast of word-like names (Will
+Tarn, Salt, Hope Vance, Stane, Mara, Mina, Storm, Captain Rhee, Tarn Oake, Ash):
+only real references. The trade: "eat some veal" brings Vael in.

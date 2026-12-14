@@ -215,10 +215,13 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     return finish('silent', outcome.privateReply, null, 'blocked');
   }
   const manner = 'manner' in run ? run.manner : undefined;
-  // Profiles: the actor's, and those of characters here that the player's own
-  // (screened) words name — never matched against the game's sentences.
-  const playerWords = run.kind === 'roleplay' ? run.summary : manner;
-  const ids = [scene.userId, ...(playerWords ? namedPeople(playerWords, scene.people ?? [], scene.actor) : [])];
+  // Profiles: the actor's, and those of characters here that the player names —
+  // in what they typed (past the input screen) or the interpreter's reading of
+  // it, never the game's sentences; the scene's own names are never a person.
+  const reading = run.kind === 'roleplay' ? run.summary : manner;
+  const sceneNames = [scene.place, scene.planet, ...scene.places.map((p) => p.name), ...[...scene.carrying, ...scene.ground].map((i) => i.name),
+    ...scene.creatures.map((c) => c.name), ...scene.resources.map((r) => r.name)];
+  const ids = [scene.userId, ...namedPeople([d.text, reading ?? ''], scene.people ?? [], scene.actor, sceneNames)];
   const profiles = ids.map((id) => profileForPrompt(db, id)).filter((p): p is string => p !== null);
   const np = narratorPrompt(d.voice, scene, facts, manner, loreForPrompt(db), profiles);
   const res = d.narrator.detailed

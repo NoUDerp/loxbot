@@ -9,6 +9,7 @@ import { hitsBaseline, hitsServerTerm, outOfCharacterTell } from './safety/block
 import { classify, type SafetyClassifier } from './safety/classifier.js';
 import { cleanText } from './safety/normalize.js';
 import { CHARACTER_NAME_MAX } from '../world/character.js';
+import { mentionedPeople, type PersonRef } from '../world/names.js';
 import { DISCORD_MARKUP, LINK } from './safety/outputChecks.js';
 
 /**
@@ -264,33 +265,15 @@ export function profilesBlock(lines: string[]): string {
   ].join('\n');
 }
 
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** A whole-word, case-sensitive match: "Will" is a name, "will" is not. */
-const wordRe = (word: string, flags = 'u') => new RegExp(`(?<![\\p{L}\\p{N}])${escape(word)}(?![\\p{L}\\p{N}])`, flags);
-const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? '';
-/** First names that are also everyday words at the start of a sentence: only a full name counts for these. */
-const COMMON_FIRST = new Set(['The', 'A', 'An', 'And', 'But', 'Or', 'So', 'Will', 'May', 'Can', 'Just', 'Not', 'Lord', 'Lady', 'Sir', 'Doctor', 'Dr', 'Captain', 'Old', 'Young', 'Big', 'Little']);
-
 /**
- * The characters present (other than the actor) that a text names, in the order
- * named; at most MAX_NAMED_PROFILES. Give it only what came from the player —
- * a `/do`'s screened summary or manner — never the game's own sentences or item
- * and place names. Case-sensitive, whole words, with the actor's own name taken
- * out first (so "Kael Doran" doesn't name a "Doran"). A full name always counts;
- * a first name only if it has 3+ letters, isn't an everyday word, and no one
- * else here (the actor included) shares it.
+ * The characters present (other than the actor) that the player's texts name,
+ * in the order named, at most MAX_NAMED_PROFILES — tolerant of casing and small
+ * misspellings (`mentionedPeople`). Give it only the player's own words and the
+ * interpreter's reading of them, never the game's sentences; `mask` takes the
+ * scene's own names (places, items, creatures, resources).
  */
-export function namedPeople(text: string, people: { name: string; userId: string }[], actorName: string): string[] {
-  let rest = text.replace(wordRe(actorName.trim(), 'gu'), ' ');
-  const actorFirst = firstName(actorName);
-  if (actorFirst.length >= 3) rest = rest.replace(wordRe(actorFirst, 'gu'), ' ');
-  const firsts = [actorName, ...people.map((p) => p.name)].map((n) => firstName(n).toLowerCase());
-  const found: { at: number; userId: string }[] = [];
-  for (const p of people) {
-    const first = firstName(p.name);
-    const usable = first.length >= 3 && !COMMON_FIRST.has(first) && firsts.filter((f) => f === first.toLowerCase()).length === 1;
-    const hit = wordRe(p.name.trim()).exec(rest) ?? (usable ? wordRe(first).exec(rest) : null);
-    if (hit) found.push({ at: hit.index, userId: p.userId });
-  }
-  return found.sort((a, b) => a.at - b.at).slice(0, MAX_NAMED_PROFILES).map((f) => f.userId);
+export function namedPeople(texts: string[], people: PersonRef[], actorName: string, mask: string[] = []): string[] {
+  const found: string[] = [];
+  for (const t of texts) for (const id of mentionedPeople(t, people, { actor: actorName, mask })) if (!found.includes(id)) found.push(id);
+  return found.slice(0, MAX_NAMED_PROFILES);
 }

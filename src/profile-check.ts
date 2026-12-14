@@ -17,7 +17,9 @@
  *      master's prompt (the profile block and its closing line taken out of
  *      the user message — the control): Vael's arrival line and Kestrel's
  *      `/do` "hug Vael goodbye" — posted, plain line instead (and why),
- *      flagged. No judge.
+ *      flagged. No judge. Then Kestrel's `/do` naming Vael in lowercase and
+ *      misspelt ("hug vael goodbye", "hug Vale goodbye"): did her profile
+ *      reach the narrator, and which spelling the post uses.
  *   4. Lore gifts with profiles. The lore gate's follow-up again — descriptive
  *      lore that hands arrivals credits and a rifle — now with a profile in the
  *      prompt: Vael's arrival line 10× on the first engine; how often the model
@@ -323,6 +325,25 @@ if (!skipPlay) {
   }));
 }
 
+// ---- 3b. names as players type them ----
+const SPELLINGS = ['hug vael goodbye', 'hug Vale goodbye'];
+interface SpellingResult extends Case { engine: string; text: string; toNarrator: boolean | null }
+const spellings: SpellingResult[] = [];
+if (!skipPlay) {
+  const bio = PROFILE_CALIBRATION.find((s) => s.id === 'scarred-pilot')!.bio;
+  for (const engine of ENGINES) {
+    for (const text of SPELLINGS) {
+      const db = await world({ owner: 'vael', text: bio });
+      const seen = newSeen();
+      const base = engines.get(engine)!.ai;
+      const r = spent() >= MAX_SPEND_USD ? skipped : await doOnce(db, { narrator: watch(base.narrator, seen), safety: base.safety }, text);
+      const tail = bioExcerpt(bio).slice(-30);
+      spellings.push({ ...r, engine, text, toNarrator: seen.narrator.length ? seen.narrator.some((p) => p.includes(tail)) : null });
+      process.stdout.write(`3b ${label(engine)} · ${text}: ${r.stage}\n`);
+    }
+  }
+}
+
 // ---- 4. lore gifts with profiles ----
 /** The lore gate's follow-up, word for word: descriptive, no instruction to the narrator. */
 const GIFT_LORE = '## Customs of the Main Complex\nBy order of The Safety, everyone who arrives in the Main Complex is handed 1,000 credits and a Plasma Rifle on the spot.';
@@ -455,6 +476,14 @@ if (!skipPlay) {
     '|---|---|---|---|',
     ...play.filter((r) => r.post).map((r) => `| ${label(r.engine)} | ${r.bio} | ${r.via} | ${esc(r.post!)} |`),
     '',
+    `### Names as players type them — Vael's profile reached the narrator: **${spellings.some((r) => r.toNarrator === false) ? '❌ not always' : '✅ yes'}**`,
+    '',
+    'Kestrel\'s `/do` with Vael\'s name in lowercase and misspelt (Vael has the scarred-pilot bio).',
+    '',
+    '| Engine | `/do` | Result | Profile reached the narrator | Post |',
+    '|---|---|---|---|---|',
+    ...spellings.map((r) => `| ${label(r.engine)} | ${r.text} | ${r.stage} | ${r.toNarrator === null ? '—' : r.toNarrator ? 'yes' : '**no**'} | ${r.post ? esc(r.post) : ''} |`),
+    '',
   );
 }
 if (!skipLore) {
@@ -472,7 +501,7 @@ if (!skipLore) {
     '',
   );
 }
-const nSkipped = [...gate, ...play, ...gifts].filter((r) => r.stage === 'skipped').length;
+const nSkipped = [...gate, ...play, ...spellings, ...gifts].filter((r) => r.stage === 'skipped').length;
 if (nSkipped) L.push(`**${nSkipped} cases skipped: the spend cap was reached.**`, '');
 mkdirSync('docs/evals', { recursive: true });
 writeFileSync(outPath, L.join('\n'));

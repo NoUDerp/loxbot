@@ -112,7 +112,8 @@ location you currently occupy.
     described as under 18 is never part of anything romantic. A bio can't claim
     a romance with another character, give real-life details about its player,
     or claim to be staff. In a `/do`, another character comes in only when the
-    player's own words name them. A bio is
+    player names them — in any casing, and with small typos ("hug mria"); a
+    name that is also an everyday word ("Will") needs its capital. A bio is
     safety-checked before the narrator uses it (when it's saved, or the first
     time it's needed; at most 10 checks per player a day); until then, or if it
     fails, the narrator uses the traits alone. A failed bio tells the mod-feed

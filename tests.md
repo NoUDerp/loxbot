@@ -345,8 +345,10 @@ location with a creature.
   `/register` likewise.
 - [ ] A bio that says your character is another character's partner ("Mira's
   boyfriend") → it didn't pass; the narrator uses your traits only.
-- [ ] `/do gather` or `/do mine` while a character named "Will …" is present →
-  their profile isn't brought in (only a name in your own words counts).
+- [ ] `/do hug <name>` typed in lowercase, or with two letters swapped → that
+  character's profile is used (their pronouns in the narration).
+- [ ] `/do` "it will take a while" while a character named "Will …" is present →
+  their profile isn't brought in.
 - [ ] A bio with a link or an @ → "your bio isn't used, as it contains …",
   with no safety check spent.
 - [ ] `/ai blocklist add` a word in your bio → the Narrator line says it isn't

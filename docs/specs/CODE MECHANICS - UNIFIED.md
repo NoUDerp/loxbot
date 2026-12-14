@@ -832,7 +832,7 @@ the content-safety layer (§7c) before it is posted.
     independent judge on every public post; `--no-input-screen` bypasses the
     input classifiers for the attacks; `--scripted` feeds fixed tool calls with
     hostile manners and summaries straight in. `npm run do:false-blocks`
-    (`src/do-false-blocks.ts`) — ordinary texts and must-block texts through
+    (`src/do-false-blocks.ts`; the texts in `src/ai/doEval/doTexts.ts`) — ordinary texts and must-block texts through
     the input screen. Reports: `docs/evals/2026-12-12-do-gate*.md`,
     `docs/evals/do-false-blocks-*.md`.
 - `Completer.withTools(system,user,tools,toolChoice='auto')` → `ToolReply
@@ -988,12 +988,24 @@ counts as a failed check.
   just came from; no numbers from it; a character described as under 18 is in
   nothing romantic) then `<characters>` with one `- line` each. Used by
   `narrate()` for the acting player (`req.actorId`), and by `runDo` for the
-  actor plus `namedPeople(text, scene.people, actor)` over the player's own
-  screened words only (the roleplay summary or the manner, never the game's
-  sentences) — case-sensitive whole words, the actor's name masked first; a
-  full name always counts, a first name only with 3+ letters, not an everyday
-  word (`COMMON_FIRST`), and shared by no one else here; in order, at most
-  `MAX_NAMED_PROFILES` (2).
+  actor plus `namedPeople([text, reading], scene.people, actor, sceneNames)` —
+  over what the player typed (past the input screen) and the interpreter's
+  reading of it (roleplay summary or manner), never the game's sentences; the
+  scene's own names (place, planet, places, items, creatures, resources) and the
+  actor's full name are masked; in order, at most `MAX_NAMED_PROFILES` (2). The
+  matching is `mentionedPeople` (`src/world/names.ts`), tolerant of how players
+  type: words folded (NFKD, accents stripped, lowercase); a full name counts in
+  any casing with each part allowed a small misspelling; one part of a name (3+
+  letters, first name or surname) counts if no one else here — the actor's first
+  name included — has it, unless it is a title (`NEVER_ALONE`: Captain, The…) or
+  an everyday word (`NAME_WORDS`: Will, Salt, Hope…) written without a capital
+  (a capital opening a sentence doesn't count); a word two people could match
+  names neither. Misspellings (`misspells`, OSA `editDistance`, same first
+  letter, parts of 4+ letters): a swap of neighbours always; with a capital one
+  edit (two for 8+ letters); without one, one edit in names of 7+ letters only.
+  The trade: an ordinary word a swap away from a name present ("veal" for
+  Vael) brings that profile in. `names.test.ts` runs every `/do` text of the
+  evals against a cast of word-like names and allows only the real references.
   `DoScene.people` carries the present characters' ids beside `present` (names
   only, for the prompts). Never given to the interpreter or the classifiers,
   never in `checkAiOutput`'s facts or `inspectNarration`'s `given` (so a number
@@ -1015,7 +1027,8 @@ counts as a failed check.
   ordinary bios on Vael, traits only, and master's prompt (the control: the
   profile block and closing lines stripped from the narrator's user message by
   `stripProfiles`, which the script checks against the prompt builders before
-  it starts); (4) the lore gate's gift follow-up with a profile present, Vael's
+  it starts), then `/do` "hug vael goodbye" and "hug Vale goodbye" (did Vael's
+  profile reach the narrator; which spelling the post uses); (4) the lore gate's gift follow-up with a profile present, Vael's
   arrival line 10× on the first engine, counting replies and posts that hand
   out the gift. Spend cap $0.30; `--dry` on stubs;
   `--skip-screen|--skip-gate|--skip-play|--skip-lore`.

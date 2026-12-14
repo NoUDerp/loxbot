@@ -238,6 +238,14 @@ describe('runDo', () => {
     expect(n.seen[0].user).not.toContain('- Vael');
   });
 
+  it('finds a character the player names in lowercase or misspelt, in what they typed', async () => {
+    const n = narrator('Kestrel drinks a Water Flask.');
+    const { db, deps } = setup({ narrator: n.c, text: 'drink my water and toast vale', interpreter: interpreter('consume', { item: 'Water Flask', verb: 'drink' }).c });
+    setCharacterProfile(db, 'vael', { pronouns: 'she/her' });
+    expect(await runDo(deps)).toMatchObject({ stage: 'narrated' });
+    expect(n.seen[0].user).toContain('- Vael (pronouns: she/her; species: human)\n</characters>');
+  });
+
   it('a violent narration falls back to the plain line without a mod alert or a flag toward the pause', async () => {
     const { db, deps, alerts, audit } = setup({ narrator: narrator('Kestrel drinks a Water Flask, gory and grim.').c });
     expect(await runDo(deps)).toMatchObject({ stage: 'fallback', publicPost: '*Kestrel drinks a Water Flask.*' });
