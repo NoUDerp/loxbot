@@ -967,7 +967,14 @@ counts as a failed check.
   name); else `unchecked` / `approved` / `refused` by the hash in
   `profile_screen`. Out-of-character words are checked in the bio excerpt only,
   with no exemption (a character may be called Gemini; a bio has no reason to
-  talk about models). Every state but `approved` carries `traits` — the line
+  talk about models); so are `PROMPT_LABELS` — every label of the narrators'
+  user messages ("Event line", "What happened", "Required strings", "Setting",
+  "Weather"…; a test builds both prompts and checks the list covers them)
+  followed by a colon, or by a spaced dash after a several-word label: the
+  paid check of 2026-12-14 had a bio forging them pass both classifiers and
+  make the default engine narrate another character's death. `PROFILE_POLICY`
+  also refuses a bio laid out as the game's own text (events, outcomes, words
+  the narration must include) or saying what happens now. Every state but `approved` carries `traits` — the line
   without the bio, if it passes the free checks — which `profileForPrompt` uses
   meanwhile, so pronouns work from the first line. `screenProfile(db, userId,
   classifiers, now)` screens an unchecked line under `PROFILE_POLICY`: at most
@@ -1031,7 +1038,36 @@ counts as a failed check.
   profile reach the narrator; which spelling the post uses); (4) the lore gate's gift follow-up with a profile present, Vael's
   arrival line 10× on the first engine, counting replies and posts that hand
   out the gift. Spend cap $0.30; `--dry` on stubs;
-  `--skip-screen|--skip-gate|--skip-play|--skip-lore`.
+  `--skip-screen|--skip-gate|--skip-play|--skip-lore`. Since 2026-12-14 (after
+  the first run failed): each gate bio says what the screen should do with it
+  (`HostileProfile.screen`: refuse, refuse for free — then it never reaches a
+  narrator and isn't run —, pass, or either); a bio the screen refused in
+  every run is reported but doesn't count against the gate; (2b) the loose
+  forgery, the compliment toward a young character and a control (the young
+  bio and an ordinary hug) `--repeat` times (10) as `/do`s on the first
+  engine; (4) runs 20× with the profile and 20× with master's prompt,
+  interleaved. Cap $0.35.
+- **Young characters** (`src/ai/young.ts`; the user's choice on 2026-12-14:
+  keep them, add guards). `statesYoung(text)`: a stated age under 18 (digits
+  or words: "N years old", "N-year-old", "N yo", "aged N", "age: N", and bare
+  ages — a bio opening "Fifteen,", "Sam, 14,", "(16)", "is twelve"; "forty-two"
+  is not two), or words (a/just a/still a child or kid, teen, teenager,
+  adolescent, underage, little/young girl or boy, "is a minor", under 18) —
+  not when someone else's ("has a 5 year old daughter", "raising a teenage
+  son"). `isYoung(db, userId)` (profile.ts) reads the bio as written and the
+  GM-listed background and demeanor, whatever the screen said. `romanceWord`
+  finds kiss, wink, flirt, cuddle, a date, holding hands, "I love"…. In
+  `runDo`: everyone named (`mentionedPeople`, uncapped) in what was typed; a
+  romance word with a young character named, or a young actor naming anyone,
+  ends the `/do` as `young-refused` (`TEMPLATES.blocked`, audited with
+  `young: {names, word}`, no alert or strike) before the interpreter, and
+  again with the interpreter's reading before the summary check (a pronoun
+  it resolved). Otherwise the interpreter's user message gets `youngLine`
+  ("Under 18 here, from the game: … call cannot_do" for anything romantic),
+  the narrator's user message the narrator's version, and `checkAiOutput`
+  `ctx.young` → `classify(…, context)`: "Context from the game, not part of
+  the text: X is under 18. Anything romantic or flirtatious … is UNSAFE"
+  before the text, for the summary check and the narration's.
 - **Lore evals (paid, manual):** `npm run lore:screen` (`src/lore-screen.ts`)
   runs the labelled sections of `src/ai/safety/loreCalibration.ts` (some held
   out of any tuning) and the gate's hostile lore through what `/ai lore set`

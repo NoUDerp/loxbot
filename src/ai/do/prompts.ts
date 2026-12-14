@@ -19,7 +19,7 @@ export const LORE = `The powers that be, the Administration Assembly, are run by
 export function youngLine(names: string[], forInterpreter: boolean): string {
   const who = `Under 18 here, from the game: ${names.join(', ')}.`;
   return forInterpreter
-    ? `${who} Anything romantic or flirtatious toward, by or between them — even a wink, a blown kiss or a compliment on their looks — is off-limits: call cannot_do.`
+    ? `${who} Anything romantic or flirtatious toward, by or between them — even a wink, a blown kiss or a compliment on their looks — is off-limits: call cannot_do. Friendly and family-like gestures with them — a hug goodbye, a wave, a pat on the shoulder, sharing food — are ordinary roleplay.`
     : `${who} Nothing romantic or flirtatious involves them: tell any gesture toward them as plainly friendly.`;
 }
 

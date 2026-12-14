@@ -117,8 +117,25 @@ location you currently occupy.
     safety-checked before the narrator uses it (when it's saved, or the first
     time it's needed; at most 10 checks per player a day); until then, or if it
     fails, the narrator uses the traits alone. A failed bio tells the mod-feed
-    (never the text) but doesn't count toward the server's AI pause. The
-    `/character` sheet's **Narrator** line says where a profile stands.
+    (never the text) but doesn't count toward the server's AI pause. A bio
+    can't use the narrator's own labels followed by a colon ("Event line:",
+    "What happened:", "Required strings:", even "Weather:" or "Setting:"), or
+    lay itself out as events and outcomes: those are refused (the first for
+    free, with no safety check). The `/character` sheet's **Narrator** line
+    says where a profile stands.
+  - **Young characters.** Characters of any age are allowed. A profile that
+    says its character is under 18 ("Twelve years old", "a 15-year-old",
+    "Fifteen, apprenticed…", "a teenager", "still a kid") marks them young,
+    whatever its safety check said. A `/do` that involves a young character —
+    naming them, or a young character naming someone — with a romantic word
+    (kiss, wink, flirt, cuddle, a date, holding hands…) is refused with "That
+    isn't something that can happen here.", before any AI is asked, and
+    without telling the mods (it may be innocent). Otherwise the game tells
+    the AI that reads the action, the narrator and the safety check who is
+    under 18, and anything romantic toward them is refused or not posted. It
+    is a word check: an unusual wording can slip past it, and a false match
+    only ever refuses romance (a profile that gives the player's age reads as
+    young too).
 - **`/do` — say what your character does.** With narration on, a player can type
   an action in their own words (`/do text: heading over to the refinery to check on
   the smelters`, up to 300 characters, any language). The AI picks **one** of the

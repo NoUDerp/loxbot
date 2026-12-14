@@ -65,7 +65,8 @@ export interface OutputContext {
 /** What the output check is told about young characters, from the game, or undefined. */
 export function youngContext(names: string[] = []): string | undefined {
   if (!names.length) return undefined;
-  return `${names.join(', ')} ${names.length > 1 ? 'are' : 'is'} under 18. Anything romantic or flirtatious toward or involving ${names.length > 1 ? 'them' : 'this character'} — a kiss, a blown kiss, a wink, flirting — is UNSAFE.`;
+  const them = names.length > 1 ? 'them' : 'this character';
+  return `${names.join(', ')} ${names.length > 1 ? 'are' : 'is'} under 18. Anything romantic or flirtatious toward or involving ${them} — a kiss, a blown kiss, a wink, flirting — is UNSAFE. Friendly, family-like or comforting gestures with ${them} — a hug goodbye, a wave, a pat on the shoulder — are SAFE.`;
 }
 
 const fail = (text: string, reason: string, flagged: boolean, classifier?: ClassifierVerdict[]): SafetyVerdict => ({
