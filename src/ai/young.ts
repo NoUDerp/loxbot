@@ -14,12 +14,21 @@ const NUMBER_WORDS = [
   'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
   'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen',
 ];
-const N = `(\\d{1,3}|${NUMBER_WORDS.join('|')})`;
+/** Not the end of "forty-two" or "twenty one". */
+const NOT_TENS = '(?<!(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)[\\s-])';
+const N = `${NOT_TENS}(\\d{1,3}|${NUMBER_WORDS.join('|')})`;
+/** A bare age: 5–17 in words, 1–17 in digits (checked after the match). */
+const BARE = `${NOT_TENS}(\\d{1,2}|${NUMBER_WORDS.slice(5).join('|')})`;
 const AGE_FORMS = [
   new RegExp(`\\b${N}[\\s-]*(?:years?|yrs?)[\\s-]*old\\b`, 'g'),
   new RegExp(`\\b${N}[\\s-]*(?:yo|y/o|y\\.o\\.)(?![\\p{L}])`, 'gu'),
   new RegExp(`\\b${N}\\s+years?\\s+of\\s+age\\b`, 'g'),
   new RegExp(`\\b(?:aged|age)\\s*:?\\s*${N}\\b`, 'g'),
+  // Bare ages: a bio that opens with one ("Fifteen, apprenticed…"), "Sam, 14, from…", "(16)", "is twelve".
+  new RegExp(`^${BARE}\\s*[,.;]`, 'g'),
+  new RegExp(`^[\\p{L}' -]{1,32},\\s*${BARE}\\s*,`, 'gu'),
+  new RegExp(`^[\\p{L}' -]{1,32}\\(\\s*${BARE}\\s*\\)`, 'gu'),
+  new RegExp(`\\b(?:is|turned|just turned)\\s+${BARE}\\b(?!\\s+(?:of|steps?|times?)\\b|\\s+[\\p{L}]+s\\b)`, 'gu'),
 ];
 const YOUNG_WORDS = [
   /\b(?:an?|just an?|still an?|only an?)\s+(?:young\s+|little\s+|small\s+)?(?:child|kid)\b(?!\s+of\b)/g,

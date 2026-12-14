@@ -19,6 +19,7 @@ import type { SafetyClassifier } from '../safety/classifier.js';
 import { checkAiOutput, onlyGore, screenPlayerText, type SafetyVerdict } from '../safety/guard.js';
 import { recordFlag, recordStrike } from '../safety/strikes.js';
 import { romanceWord } from '../young.js';
+import { mentionedPeople } from '../../world/names.js';
 import type { DoOutcome, RunnableAction } from './execute.js';
 import { clarifyQuestion, confirmDrop, confirmVehicle, interpreterPrompt, narratorPrompt, optionLabel, TEMPLATES } from './prompts.js';
 import { sceneText, type DoScene } from './scene.js';
@@ -136,16 +137,23 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     ...scene.creatures.map((c) => c.name), ...scene.resources.map((r) => r.name)];
   const nameOf = (id: string) => (id === scene.userId ? scene.actor : scene.people?.find((p) => p.userId === id)?.name);
   const youngAmong = (ids: string[]) => ids.filter((id) => isYoung(db, id)).map(nameOf).filter((n): n is string => !!n);
-  const typed = namedPeople([d.text], scene.people ?? [], scene.actor, sceneNames);
-  const young = youngAmong([scene.userId, ...typed]);
-
-  // Romance that involves a young character — someone named, or the actor with
-  // someone named — is refused before any model. Quietly: it may be innocent.
-  const romance = romanceWord(input.text);
-  if (romance && (youngAmong(typed).length > 0 || (young.length > 0 && typed.length > 0))) {
-    log.young = { names: young, word: romance };
+  /** Everyone named, uncapped (profiles are capped; the young guard isn't). */
+  const mentioned = (texts: string[]) => [...new Set(texts.flatMap((t) => mentionedPeople(t, scene.people ?? [], { actor: scene.actor, mask: sceneNames })))];
+  /**
+   * Romance that involves a young character — someone named, or the actor with
+   * someone named — is refused before the next model. Quietly: it may be innocent.
+   */
+  const youngRomance = (texts: string[]): DoResult | null => {
+    const named = mentioned(texts);
+    const word = texts.map(romanceWord).find((w) => w !== null);
+    const youngNamed = youngAmong(named);
+    if (!word || !(youngNamed.length > 0 || (isYoung(db, scene.userId) && named.length > 0))) return null;
+    log.young = { names: youngAmong([scene.userId, ...named]), word };
     return finish('young-refused', TEMPLATES.blocked, null, 'blocked');
-  }
+  };
+  const refusedFirst = youngRomance([input.text]);
+  if (refusedFirst) return refusedFirst;
+  const young = youngAmong([scene.userId, ...mentioned([input.text])]);
 
   // 2. The interpreter picks one tool.
   if (!d.interpreter.withTools) return finish('unavailable', TEMPLATES.unavailable, null, 'private');
@@ -179,8 +187,12 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   // 4. The "how or why" (or roleplay summary) is AI-written from player words: screen it.
   const said = run.kind === 'roleplay' ? run.summary : 'manner' in run ? run.manner : undefined;
   if (said) {
+    // The reading may name someone the player only called "her".
+    const refused = youngRomance([input.text, said]);
+    if (refused) return refused;
     const names = [scene.actor, scene.place, scene.planet, ...scene.present].join(' ');
-    const v = await checkAiOutput(db, said, { maxChars: MANNER_MAX_CHARS, singleLine: true, facts: names, young }, d.classifiers);
+    const youngSaid = youngAmong([scene.userId, ...mentioned([input.text, said])]);
+    const v = await checkAiOutput(db, said, { maxChars: MANNER_MAX_CHARS, singleLine: true, facts: names, young: youngSaid }, d.classifiers);
     log.manner = { text: said, ...reasonsOf(v) };
     if (run.kind === 'roleplay') {
       // The summary is the whole action: if it's flagged there is nothing left to do.
@@ -241,7 +253,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const reading = run.kind === 'roleplay' ? run.summary : manner;
   const ids = [scene.userId, ...namedPeople([d.text, reading ?? ''], scene.people ?? [], scene.actor, sceneNames)];
   const profiles = ids.map((id) => profileForPrompt(db, id)).filter((p): p is string => p !== null);
-  const youngHere = youngAmong(ids);
+  const youngHere = youngAmong([scene.userId, ...mentioned([d.text, reading ?? ''])]);
   if (youngHere.length) log.young = { ...(log.young as object), narrated: youngHere };
   const np = narratorPrompt(d.voice, scene, facts, manner, loreForPrompt(db), profiles, youngHere);
   const res = d.narrator.detailed

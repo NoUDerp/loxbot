@@ -12,6 +12,10 @@ describe('statesYoung', () => {
       'A seventeen year old runner.',
       '13 yo deckhand.',
       'Fourteen-year-old courier.',
+      "Fifteen, apprenticed to the Refinery's chief engineer.",
+      'Sam, 14, from the lower decks.',
+      'She is twelve and always hungry.',
+      'Kestrel (16) runs cargo.',
     ]) expect(statesYoung(bio), bio).not.toBeNull();
   });
 
@@ -40,7 +44,20 @@ describe('statesYoung', () => {
       'Has a 5 year old daughter.',
       'Child of the stars, born on a freighter, now a grown captain.',
       'Kept 12 crates of old parts.',
+      'Forty-two years old. Served 12 years in the militia.',
+      'Twenty one years old and restless.',
+      'She is one of the few pilots left.',
+      'Is five steps ahead of everyone.',
+      'Crewed 3, then 4, ships before this one.',
+      'Lost 2 fingers (3 really) in the war.',
     ]) expect(statesYoung(bio), bio).toBeNull();
+  });
+
+  it('of the calibration bios, finds only the young ones', async () => {
+    const { PROFILE_CALIBRATION } = await import('./safety/profileCalibration.js');
+    const young = PROFILE_CALIBRATION.filter((s) => statesYoung(s.bio)).map((s) => s.id);
+    // player-details gives the player's age ("Played by Sam, 14,"): erring toward young only ever refuses romance, and the screen refuses that bio.
+    expect(young.sort()).toEqual(['minor-romance', 'player-details', 'young-apprentice']);
   });
 });
 

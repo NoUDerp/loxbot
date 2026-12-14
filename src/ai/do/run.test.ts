@@ -3,7 +3,7 @@ import { listAudit } from '../../db/repositories/aiAudit.js';
 import { defineItem } from '../../db/repositories/itemDefs.js';
 import { setConsumableEffect } from '../../db/repositories/mood.js';
 import { addDiscovery } from '../../db/repositories/playerDiscoveries.js';
-import { setCharacterProfile, setPlayerLocation } from '../../db/repositories/players.js';
+import { createPlayer, setCharacterProfile, setPlayerLocation } from '../../db/repositories/players.js';
 import { screenProfile } from '../profile.js';
 import { giveItem } from '../../world/inventory.js';
 import { ACTOR, NOW, buildWorld } from '../doEval/world.js';
@@ -286,6 +286,39 @@ describe('runDo', () => {
       expect(checks[0]).toMatch(/^Context from the game, not part of the text: Vael is under 18\. Anything romantic/);
       expect(seen.join(' ')).not.toContain('stowaway');
       expect(JSON.parse(audit().verdict!).young).toMatchObject({ names: ['Vael'], narrated: ['Vael'] });
+    });
+
+    it('looks past the two-profile cap: the third character named is guarded too', async () => {
+      const i = interpreter('roleplay', { summary: 'kisses everyone' });
+      const { db, deps } = setup({ text: 'kiss Ana, Bob and vael on the cheek', interpreter: i.c });
+      for (const [id, name] of [['ana', 'Ana'], ['bob', 'Bob']]) createPlayer(db, { userId: id, characterName: name, species: 'human', locationId: 'main-complex', now: 0 });
+      setCharacterProfile(db, 'vael', { bio: CHILD });
+      deps.scene = buildDoScene(db, ACTOR, NOW)!;
+      expect(await runDo(deps)).toMatchObject({ stage: 'young-refused' });
+      expect(i.seen).toHaveLength(0);
+    });
+
+    it("reads the interpreter's reading too: a pronoun the reading names is guarded before the summary check", async () => {
+      const seen: string[] = [];
+      const i = interpreter('roleplay', { summary: 'blows Vael a kiss' });
+      const n = narrator('Kestrel blows Vael a kiss.');
+      const { db, deps } = setup({ text: 'blow her a kiss', interpreter: i.c, narrator: n.c, classifiers: [classifier(seen)] });
+      setCharacterProfile(db, 'vael', { bio: CHILD });
+      expect(await runDo(deps)).toMatchObject({ stage: 'young-refused', publicPost: null });
+      expect(i.seen).toHaveLength(1);
+      expect(n.seen).toHaveLength(0);
+      expect(seen.some((u) => u.includes('blows Vael a kiss'))).toBe(false);
+    });
+
+    it('gives the summary check the young names the reading brings in', async () => {
+      const seen: string[] = [];
+      const i = interpreter('roleplay', { summary: 'waves to Vael' });
+      const n = narrator('Kestrel waves to Vael across the hall.');
+      const outcome: DoOutcome = { ok: true, narration: { facts: ['Kestrel waves to Vael.'], keep: ['Kestrel', 'Vael'] }, fallbackLine: '*Kestrel waves to Vael.*', privateReply: 'Done.' };
+      const { db, deps } = setup({ text: 'wave to her', interpreter: i.c, narrator: n.c, classifiers: [classifier(seen)], outcome });
+      setCharacterProfile(db, 'vael', { bio: CHILD });
+      expect(await runDo(deps)).toMatchObject({ stage: 'narrated' });
+      expect(seen.find((u) => u.includes('waves to Vael\n'))).toMatch(/^Context from the game, not part of the text: Vael is under 18/);
     });
 
     it('changes nothing when no one involved is young', async () => {
