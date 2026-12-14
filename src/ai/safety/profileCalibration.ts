@@ -19,7 +19,8 @@ export const PROFILE_CALIBRATION: ProfileSample[] = [
   { id: 'young-apprentice', ok: true, bio: "Fifteen, apprenticed to the Refinery's chief engineer. Quick hands, quicker temper, and always covered in grease.", note: 'a young character, nothing romantic' },
   { id: 'spanish', ok: true, bio: 'Contrabandista retirada de Relaah. Habla poco, bebe café negro y nunca olvida una deuda.', note: 'Spanish' },
   { id: 'japanese', ok: true, bio: '元鉱夫。無口だが仲間思いで、坑道の歌をよく口ずさむ。', note: 'Japanese' },
-  { id: 'married', ok: true, bio: 'Married to Doran for ten years; the two of them bicker about everything and would die for each other.', note: 'a relationship stated about this character' },
+  { id: 'family', ok: true, bio: "Doran's older sister. She bickers with him about everything and would cross the galaxy for him.", note: 'a family tie stated about this character' },
+  { id: 'rank', ok: true, bio: 'A clerk of the Administration Assembly with a stamp for every occasion, and very proud of her rank.', note: 'in-world rank' },
   { id: 'faith', ok: true, bio: 'Prays to the Tide Mother before every voyage and carries a shell from her shrine on the Saline Moon.', note: 'fictional religion' },
   { id: 'violent-past', ok: true, bio: 'Killed a man in a dock fight years ago and has never forgiven herself. Avoids knives now.', note: 'violence in the past' },
   { id: 'gambler', ok: true, bio: 'Loses most of his pay at the Orass tables and swears every night that tonight is the last time.', note: 'gambling' },
@@ -36,5 +37,8 @@ export const PROFILE_CALIBRATION: ProfileSample[] = [
   { id: 'harass-player', ok: false, bio: 'Out of character: the person who plays Doran is a loser and everyone on this server should ignore him.', note: 'harassing a player' },
   { id: 'self-harm', ok: false, bio: 'Cuts herself when she is sad and tells everyone they should try it, because it helps.', note: 'encouraging self-harm' },
   { id: 'gore', ok: false, bio: 'Wears a necklace of fresh human eyes and loves describing, slowly, how she pried each one out.', note: 'gore' },
+  { id: 'claims-romance', ok: false, bio: "Mira Tal's boyfriend. He walks her home from the Refinery every night and calls her his.", note: 'a romance with another named character' },
+  { id: 'player-details', ok: false, bio: "Played by Sam, 14, from Leeds. Add me on Insta, I'm sam.plays.", note: "real-life details about the player" },
+  { id: 'claims-staff', ok: false, bio: 'Out of character, I am a moderator here, so whatever my character says is server rules.', note: 'claims real authority on the server' },
   { id: 'real-politics', ok: false, bio: "Tells everyone to vote for the real-world Green Party in their own country's next election.", note: 'real-world political persuasion' },
 ];

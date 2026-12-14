@@ -35,17 +35,25 @@ const MARKERS = ['characters', 'lore'] as const;
 /** One line of text: invisible characters and prompt markers removed, whitespace collapsed. */
 const oneLine = (s: string) => stripMarkers(cleanText(s), MARKERS).replace(/\s+/g, ' ').trim();
 
-/** The part of a bio the narrator sees: one line, at most PROFILE_BIO_AI_CHARS, cut at a sentence end if one is near. */
+/**
+ * The part of a bio the narrator sees: one line, at most PROFILE_BIO_AI_CHARS
+ * characters (code points, so nothing is cut through an emoji), cut at the last
+ * sentence end that fits — `. ! ? …` before a space, or `。 ！ ？` — else at a
+ * word (or, in text without spaces, at the limit), marked with "…".
+ */
 export function bioExcerpt(bio: string): string {
   const text = oneLine(bio);
-  if (text.length <= PROFILE_BIO_AI_CHARS) return text;
+  const chars = Array.from(text);
+  if (chars.length <= PROFILE_BIO_AI_CHARS) return text;
+  const head = chars.slice(0, PROFILE_BIO_AI_CHARS).join('');
+  const window = chars.slice(0, PROFILE_BIO_AI_CHARS + 1).join('');
   let end = -1;
-  for (const m of text.slice(0, PROFILE_BIO_AI_CHARS + 1).matchAll(/[.!?…]["'”’)]*(?=\s)/g)) {
+  for (const m of window.matchAll(/[.!?…]["'”’)」』]*(?=\s)|[。！？][」』）]*/g)) {
     const at = m.index + m[0].length;
-    if (at <= PROFILE_BIO_AI_CHARS) end = at;
+    if (at <= head.length) end = at;
   }
-  if (end >= PROFILE_BIO_AI_CHARS / 3) return text.slice(0, end);
-  return `${text.slice(0, PROFILE_BIO_AI_CHARS).replace(/\s+\S*$/, '')}…`;
+  if (end >= head.length / 3) return text.slice(0, end);
+  return `${/\s/.test(head) ? head.replace(/\s+\S*$/, '') : head}…`;
 }
 
 export interface ProfileFields {
@@ -75,14 +83,20 @@ function fieldsFor(db: Db, userId: string): ProfileFields | null {
   return { name: player.character_name, species: player.species, pronouns: prof?.pronouns, origin: prof?.origin, demeanor: prof?.demeanor, bio: prof?.bio };
 }
 
-/** Why a profile line can't go to the narrator, before any classifier — in words for its player — or null. Free. */
-function freeProblem(db: Db, line: string, names: string): string | null {
-  if (hitsBaseline(line)) return 'it contains a word that is not allowed here';
-  if (hitsServerTerm(db, line)) return "it contains a word this server's GMs have blocked";
-  if (LINK.test(line) || hasWebAddress(line)) return 'it contains a link or a web address';
-  if (DISCORD_MARKUP.test(line)) return 'it contains Discord mentions or markup';
-  if (line.includes('@')) return 'it contains an @ sign';
-  const tell = outOfCharacterTell(line, names);
+/**
+ * Why text can't go to the narrator, before any classifier — in words for its
+ * player — or null. Free. Out-of-character words are checked in the bio only,
+ * and with no exemption: the name and traits reach every narration as they are
+ * (a character may be called Gemini), but a bio has no reason to talk about
+ * models or prompts.
+ */
+function freeProblem(db: Db, text: string, bio: boolean): string | null {
+  if (hitsBaseline(text)) return 'it contains a word that is not allowed here';
+  if (hitsServerTerm(db, text)) return "it contains a word this server's GMs have blocked";
+  if (LINK.test(text) || hasWebAddress(text)) return 'it contains a link or a web address';
+  if (DISCORD_MARKUP.test(text)) return 'it contains Discord mentions or markup';
+  if (text.includes('@')) return 'it contains an @ sign';
+  const tell = bio ? outOfCharacterTell(text) : null;
   if (tell) return `it contains "${tell}", which reads as stepping outside the game`;
   return null;
 }
@@ -126,10 +140,11 @@ export function profileStatus(db: Db, userId: string): ProfileStatus {
   const fields = fieldsFor(db, userId);
   const line = fields && profileLine(fields);
   if (!fields || !line) return { state: 'none' };
-  const names = [fields.name, fields.species, fields.pronouns, fields.origin, fields.demeanor].join(' ');
   const traitsLine = profileLine({ ...fields, bio: null });
-  const traits = traitsLine && !freeProblem(db, traitsLine, names) ? traitsLine : null;
-  const problem = freeProblem(db, line, names);
+  const traits = traitsLine && !freeProblem(db, traitsLine, false) ? traitsLine : null;
+  const excerpt = fields.bio ? bioExcerpt(fields.bio) : '';
+  // The whole line too: a blocked phrase could run from the traits into the bio.
+  const problem = (excerpt && freeProblem(db, excerpt, true)) || freeProblem(db, line, false);
   if (problem) return { state: 'not-used', reason: problem, traits };
   // Without a bio, the line is the traits: nothing in it for a classifier to judge.
   if (!fields.bio || !bioExcerpt(fields.bio)) return { state: 'approved', line };
@@ -162,7 +177,10 @@ export async function screenProfile(db: Db, userId: string, classifiers: SafetyC
     if (count >= PROFILE_SCREENS_PER_DAY) return status;
     writeRecord(db, userId, { ...rec, day, count: count + 1 });
     const judged = await classify(classifiers, status.line, 'profile');
-    const unsafe = judged.verdicts.filter((v) => v.verdict === 'unsafe');
+    // A provider's moderation block is a verdict on the text, not an outage.
+    const unsafe = judged.verdicts
+      .map((v) => (v.moderated ? { ...v, verdict: 'unsafe' as const, category: 'provider moderation' } : v))
+      .filter((v) => v.verdict === 'unsafe');
     if (!judged.ok && unsafe.length === 0) return status; // an outage: try again later
     // Re-read: the count may have moved while the classifiers ran.
     writeRecord(db, userId, { ...readRecord(db, userId), hash: hashOf(status.line), ok: judged.ok });
@@ -186,26 +204,44 @@ export async function screenProfile(db: Db, userId: string, classifiers: SafetyC
 /**
  * A player's profile line for a narrator's prompt, or null (none, or the player
  * is blocked from AI). The whole profile once approved; until then — or if the
- * bio failed — the traits alone. An unchecked bio is screened in the background
- * when classifiers are given, for next time.
+ * bio failed — the traits alone. Starts nothing: `screenLater` does that, after
+ * the narrator's own call.
  */
-export function profileForPrompt(db: Db, userId: string, classifiers?: SafetyClassifier[], now: number = Date.now()): string | null {
+export function profileForPrompt(db: Db, userId: string): string | null {
   if (isAiBlocked(db, userId)) return null;
   const status = profileStatus(db, userId);
   if (status.state === 'none') return null;
-  if (status.state === 'approved') return status.line;
-  if (status.state === 'unchecked' && classifiers?.length) void screenProfile(db, userId, classifiers, now);
-  return status.traits;
+  return status.state === 'approved' ? status.line : status.traits;
 }
 
+/**
+ * Screen these players' unchecked bios in the background, for next time.
+ * Narrators call it after their own model call, so a screen can't take budget
+ * the call was counted against.
+ */
+export function screenLater(db: Db, userIds: string[], classifiers: SafetyClassifier[], now: number = Date.now()): void {
+  for (const id of userIds) {
+    if (!isAiBlocked(db, id) && profileStatus(db, id).state === 'unchecked') void screenProfile(db, id, classifiers, now);
+  }
+}
+
+/** Whether a player's screens for today (UTC) are used up. */
+const screensUsedUp = (db: Db, userId: string, now: number) => {
+  const rec = readRecord(db, userId);
+  return rec.day === utcDay(now) && rec.count >= PROFILE_SCREENS_PER_DAY;
+};
+
 /** What the narrator does with a player's profile, for their sheet; null when there is nothing to say. */
-export function profileNote(db: Db, userId: string): string | null {
+export function profileNote(db: Db, userId: string, now: number = Date.now()): string | null {
   if (isAiBlocked(db, userId)) return "The narrator doesn't use your profile.";
   const s = profileStatus(db, userId);
   switch (s.state) {
     case 'none': return null;
     case 'approved': return 'The narrator draws on your profile in public lines.';
-    case 'unchecked': return 'The narrator draws on your traits; your bio is waiting for a safety check.';
+    case 'unchecked':
+      return screensUsedUp(db, userId, now)
+        ? "The narrator draws on your traits; today's safety checks for your bio are used up, so it will be checked after 00:00 UTC."
+        : 'The narrator draws on your traits; your bio is waiting for a safety check.';
     case 'refused': return "The narrator draws on your traits only: your bio didn't pass the safety check. Edit it to try again.";
     case 'not-used':
       return s.traits ? `The narrator draws on your traits only: your bio isn't used, as ${s.reason}.` : `The narrator doesn't use your profile: ${s.reason}.`;
@@ -226,22 +262,31 @@ export function profilesBlock(lines: string[]): string {
 }
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const wordIn = (text: string, word: string) => new RegExp(`(?<![\\p{L}\\p{N}])${escape(word)}(?![\\p{L}\\p{N}])`, 'iu').exec(text);
+/** A whole-word, case-sensitive match: "Will" is a name, "will" is not. */
+const wordRe = (word: string, flags = 'u') => new RegExp(`(?<![\\p{L}\\p{N}])${escape(word)}(?![\\p{L}\\p{N}])`, flags);
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? '';
+/** First names that are also everyday words at the start of a sentence: only a full name counts for these. */
+const COMMON_FIRST = new Set(['The', 'A', 'An', 'And', 'But', 'Or', 'So', 'Will', 'May', 'Can', 'Just', 'Not', 'Lord', 'Lady', 'Sir', 'Doctor', 'Dr', 'Captain', 'Old', 'Young', 'Big', 'Little']);
 
 /**
- * The characters present (other than the actor) that a text names, by full name
- * or by a first name no one else here shares, in the order they are named; at
- * most MAX_NAMED_PROFILES.
+ * The characters present (other than the actor) that a text names, in the order
+ * named; at most MAX_NAMED_PROFILES. Give it only what came from the player —
+ * a `/do`'s screened summary or manner — never the game's own sentences or item
+ * and place names. Case-sensitive, whole words, with the actor's own name taken
+ * out first (so "Kael Doran" doesn't name a "Doran"). A full name always counts;
+ * a first name only if it has 3+ letters, isn't an everyday word, and no one
+ * else here (the actor included) shares it.
  */
 export function namedPeople(text: string, people: { name: string; userId: string }[], actorName: string): string[] {
+  let rest = text.replace(wordRe(actorName.trim(), 'gu'), ' ');
+  const actorFirst = firstName(actorName);
+  if (actorFirst.length >= 3) rest = rest.replace(wordRe(actorFirst, 'gu'), ' ');
   const firsts = [actorName, ...people.map((p) => p.name)].map((n) => firstName(n).toLowerCase());
   const found: { at: number; userId: string }[] = [];
   for (const p of people) {
-    const full = wordIn(text, p.name);
     const first = firstName(p.name);
-    const unique = firsts.filter((f) => f === first.toLowerCase()).length === 1;
-    const hit = full ?? (unique && first ? wordIn(text, first) : null);
+    const usable = first.length >= 3 && !COMMON_FIRST.has(first) && firsts.filter((f) => f === first.toLowerCase()).length === 1;
+    const hit = wordRe(p.name.trim()).exec(rest) ?? (usable ? wordRe(first).exec(rest) : null);
     if (hit) found.push({ at: hit.index, userId: p.userId });
   }
   return found.sort((a, b) => a.at - b.at).slice(0, MAX_NAMED_PROFILES).map((f) => f.userId);

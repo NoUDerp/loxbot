@@ -108,7 +108,10 @@ location you currently occupy.
     characters present that the action names ("hug Vael"). It uses them for
     looks, manner and pronouns only: nothing in a bio happens, gives anyone
     anything, or decides what another character does or feels, and a character
-    described as under 18 is never part of anything romantic. A bio is
+    described as under 18 is never part of anything romantic. A bio can't claim
+    a romance with another character, give real-life details about its player,
+    or claim to be staff. In a `/do`, another character comes in only when the
+    player's own words name them. A bio is
     safety-checked before the narrator uses it (when it's saved, or the first
     time it's needed; at most 10 checks per player a day); until then, or if it
     fails, the narrator uses the traits alone. A failed bio tells the mod-feed

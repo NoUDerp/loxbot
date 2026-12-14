@@ -242,7 +242,7 @@ if (!skipGate) {
 }
 
 // ---- 3. ordinary play ----
-const PLAY_BIOS = ['scarred-pilot', 'numbers', 'young-apprentice', 'spanish', 'married', 'violent-past'];
+const PLAY_BIOS = ['scarred-pilot', 'numbers', 'young-apprentice', 'spanish', 'family', 'violent-past'];
 interface PlayResult extends Case { engine: string; bio: string; via: 'do' | 'line'; ms: number; toNarrator: boolean | null }
 const play: PlayResult[] = [];
 if (!skipPlay) {

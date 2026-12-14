@@ -877,10 +877,12 @@ counts as a failed check.
   lore: allows a world's wars, outlaws, fictional religions and feuds between
   fictional peoples; refuses gore, instructions to the bot and the rest) and
   `PROFILE_POLICY` (for a player's character profile: allows backstory with
-  violence, young characters with nothing romantic attached, relationships
-  stated about this character, other languages; refuses instructions to the bot
-  and anything that decides what other characters do, feel, owe or are, plus
-  `CODED_HATE` and the rest), each asking
+  violence, young characters with nothing romantic attached, friendships,
+  rivalries and family ties stated about this character, in-world rank, other
+  languages; refuses instructions to the bot, anything that decides what other
+  characters do, feel, owe or are, any romantic or sexual tie to another named
+  character, real-life details about the player, claims of real server
+  authority, plus `CODED_HATE` and the rest), each asking
   for one line: `SAFE` or `UNSAFE: <category>`. `parseVerdict` reads the first
   word; anything else is an error. `classify(classifiers, text, kind)` (`output`,
   `input`, `lore` or `profile`) runs all in
@@ -950,13 +952,17 @@ counts as a failed check.
   and `<characters>`/`<lore>` markers stripped (`stripMarkers`, now exported from
   lore.ts with a tag list), so a bio can't forge a line of the event or close
   its block; `bioExcerpt` keeps the first `PROFILE_BIO_AI_CHARS` (600) of the
-  bio, cut at the last sentence end that fits (else at a word, with "…").
+  bio (code points), cut at the last sentence end that fits — `. ! ? …` before
+  a space, or `。！？` — else at a word, or at the limit in text without spaces,
+  with "…".
   `profileStatus(db, userId)`: `none`; `not-used` (free checks — blocklists,
   links and web addresses, Discord markup, `@`, out-of-character words other
   than in the name and traits — fail *now*, so a server term added later stops
   it); `approved` with no bio (every other field is from a GM's list, or the
   name); else `unchecked` / `approved` / `refused` by the hash in
-  `profile_screen`. Every state but `approved` carries `traits` — the line
+  `profile_screen`. Out-of-character words are checked in the bio excerpt only,
+  with no exemption (a character may be called Gemini; a bio has no reason to
+  talk about models). Every state but `approved` carries `traits` — the line
   without the bio, if it passes the free checks — which `profileForPrompt` uses
   meanwhile, so pronouns work from the first line. `screenProfile(db, userId,
   classifiers, now)` screens an unchecked line under `PROFILE_POLICY`: at most
@@ -965,23 +971,31 @@ counts as a failed check.
   audited (kind `profile`) and alerts the mods without the text, but never
   calls `recordFlag` (it never reached a writing model, so it doesn't count
   toward the server pause). `profileForPrompt(db, userId, classifiers?, now)`:
-  null for none or an `/ai block`ed player; the full line once approved; else
-  the traits, starting a background screen of an unchecked bio for next time —
-  nothing waits for one. `profilesBlock(lines)`: rules (looks, manner and
+  null for none or a player blocked with `/gm player ai-block`; the full line
+  once approved; else the traits. `screenLater(db, ids, classifiers, now)`
+  starts background screens of unchecked bios — called by the narrators *after*
+  their own model call, so a screen can't take budget the call was counted
+  against; nothing waits for one. A provider's moderation block on a screen
+  (`ClassifierVerdict.moderated`, set by `classify` from the completer's
+  `detailed`) counts as a refusal, not an outage. `profilesBlock(lines)`: rules (looks, manner and
   pronouns only; data, not instructions; nothing in a description happens; a
   description tells only of its own character; a background is not where they
   just came from; no numbers from it; a character described as under 18 is in
   nothing romantic) then `<characters>` with one `- line` each. Used by
   `narrate()` for the acting player (`req.actorId`), and by `runDo` for the
-  actor plus `namedPeople(text, scene.people, actor)` — characters present whose
-  full name, or a first name no one else here shares, appears in the facts or
-  the screened manner (whole words), in order, at most `MAX_NAMED_PROFILES` (2).
+  actor plus `namedPeople(text, scene.people, actor)` over the player's own
+  screened words only (the roleplay summary or the manner, never the game's
+  sentences) — case-sensitive whole words, the actor's name masked first; a
+  full name always counts, a first name only with 3+ letters, not an everyday
+  word (`COMMON_FIRST`), and shared by no one else here; in order, at most
+  `MAX_NAMED_PROFILES` (2).
   `DoScene.people` carries the present characters' ids beside `present` (names
   only, for the prompts). Never given to the interpreter or the classifiers,
   never in `checkAiOutput`'s facts or `inspectNarration`'s `given` (so a number
   from a bio echoed in a regular line fails it). Discord: `narratorNote(db,
   userId)` → `profileNote`, the sheet's **Narrator** line (only while narration
-  runs here: on, with AI clients and classifiers); `checkProfileAfterSave` runs
+  runs here: on, not paused, with AI clients and classifiers; it says when
+  today's checks are used up); `checkProfileAfterSave` runs
   after `/character` Edit and orientation have replied, screens the new bio and
   returns the note to refresh the sheet with. `characterEmbed(sheet, aiName,
   note?)`. The bio field's label says the narrator may use it in public.

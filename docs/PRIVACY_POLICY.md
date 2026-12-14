@@ -46,6 +46,12 @@ a **role** reflecting in-game status (e.g. a "wanted" role).
   answer's result, what was posted, and the safety checks' results — kept even
   when your text was refused. Your `/do` text is never posted in the channel;
   only the AI's narration of the result is.
+- **Your character profile's safety check**, in the same log and for the same
+  30 days: the profile as the narrator would read it (name, traits and the
+  first ~600 characters of your bio) and the checks' result — kept even when
+  your bio didn't pass — plus, with your character, a fingerprint of the
+  profile last checked and how many checks you have used today. GMs can read
+  the log.
 - **Safety counters** — how many times in the last hour a player's or the
   server's AI text was flagged, used to pause AI automatically.
 - **World lore a GM uploads** (`/ai lore set`), kept until a GM clears it, with

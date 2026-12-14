@@ -15,7 +15,7 @@ import {
   type NarrationRequest,
 } from './narration.js';
 import { loreForPrompt } from './lore.js';
-import { profileForPrompt } from './profile.js';
+import { profileForPrompt, screenLater } from './profile.js';
 import { alertMods } from './safety/alerts.js';
 import { profileTextProblem } from './safety/blocklist.js';
 import { classifiersReady } from './safety/classifier.js';
@@ -83,12 +83,14 @@ export async function narrate(
     if (!classifiersReady(ai.safety)) return null;
     if (!consumeNarrationBudget(db, now, actor)) return null;
     if (actor) hourlyQuota(db).tryTake(actor, hourly, now);
-    // The acting character's profile, if approved (an unchecked one is screened for next time).
-    const profile = actor ? profileForPrompt(db, actor, ai.safety, now) : null;
+    // The acting character's profile: the whole of it once approved, else the traits alone.
+    const profile = actor ? profileForPrompt(db, actor) : null;
     const { system, user } = buildNarrationPrompt(getWorldAiName(db), req, loreForPrompt(db), profile ? [profile] : []);
     const res = ai.narrator.detailed
       ? await ai.narrator.detailed(system, user)
       : { text: await ai.narrator(system, user), moderated: false };
+    // An unchecked bio is screened now, for next time — after the call it was counted for.
+    if (actor) screenLater(db, [actor], ai.safety, now);
     const audit = (e: Pick<AuditEntry, 'output' | 'verdict' | 'outcome'>) =>
       recordAudit(db, { at: now, kind: 'narration', userId: actor, locationId: req.locationId, input: req.canonical, ...e });
     if (res.moderated) {

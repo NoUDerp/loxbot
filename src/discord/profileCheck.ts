@@ -2,11 +2,12 @@ import { getAiClients, type AiClients } from '../ai/llmClient.js';
 import { isNarrationEnabled } from '../ai/narration.js';
 import { profileNote, screenProfile } from '../ai/profile.js';
 import { classifiersReady } from '../ai/safety/classifier.js';
+import { isAiPaused } from '../ai/safety/strikes.js';
 import type { Db } from '../types.js';
 
-/** The AI clients, if the narrator can run on this server now (key, budget, classifiers, narration on); else null. */
+/** The AI clients, if the narrator can run on this server now (key, budget, classifiers, narration on, not paused); else null. */
 async function narratorClients(db: Db, clients: () => Promise<AiClients | null>): Promise<AiClients | null> {
-  if (!isNarrationEnabled(db)) return null;
+  if (!isNarrationEnabled(db) || isAiPaused(db, Date.now())) return null;
   const ai = await clients().catch(() => null);
   return ai && classifiersReady(ai.safety) ? ai : null;
 }

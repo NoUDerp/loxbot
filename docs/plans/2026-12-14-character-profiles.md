@@ -24,8 +24,10 @@ never says where anyone came from stays.
   `given`, `checkAiOutput`'s facts.
 - **Who:** regular narration (`narrate`) — the acting player (`actorId`). `/do` —
   the actor, plus at most 2 characters present whose full name, or unique first
-  name, appears in what happened (the screened summary or manner, via the facts).
-  Players blocked from AI (`/ai block`) are never included.
+  name, appears in the player's own screened words (the roleplay summary or the
+  manner) — never the game's sentences. Case-sensitive, whole words, the actor's
+  name masked first; first names under 3 letters or everyday words don't count.
+  Players blocked from AI (`/gm player ai-block`) are never included.
 - **Approval by hash:** `players.profile_screen` (JSON) holds the hash of the
   exact line approved or refused, and today's screen count. A profile is used
   only when its current line's hash was approved and it passes the free checks
@@ -64,3 +66,26 @@ never says where anyone came from stays.
 8. Docs: both unified docs, `tests.md`, README, privacy policy and terms (bios
    now go to OpenRouter while AI is on), `.env.sample` comment, spec,
    `PROJECT_STATUS` (also the stale "not pushed" line). Whole-branch review.
+
+## Review fixes (2026-12-14, independent whole-branch review)
+
+1. `namedPeople` matched the game's own sentences ("It will take a while" named
+   "Will Tarn"), everyday words, and names inside the actor's name → only the
+   player's screened words, case-sensitive, actor masked, short/common first
+   names need the full name.
+2. `PROFILE_POLICY` allowed a romance with another (possibly minor) character →
+   refused; also real-life details about the player and claims of server
+   authority. Calibration: `married` became `family`; added `claims-romance`,
+   `player-details`, `claims-staff`, `rank`.
+3. A provider's moderation block read as an outage (no refusal, no mod alert,
+   checks spent daily) → `classify` marks `moderated`; the profile screen
+   treats it as a refusal.
+4. The background screen ran before the narrator's call → `screenLater` after it.
+5. Out-of-character words were exempt when in the name or traits → checked in
+   the bio with no exemption (the name and traits aren't tell-checked).
+6. `bioExcerpt` cut Japanese mid-sentence and could split an emoji → code
+   points, `。！？` as sentence ends.
+7. Docs: the privacy policy's AI log now lists profile checks; `/ai block` →
+   `/gm player ai-block`.
+8. No checks while AI is paused on the server; the sheet says when today's
+   checks are used up.
