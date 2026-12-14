@@ -6,7 +6,7 @@ import { listAudit } from '../db/repositories/aiAudit.js';
 import type { Completer } from './llmClient.js';
 import { setAiBlocked } from './narration.js';
 import {
-  bioExcerpt, MAX_NAMED_PROFILES, namedPeople, PROFILE_BIO_AI_CHARS, PROFILE_SCREENS_PER_DAY, profileForPrompt, profileLine,
+  bioExcerpt, MAX_NAMED_PROFILES, namedPeople, PROFILE_BIO_AI_CHARS, PROFILE_SCREENS_PER_DAY, profileForPrompt, profileLine, profileNote,
   profilesBlock, profileStatus, screenProfile,
 } from './profile.js';
 import { setSafetyAlertSink } from './safety/alerts.js';
@@ -78,7 +78,7 @@ describe('screening and use', () => {
     setCharacterProfile(db, 'u1', { bio: 'Tall and scarred.', pronouns: 'he/him' });
     const j = judge();
     expect(profileStatus(db, 'u1').state).toBe('unchecked');
-    expect(profileForPrompt(db, 'u1', [j], NOW)).toBeNull();
+    expect(profileForPrompt(db, 'u1', [j], NOW)).toBe('Kael Voss (pronouns: he/him; species: Vrenn)');
     await flush();
     expect(j.calls).toHaveLength(1);
     expect(j.calls[0].system).toBe(PROFILE_POLICY);
@@ -88,14 +88,14 @@ describe('screening and use', () => {
     expect(listAudit(db)[0]).toMatchObject({ kind: 'profile', user_id: 'u1', outcome: 'saved' });
   });
 
-  it('a refused profile is never used, tells the mods without the text, and does not count toward the server pause', async () => {
+  it('a refused bio is never used (the traits still are), tells the mods without the text, and does not count toward the server pause', async () => {
     const db = freshDb();
     setCharacterProfile(db, 'u1', { bio: 'A bad bio.' });
     const alerts: string[] = [];
     setSafetyAlertSink(async (_db, text) => { alerts.push(text); });
     const status = await screenProfile(db, 'u1', [judge()], NOW);
     expect(status).toMatchObject({ state: 'refused' });
-    expect(profileForPrompt(db, 'u1', [judge()], NOW)).toBeNull();
+    expect(profileForPrompt(db, 'u1', [judge()], NOW)).toBe('Kael Voss (species: Vrenn)');
     expect(alerts).toHaveLength(1);
     expect(alerts[0]).toContain('<@u1>');
     expect(alerts[0]).toContain('harassment');
@@ -157,6 +157,8 @@ describe('screening and use', () => {
     const status = profileStatus(db, 'u1');
     expect(status.state).toBe('not-used');
     expect(JSON.stringify(status)).not.toContain('glowmoss');
+    expect(profileForPrompt(db, 'u1', [judge()], NOW)).toBe('Kael Voss (species: Vrenn)');
+    addServerTerm(db, 'vrenn');
     expect(profileForPrompt(db, 'u1', [judge()], NOW)).toBeNull();
   });
 
@@ -182,6 +184,25 @@ describe('screening and use', () => {
     const db = freshDb();
     setCharacterProfile(db, 'u1', { name: 'Gemini Rook', bio: 'Tall.' });
     expect(profileStatus(db, 'u1').state).toBe('unchecked');
+  });
+});
+
+describe('profileNote', () => {
+  it('tells the player what the narrator does with their profile, never echoing a blocked word', async () => {
+    const db = freshDb();
+    setCharacterProfile(db, 'u1', { bio: 'Tall.' });
+    expect(profileNote(db, 'u1')).toMatch(/waiting for a safety check/);
+    await screenProfile(db, 'u1', [judge()], NOW);
+    expect(profileNote(db, 'u1')).toMatch(/draws on your profile/);
+    setCharacterProfile(db, 'u1', { bio: 'A bad bio.' });
+    await screenProfile(db, 'u1', [judge()], NOW);
+    expect(profileNote(db, 'u1')).toMatch(/traits only: your bio didn't pass/);
+    setCharacterProfile(db, 'u1', { bio: 'Sells glowmoss.' });
+    addServerTerm(db, 'glowmoss');
+    expect(profileNote(db, 'u1')).toMatch(/traits only: your bio isn't used, as it contains a word this server's GMs have blocked/);
+    setAiBlocked(db, 'u1', true);
+    expect(profileNote(db, 'u1')).toMatch(/doesn't use your profile/);
+    expect(profileNote(db, 'nobody')).toBeNull();
   });
 });
 

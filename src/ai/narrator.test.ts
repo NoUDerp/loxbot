@@ -234,7 +234,8 @@ describe('narrate — safety pass', () => {
     const j = judge('SAFE');
     const first = stub('Vael slips in.');
     expect(await narrate(db, byVael, ai(first, [j]), NOW)).toBe('Vael slips in.');
-    expect(first.calls[0].user).not.toContain('<characters>');
+    expect(first.calls[0].user).toContain('- Vael (pronouns: she/her; species: Vrenn)\n</characters>');
+    expect(first.calls[0].user).not.toContain('sailcloth');
     await new Promise((r) => setTimeout(r, 0));
     expect(profileStatus(db, 'u1').state).toBe('approved');
     const second = stub('Vael slips in, sailcloth coat dripping.');

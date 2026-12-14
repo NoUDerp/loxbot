@@ -87,12 +87,18 @@ function freeProblem(db: Db, line: string, names: string): string | null {
   return null;
 }
 
+/**
+ * `line` is the whole profile; `traits` is the same without the bio — every
+ * field from a GM's list, or the name (checked when chosen, and in every line
+ * anyway) — which the narrator gets while the bio waits for, or failed, its
+ * screen, provided it passes the free checks itself.
+ */
 export type ProfileStatus =
   | { state: 'none' }
-  | { state: 'unchecked'; line: string }
+  | { state: 'unchecked'; line: string; traits: string | null }
   | { state: 'approved'; line: string }
-  | { state: 'refused'; line: string }
-  | { state: 'not-used'; reason: string };
+  | { state: 'refused'; line: string; traits: string | null }
+  | { state: 'not-used'; reason: string; traits: string | null };
 
 interface ScreenRecord { hash: string | null; ok: boolean | null; day: string; count: number }
 
@@ -120,14 +126,16 @@ export function profileStatus(db: Db, userId: string): ProfileStatus {
   const fields = fieldsFor(db, userId);
   const line = fields && profileLine(fields);
   if (!fields || !line) return { state: 'none' };
-  const problem = freeProblem(db, line, [fields.name, fields.species, fields.pronouns, fields.origin, fields.demeanor].join(' '));
-  if (problem) return { state: 'not-used', reason: problem };
-  // Without a bio, every field is from a GM's list (species, pronouns, background,
-  // demeanor) or is the name, which is checked when chosen and named in every line anyway.
+  const names = [fields.name, fields.species, fields.pronouns, fields.origin, fields.demeanor].join(' ');
+  const traitsLine = profileLine({ ...fields, bio: null });
+  const traits = traitsLine && !freeProblem(db, traitsLine, names) ? traitsLine : null;
+  const problem = freeProblem(db, line, names);
+  if (problem) return { state: 'not-used', reason: problem, traits };
+  // Without a bio, the line is the traits: nothing in it for a classifier to judge.
   if (!fields.bio || !bioExcerpt(fields.bio)) return { state: 'approved', line };
   const rec = readRecord(db, userId);
-  if (rec.hash !== hashOf(line)) return { state: 'unchecked', line };
-  return rec.ok ? { state: 'approved', line } : { state: 'refused', line };
+  if (rec.hash !== hashOf(line)) return { state: 'unchecked', line, traits };
+  return rec.ok ? { state: 'approved', line } : { state: 'refused', line, traits };
 }
 
 const inFlight = new WeakMap<Db, Map<string, Promise<ProfileStatus>>>();
@@ -162,7 +170,7 @@ export async function screenProfile(db: Db, userId: string, classifiers: SafetyC
     if (judged.ok) return { state: 'approved', line: status.line };
     const cats = unsafe.map((v) => v.category ?? 'unsafe').join('; ');
     await alertMods(db, `🛡️ The character profile of <@${userId}> failed the safety check (${cats}). The narrator won't use it until it is changed.`);
-    return { state: 'refused', line: status.line };
+    return { state: 'refused', line: status.line, traits: status.traits };
   })().catch((err: unknown) => {
     console.warn('Profile screen skipped:', err);
     return status;
@@ -176,16 +184,32 @@ export async function screenProfile(db: Db, userId: string, classifiers: SafetyC
 }
 
 /**
- * A player's profile line for a narrator's prompt, or null: none, blocked from
- * AI, not approved, or it now hits a blocklist. An unchecked profile is left out
- * this time and screened in the background when classifiers are given.
+ * A player's profile line for a narrator's prompt, or null (none, or the player
+ * is blocked from AI). The whole profile once approved; until then — or if the
+ * bio failed — the traits alone. An unchecked bio is screened in the background
+ * when classifiers are given, for next time.
  */
 export function profileForPrompt(db: Db, userId: string, classifiers?: SafetyClassifier[], now: number = Date.now()): string | null {
   if (isAiBlocked(db, userId)) return null;
   const status = profileStatus(db, userId);
+  if (status.state === 'none') return null;
   if (status.state === 'approved') return status.line;
   if (status.state === 'unchecked' && classifiers?.length) void screenProfile(db, userId, classifiers, now);
-  return null;
+  return status.traits;
+}
+
+/** What the narrator does with a player's profile, for their sheet; null when there is nothing to say. */
+export function profileNote(db: Db, userId: string): string | null {
+  if (isAiBlocked(db, userId)) return "The narrator doesn't use your profile.";
+  const s = profileStatus(db, userId);
+  switch (s.state) {
+    case 'none': return null;
+    case 'approved': return 'The narrator draws on your profile in public lines.';
+    case 'unchecked': return 'The narrator draws on your traits; your bio is waiting for a safety check.';
+    case 'refused': return "The narrator draws on your traits only: your bio didn't pass the safety check. Edit it to try again.";
+    case 'not-used':
+      return s.traits ? `The narrator draws on your traits only: your bio isn't used, as ${s.reason}.` : `The narrator doesn't use your profile: ${s.reason}.`;
+  }
 }
 
 /** The profiles as the narrators read them, in their user message: framed as data, one per line, inside markers. */

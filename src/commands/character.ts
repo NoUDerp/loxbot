@@ -5,6 +5,7 @@ import {
 import { getDb } from '../db/connection.js';
 import { buildCharacterSheet, editCharacter } from '../world/character.js';
 import { characterEmbed } from '../discord/characterSheet.js';
+import { checkProfileAfterSave, narratorNote } from '../discord/profileCheck.js';
 import { getWorldAiName } from '../db/repositories/config.js';
 import type { Command } from '../types.js';
 
@@ -24,7 +25,7 @@ const character: Command = {
       .setStyle(ButtonStyle.Secondary);
 
     await interaction.editReply({
-      embeds: [characterEmbed(sheet, getWorldAiName(db))],
+      embeds: [characterEmbed(sheet, getWorldAiName(db), await narratorNote(db, interaction.user.id))],
       components: [new ActionRowBuilder<ButtonBuilder>().addComponents(editButton)],
     });
 
@@ -52,7 +53,7 @@ const character: Command = {
       .setValue(current?.name ?? sheet.name);
     const bioInput = new TextInputBuilder()
       .setCustomId('bio')
-      .setLabel('Bio')
+      .setLabel('Bio (the narrator may use it in public)')
       .setStyle(TextInputStyle.Paragraph)
       .setRequired(false)
       .setValue(current?.bio ?? '');
@@ -92,10 +93,11 @@ const character: Command = {
       }
 
       if (!sub.isFromMessage()) throw new Error('modal submit did not originate from a message component');
-      await sub.update({
-        embeds: [characterEmbed(buildCharacterSheet(db, interaction.user.id)!, getWorldAiName(db))],
-        components: [],
-      });
+      const sheetWith = (note: string | null) => characterEmbed(buildCharacterSheet(db, interaction.user.id)!, getWorldAiName(db), note);
+      await sub.update({ embeds: [sheetWith(await narratorNote(db, interaction.user.id))], components: [] });
+      // Screen a new bio now rather than at its first use, and refresh the sheet's note.
+      const note = await checkProfileAfterSave(db, interaction.user.id);
+      if (note) await sub.editReply({ embeds: [sheetWith(note)] }).catch(() => {});
     } catch (err) {
       console.error('character edit failed', err);
       await sub.reply({ content: 'Could not update your character.', flags: MessageFlags.Ephemeral }).catch(() => {});

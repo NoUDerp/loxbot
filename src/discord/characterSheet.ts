@@ -1,7 +1,8 @@
 import { EmbedBuilder } from 'discord.js';
 import type { CharacterSheet } from '../types.js';
 
-export function characterEmbed(sheet: CharacterSheet, aiName?: string): EmbedBuilder {
+/** The sheet. `narratorNote` (src/discord/profileCheck.ts) says what the narrator does with the profile, when it runs here. */
+export function characterEmbed(sheet: CharacterSheet, aiName?: string, narratorNote?: string | null): EmbedBuilder {
   const embed = new EmbedBuilder()
     .setTitle(sheet.name)
     .setDescription(sheet.bio ?? '*No bio yet.*')
@@ -14,6 +15,7 @@ export function characterEmbed(sheet: CharacterSheet, aiName?: string): EmbedBui
       { name: 'Location', value: sheet.locationName ?? 'In transit', inline: true },
       { name: 'Mood', value: `😊 ${sheet.mood.happiness}  ⚡ ${sheet.mood.energy}  🛋 ${sheet.mood.comfort}  💬 ${sheet.mood.sociability}`, inline: false },
     );
+  if (narratorNote) embed.addFields({ name: 'Narrator', value: narratorNote, inline: false });
   if (sheet.portraitUrl) embed.setThumbnail(sheet.portraitUrl);
   if (aiName) embed.setFooter({ text: aiName });
   return embed;
