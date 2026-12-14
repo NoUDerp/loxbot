@@ -1,0 +1,246 @@
+/**
+ * Character posts on Discord (src/world/characterPosts.ts decides): the
+ * player's message is sent again through this bot's webhook in the location's
+ * channel — under the character's name and portrait, into the thread if it was
+ * one — then recorded, then the original deleted. Never two copies: if the
+ * delete fails, the copy goes. Never none: if the send fails, the original
+ * stays. Sends are serialized per channel, so a short text can't overtake an
+ * earlier upload. Plain player text: no AI, no cost.
+ */
+import {
+  MessageFlags, MessageReferenceType, MessageType, PermissionFlagsBits,
+  type Client, type GuildMember, type Message, type TextChannel, type Webhook, type WebhookType,
+} from 'discord.js';
+import { getDb } from '../db/connection.js';
+import { forgetCharacterPost, recordCharacterPost } from '../db/repositories/characterPosts.js';
+import { getCharacterProfile } from '../db/repositories/players.js';
+import type { Db } from '../types.js';
+import { MAX_POST_CHARS, planCharacterPost, replyHeader, type IncomingMessage } from '../world/characterPosts.js';
+import { postModFeed } from './aiIdentity.js';
+
+export const WEBHOOK_NAME = 'Character posts';
+/** Discord's "Unknown Webhook": someone deleted it. */
+const UNKNOWN_WEBHOOK = 10015;
+
+export interface SendOptions {
+  content: string;
+  username: string;
+  avatarURL: string;
+  files: { attachment: string; name: string; description?: string }[];
+  threadId?: string;
+}
+
+/** A webhook, as far as posting needs one. */
+export interface HookPort {
+  send(o: SendOptions): Promise<{ id: string }>;
+  deleteMessage(messageId: string, threadId?: string): Promise<unknown>;
+}
+
+/** A location's channel, as far as its webhook goes. */
+export interface HookChannel {
+  id: string;
+  /** This bot's webhook in the channel, if it has one (it survives restarts). */
+  ownHook(): Promise<HookPort | null>;
+  createHook(): Promise<HookPort>;
+}
+
+const isUnknownWebhook = (err: unknown) => (err as { code?: unknown })?.code === UNKNOWN_WEBHOOK;
+
+/** One webhook per channel: found or created once, forgotten when Discord says it's gone. */
+export class WebhookCache {
+  private hooks = new Map<string, HookPort>();
+  private pending = new Map<string, Promise<HookPort>>();
+
+  /** The channel's webhook; `fresh` skips the lookup (the one found was deleted). */
+  async get(channel: HookChannel, fresh = false): Promise<HookPort> {
+    const known = this.hooks.get(channel.id);
+    if (known) return known;
+    let job = this.pending.get(channel.id);
+    if (!job) {
+      job = (async () => (fresh ? null : await channel.ownHook()) ?? channel.createHook())();
+      this.pending.set(channel.id, job);
+    }
+    try {
+      const hook = await job;
+      this.hooks.set(channel.id, hook);
+      return hook;
+    } finally {
+      this.pending.delete(channel.id);
+    }
+  }
+
+  forget(channelId: string): void {
+    this.hooks.delete(channelId);
+  }
+
+  /** Send through the channel's webhook; once more through a new one if it was deleted. */
+  async send(channel: HookChannel, o: SendOptions): Promise<{ hook: HookPort; id: string }> {
+    const hook = await this.get(channel);
+    try {
+      return { hook, id: (await hook.send(o)).id };
+    } catch (err) {
+      if (!isUnknownWebhook(err)) throw err;
+      this.forget(channel.id);
+      const fresh = await this.get(channel, true);
+      return { hook: fresh, id: (await fresh.send(o)).id };
+    }
+  }
+}
+
+/**
+ * The picture to post under: the portrait if it is an https link that hasn't
+ * expired (Discord attachment links carry their expiry, `ex`, in hex seconds),
+ * else the member's own avatar.
+ */
+export function avatarFor(portrait: string | null | undefined, now: number, fallback: string): string {
+  if (!portrait) return fallback;
+  let url: URL;
+  try {
+    url = new URL(portrait);
+  } catch {
+    return fallback;
+  }
+  if (url.protocol !== 'https:') return fallback;
+  const ex = url.searchParams.get('ex');
+  if (/(^|\.)discordapp\.(com|net)$/.test(url.hostname) && ex && /^[0-9a-f]+$/i.test(ex) && parseInt(ex, 16) * 1000 <= now) return fallback;
+  return url.toString();
+}
+
+const queues = new Map<string, Promise<unknown>>();
+/** Run jobs for one channel in order. */
+function inOrder<T>(channelId: string, job: () => Promise<T>): Promise<T> {
+  const next = (queues.get(channelId) ?? Promise.resolve()).catch(() => {}).then(job);
+  queues.set(channelId, next);
+  void next.catch(() => {}).then(() => {
+    if (queues.get(channelId) === next) queues.delete(channelId);
+  });
+  return next;
+}
+
+export interface RepostDeps {
+  db: Db;
+  now: number;
+  cache: WebhookCache;
+  channel: HookChannel;
+  send: SendOptions;
+  authorId: string;
+  /** Where the original was: the channel, or the thread. */
+  postedIn: string;
+  deleteOriginal(): Promise<unknown>;
+}
+
+export type RepostOutcome = 'reposted' | 'send failed' | 'original kept';
+
+/** Send, record, delete the original — or undo the copy. Never throws. */
+export async function repost(d: RepostDeps): Promise<RepostOutcome> {
+  return inOrder(d.channel.id, async () => {
+    let sent: { hook: HookPort; id: string };
+    try {
+      sent = await d.cache.send(d.channel, d.send);
+    } catch (err) {
+      console.warn('Character post not sent:', err);
+      return 'send failed';
+    }
+    recordCharacterPost(d.db, { messageId: sent.id, userId: d.authorId, channelId: d.postedIn, at: d.now });
+    try {
+      await d.deleteOriginal();
+      return 'reposted';
+    } catch (err) {
+      console.warn('Original not deleted; removing the copy:', err);
+      forgetCharacterPost(d.db, sent.id);
+      await sent.hook.deleteMessage(sent.id, d.send.threadId).catch((e) => console.warn('Copy not removed either:', e));
+      return 'original kept';
+    }
+  });
+}
+
+/** What the decision needs from a discord.js message. */
+export function toIncoming(m: Message): IncomingMessage {
+  const forward = m.reference?.type === MessageReferenceType.Forward;
+  const voice = m.flags.has(MessageFlags.IsVoiceMessage);
+  const type = forward || voice ? 'other' : m.type === MessageType.Default ? 'default' : m.type === MessageType.Reply ? 'reply' : 'other';
+  return {
+    inGuild: m.inGuild(),
+    authorId: m.author.id,
+    fromPerson: !m.author.bot && !m.webhookId && !m.system,
+    type,
+    channelId: m.channelId,
+    parentId: m.channel.isThread() ? m.channel.parentId : null,
+    content: m.content,
+    stickers: m.stickers.size,
+    poll: !!m.poll,
+    attachments: m.attachments.size,
+    attachmentBytes: m.attachments.reduce((n, a) => n + a.size, 0),
+  };
+}
+
+/** A discord.js text channel as a HookChannel: this bot's webhooks are the ones its application made. */
+export function hookChannel(channel: TextChannel, appId: string): HookChannel {
+  const port = (h: Awaited<ReturnType<TextChannel['createWebhook']>>): HookPort => ({
+    send: (o) => h.send({ ...o, allowedMentions: { parse: [] } }),
+    deleteMessage: (id, threadId) => h.deleteMessage(id, threadId),
+  });
+  return {
+    id: channel.id,
+    ownHook: async () => {
+      const hooks = await channel.fetchWebhooks();
+      const own = hooks.find((h): h is Webhook<WebhookType.Incoming> => h.isIncoming() && h.applicationId === appId && !!h.token);
+      return own ? port(own) : null;
+    },
+    createHook: async () => port(await channel.createWebhook({ name: WEBHOOK_NAME, reason: 'Characters post their players\' messages' })),
+  };
+}
+
+const cache = new WebhookCache();
+const alerted = new Set<string>();
+
+/** The once-per-restart line to the mod-feed when the bot can't post as characters in a channel. */
+async function missingPermission(client: Client, db: Db, guildId: string, channelId: string): Promise<void> {
+  if (alerted.has(guildId)) return;
+  alerted.add(guildId);
+  await postModFeed(client, db, `🔧 Character posts are on, but I need **Manage Webhooks** and **Manage Messages** in <#${channelId}> (and wherever else they're missing); messages there stay as typed. I'll say this once until I restart.`);
+}
+
+/** The messageCreate handler: repost a player's message as their character, when it should be. Never throws. */
+export async function handleCharacterPost(m: Message, now: number = Date.now()): Promise<RepostOutcome | 'left as typed'> {
+  if (!m.inGuild() || m.author.bot || m.webhookId) return 'left as typed';
+  const db = getDb(m.guildId);
+  const plan = planCharacterPost(db, toIncoming(m));
+  if (!plan.post) return 'left as typed';
+
+  const channel = m.guild.channels.cache.get(plan.channelId);
+  const me = m.guild.members.me;
+  const appId = m.client.application?.id;
+  if (!channel || !channel.isTextBased() || channel.isThread() || !('fetchWebhooks' in channel) || !me || !appId) return 'left as typed';
+  if (!channel.permissionsFor(me).has([PermissionFlagsBits.ManageWebhooks, PermissionFlagsBits.ManageMessages])) {
+    await missingPermission(m.client, db, m.guildId, channel.id).catch(() => {});
+    return 'left as typed';
+  }
+
+  let content = m.content;
+  if (m.type === MessageType.Reply && m.reference?.messageId) {
+    const target = await m.fetchReference().catch(() => null);
+    if (target) {
+      const name = target.webhookId ? target.author.username : (target.member?.displayName ?? target.author.displayName);
+      content = `${replyHeader(name, target.url)}\n${content}`;
+    }
+  }
+  if (content.length > MAX_POST_CHARS) return 'left as typed';
+
+  const member = m.member as GuildMember | null;
+  const fallbackAvatar = member?.displayAvatarURL() ?? m.author.displayAvatarURL();
+  return repost({
+    db, now, cache,
+    channel: hookChannel(channel as TextChannel, appId),
+    send: {
+      content,
+      username: plan.name,
+      avatarURL: avatarFor(getCharacterProfile(db, m.author.id)?.portrait_url, now, fallbackAvatar),
+      files: m.attachments.map((a) => ({ attachment: a.url, name: a.name, ...(a.description ? { description: a.description } : {}) })),
+      ...(plan.threadId ? { threadId: plan.threadId } : {}),
+    },
+    authorId: m.author.id,
+    postedIn: m.channelId,
+    deleteOriginal: () => m.delete(),
+  });
+}
