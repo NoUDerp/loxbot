@@ -89,8 +89,6 @@ export async function narrate(
     const res = ai.narrator.detailed
       ? await ai.narrator.detailed(system, user)
       : { text: await ai.narrator(system, user), moderated: false };
-    // An unchecked bio is screened now, for next time — after the call it was counted for.
-    if (actor) screenLater(db, [actor], ai.safety, now);
     const audit = (e: Pick<AuditEntry, 'output' | 'verdict' | 'outcome'>) =>
       recordAudit(db, { at: now, kind: 'narration', userId: actor, locationId: req.locationId, input: req.canonical, ...e });
     if (res.moderated) {
@@ -111,6 +109,8 @@ export async function narrate(
       { maxChars: NARRATION_MAX_CHARS, singleLine: true, canonical: req.canonical, facts: [...req.keep, s.place, s.planet, s.weather].join(' ') },
       ai.safety,
     );
+    // An unchecked bio is screened now, for next time — after this line's own calls and checks.
+    if (actor) screenLater(db, [actor], ai.safety, now);
     if (!verdict.ok) {
       audit({ output: res.text, outcome: 'replaced', verdict: { reasons: verdict.reasons, classifier: verdict.classifier } });
       // Gore alone (a hunt told too vividly) neither alerts the mods nor counts toward the pause.

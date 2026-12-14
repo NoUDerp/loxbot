@@ -8,6 +8,7 @@ import { alertMods } from './safety/alerts.js';
 import { hitsBaseline, hitsServerTerm, outOfCharacterTell } from './safety/blocklist.js';
 import { classify, type SafetyClassifier } from './safety/classifier.js';
 import { cleanText } from './safety/normalize.js';
+import { CHARACTER_NAME_MAX } from '../world/character.js';
 import { DISCORD_MARKUP, LINK } from './safety/outputChecks.js';
 
 /**
@@ -73,7 +74,9 @@ export function profileLine(p: ProfileFields): string | null {
     .map(([label, value]) => `${label}: ${value}`);
   const bio = p.bio ? bioExcerpt(p.bio) : '';
   if (!traits.length && !bio) return null;
-  return `${oneLine(p.name)}${traits.length ? ` (${traits.join('; ')})` : ''}${bio ? `: ${bio}` : ''}`;
+  // Names are capped when chosen; one saved before the cap is cut here.
+  const name = Array.from(oneLine(p.name)).slice(0, CHARACTER_NAME_MAX).join('');
+  return `${name}${traits.length ? ` (${traits.join('; ')})` : ''}${bio ? `: ${bio}` : ''}`;
 }
 
 function fieldsFor(db: Db, userId: string): ProfileFields | null {

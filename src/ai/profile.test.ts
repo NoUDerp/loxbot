@@ -56,6 +56,10 @@ describe('bioExcerpt', () => {
     expect(out).toMatch(/word…$/);
   });
 
+  it('cuts a name saved before the 32-character cap', () => {
+    expect(profileLine({ name: 'K'.repeat(40), species: 'Vrenn' })).toBe(`${'K'.repeat(32)} (species: Vrenn)`);
+  });
+
   it('cuts Japanese at a full stop, and never through an emoji', () => {
     const jp = '元鉱夫で、無口だが仲間思い。'.repeat(60);
     const out = bioExcerpt(jp);

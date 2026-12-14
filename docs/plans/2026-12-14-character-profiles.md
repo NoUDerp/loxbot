@@ -89,3 +89,16 @@ never says where anyone came from stays.
    `/gm player ai-block`.
 8. No checks while AI is paused on the server; the sheet says when today's
    checks are used up.
+
+## Advisor follow-ups (2026-12-14)
+
+- The lore closing line is word for word as measured again; profiles get their
+  own (`PROFILE_CLOSING_LINE`), since every actor line carries a profile block
+  (species is never empty).
+- `screenLater` runs after the line's output check, not just its narrator call.
+- Names are capped at 32 characters (finding 5's cap, which the first fix pass
+  dropped).
+- `profile:check` gained a true control (master's prompt) and the lore gift
+  follow-up with a profile present.
+- If the paid screen refuses `spanish` or `japanese`, take `CODED_HATE` out of
+  `PROFILE_POLICY` before any other tuning.

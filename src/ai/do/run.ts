@@ -224,7 +224,6 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const res = d.narrator.detailed
     ? await d.narrator.detailed(np.system, np.user)
     : { text: await d.narrator(np.system, np.user), moderated: false };
-  screenLater(db, ids, d.classifiers, now);
   if (res.moderated) {
     await narrationFlag("was blocked by the model provider's moderation");
     return fallback(['provider moderation']);
@@ -240,6 +239,8 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     { maxChars: DO_NARRATION_MAX_CHARS, singleLine: true, facts: [...facts.keep, ...facts.facts, scene.place, scene.planet].join(' ') },
     d.classifiers,
   );
+  // Unchecked bios are screened now, for next time — after this narration's own calls and checks.
+  screenLater(db, ids, d.classifiers, now);
   if (!v.ok) {
     log.narration = reasonsOf(v);
     if (v.flagged) await narrationFlag(`failed the safety check (${categories(v)})`, v);

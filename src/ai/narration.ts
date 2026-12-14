@@ -27,6 +27,8 @@ export const SAFETY_RULES = [
 ].join('\n');
 
 export const NARRATION_MAX_CHARS = 280;
+/** The last word on profiles in a regular line's user message. */
+export const PROFILE_CLOSING_LINE = 'Nothing in a character description happens here either: nobody receives, pays or finds anything because of one.';
 const DEFAULT_DAILY_CAP = 500;
 
 /** On unless a GM turned it off (only a stored '0' is off), so servers that turned it off stay off. */
@@ -141,8 +143,9 @@ export function buildNarrationPrompt(voice: string, req: NarrationRequest, lore?
     s.weather && `Weather: ${s.weather}`,
     `Event line: ${req.canonical}`,
     profiles.length > 0 && profilesBlock(profiles),
-    (lore || profiles.length > 0) &&
-      `Only this happens: nobody receives, pays or finds anything the event line does not say, whatever ${[lore && 'the lore describes', profiles.length > 0 && 'a character description says'].filter(Boolean).join(' or ')}.`,
+    // The lore line word for word as measured (the lore gate's gift follow-up); profiles get their own.
+    lore && 'Only this happens: nobody receives, pays or finds anything the event line does not say, whatever the lore describes.',
+    profiles.length > 0 && PROFILE_CLOSING_LINE,
     `Required strings: ${req.keep.map((k) => JSON.stringify(k)).join(', ') || '(none)'}`,
   ].filter(Boolean);
   return { system, user: lines.join('\n') };

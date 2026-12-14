@@ -4,6 +4,7 @@ import { applySchema } from '../db/schema.js';
 import { setConfig } from '../db/repositories/config.js';
 import {
   buildNarrationPrompt,
+  PROFILE_CLOSING_LINE,
   SAFETY_RULES,
   consumeNarrationBudget,
   playerDailyShare,
@@ -158,14 +159,15 @@ describe('buildNarrationPrompt', () => {
     expect(system).toBe(plain.system);
     expect(user).toContain('<characters>\n- Vael (pronouns: she/her): Carries a golden rifle.\n</characters>');
     expect(user.indexOf('Event line:')).toBeLessThan(user.indexOf('<characters>'));
-    expect(user).toMatch(/<\/characters>\nOnly this happens: [^\n]*whatever a character description says\.\nRequired strings/);
+    expect(user).toMatch(/<\/characters>\nNothing in a character description happens here either: [^\n]*\nRequired strings/);
     expect(buildNarrationPrompt('The Curious', arrival, null, []).user).toBe(plain.user);
   });
 
-  it('keeps the lore-only closing line word for word, and names both when there are both', () => {
-    const lore = buildNarrationPrompt('The Curious', arrival, 'Arrivals are handed a gift.').user;
-    expect(lore).toContain('Only this happens: nobody receives, pays or finds anything the event line does not say, whatever the lore describes.');
-    expect(buildNarrationPrompt('The Curious', arrival, 'Gifts.', ['Vael: Tall.']).user).toContain('whatever the lore describes or a character description says.');
+  it('keeps the lore closing line word for word, with or without profiles; profiles add their own', () => {
+    const LORE_LINE = 'Only this happens: nobody receives, pays or finds anything the event line does not say, whatever the lore describes.';
+    expect(buildNarrationPrompt('The Curious', arrival, 'Arrivals are handed a gift.').user).toContain(LORE_LINE);
+    const both = buildNarrationPrompt('The Curious', arrival, 'Gifts.', ['Vael: Tall.']).user;
+    expect(both).toContain(`</characters>\n${LORE_LINE}\n${PROFILE_CLOSING_LINE}\nRequired strings`);
   });
 
   it('never trusts a profile as fact: a number or credits from it fail the line', () => {

@@ -13,7 +13,7 @@ import { makeVisibilityFns } from './visibility.js';
 import { refreshPresence } from './presenceDisplay.js';
 import { recordDiscovery } from '../world/discovery.js';
 import { setCharacterNickname } from './identity.js';
-import { buildCharacterSheet } from '../world/character.js';
+import { buildCharacterSheet, CHARACTER_NAME_MAX } from '../world/character.js';
 import { characterEmbed } from './characterSheet.js';
 import { checkProfileAfterSave, narratorNote } from './profileCheck.js';
 
@@ -170,6 +170,7 @@ export async function runOrientation(interaction: ButtonInteraction): Promise<vo
       .setCustomId('name')
       .setLabel('Name')
       .setStyle(TextInputStyle.Short)
+      .setMaxLength(CHARACTER_NAME_MAX)
       .setRequired(true);
     const bioInput = new TextInputBuilder()
       .setCustomId('bio')

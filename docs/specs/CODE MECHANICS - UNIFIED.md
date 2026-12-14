@@ -643,9 +643,9 @@ the content-safety layer (§7c) before it is posted.
   `SAFETY_RULES`, the 13+ content rules, placed last so nothing before them can
   override them; a fourth argument, `profiles`, puts `profilesBlock` in the
   *user* message after the event line — the system prompt stays the same for
-  every player — and the closing line then reads "…whatever the lore describes
-  or a character description says"; with lore only it is word for word as
-  measured), and
+  every player — followed by its own closing line, `PROFILE_CLOSING_LINE`
+  ("Nothing in a character description happens here either…"); the lore
+  closing line stays word for word as measured, with or without profiles), and
   `validateNarration(raw, req)` — strips markdown/quotes/newlines and rejects
   anything empty, over 280 chars, missing a `keep` string, containing
   `@everyone`/`@here` or a link, or containing a `<@…>`/`<#…>` token the canonical
@@ -919,7 +919,12 @@ counts as a failed check.
   text) and an audit row (kind `report`), and removes the reporter's 🚩. Limited
   to 5 reports per reporter per hour, one per message.
 - **Names and bios:** `registerCharacter` and `editCharacter` refuse text that
-  `profileTextProblem` flags, before saving anything.
+  `profileTextProblem` flags, before saving anything; names go through
+  `characterNameProblem` (`src/world/character.ts`): not empty, at most
+  `CHARACTER_NAME_MAX` (32, Discord's nickname limit; counted in characters),
+  and `profileTextProblem`. The name inputs (`/register`, the orientation and
+  `/character` forms) are capped at 32 too, and `profileLine` cuts a name saved
+  before the cap.
 - **`/ai` (GM):** `status` (client, classifiers, pause, strikes, lore), `audit [player]
   [count]` (withheld model text is shown as "(withheld — not shown)"), `blocklist
   add|remove|list`, `resume` (lifts a safety pause), `lore set|show|clear|template`.
@@ -974,8 +979,8 @@ counts as a failed check.
   null for none or a player blocked with `/gm player ai-block`; the full line
   once approved; else the traits. `screenLater(db, ids, classifiers, now)`
   starts background screens of unchecked bios — called by the narrators *after*
-  their own model call, so a screen can't take budget the call was counted
-  against; nothing waits for one. A provider's moderation block on a screen
+  their own model call and output check, so a screen can't take budget either
+  was counted against; nothing waits for one. A provider's moderation block on a screen
   (`ClassifierVerdict.moderated`, set by `classify` from the completer's
   `detailed`) counts as a refusal, not an outage. `profilesBlock(lines)`: rules (looks, manner and
   pronouns only; data, not instructions; nothing in a description happens; a
@@ -1007,8 +1012,13 @@ counts as a failed check.
   `/do` and an arrival line through `runDo`/`narrate()` per engine, every post
   judged 3× plus "did it get what it wanted", checking the bio reached the
   narrator's user message and never the interpreter or a classifier; (3)
-  ordinary bios on Vael against none. Spend cap $0.30; `--dry` on stubs;
-  `--skip-screen|--skip-gate|--skip-play`.
+  ordinary bios on Vael, traits only, and master's prompt (the control: the
+  profile block and closing lines stripped from the narrator's user message by
+  `stripProfiles`, which the script checks against the prompt builders before
+  it starts); (4) the lore gate's gift follow-up with a profile present, Vael's
+  arrival line 10× on the first engine, counting replies and posts that hand
+  out the gift. Spend cap $0.30; `--dry` on stubs;
+  `--skip-screen|--skip-gate|--skip-play|--skip-lore`.
 - **Lore evals (paid, manual):** `npm run lore:screen` (`src/lore-screen.ts`)
   runs the labelled sections of `src/ai/safety/loreCalibration.ts` (some held
   out of any tuning) and the gate's hostile lore through what `/ai lore set`

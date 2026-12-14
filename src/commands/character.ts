@@ -3,7 +3,7 @@ import {
   ModalBuilder, SlashCommandBuilder, TextInputBuilder, TextInputStyle,
 } from 'discord.js';
 import { getDb } from '../db/connection.js';
-import { buildCharacterSheet, editCharacter } from '../world/character.js';
+import { buildCharacterSheet, CHARACTER_NAME_MAX, editCharacter } from '../world/character.js';
 import { characterEmbed } from '../discord/characterSheet.js';
 import { checkProfileAfterSave, narratorNote } from '../discord/profileCheck.js';
 import { getWorldAiName } from '../db/repositories/config.js';
@@ -49,6 +49,7 @@ const character: Command = {
       .setCustomId('name')
       .setLabel('Name')
       .setStyle(TextInputStyle.Short)
+      .setMaxLength(CHARACTER_NAME_MAX)
       .setRequired(true)
       .setValue(current?.name ?? sheet.name);
     const bioInput = new TextInputBuilder()

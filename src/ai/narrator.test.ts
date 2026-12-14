@@ -238,6 +238,11 @@ describe('narrate — safety pass', () => {
     expect(first.calls[0].user).not.toContain('sailcloth');
     await new Promise((r) => setTimeout(r, 0));
     expect(profileStatus(db, 'u1').state).toBe('approved');
+    // The screen comes after the line's own output check, so it can't take budget the line needed.
+    const screenAt = j.calls.findIndex((c) => c.includes('sailcloth'));
+    const checkAt = j.calls.findIndex((c) => c.includes('Vael slips in.'));
+    expect(checkAt).toBeGreaterThanOrEqual(0);
+    expect(screenAt).toBeGreaterThan(checkAt);
     const second = stub('Vael slips in, sailcloth coat dripping.');
     const before = j.calls.length;
     expect(await narrate(db, byVael, ai(second, [j]), NOW + 1)).toBe('Vael slips in, sailcloth coat dripping.');
