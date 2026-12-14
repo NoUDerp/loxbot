@@ -565,6 +565,37 @@ All three require both characters to be **co-located, active, and not in transit
 
 ---
 
+## 19b. Character posts
+
+Post as your character instead of yourself, Tupperbox-style. **Off by default**,
+in three places: the bot's operator enables message reading (`CHARACTER_POSTS`
+and Discord's Message Content intent), a GM turns it on for the server
+(`/gm config character-posts enabled:true`), and each player turns it on from
+their `/character` sheet (**Post as <name>**; press again to stop).
+
+- **What happens:** your message in a game location (or a room there) is
+  reposted under your character's name and portrait, and your original is
+  deleted. Attachments come along. A reply keeps a small first line saying whom
+  it answers, with a link. Nobody is pinged by a reposted message.
+- **Left as typed:** messages starting with `\`, `((` or `//` (speak as
+  yourself); messages where your character isn't (you are elsewhere, or it isn't
+  a game location); over 2,000 characters; stickers, polls, forwards and voice
+  messages; attachments over 10 MB; anything with a server-blocked word; a
+  character name Discord won't allow for a webhook (containing "discord" or
+  "clyde", or "everyone"/"here").
+- **Your portrait shows publicly** on every post (it must be an https link;
+  if it is a Discord attachment link that has expired, your own avatar is used).
+  A GM can remove one with `/gm player clear-portrait`.
+- **Right-click a post → Apps:** **Who posted this?** (anyone, privately),
+  **Edit character post** (only you; the same checks as a new post) and
+  **Delete character post** (you, or anyone who can manage messages).
+- **🚩** on a character post reports the player who wrote it, not the bot.
+- **Kept:** which post is whose, for 180 days (not the text).
+- The bot needs **Manage Webhooks** and **Manage Messages** in game channels;
+  without them messages stay as typed and the mod-feed is told once.
+
+---
+
 ## 20. Quick reference
 
 ### Player commands
@@ -572,7 +603,8 @@ All three require both characters to be **co-located, active, and not in transit
 | Command | Effect |
 |---|---|
 | (Begin Orientation button) | Run the orientation wizard to create your character |
-| `/character` | View your character sheet; Edit name/bio/portrait |
+| `/character` | View your character sheet; Edit name/bio/portrait; with character posts on, **Post as <name>** |
+| (right-click a message → Apps) | **Who posted this?**, **Edit character post**, **Delete character post** |
 | `/register name species` | Fallback character creation (no bio/traits/nickname) |
 | `/do text:<…>` | Say what your character does in your own words; the AI picks a safe action and narrates it (when narration is on) |
 | `/move` | Travel to a linked location; choose walk (free) or vehicle (fare) where allowed |
@@ -599,13 +631,13 @@ All three require both characters to be **co-located, active, and not in transit
 | Group | Subcommands |
 |---|---|
 | `/gm world` | `add-planet`, `remove-planet`, `list` |
-| `/gm config` | `spawn`, `respawn`, `error-channel`, `gm-role`, `orientation-channel`, `ai-name`, `mud-ai-name`, `mod-feed-channel`, `narration`, `wanted-role`, `wanted-duration`, `wanted-fine`, `restitution-pct` |
+| `/gm config` | `spawn`, `respawn`, `error-channel`, `gm-role`, `orientation-channel`, `ai-name`, `mud-ai-name`, `mod-feed-channel`, `narration`, `character-posts`, `wanted-role`, `wanted-duration`, `wanted-fine`, `restitution-pct` |
 | `/gm traits` | `set` (pronouns/origin/demeanor option lists), `list` |
 | `/gm economy` | `gambling-add`, `gambling-remove`, `gambling-list`, `house-edge`, `drip` |
 | `/gm link` | `add` (endpoints, allow-vehicle, walk/vehicle seconds, fare), `remove`, `list` |
 | `/gm species` | `add`, `remove` |
 | `/gm travel` | `seconds` (default walk time for edges without an explicit walk time) |
-| `/gm player` | `move`, `release`, `restore`, `backup`, `kill`, `grant`, `set-wanted`, `clear-wanted`, `ai-block` |
+| `/gm player` | `move`, `release`, `restore`, `backup`, `kill`, `grant`, `set-wanted`, `clear-wanted`, `clear-portrait`, `ai-block` |
 | `/ai` (own command) | `status`, `audit [player] [count]`, `blocklist add\|remove\|list`, `resume`, `lore set\|show\|clear\|template` — content safety and world lore |
 | `/gm condition` | `add`, `remove` |
 | `/gm biome` | `add`, `remove`, `condition`, `transition` |

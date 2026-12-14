@@ -28,9 +28,11 @@ Engineering-wise: strict TypeScript, a pure game core that never touches Discord
 
 **Not yet playtested as a whole.** The world has been lived in, but none of the newer systems have had a structured live test — `tests.md` is written but unrun.
 
-**To deploy:** invite the bot with permissions integer `361179999296`, mark planets and draw `/gm link` connections (startup logs any planet with no links), set `/gm config orientation-channel`, and populate `/gm traits`. On first restart the bot renames itself from "The Mesh" to "The Curious" unless a GM has set another name. If channels ever seem not to register as locations, the first two things to check are whether the category is marked as a planet and whether the bot can view the channel.
+**To deploy:** invite the bot with permissions integer `361716870208` (it includes Manage Webhooks, which character posts need; without them, `361179999296`), mark planets and draw `/gm link` connections (startup logs any planet with no links), set `/gm config orientation-channel`, and populate `/gm traits`. On first restart the bot renames itself from "The Mesh" to "The Curious" unless a GM has set another name. If channels ever seem not to register as locations, the first two things to check are whether the category is marked as a planet and whether the bot can view the channel.
 
 ## 3. Paths forward
+
+**Character posts (Tupperbox-style) — built on branch `feat/character-posts` 2026-12-14 (not merged; not tried on a live server).** Players who opt in post as their character in game channels: the bot reposts each message through its webhook under the character's name and portrait, then deletes the original. Off unless the operator enables message reading (`CHARACTER_POSTS=true` plus the Message Content intent), a GM turns it on (`/gm config character-posts`) and the player flips the switch on their sheet. "Who posted this?", "Edit character post" and "Delete character post" in the message's Apps menu; 🚩 reports reach the player; who-posted-what kept 180 days. Plan: `docs/plans/2026-12-14-character-posts.md`.
 
 ### 3a. The AI dungeon-master layer (the new direction)
 

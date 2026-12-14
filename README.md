@@ -124,12 +124,36 @@ characters present, and tracks players moving between them.
   "hunt the rock mite"). The AI picks one of the game's safe actions, the game
   runs it, and The Curious narrates the result in the channel. Your own words are
   never posted; any question (which item? the fare?) comes to you privately.
+- **Character posts** (Tupperbox-style; off unless set up — see below): with
+  them on, the `/character` sheet has a **Post as <name>** switch. Turned on, your
+  messages in game channels (and rooms there) are reposted under your character's
+  name and portrait and your original is deleted. Start a message with `\`, `((`
+  or `//` to post as yourself. Right-click a post → **Apps** → **Who posted this?**
+  (anyone), **Edit character post** (its author) or **Delete character post** (its
+  author or a moderator).
 - `/character` — your sheet; **Edit** changes your name, bio and portrait. While
   narration is on, the narrator draws on your profile (pronouns, species,
   background, demeanor and the first ~600 characters of your bio) when it
   describes your character — in your own actions, and in another player's `/do`
   that names you. Your bio is safety-checked first; the sheet's **Narrator** line
   says whether it is in use. Description only: a profile never changes the game.
+
+### Character posts (setup)
+Off by default, in three places:
+1. Whoever runs the bot switches on the **Message Content Intent** in the
+   Developer Portal (Bot → Privileged Gateway Intents) and sets
+   `CHARACTER_POSTS=true`, then restarts it. Without both, the bot never receives
+   message text and nothing is reposted. (A bot in 100 or more servers needs
+   Discord's approval for that intent.)
+2. The bot needs **Manage Webhooks** and **Manage Messages** in game channels —
+   both are in the permissions integer `361716870208`. (Manage Webhooks lets the
+   bot create webhooks, which can post under any name; the bot only uses its own
+   one per channel, named "Character posts", and never pings anyone.)
+3. A GM turns it on: `/gm config character-posts enabled:true`. Each player then
+   opts in from their sheet. `/gm player clear-portrait` removes a portrait,
+   which shows publicly on posts.
+
+Who posted what is kept for 180 days, then forgotten (the posts stay).
 
 ### GM tools
 `/gm route cut|open|duration`, `/gm travel seconds`, `/gm species add|remove`,

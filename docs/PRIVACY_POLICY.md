@@ -58,6 +58,18 @@ a **role** reflecting in-game status (e.g. a "wanted" role).
   the user ID of the GM who saved it and when. Each upload, refusal and clear is
   also in the 30-day log.
 
+**While character posts are on** (off by default: the bot's operator must enable
+message reading, a GM must turn the feature on for the server, and **you** must
+turn it on from your `/character` sheet), loxbot reads the messages you send in
+the server's game channels, reposts each one under your character's name and
+portrait image, and deletes your original. It keeps, for **180 days**, a record
+of which reposted message is yours (the message ID, your user ID, the channel and
+the time) so that people can see who posted it ("Who posted this?"), you can edit
+or delete it, and a 🚩 report reaches the right person. It does **not** keep the
+text: the reposted message itself stays in Discord like any other message.
+Messages that start with `\`, `((` or `//` are left alone. Your **portrait image**
+link becomes public in those channels as the reposted message's avatar.
+
 **If you report a message** by reacting 🚩 to it, loxbot records your user ID, the
 message's ID and channel, and the time, in the same 30-day log, and tells the
 server's moderators who reported which message (the report does not copy the
@@ -67,7 +79,9 @@ message's text).
 
 - We do **not** store the **content of your chat messages**. (What you type into
   the bot as part of the game — a character name or bio, or a `/do` action — is
-  stored as described in Section 1.)
+  stored as described in Section 1. With character posts on, the bot reads your
+  messages in game channels to repost them, but keeps only the record described
+  in Section 1, not the text.)
 - We do **not** collect real names, email addresses, phone numbers, IP
   addresses, passwords, or payment information.
 - We do **not** use tracking cookies or advertising identifiers.
@@ -103,6 +117,9 @@ the game you are playing.
 - The **AI log and reports** are deleted automatically once they are **30 days**
   old (checked every hour, and whenever the log is written or read). Safety
   counters only cover the last hour and are cleared every hour.
+- The **record of who posted which character post** is deleted automatically
+  once it is **180 days** old (the reposted messages themselves stay in Discord
+  until someone deletes them).
 - You may request **deletion** of your stored game data (see Section 8). After
   deletion, residual copies may persist in **backups** until those backups rotate
   out (typically within **[e.g. 30 days]**).

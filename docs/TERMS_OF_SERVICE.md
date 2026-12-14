@@ -90,7 +90,17 @@ the AI log for 30 days; it is never posted in the channel.
 
 **Reporting.** If the bot posts something that shouldn't be there, react 🚩 to
 the message. The reaction is removed again, and the server's moderators get a
-link to the message so they can review it.
+link to the message so they can review it. A 🚩 on a character post (below)
+reaches the moderators as a report about the player who wrote it.
+
+**Character posts.** Where a server has them on and you have turned them on
+from your `/character` sheet, your messages in game channels are reposted under
+your character's name and portrait, and your original is deleted. You remain
+responsible for what you post this way: anyone can see who wrote a character
+post ("Who posted this?" in the message's Apps menu), and these Terms and
+Discord's rules apply to it as to anything else you post. Your portrait is
+shown publicly; a GM can remove one that breaks the rules. Start a message with
+`\`, `((` or `//` to post as yourself.
 
 We and the Server's moderators/GMs may take any action we consider appropriate,
 including warnings, in-game penalties, character resets, or removing your access
@@ -126,7 +136,9 @@ controlled by the Server operator. This includes:
   records);
 - if AI narration is on, a **30-day log** of what the AI was asked to write and
   what it wrote — including what you type into `/do` — with the safety checks'
-  results, and of 🚩 reports.
+  results, and of 🚩 reports;
+- if you use character posts, a **180-day record** of which reposted messages
+  are yours (not their text).
 
 loxbot also manages Discord **channel permissions** and may assign a **role**
 (e.g. a "wanted" role) to reflect in-game status.
