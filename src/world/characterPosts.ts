@@ -92,3 +92,20 @@ const inert = (s: string) => s.replace(/([\\*_~`|@])/g, '\\$1');
 export function replyHeader(name: string, url: string): string {
   return `-# ↪ replying to ${inert(name)}: ${url}`;
 }
+
+/** A post's reply line, kept out of the edit form and put back after. */
+export function splitReplyHeader(content: string): { header: string | null; body: string } {
+  const nl = content.indexOf('\n');
+  const first = nl === -1 ? content : content.slice(0, nl);
+  if (!first.startsWith('-# ↪ replying to ')) return { header: null, body: content };
+  return { header: first, body: nl === -1 ? '' : content.slice(nl + 1) };
+}
+
+/** Why an edit can't be saved, in words for its author, or null: the same checks as a new post. */
+export function editProblem(db: Db, text: string, header: string | null, attachments: number): string | null {
+  if (!text.trim() && attachments === 0) return 'A post needs some text. Nothing was changed.';
+  const room = MAX_POST_CHARS - (header ? header.length + 1 : 0);
+  if (text.length > room) return `That's too long: at most ${room} characters here. Nothing was changed.`;
+  if (profileTextProblem(db, text)) return 'That contains a word that is not allowed here. Nothing was changed.';
+  return null;
+}

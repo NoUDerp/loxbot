@@ -39,6 +39,26 @@ const interactionCreate: BotEvent = {
       return;
     }
 
+    if (interaction.isMessageContextMenuCommand()) {
+      if (!interaction.guildId) {
+        await interaction.reply({ content: 'This only works in a server.', flags: MessageFlags.Ephemeral });
+        return;
+      }
+      const menu = (interaction.client as BotClient).menus?.get(interaction.commandName);
+      if (!menu) return;
+      if (menu.defer !== false) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      try {
+        await menu.execute(interaction);
+      } catch (error) {
+        console.error(`Error running "${interaction.commandName}":`, error);
+        const content = 'Something went wrong with that.';
+        if (interaction.deferred && !interaction.replied) await interaction.editReply({ content }).catch(() => {});
+        else if (interaction.replied || interaction.deferred) await interaction.followUp({ content, flags: MessageFlags.Ephemeral }).catch(() => {});
+        else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => {});
+      }
+      return;
+    }
+
     if (!interaction.isChatInputCommand()) return;
 
     // Every command operates on a guild's world; reject DM usage so commands can

@@ -5,6 +5,7 @@ import { env } from './lib/env.js';
 import { gatewayIntents } from './lib/intents.js';
 import { loadCommands } from './lib/loadCommands.js';
 import { loadEvents } from './lib/loadEvents.js';
+import { loadMenus } from './lib/loadMenus.js';
 import type { BotClient } from './types.js';
 
 async function main(): Promise<void> {
@@ -20,6 +21,8 @@ async function main(): Promise<void> {
   for (const command of await loadCommands()) {
     client.commands.set(command.data.name, command);
   }
+  client.menus = new Collection();
+  for (const menu of await loadMenus()) client.menus.set(menu.data.name, menu);
 
   await loadEvents(client);
   installGlobalHandlers(client);

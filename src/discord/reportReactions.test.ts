@@ -9,7 +9,7 @@ applySchema(db);
 vi.mock('../db/connection.js', () => ({ getDb: () => db }));
 const { handleReportReaction } = await import('./reportReactions.js');
 
-function fakeReaction(opts: { emoji?: string; authorId?: string; content?: string; messageId?: string }) {
+function fakeReaction(opts: { emoji?: string; authorId?: string; content?: string; messageId?: string; webhookId?: string }) {
   const feedSends: unknown[] = [];
   const removed: string[] = [];
   const feed = { type: 0, send: vi.fn(async (p: unknown) => { feedSends.push(p); }) };
@@ -21,7 +21,7 @@ function fakeReaction(opts: { emoji?: string; authorId?: string; content?: strin
     users: { remove: vi.fn(async (id: string) => { removed.push(id); }) },
     message: {
       partial: false, guildId: 'g1', channelId: 'c1', id: opts.messageId ?? 'm1', url: 'https://discord.com/channels/g1/c1/m1',
-      author: { id: opts.authorId ?? 'bot' }, content: opts.content ?? '**The Curious** · *Vael slips in.*',
+      webhookId: opts.webhookId ?? null, author: { id: opts.authorId ?? 'bot' }, content: opts.content ?? '**The Curious** · *Vael slips in.*',
     },
   };
   return { reaction: reaction as never, feedSends, removed };
@@ -67,5 +67,21 @@ describe('handleReportReaction', () => {
       sent += r.feedSends.length;
     }
     expect(sent).toBe(5);
+  });
+});
+
+describe('reporting a character post', () => {
+  it("reports the player who wrote it, never the webhook; another webhook's message is ignored", async () => {
+    const { recordCharacterPost } = await import('../db/repositories/characterPosts.js');
+    setModFeedChannelId(db, 'feed');
+    recordCharacterPost(db, { messageId: 'cp1', userId: 'writer', channelId: 'c1', at: 0 });
+    const r = fakeReaction({ authorId: 'hook1', webhookId: 'hook1', messageId: 'cp1' });
+    await handleReportReaction(r.reaction, reporter('u7'), 1_000);
+    expect(r.removed).toEqual(['u7']);
+    expect(JSON.stringify(r.feedSends)).toContain('reported a **character post** by <@writer>');
+    const other = fakeReaction({ authorId: 'hook2', webhookId: 'hook2', messageId: 'not-ours' });
+    await handleReportReaction(other.reaction, reporter('u8'), 1_000);
+    expect(other.removed).toEqual([]);
+    expect(other.feedSends).toEqual([]);
   });
 });

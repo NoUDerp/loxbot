@@ -19,6 +19,7 @@ function fakeHook(log: string[], name = 'h1', fail?: unknown): HookPort & { sent
       log.push(`send ${name} ${o.content}`);
       return { id: `${name}-m${++n}` };
     },
+    async editMessage() {},
     async deleteMessage(id, threadId) { log.push(`delete copy ${id}${threadId ? ` in ${threadId}` : ''}`); },
   };
 }
@@ -122,6 +123,7 @@ describe('repost', () => {
         log.push(o.content);
         return { id: o.content };
       },
+      async editMessage() {},
       async deleteMessage() {},
     };
     const ch = fakeChannel([], hook, () => hook, 'c9');

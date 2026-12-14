@@ -6,7 +6,9 @@ import { retireLocation, upsertLocation } from '../db/repositories/locations.js'
 import { createPlayer, retirePlayer, setPlayerLocation, setPostAsCharacter } from '../db/repositories/players.js';
 import { createRoom } from '../db/repositories/rooms.js';
 import { addServerTerm } from '../ai/safety/blocklist.js';
-import { MAX_POST_ATTACHMENT_BYTES, MAX_POST_CHARS, planCharacterPost, replyHeader, webhookName, type IncomingMessage } from './characterPosts.js';
+import {
+  editProblem, MAX_POST_ATTACHMENT_BYTES, MAX_POST_CHARS, planCharacterPost, replyHeader, splitReplyHeader, webhookName, type IncomingMessage,
+} from './characterPosts.js';
 
 function world() {
   const db = new Database(':memory:');
@@ -89,5 +91,25 @@ describe('replyHeader', () => {
 
   it('keeps markup and mentions in the name inert', () => {
     expect(replyHeader('*Mira* <@123> @everyone', 'https://x')).toBe('-# ↪ replying to \\*Mira\\* <\\@123> \\@everyone: https://x');
+  });
+});
+
+describe('editing a post', () => {
+  it('keeps the reply line out of the form', () => {
+    const header = replyHeader('Mira', 'https://x');
+    expect(splitReplyHeader(`${header}\nHi.\nSecond line.`)).toEqual({ header, body: 'Hi.\nSecond line.' });
+    expect(splitReplyHeader('Hi.')).toEqual({ header: null, body: 'Hi.' });
+    expect(splitReplyHeader(header)).toEqual({ header, body: '' });
+  });
+
+  it('checks an edit like a new post', () => {
+    const db = world();
+    expect(editProblem(db, 'Fine words.', null, 0)).toBeNull();
+    expect(editProblem(db, '', null, 1)).toBeNull();
+    expect(editProblem(db, '  ', null, 0)).toMatch(/needs some text/);
+    expect(editProblem(db, 'x'.repeat(MAX_POST_CHARS), null, 0)).toBeNull();
+    expect(editProblem(db, 'x'.repeat(MAX_POST_CHARS - 10), 'h'.repeat(10), 0)).toMatch(/at most 1989/);
+    addServerTerm(db, 'glowmoss');
+    expect(editProblem(db, 'glowmoss', null, 0)).toMatch(/not allowed/);
   });
 });

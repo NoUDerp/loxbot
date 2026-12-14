@@ -1,6 +1,7 @@
 import type { MessageReaction, PartialMessageReaction, PartialUser, User } from 'discord.js';
 import { getDb } from '../db/connection.js';
 import { AUDIT_RETENTION_MS, findPostedInMessage, recordAudit } from '../db/repositories/aiAudit.js';
+import { findCharacterPost } from '../db/repositories/characterPosts.js';
 import { HOUR_MS, RollingQuota } from '../ai/throttle.js';
 import { feedWhere, feedWho, postModFeed } from './aiIdentity.js';
 
@@ -10,7 +11,9 @@ import { feedWhere, feedWho, postModFeed } from './aiIdentity.js';
  * any message the bot wrote sends a line to the server's mod-feed — who
  * reported, a link, and whether the text was AI-written — and records it in
  * the AI audit trail. The 🚩 is then removed so the report stays discreet.
- * The mod-feed line links to the message instead of quoting it.
+ * The mod-feed line links to the message instead of quoting it. A character
+ * post (a player's message the bot reposted under their character) is
+ * reported as that player's, never the webhook's.
  */
 
 export const REPORT_EMOJI = '🚩';
@@ -34,7 +37,9 @@ export async function handleReportReaction(
   }
   const message = reaction.message;
   const guildId = message.guildId;
-  if (!guildId || message.author?.id !== reaction.client.user?.id) return;
+  if (!guildId) return;
+  const characterPost = message.webhookId ? findCharacterPost(getDb(guildId), message.id) : undefined;
+  if (message.author?.id !== reaction.client.user?.id && !characterPost) return;
   await reaction.users.remove(user.id).catch(() => {});
 
   const key = `${message.id}:${user.id}`;
@@ -42,6 +47,14 @@ export async function handleReportReaction(
   seen.add(key);
 
   const db = getDb(guildId);
+  if (characterPost) {
+    recordAudit(db, {
+      at: now, kind: 'report', userId: user.id, locationId: message.channelId, outcome: 'reported', messageId: message.id,
+      verdict: { characterPost: true, author: characterPost.userId },
+    });
+    await postModFeed(reaction.client, db, `🚩 ${feedWho(db, user.id)} reported a **character post** by ${feedWho(db, characterPost.userId)}${feedWhere(message.channelId)}: ${message.url}`);
+    return;
+  }
   const ai = findPostedInMessage(db, message.content ?? '', now - AUDIT_RETENTION_MS);
   recordAudit(db, {
     at: now, kind: 'report', userId: user.id, locationId: message.channelId, outcome: 'reported', messageId: message.id,

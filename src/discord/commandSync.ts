@@ -23,7 +23,8 @@ import type { BotClient, Db } from '../types.js';
  */
 export async function syncCommands(client: BotClient, db: Db): Promise<void> {
   // Sort by name so the same set always yields the same signature.
-  const body = [...client.commands.values()]
+  // Slash commands and message menu commands, registered together.
+  const body = [...client.commands.values(), ...(client.menus?.values() ?? [])]
     .map((c) => c.data.toJSON())
     .sort((a, b) => a.name.localeCompare(b.name));
   const scope = env.GUILD_ID ? `guild ${env.GUILD_ID}` : 'global';

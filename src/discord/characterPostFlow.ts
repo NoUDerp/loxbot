@@ -33,6 +33,7 @@ export interface SendOptions {
 /** A webhook, as far as posting needs one. */
 export interface HookPort {
   send(o: SendOptions): Promise<{ id: string }>;
+  editMessage(messageId: string, o: { content: string; threadId?: string }): Promise<unknown>;
   deleteMessage(messageId: string, threadId?: string): Promise<unknown>;
 }
 
@@ -178,6 +179,7 @@ export function toIncoming(m: Message): IncomingMessage {
 export function hookChannel(channel: TextChannel, appId: string): HookChannel {
   const port = (h: Awaited<ReturnType<TextChannel['createWebhook']>>): HookPort => ({
     send: (o) => h.send({ ...o, allowedMentions: { parse: [] } }),
+    editMessage: (id, o) => h.editMessage(id, { ...o, allowedMentions: { parse: [] } }),
     deleteMessage: (id, threadId) => h.deleteMessage(id, threadId),
   });
   return {
@@ -193,6 +195,20 @@ export function hookChannel(channel: TextChannel, appId: string): HookChannel {
 
 const cache = new WebhookCache();
 const alerted = new Set<string>();
+
+/** Where a character post lives: its location's channel, and the thread if it is in one. */
+export function postPlace(m: Message): { channelId: string; threadId?: string } {
+  return m.channel.isThread() && m.channel.parentId ? { channelId: m.channel.parentId, threadId: m.channelId } : { channelId: m.channelId };
+}
+
+/** This bot's webhook for a character post, for editing or deleting it; null if the channel is gone. */
+export async function hookForPost(m: Message<true>): Promise<HookPort | null> {
+  const { channelId } = postPlace(m);
+  const channel = m.guild.channels.cache.get(channelId);
+  const appId = m.client.application?.id;
+  if (!channel || !('fetchWebhooks' in channel) || channel.isThread() || !appId) return null;
+  return cache.get(hookChannel(channel as TextChannel, appId));
+}
 
 /** The once-per-restart line to the mod-feed when the bot can't post as characters in a channel. */
 async function missingPermission(client: Client, db: Db, guildId: string, channelId: string): Promise<void> {
