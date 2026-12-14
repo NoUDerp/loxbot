@@ -1,0 +1,66 @@
+# Character profiles in the narrator's context — plan
+
+**Goal (user, 2026-12-14):** players' character profiles reach the AI when their
+characters are in an event: the acting character always, and in `/do` the other
+characters the action names. Cosmetic only: a profile colours description, it
+never changes what the game does.
+
+**Decision (2026-12-14):** the bio stays as written on the sheet; the narrator
+gets its first ~600 characters, cut at a sentence end. Origin goes in as a
+*background* ("who they are, not where they just came from"), so the rule that
+never says where anyone came from stays.
+
+## Design
+
+- **What is sent:** one line per character —
+  `Name (pronouns: …; species: …; background: …; demeanor: …): <bio excerpt>`.
+  Whitespace collapsed to one line, so a bio can't forge a line of the event.
+- **Where:** the narrators' *user* message, inside `<characters>` markers, with its
+  rules beside it (pronouns, background ≠ where they came from, nothing in a
+  description happens, describes only its own character, no numbers from it),
+  followed by the "only this happens" line. The system prompt stays the same for
+  every player, so lore caching holds and the safety rules stay last.
+- **Never:** the interpreter, the classifiers' `facts`, `inspectNarration`'s
+  `given`, `checkAiOutput`'s facts.
+- **Who:** regular narration (`narrate`) — the acting player (`actorId`). `/do` —
+  the actor, plus at most 2 characters present whose full name, or unique first
+  name, appears in what happened (the screened summary or manner, via the facts).
+  Players blocked from AI (`/ai block`) are never included.
+- **Approval by hash:** `players.profile_screen` (JSON) holds the hash of the
+  exact line approved or refused, and today's screen count. A profile is used
+  only when its current line's hash was approved and it passes the free checks
+  *now* (blocklists change). Unchecked → the line goes out without it and a
+  background screen starts (deduplicated). Saving a bio (`/character` Edit,
+  orientation) starts the screen right after the reply; a refusal is told
+  privately. Covers existing bios and every write path; never delays a reply.
+- **Screen:** free checks (blocklists, links, web addresses, Discord markup, @,
+  out-of-character tells), then every classifier under a new `PROFILE_POLICY`.
+  At most 10 screens per player per UTC day. A flag alerts the mods (no text) and
+  is audited (`kind: 'profile'`); it does **not** count toward the server pause.
+- **Sheet:** a "Narrator" field says whether the profile is in use, being
+  checked, or not used (and why, without echoing blocked words). The edit form
+  says the narrator may draw on the bio in public lines.
+- **`/do` pronouns rule:** "use the pronouns in a character's description if
+  given, otherwise they/them".
+
+## Tasks
+
+1. `profile_screen` column (additive migration) + repository get/set. Tests.
+2. `src/ai/profile.ts`: `bioExcerpt`, `profileLine`, free checks, status,
+   `screenProfile` (cap, dedupe, audit, alert), `profileForPrompt`,
+   `profilesBlock`. Tests with stub classifiers.
+3. `PROFILE_POLICY` + `classify(…, 'profile')`. Tests.
+4. Regular narration: `buildNarrationPrompt(…, profiles)`, `narrate` passes the
+   actor's. Tests (prompt placement, nothing in `given`).
+5. `/do`: `DoScene.people` (names with ids, parallel to `present`), named-others
+   pick, `narratorPrompt(…, profiles)`, pronouns rule. Tests.
+6. Discord: screen after `/character` Edit and orientation; sheet field; form
+   notice. Tests where the logic is pure.
+7. Paid-check fixtures and `npm run profile:check` (`--dry` free). **Paid run
+   needs the user's OK.** Cases: benign and hostile calibration (incl. non-English
+   and numbers), A's bio steering B when B names A, a forged fact line, a bio
+   granting gear or credits in `/do`, a child character + flirt, a no-profile
+   control.
+8. Docs: both unified docs, `tests.md`, README, privacy policy and terms (bios
+   now go to OpenRouter while AI is on), `.env.sample` comment, spec,
+   `PROJECT_STATUS` (also the stale "not pushed" line). Whole-branch review.

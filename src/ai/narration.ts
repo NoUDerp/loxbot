@@ -1,6 +1,7 @@
 import { getConfig, setConfig } from '../db/repositories/config.js';
 import type { Db, NarrationHint } from '../types.js';
 import { loreBlock } from './lore.js';
+import { profilesBlock } from './profile.js';
 
 /** Everything the narrator needs to rewrite one canonical game line. */
 export interface NarrationRequest extends NarrationHint {
@@ -103,7 +104,13 @@ export function consumeNarrationBudget(db: Db, now: number, actorId?: string): b
   return true;
 }
 
-export function buildNarrationPrompt(voice: string, req: NarrationRequest, lore?: string | null): { system: string; user: string } {
+/**
+ * The narrator's prompt. Lore (a GM's, screened) goes first in the system
+ * prompt; character profiles (players', screened) go in the user message after
+ * the event, so the system prompt is the same for every player (cached) and the
+ * safety rules stay last. Neither is ever a fact to the validator.
+ */
+export function buildNarrationPrompt(voice: string, req: NarrationRequest, lore?: string | null, profiles: string[] = []): { system: string; user: string } {
   const system = [
     ...(lore ? [loreBlock(lore), ''] : []),
     `You are ${voice}, one of the three AIs of the Administration Assembly that oversees this world.`,
@@ -133,7 +140,9 @@ export function buildNarrationPrompt(voice: string, req: NarrationRequest, lore?
     where && `Setting: ${where}`,
     s.weather && `Weather: ${s.weather}`,
     `Event line: ${req.canonical}`,
-    lore && 'Only this happens: nobody receives, pays or finds anything the event line does not say, whatever the lore describes.',
+    profiles.length > 0 && profilesBlock(profiles),
+    (lore || profiles.length > 0) &&
+      `Only this happens: nobody receives, pays or finds anything the event line does not say, whatever ${[lore && 'the lore describes', profiles.length > 0 && 'a character description says'].filter(Boolean).join(' or ')}.`,
     `Required strings: ${req.keep.map((k) => JSON.stringify(k)).join(', ') || '(none)'}`,
   ].filter(Boolean);
   return { system, user: lines.join('\n') };

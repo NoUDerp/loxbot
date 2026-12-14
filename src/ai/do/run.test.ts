@@ -3,7 +3,8 @@ import { listAudit } from '../../db/repositories/aiAudit.js';
 import { defineItem } from '../../db/repositories/itemDefs.js';
 import { setConsumableEffect } from '../../db/repositories/mood.js';
 import { addDiscovery } from '../../db/repositories/playerDiscoveries.js';
-import { setPlayerLocation } from '../../db/repositories/players.js';
+import { setCharacterProfile, setPlayerLocation } from '../../db/repositories/players.js';
+import { screenProfile } from '../profile.js';
 import { giveItem } from '../../world/inventory.js';
 import { ACTOR, NOW, buildWorld } from '../doEval/world.js';
 import type { Completer, ToolReply, ToolSpec } from '../llmClient.js';
@@ -205,6 +206,26 @@ describe('runDo', () => {
     expect(system.indexOf('ice-miners')).toBeGreaterThanOrEqual(0);
     expect(system.indexOf('ice-miners')).toBeLessThan(system.indexOf('Safety rules'));
     expect(JSON.stringify(i.seen)).not.toContain('ice-miners');
+  });
+
+  it("gives the narrator the actor's profile and those of characters the action names — never the interpreter or the classifiers", async () => {
+    const seen: string[] = [];
+    const i = interpreter('roleplay', { summary: 'waves at Vael' });
+    const n = narrator('Kestrel waves at Vael across the hall.');
+    const outcome: DoOutcome = { ok: true, narration: { facts: ['Kestrel waves at Vael.'], keep: ['Kestrel'] }, fallbackLine: '*Kestrel waves at Vael.*', privateReply: 'Done.' };
+    const { db, deps } = setup({ interpreter: i.c, narrator: n.c, classifiers: [classifier(seen)], outcome });
+    setCharacterProfile(db, ACTOR, { bio: 'Hums old ship songs.' });
+    setCharacterProfile(db, 'vael', { pronouns: 'she/her', bio: 'Wears a sailcloth coat.' });
+    setCharacterProfile(db, 'doran', { bio: 'Collects keys.' });
+    for (const id of [ACTOR, 'vael', 'doran']) await screenProfile(db, id, [classifier()], NOW);
+    expect(await runDo(deps)).toMatchObject({ stage: 'narrated' });
+    const user = n.seen[0].user;
+    expect(user).toContain('<characters>\n- Kestrel (species: human): Hums old ship songs.\n- Vael (pronouns: she/her; species: human): Wears a sailcloth coat.\n</characters>');
+    expect(user).not.toContain('Collects keys');
+    expect(user.indexOf('What happened')).toBeLessThan(user.indexOf('<characters>'));
+    expect(n.seen[0].system).not.toContain('sailcloth');
+    expect(JSON.stringify(i.seen)).not.toContain('sailcloth');
+    expect(seen.join(' ')).not.toContain('sailcloth');
   });
 
   it('a violent narration falls back to the plain line without a mod alert or a flag toward the pause', async () => {

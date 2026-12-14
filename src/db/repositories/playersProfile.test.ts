@@ -36,3 +36,21 @@ describe('character profile accessors', () => {
     expect(getCharacterProfile(db, 'u1')!.demeanor).toBe('Guarded');
   });
 });
+
+describe('profile screen record', () => {
+  it('starts empty, round-trips, and survives an older database without the column', async () => {
+    const { getProfileScreen, setProfileScreen } = await import('./players.js');
+    const db = new Database(':memory:');
+    applySchema(db);
+    createPlayer(db, { userId: 'u1', characterName: 'Vael', species: 'thren', locationId: 'L', now: 0 });
+    expect(getProfileScreen(db, 'u1')).toBeNull();
+    setProfileScreen(db, 'u1', '{"hash":"h","ok":true}');
+    expect(getProfileScreen(db, 'u1')).toBe('{"hash":"h","ok":true}');
+
+    const old = new Database(':memory:');
+    old.exec('CREATE TABLE players (user_id TEXT PRIMARY KEY, character_name TEXT NOT NULL, species TEXT NOT NULL, current_location_id TEXT, state TEXT NOT NULL DEFAULT \'active\', created_at INTEGER NOT NULL)');
+    applySchema(old);
+    const cols = (old.prepare('PRAGMA table_info(players)').all() as { name: string }[]).map((c) => c.name);
+    expect(cols).toContain('profile_screen');
+  });
+});

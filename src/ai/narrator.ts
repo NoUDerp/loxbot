@@ -15,6 +15,7 @@ import {
   type NarrationRequest,
 } from './narration.js';
 import { loreForPrompt } from './lore.js';
+import { profileForPrompt } from './profile.js';
 import { alertMods } from './safety/alerts.js';
 import { profileTextProblem } from './safety/blocklist.js';
 import { classifiersReady } from './safety/classifier.js';
@@ -82,7 +83,9 @@ export async function narrate(
     if (!classifiersReady(ai.safety)) return null;
     if (!consumeNarrationBudget(db, now, actor)) return null;
     if (actor) hourlyQuota(db).tryTake(actor, hourly, now);
-    const { system, user } = buildNarrationPrompt(getWorldAiName(db), req, loreForPrompt(db));
+    // The acting character's profile, if approved (an unchecked one is screened for next time).
+    const profile = actor ? profileForPrompt(db, actor, ai.safety, now) : null;
+    const { system, user } = buildNarrationPrompt(getWorldAiName(db), req, loreForPrompt(db), profile ? [profile] : []);
     const res = ai.narrator.detailed
       ? await ai.narrator.detailed(system, user)
       : { text: await ai.narrator(system, user), moderated: false };

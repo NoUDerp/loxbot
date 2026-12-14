@@ -99,3 +99,13 @@ export function setCharacterProfile(
   vals.push(userId);
   db.prepare(`UPDATE players SET ${sets.join(', ')} WHERE user_id = ?`).run(...vals);
 }
+
+/** The narrator's screen record for a player's profile (JSON owned by src/ai/profile.ts), or null. */
+export function getProfileScreen(db: Db, userId: string): string | null {
+  const row = db.prepare('SELECT profile_screen FROM players WHERE user_id = ?').get(userId) as { profile_screen: string | null } | undefined;
+  return row?.profile_screen ?? null;
+}
+
+export function setProfileScreen(db: Db, userId: string, record: string): void {
+  db.prepare('UPDATE players SET profile_screen = ? WHERE user_id = ?').run(record, userId);
+}

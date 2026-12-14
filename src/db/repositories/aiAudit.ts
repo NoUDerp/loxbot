@@ -10,7 +10,7 @@ import type { Db } from '../../types.js';
 export const AUDIT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** What an AI exchange was for. */
-export type AuditKind = 'narration' | 'do' | 'report' | 'lore';
+export type AuditKind = 'narration' | 'do' | 'report' | 'lore' | 'profile';
 /**
  * posted: shown as written · replaced: the static line went out instead ·
  * blocked: a safety check stopped it, nothing AI-written was shown · private: a

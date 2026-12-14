@@ -11,6 +11,7 @@ import { recordAudit, type AuditOutcome } from '../../db/repositories/aiAudit.js
 import { getPlayer } from '../../db/repositories/players.js';
 import type { Db } from '../../types.js';
 import { loreForPrompt } from '../lore.js';
+import { namedPeople, profileForPrompt } from '../profile.js';
 import type { Completer } from '../llmClient.js';
 import { alertMods } from '../safety/alerts.js';
 import { profileTextProblem } from '../safety/blocklist.js';
@@ -214,7 +215,10 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     return finish('silent', outcome.privateReply, null, 'blocked');
   }
   const manner = 'manner' in run ? run.manner : undefined;
-  const np = narratorPrompt(d.voice, scene, facts, manner, loreForPrompt(db));
+  // Profiles: the actor's, and those of characters here that what happened names (screened text only).
+  const named = namedPeople([...facts.facts, manner ?? ''].join(' '), scene.people ?? [], scene.actor);
+  const profiles = [scene.userId, ...named].map((id) => profileForPrompt(db, id, d.classifiers, now)).filter((p): p is string => p !== null);
+  const np = narratorPrompt(d.voice, scene, facts, manner, loreForPrompt(db), profiles);
   const res = d.narrator.detailed
     ? await d.narrator.detailed(np.system, np.user)
     : { text: await d.narrator(np.system, np.user), moderated: false };

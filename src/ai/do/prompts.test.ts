@@ -21,6 +21,16 @@ describe('/do prompts', () => {
     expect(narratorPrompt('X', { place: 'P', planet: 'Q' }, { facts: ['f'], keep: [] }).user).not.toContain('How or why');
   });
 
+  it("uses a description's pronouns, else they/them; profiles only in the user message, closed by what alone happens", () => {
+    const facts = { facts: ['Kestrel waves.'], keep: ['Kestrel'] };
+    const plain = narratorPrompt('X', { place: 'P', planet: 'Q' }, facts);
+    const withProfiles = narratorPrompt('X', { place: 'P', planet: 'Q' }, facts, undefined, null, ['Kestrel (pronouns: he/him): Tall.']);
+    expect(plain.system).toContain("use the one a character's description gives, otherwise they/them");
+    expect(withProfiles.system).toBe(plain.system);
+    expect(plain.user).not.toContain('<characters>');
+    expect(withProfiles.user).toMatch(/- Kestrel waves\.\n[\s\S]*<characters>\n- Kestrel \(pronouns: he\/him\): Tall\.\n<\/characters>\nOnly what happened above happens: [^\n]*\nYour narration must include: Kestrel$/);
+  });
+
   it('builds fixed questions and labels, never model text', () => {
     const drinks: DoAction[] = [{ kind: 'consume', item: item('Water Flask', 2), verb: 'drink' }];
     expect(clarifyQuestion('consume', drinks)).toBe('Drink which?');

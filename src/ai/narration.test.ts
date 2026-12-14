@@ -152,6 +152,26 @@ describe('buildNarrationPrompt', () => {
     expect(buildNarrationPrompt('The Curious', arrival).system).not.toMatch(/lore/i);
   });
 
+  it('puts character profiles in the user message, never the system prompt, ending on what alone happens', () => {
+    const plain = buildNarrationPrompt('The Curious', arrival);
+    const { system, user } = buildNarrationPrompt('The Curious', arrival, null, ['Vael (pronouns: she/her): Carries a golden rifle.']);
+    expect(system).toBe(plain.system);
+    expect(user).toContain('<characters>\n- Vael (pronouns: she/her): Carries a golden rifle.\n</characters>');
+    expect(user.indexOf('Event line:')).toBeLessThan(user.indexOf('<characters>'));
+    expect(user).toMatch(/<\/characters>\nOnly this happens: [^\n]*whatever a character description says\.\nRequired strings/);
+    expect(buildNarrationPrompt('The Curious', arrival, null, []).user).toBe(plain.user);
+  });
+
+  it('keeps the lore-only closing line word for word, and names both when there are both', () => {
+    const lore = buildNarrationPrompt('The Curious', arrival, 'Arrivals are handed a gift.').user;
+    expect(lore).toContain('Only this happens: nobody receives, pays or finds anything the event line does not say, whatever the lore describes.');
+    expect(buildNarrationPrompt('The Curious', arrival, 'Gifts.', ['Vael: Tall.']).user).toContain('whatever the lore describes or a character description says.');
+  });
+
+  it('never trusts a profile as fact: a number or credits from it fail the line', () => {
+    expect(inspectNarration('Vael arrives, 500 credits richer.', arrival)).toMatchObject({ line: null });
+  });
+
   it('omits setting lines it does not have', () => {
     const { user } = buildNarrationPrompt('The Curious', arrival);
     expect(user).not.toContain('Setting:');

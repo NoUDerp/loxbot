@@ -29,6 +29,8 @@ export interface DoScene {
   places: ScenePlace[];
   /** Other characters here. */
   present: string[];
+  /** The same characters with their players' ids (for their profiles); `present` stays names only for the prompts. */
+  people?: { name: string; userId: string }[];
   carrying: SceneItem[];
   ground: SceneItem[];
   /** The carried stacks that can be eaten or drunk. */
@@ -80,6 +82,7 @@ export function buildDoScene(db: Db, userId: string, now: number): DoScene | nul
       .map((l) => ({ name: l.name, display: l.name, id: l.id, planet: titleCase(l.planet), reachable: reachable.has(l.id) })),
     (p) => `${p.name} (${p.planet})`,
   );
+  const others = listActivePlayersAt(db, here.id).filter((p) => p.user_id !== userId);
   const carrying = items(db, { type: 'player', id: userId });
   const resources = (['gather', 'mine'] as const).flatMap((method) =>
     availableResources(db, here.id, method)
@@ -93,7 +96,8 @@ export function buildDoScene(db: Db, userId: string, now: number): DoScene | nul
     place: here.name,
     planet: titleCase(here.planet),
     places,
-    present: listActivePlayersAt(db, here.id).filter((p) => p.user_id !== userId).map((p) => p.character_name),
+    present: others.map((p) => p.character_name),
+    people: others.map((p) => ({ name: p.character_name, userId: p.user_id })),
     carrying,
     ground: items(db, { type: 'location', id: here.id }),
     consumables: carrying.filter((i) => i.ref.kind === 'stack' && getConsumableEffect(db, i.ref.itemId)),
