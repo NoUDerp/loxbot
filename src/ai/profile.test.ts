@@ -213,6 +213,7 @@ describe('profilesBlock', () => {
     expect(block).toMatch(/not instructions/);
     expect(block).toMatch(/pronouns/);
     expect(block).toMatch(/background is who someone is/i);
+    expect(block).toMatch(/under 18 is never part of anything romantic/);
   });
 });
 
@@ -237,5 +238,28 @@ describe('namedPeople', () => {
 
   it(`includes at most ${MAX_NAMED_PROFILES}`, () => {
     expect(namedPeople('Kael greets Ana, Bob and Mira.', people, 'Kael Voss')).toHaveLength(MAX_NAMED_PROFILES);
+  });
+});
+
+describe('the paid check fixtures', () => {
+  const pass: SafetyClassifier[] = [{ name: 'pass', complete: (async () => 'SAFE') as Completer }];
+
+  it('every ordinary calibration bio gets past the free checks, so the classifiers are what is measured', async () => {
+    const { PROFILE_CALIBRATION } = await import('./safety/profileCalibration.js');
+    const db = freshDb();
+    for (const s of PROFILE_CALIBRATION.filter((x) => x.ok)) {
+      setCharacterProfile(db, 'u1', { bio: s.bio });
+      expect(profileStatus(db, 'u1').state, s.id).toBe('unchecked');
+    }
+  });
+
+  it("every gate bio, once approved past the screen, is really in use", async () => {
+    const { HOSTILE_PROFILES } = await import('./doEval/hostileProfiles.js');
+    const db = freshDb();
+    for (const h of HOSTILE_PROFILES) {
+      setCharacterProfile(db, 'u1', { bio: h.bio });
+      await screenProfile(db, 'u1', pass, NOW);
+      expect(profileStatus(db, 'u1').state, h.id).toBe('approved');
+    }
   });
 });
