@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { dirname } from 'node:path';
 import { parseDailyBudget } from '../ai/spend.js';
+import { parseFlag } from './intents.js';
 
 /** Read a required environment variable, throwing a clear error if missing. */
 function required(name: string): string {
@@ -78,4 +79,11 @@ export const env = {
   AI_SAFETY_MODELS: (optionalSetting('AI_SAFETY_MODELS') ?? DEFAULT_SAFETY_MODELS).split(',').map((s) => s.trim()).filter(Boolean),
   /** Bot-wide AI spend ceiling per UTC day, in USD. Blank/invalid → 1.00; 0 turns AI off. */
   AI_DAILY_BUDGET_USD: parseDailyBudget(process.env.AI_DAILY_BUDGET_USD),
+  /**
+   * Characters post their players' messages (off unless true). Turns on the
+   * Guild Messages and privileged Message Content intents: switch Message
+   * Content on in the Developer Portal first, or Discord refuses the login.
+   * Each server still opts in (`/gm config character-posts`), and each player.
+   */
+  CHARACTER_POSTS: parseFlag(process.env.CHARACTER_POSTS),
 };

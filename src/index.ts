@@ -1,7 +1,8 @@
-import { Client, Collection, GatewayIntentBits, Partials } from 'discord.js';
+import { Client, Collection, Partials } from 'discord.js';
 import { initDb } from './db/connection.js';
 import { installGlobalHandlers } from './discord/errorReporter.js';
 import { env } from './lib/env.js';
+import { gatewayIntents } from './lib/intents.js';
 import { loadCommands } from './lib/loadCommands.js';
 import { loadEvents } from './lib/loadEvents.js';
 import type { BotClient } from './types.js';
@@ -10,11 +11,7 @@ async function main(): Promise<void> {
   initDb(env.DATABASE_DIR);
 
   const client = new Client({
-    intents: [
-      GatewayIntentBits.Guilds,
-      GatewayIntentBits.GuildMembers,
-      GatewayIntentBits.GuildMessageReactions,
-    ],
+    intents: gatewayIntents(env.CHARACTER_POSTS),
     // Reaction events can fire on messages not in cache (e.g. after restart).
     partials: [Partials.Message, Partials.Reaction, Partials.Channel],
   }) as BotClient;

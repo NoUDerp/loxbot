@@ -66,6 +66,8 @@ export interface PlayerRow {
   portrait_url: string | null;
   /** The narrator's approval of the profile, as JSON (src/ai/profile.ts). */
   profile_screen: string | null;
+  /** 1 when the player's messages in game channels are reposted as their character (src/world/characterPosts.ts). */
+  post_as_character: 0 | 1;
 }
 
 export interface TransitRow {

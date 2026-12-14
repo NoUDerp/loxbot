@@ -109,3 +109,8 @@ export function getProfileScreen(db: Db, userId: string): string | null {
 export function setProfileScreen(db: Db, userId: string, record: string): void {
   db.prepare('UPDATE players SET profile_screen = ? WHERE user_id = ?').run(record, userId);
 }
+
+/** Whether the player's messages in game channels are reposted as their character. */
+export function setPostAsCharacter(db: Db, userId: string, on: boolean): void {
+  db.prepare('UPDATE players SET post_as_character = ? WHERE user_id = ?').run(on ? 1 : 0, userId);
+}
