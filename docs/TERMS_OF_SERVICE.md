@@ -1,6 +1,6 @@
 # Terms of Service — loxbot
 
-**Last updated: 2026-12-13**
+**Last updated: 2026-12-14**
 
 > **Fill in the placeholders** in `[BRACKETS]` before publishing. This is a
 > plain-language template tailored to how loxbot works — it is **not legal
@@ -102,6 +102,12 @@ Authorized staff hold a GM role and can configure the world and manage
 characters and items (for example: moving or releasing characters, granting or
 removing items/credits, setting a "wanted" status, and creating backups). GM
 decisions about gameplay and moderation are final.
+
+When AI narration is on, the narrator may draw on your **character profile**
+(pronouns, species, background, demeanor and the start of your bio) in public
+lines about your character. Your bio is checked first; if it fails the check,
+the narrator leaves it out, and the server's moderators are told (without the
+text). A profile is description only: it never changes what happens in the game.
 
 GMs can upload **world lore** for the AI narrator. GMs are responsible for what
 they upload: it must follow these Terms and Discord's rules, and it is checked

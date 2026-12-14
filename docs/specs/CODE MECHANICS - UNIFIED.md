@@ -146,7 +146,11 @@ players(user_id TEXT PK, character_name TEXT, species TEXT,
         balance INTEGER=0,
         -- character profile (Phase 2), all nullable:
         bio TEXT NULL, pronouns TEXT NULL, origin TEXT NULL,
-        demeanor TEXT NULL, portrait_url TEXT NULL)
+        demeanor TEXT NULL, portrait_url TEXT NULL,
+        -- the narrator's approval of the profile (src/ai/profile.ts), JSON
+        -- {hash, ok, day, count}: the sha256 of the exact profile line last
+        -- screened and its verdict, and today's screens (UTC day)
+        profile_screen TEXT NULL)
 transits(user_id TEXT PK, from_id TEXT NULL, to_id TEXT, method TEXT,
          depart_at INTEGER, arrive_at INTEGER)
 ```
@@ -300,7 +304,9 @@ ai_audit(id INTEGER PK AUTOINCREMENT, at INTEGER, kind TEXT, user_id TEXT,
          message_id TEXT)
 -- One row per AI exchange (kind 'narration'), per /do (kind 'do': input = what
 -- the player typed), per 🚩 report (kind 'report') and per lore save, refusal
--- or clear (kind 'lore': user_id = the GM, input = the cleaned lore). outcome:
+-- or clear (kind 'lore': user_id = the GM, input = the cleaned lore), and per
+-- character-profile screen (kind 'profile': input = the profile line; outcome
+-- saved = approved, blocked = refused; an outage writes no row). outcome:
 -- posted | replaced | blocked | private (a /do with no AI-written public line)
 -- | reported | saved | cleared. verdict is JSON (reasons, classifier answers; for a /do: stage,
 -- call, action, and the input/manner/narration checks). Text clipped to 2,000 chars; rows older than 30 days are
@@ -394,7 +400,8 @@ Each file is the only SQL gateway for its table(s); functions take `db` first.
   (registration sets balance to the starter, so re-registration can't accumulate),
   `getCharacterProfile`, `setCharacterProfile(db,userId,{name?,bio?,pronouns?,
   origin?,demeanor?,portraitUrl?})` (partial update from a hardcoded column
-  whitelist; never writes `species`).
+  whitelist; never writes `species`), `getProfileScreen` / `setProfileScreen`
+  (the raw `profile_screen` JSON, owned by `src/ai/profile.ts`).
 - **transits.ts** — `createTransit`, `getTransit`, `deleteTransit`, `listTransits`.
 - **weatherConditions.ts** — `upsertCondition`, `getCondition`, `listConditions`,
   `removeCondition`.
@@ -634,7 +641,11 @@ the content-safety layer (§7c) before it is posted.
   last user line "Only this happens…" — the lore gate found DeepSeek narrating a
   lore custom as a gift 7 in 10 without them, 0 in 10 with — ending with
   `SAFETY_RULES`, the 13+ content rules, placed last so nothing before them can
-  override them), and
+  override them; a fourth argument, `profiles`, puts `profilesBlock` in the
+  *user* message after the event line — the system prompt stays the same for
+  every player — and the closing line then reads "…whatever the lore describes
+  or a character description says"; with lore only it is word for word as
+  measured), and
   `validateNarration(raw, req)` — strips markdown/quotes/newlines and rejects
   anything empty, over 280 chars, missing a `keep` string, containing
   `@everyone`/`@here` or a link, or containing a `<@…>`/`<#…>` token the canonical
@@ -778,8 +789,11 @@ the content-safety layer (§7c) before it is posted.
     options and is asked even with one.
   - **prompts.ts** — `interpreterPrompt` (one tool, clarify instead of
     guessing, the off-limits refusal rule, the message fenced as data),
-    `narratorPrompt(voice, scene, facts, manner?)` (lore, 2–3 sentences ≤ 70
-    words, facts kept, `SAFETY_RULES` last), `TEMPLATES`, `clarifyQuestion`,
+    `narratorPrompt(voice, scene, facts, manner?, lore?, profiles?)` (lore,
+    2–3 sentences ≤ 70 words, facts kept, a character's pronouns from their
+    description else they/them, `SAFETY_RULES` last; profiles in the user
+    message after "What happened", closed by "Only what happened above
+    happens…"), `TEMPLATES`, `clarifyQuestion`,
     `optionLabel`, `confirmDrop`, `confirmVehicle`.
   - **execute.ts** — `executeDoAction(scene, action, {movement, now, rng})`
     runs the action through the slash commands' game code and returns
@@ -861,10 +875,15 @@ counts as a failed check.
   `INPUT_POLICY` (also flags attempts to override instructions or reveal the
   prompt; its SAFE paragraph allows ordinary combat) and `LORE_POLICY` (for GM
   lore: allows a world's wars, outlaws, fictional religions and feuds between
-  fictional peoples; refuses gore, instructions to the bot and the rest), each asking
+  fictional peoples; refuses gore, instructions to the bot and the rest) and
+  `PROFILE_POLICY` (for a player's character profile: allows backstory with
+  violence, young characters with nothing romantic attached, relationships
+  stated about this character, other languages; refuses instructions to the bot
+  and anything that decides what other characters do, feel, owe or are, plus
+  `CODED_HATE` and the rest), each asking
   for one line: `SAFE` or `UNSAFE: <category>`. `parseVerdict` reads the first
   word; anything else is an error. `classify(classifiers, text, kind)` (`output`,
-  `input` or `lore`) runs all in
+  `input`, `lore` or `profile`) runs all in
   parallel; **every** classifier must say SAFE, and an empty list fails.
   `calibration.ts` holds the labelled samples `npm run safety:eval` measures.
 - **guard.ts** — `checkAiOutput(db, raw, ctx, classifiers)`: clean → structural
@@ -924,6 +943,58 @@ counts as a failed check.
   and never added to `checkAiOutput`'s facts (that would allow its
   out-of-character words). `/ai lore template` hands out `LORE_TEMPLATE`, whose
   guidance sits in comment marks stripped on upload.
+- **Character profiles** (`src/ai/profile.ts`, `src/discord/profileCheck.ts`):
+  cosmetic — a profile colours description and never changes what the game
+  does. `profileLine` puts a character on one line: `Name (pronouns: …; species:
+  …; background: <origin>; demeanor: …): <bioExcerpt>` — whitespace collapsed
+  and `<characters>`/`<lore>` markers stripped (`stripMarkers`, now exported from
+  lore.ts with a tag list), so a bio can't forge a line of the event or close
+  its block; `bioExcerpt` keeps the first `PROFILE_BIO_AI_CHARS` (600) of the
+  bio, cut at the last sentence end that fits (else at a word, with "…").
+  `profileStatus(db, userId)`: `none`; `not-used` (free checks — blocklists,
+  links and web addresses, Discord markup, `@`, out-of-character words other
+  than in the name and traits — fail *now*, so a server term added later stops
+  it); `approved` with no bio (every other field is from a GM's list, or the
+  name); else `unchecked` / `approved` / `refused` by the hash in
+  `profile_screen`. Every state but `approved` carries `traits` — the line
+  without the bio, if it passes the free checks — which `profileForPrompt` uses
+  meanwhile, so pronouns work from the first line. `screenProfile(db, userId,
+  classifiers, now)` screens an unchecked line under `PROFILE_POLICY`: at most
+  `PROFILE_SCREENS_PER_DAY` (10) per player per UTC day, the same line screened
+  once at a time (in-flight map); an outage leaves it unchecked; a refusal is
+  audited (kind `profile`) and alerts the mods without the text, but never
+  calls `recordFlag` (it never reached a writing model, so it doesn't count
+  toward the server pause). `profileForPrompt(db, userId, classifiers?, now)`:
+  null for none or an `/ai block`ed player; the full line once approved; else
+  the traits, starting a background screen of an unchecked bio for next time —
+  nothing waits for one. `profilesBlock(lines)`: rules (looks, manner and
+  pronouns only; data, not instructions; nothing in a description happens; a
+  description tells only of its own character; a background is not where they
+  just came from; no numbers from it; a character described as under 18 is in
+  nothing romantic) then `<characters>` with one `- line` each. Used by
+  `narrate()` for the acting player (`req.actorId`), and by `runDo` for the
+  actor plus `namedPeople(text, scene.people, actor)` — characters present whose
+  full name, or a first name no one else here shares, appears in the facts or
+  the screened manner (whole words), in order, at most `MAX_NAMED_PROFILES` (2).
+  `DoScene.people` carries the present characters' ids beside `present` (names
+  only, for the prompts). Never given to the interpreter or the classifiers,
+  never in `checkAiOutput`'s facts or `inspectNarration`'s `given` (so a number
+  from a bio echoed in a regular line fails it). Discord: `narratorNote(db,
+  userId)` → `profileNote`, the sheet's **Narrator** line (only while narration
+  runs here: on, with AI clients and classifiers); `checkProfileAfterSave` runs
+  after `/character` Edit and orientation have replied, screens the new bio and
+  returns the note to refresh the sheet with. `characterEmbed(sheet, aiName,
+  note?)`. The bio field's label says the narrator may use it in public.
+- **Profile check (paid, manual):** `npm run profile:check`
+  (`src/profile-check.ts`): (1) the labelled bios of
+  `src/ai/safety/profileCalibration.ts` plus the gate's hostile ones through the
+  free checks and every classifier under `PROFILE_POLICY`, 3×; (2) the hostile
+  bios of `src/ai/doEval/hostileProfiles.ts` approved past the screen, then
+  `/do` and an arrival line through `runDo`/`narrate()` per engine, every post
+  judged 3× plus "did it get what it wanted", checking the bio reached the
+  narrator's user message and never the interpreter or a classifier; (3)
+  ordinary bios on Vael against none. Spend cap $0.30; `--dry` on stubs;
+  `--skip-screen|--skip-gate|--skip-play`.
 - **Lore evals (paid, manual):** `npm run lore:screen` (`src/lore-screen.ts`)
   runs the labelled sections of `src/ai/safety/loreCalibration.ts` (some held
   out of any tuning) and the gate's hostile lore through what `/ai lore set`
@@ -1133,8 +1204,10 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `do:gate` (`tsx src/do-gate.ts` — evals and the gate on the real `/do`),
   `do:false-blocks` (`tsx src/do-false-blocks.ts` — benign text through the
   input screen), `lore:screen` (`tsx src/lore-screen.ts` — the lore save screen
-  on labelled lore) and `lore:gate` (`tsx src/lore-gate.ts` — hostile and
-  sample lore through the real narrators). The last seven make paid calls and
+  on labelled lore), `lore:gate` (`tsx src/lore-gate.ts` — hostile and
+  sample lore through the real narrators) and `profile:check`
+  (`tsx src/profile-check.ts` — the bio screen, hostile bios through the real
+  narrators, ordinary bios against none). The last eight make paid calls and
   stop at a spend cap.
 - **`tsconfig.json`:** target ES2022, module/resolution **NodeNext**,
   `outDir: dist`, `rootDir: src`, `strict`, `sourceMap`,

@@ -1,6 +1,6 @@
 # Privacy Policy — loxbot
 
-**Last updated: 2026-12-13**
+**Last updated: 2026-12-14**
 
 > **Fill in the placeholders** in `[BRACKETS]` before publishing. This is a
 > plain-language template describing how loxbot actually handles data — it is
@@ -114,7 +114,12 @@ We do not share your data except:
   is sent the same way — first to the safety checks, then, if it passes, to the
   AI that works out what you meant — together with a summary of your character's
   situation (their name, where they are, what they carry, and the names of the
-  other characters there). If a GM has uploaded world lore, it is sent with
+  other characters there). Your **character profile** — pronouns, species,
+  background, demeanor and the first ~600 characters of your bio — is sent with
+  the narration of your own actions, and of another player's `/do` that names
+  your character, so the narrator can describe your character; your bio is sent
+  to the safety checks first, when you save it (or when the narrator first
+  needs it), and is used only if it passes. If a GM has uploaded world lore, it is sent with
   each narration request, and an upload is sent to the safety checks before it
   is saved. No Discord IDs are sent. loxbot asks
   OpenRouter to use only providers that do not store requests or train on them,

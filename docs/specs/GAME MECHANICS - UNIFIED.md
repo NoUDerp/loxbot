@@ -70,7 +70,8 @@ location you currently occupy.
   Past any limit, lines simply post plain. A GM can take one player out of AI
   narration entirely with `/gm player ai-block`. Running `/gm config narration`
   with no options shows status, including today's bot-wide spend. The bot
-  operator picks the model (any model on OpenRouter). Character and place names are sent to
+  operator picks the model (any model on OpenRouter). Character and place names,
+  character profiles (below), `/do` text and any lore are sent to
   OpenRouter and the model's provider while narration is on — only to providers
   that don't keep or train on what they're sent.
 - **Content safety.** Everything the AI writes is checked before anyone sees it:
@@ -101,6 +102,18 @@ location you currently occupy.
     refusal names the section to fix. `/ai lore template` gives a starter file
     with suggested headings; `show` sends the saved lore back; `clear`
     removes it. The mod-feed hears of every save and clear.
+  - **Character profiles.** The Curious knows the characters it describes: the
+    acting character's pronouns, species, background (origin), demeanor and the
+    first ~600 characters of their bio — and, in a `/do`, those of up to two
+    characters present that the action names ("hug Vael"). It uses them for
+    looks, manner and pronouns only: nothing in a bio happens, gives anyone
+    anything, or decides what another character does or feels, and a character
+    described as under 18 is never part of anything romantic. A bio is
+    safety-checked before the narrator uses it (when it's saved, or the first
+    time it's needed; at most 10 checks per player a day); until then, or if it
+    fails, the narrator uses the traits alone. A failed bio tells the mod-feed
+    (never the text) but doesn't count toward the server's AI pause. The
+    `/character` sheet's **Narrator** line says where a profile stands.
 - **`/do` — say what your character does.** With narration on, a player can type
   an action in their own words (`/do text: heading over to the refinery to check on
   the smelters`, up to 300 characters, any language). The AI picks **one** of the
@@ -155,7 +168,8 @@ location you currently occupy.
   history stays coherent. **Species is locked** after registration.
 - **`/character`** shows your character sheet (portrait, species, traits, bio,
   credits, location) with an **Edit** button to change your name, bio, and
-  portrait anytime. (`/register name species` remains as a bare-bones fallback:
+  portrait anytime. While AI narration runs, a **Narrator** line says whether
+  the narrator draws on your profile (see *Character profiles*). (`/register name species` remains as a bare-bones fallback:
   it grants the starter but collects no bio/traits and sets no nickname.)
 - Leaving the Discord server **retires** your character and cancels any move in
   progress. If you rejoin and register again it's a **fresh character** — your

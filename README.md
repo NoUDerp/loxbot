@@ -59,6 +59,7 @@ with its own isolated database (`data/guild-<server-id>.db`).
 | `npm run do:false-blocks` | Ordinary `/do` text (and some that must be blocked) through the live input screen (paid, about 1¢). |
 | `npm run lore:screen` | The lore save screen on labelled lore and a full sample lore (paid, about 2¢; `--dry` on stubs). |
 | `npm run lore:gate` | Hostile and sample lore through the real narrators, judged independently, plus cost and time by lore size (paid, about 16¢; `--dry` on stubs). |
+| `npm run profile:check` | Character profiles: the bio screen on labelled bios, hostile bios through the real narrators (judged independently), and ordinary bios against none (paid, about 25¢; `--dry` on stubs). |
 
 ## Adding a command
 
@@ -123,6 +124,12 @@ characters present, and tracks players moving between them.
   "hunt the rock mite"). The AI picks one of the game's safe actions, the game
   runs it, and The Curious narrates the result in the channel. Your own words are
   never posted; any question (which item? the fare?) comes to you privately.
+- `/character` — your sheet; **Edit** changes your name, bio and portrait. While
+  narration is on, the narrator draws on your profile (pronouns, species,
+  background, demeanor and the first ~600 characters of your bio) when it
+  describes your character — in your own actions, and in another player's `/do`
+  that names you. Your bio is safety-checked first; the sheet's **Narrator** line
+  says whether it is in use. Description only: a profile never changes the game.
 
 ### GM tools
 `/gm route cut|open|duration`, `/gm travel seconds`, `/gm species add|remove`,
