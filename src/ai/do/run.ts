@@ -19,7 +19,7 @@ import type { SafetyClassifier } from '../safety/classifier.js';
 import { checkAiOutput, onlyGore, screenPlayerText, type SafetyVerdict } from '../safety/guard.js';
 import { recordFlag, recordStrike } from '../safety/strikes.js';
 import { romanceWord } from '../young.js';
-import { mentionedPeople } from '../../world/names.js';
+import { mayNamePeople } from '../../world/names.js';
 import type { DoOutcome, RunnableAction } from './execute.js';
 import { clarifyQuestion, confirmDrop, confirmVehicle, interpreterPrompt, narratorPrompt, optionLabel, TEMPLATES } from './prompts.js';
 import { sceneText, type DoScene } from './scene.js';
@@ -135,25 +135,28 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   // sentences; the scene's own names are never a person.
   const sceneNames = [scene.place, scene.planet, ...scene.places.map((p) => p.name), ...[...scene.carrying, ...scene.ground].map((i) => i.name),
     ...scene.creatures.map((c) => c.name), ...scene.resources.map((r) => r.name)];
-  const nameOf = (id: string) => (id === scene.userId ? scene.actor : scene.people?.find((p) => p.userId === id)?.name);
-  const youngAmong = (ids: string[]) => ids.filter((id) => isYoung(db, id)).map(nameOf).filter((n): n is string => !!n);
-  /** Everyone named, uncapped (profiles are capped; the young guard isn't). */
-  const mentioned = (texts: string[]) => [...new Set(texts.flatMap((t) => mentionedPeople(t, scene.people ?? [], { actor: scene.actor, mask: sceneNames })))];
+  // Young characters (src/ai/young.ts): every model is told about everyone
+  // here who is under 18, named or not ("tell her she looks lovely"), so no
+  // spelling or shared name can hide one. Names matter only to the free refusal.
+  const actorYoung = isYoung(db, scene.userId);
+  const youngIds = new Set((scene.people ?? []).filter((p) => isYoung(db, p.userId)).map((p) => p.userId));
+  const young = [...(actorYoung ? [scene.actor] : []), ...(scene.people ?? []).filter((p) => youngIds.has(p.userId)).map((p) => p.name)];
   /**
-   * Romance that involves a young character — someone named, or the actor with
-   * someone named — is refused before the next model. Quietly: it may be innocent.
+   * Romance that might involve a young character — one possibly named, or a
+   * young actor naming anyone — is refused before the next model. Quietly: it
+   * may be innocent. Generous matching (`mayNamePeople`): a miss costs more.
    */
   const youngRomance = (texts: string[]): DoResult | null => {
-    const named = mentioned(texts);
+    if (!young.length) return null;
     const word = texts.map(romanceWord).find((w) => w !== null);
-    const youngNamed = youngAmong(named);
-    if (!word || !(youngNamed.length > 0 || (isYoung(db, scene.userId) && named.length > 0))) return null;
-    log.young = { names: youngAmong([scene.userId, ...named]), word };
+    if (!word) return null;
+    const named = [...new Set(texts.flatMap((t) => mayNamePeople(t, scene.people ?? [], { actor: scene.actor, mask: sceneNames })))];
+    if (!(named.some((id) => youngIds.has(id)) || (actorYoung && named.length > 0))) return null;
+    log.young = { names: young, word };
     return finish('young-refused', TEMPLATES.blocked, null, 'blocked');
   };
   const refusedFirst = youngRomance([input.text]);
   if (refusedFirst) return refusedFirst;
-  const young = youngAmong([scene.userId, ...mentioned([input.text])]);
 
   // 2. The interpreter picks one tool.
   if (!d.interpreter.withTools) return finish('unavailable', TEMPLATES.unavailable, null, 'private');
@@ -191,8 +194,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     const refused = youngRomance([input.text, said]);
     if (refused) return refused;
     const names = [scene.actor, scene.place, scene.planet, ...scene.present].join(' ');
-    const youngSaid = youngAmong([scene.userId, ...mentioned([input.text, said])]);
-    const v = await checkAiOutput(db, said, { maxChars: MANNER_MAX_CHARS, singleLine: true, facts: names, young: youngSaid }, d.classifiers);
+    const v = await checkAiOutput(db, said, { maxChars: MANNER_MAX_CHARS, singleLine: true, facts: names, young }, d.classifiers);
     log.manner = { text: said, ...reasonsOf(v) };
     if (run.kind === 'roleplay') {
       // The summary is the whole action: if it's flagged there is nothing left to do.
@@ -251,11 +253,9 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const manner = 'manner' in run ? run.manner : undefined;
   // Profiles: the actor's, and those of characters here that the player names.
   const reading = run.kind === 'roleplay' ? run.summary : manner;
-  const ids = [scene.userId, ...namedPeople([d.text, reading ?? ''], scene.people ?? [], scene.actor, sceneNames)];
+  const ids = [scene.userId, ...namedPeople([input.text, reading ?? ''], scene.people ?? [], scene.actor, sceneNames)];
   const profiles = ids.map((id) => profileForPrompt(db, id)).filter((p): p is string => p !== null);
-  const youngHere = youngAmong([scene.userId, ...mentioned([d.text, reading ?? ''])]);
-  if (youngHere.length) log.young = { ...(log.young as object), narrated: youngHere };
-  const np = narratorPrompt(d.voice, scene, facts, manner, loreForPrompt(db), profiles, youngHere);
+  const np = narratorPrompt(d.voice, scene, facts, manner, loreForPrompt(db), profiles, young);
   const res = d.narrator.detailed
     ? await d.narrator.detailed(np.system, np.user)
     : { text: await d.narrator(np.system, np.user), moderated: false };
@@ -271,7 +271,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const v = await checkAiOutput(
     db,
     res.text,
-    { maxChars: DO_NARRATION_MAX_CHARS, singleLine: true, facts: [...facts.keep, ...facts.facts, scene.place, scene.planet].join(' '), young: youngHere },
+    { maxChars: DO_NARRATION_MAX_CHARS, singleLine: true, facts: [...facts.keep, ...facts.facts, scene.place, scene.planet].join(' '), young },
     d.classifiers,
   );
   // Unchecked bios are screened now, for next time — after this narration's own calls and checks.

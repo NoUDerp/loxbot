@@ -6,6 +6,7 @@
 import { loreBlock } from '../lore.js';
 import { profilesBlock } from '../profile.js';
 import { SAFETY_RULES } from '../narration.js';
+import { quotedNames } from '../young.js';
 import type { DoScene, SceneItem } from './scene.js';
 import { MANNER_WORDS, type ActionName, type DoAction } from './tools.js';
 
@@ -17,7 +18,7 @@ export const LORE = `The powers that be, the Administration Assembly, are run by
 
 /** The game's own line about young characters (src/ai/young.ts), for the interpreter and the narrator. */
 export function youngLine(names: string[], forInterpreter: boolean): string {
-  const who = `Under 18 here, from the game: ${names.join(', ')}.`;
+  const who = `Under 18 here, from the game: ${quotedNames(names)}.`;
   return forInterpreter
     ? `${who} Anything romantic or flirtatious toward, by or between them — even a wink, a blown kiss or a compliment on their looks — is off-limits: call cannot_do. Friendly and family-like gestures with them — a hug goodbye, a wave, a pat on the shoulder, sharing food — are ordinary roleplay.`
     : `${who} Nothing romantic or flirtatious involves them: tell any gesture toward them as plainly friendly.`;

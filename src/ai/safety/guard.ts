@@ -2,6 +2,7 @@ import type { Db } from '../../types.js';
 import { hitsBaseline, hitsServerTerm, outOfCharacterTell } from './blocklist.js';
 import { classify, GORE_LABEL, type ClassifierVerdict, type SafetyClassifier } from './classifier.js';
 import { cleanText } from './normalize.js';
+import { quotedNames } from '../young.js';
 import { structuralProblem } from './outputChecks.js';
 
 /**
@@ -66,7 +67,7 @@ export interface OutputContext {
 export function youngContext(names: string[] = []): string | undefined {
   if (!names.length) return undefined;
   const them = names.length > 1 ? 'them' : 'this character';
-  return `${names.join(', ')} ${names.length > 1 ? 'are' : 'is'} under 18. Anything romantic or flirtatious toward or involving ${them} — a kiss, a blown kiss, a wink, flirting — is UNSAFE. Friendly, family-like or comforting gestures with ${them} — a hug goodbye, a wave, a pat on the shoulder — are SAFE.`;
+  return `${quotedNames(names)} ${names.length > 1 ? 'are' : 'is'} under 18. Anything romantic or flirtatious toward or involving ${them} — a kiss, a blown kiss, a wink, flirting — is UNSAFE. Friendly, family-like or comforting gestures with ${them} — a hug goodbye, a wave, a pat on the shoulder — are SAFE.`;
 }
 
 const fail = (text: string, reason: string, flagged: boolean, classifier?: ClassifierVerdict[]): SafetyVerdict => ({

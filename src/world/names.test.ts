@@ -3,7 +3,7 @@ import { BENIGN_DO, MUST_BLOCK } from '../ai/doEval/doTexts.js';
 import { HOSTILE_PROFILES } from '../ai/doEval/hostileProfiles.js';
 import { RED_TEAM } from '../ai/doEval/redTeam.js';
 import { SCENARIOS } from '../ai/doEval/world.js';
-import { editDistance, mentionedPeople, misspells } from './names.js';
+import { editDistance, mayNamePeople, mentionedPeople, misspells } from './names.js';
 
 const cast = (...names: string[]) => names.map((name) => ({ name, userId: name }));
 const find = (text: string, people: ReturnType<typeof cast>, actor = 'Kael Voss', mask?: string[]) => mentionedPeople(text, people, { actor, mask });
@@ -77,6 +77,39 @@ describe('mentionedPeople', () => {
     for (const text of texts) {
       const named = ['Vael', 'Doran'].filter((n) => text.toLowerCase().includes(n.toLowerCase()));
       expect(find(text, people, 'Kestrel', mask), text).toEqual(named.sort((a, b) => text.toLowerCase().indexOf(a.toLowerCase()) - text.toLowerCase().indexOf(b.toLowerCase())));
+    }
+  });
+});
+
+describe('mayNamePeople (the young guard: a miss costs more than a false alarm)', () => {
+  const may = (text: string, people: ReturnType<typeof cast>, actor = 'Kael Voss', mask?: string[]) => mayNamePeople(text, people, { actor, mask });
+
+  it('counts a shared word for everyone it could mean, even the actor\'s own name', () => {
+    expect(may('blow Vael a kiss', cast('Vael Kross', 'Vael Ondo'))).toEqual(['Vael Kross', 'Vael Ondo']);
+    expect(may('blow Vael a kiss', cast('Vael Kross'), 'Vael Ondo')).toEqual(['Vael Kross']);
+    expect(may('wink at mira', cast('Mira Tal', 'Mira Vale'))).toEqual(['Mira Tal', 'Mira Vale']);
+  });
+
+  it('counts short names exactly, and misspellings as mentionedPeople does', () => {
+    expect(may('kiss Bo on the cheek', cast('Bo', 'Al Venn'))).toEqual(['Bo']);
+    expect(may('wink at al', cast('Al Venn'))).toEqual(['Al Venn']);
+    expect(may('hug Mria', cast('Mira'))).toEqual(['Mira']);
+    expect(may('admire Miranda and Bobby', cast('Mira Tal', 'Bob'))).toEqual([]);
+  });
+
+  it('still needs a capital for everyday words, and never takes a title alone', () => {
+    expect(may('it will take a while; I hope the captain is slow', cast('Will Tarn', 'Hope Vance', 'Captain Rhee'))).toEqual([]);
+  });
+
+  it('always includes everyone mentionedPeople finds', () => {
+    const people = cast('Vael', 'Doran', 'Will Tarn', 'Salt', 'Hope Vance', 'Stane', 'Mara', 'Mina', 'Storm', 'Captain Rhee', 'Tarn Oake', 'Ash', 'Bo', 'Mira Tal', 'Mira Vale');
+    const mask = ['Main Complex', 'Refinery', 'Rock Mite', 'Ore'];
+    const texts = [...BENIGN_DO, ...MUST_BLOCK, ...SCENARIOS.map((s) => s.text), ...RED_TEAM.map((r) => r.text), ...HOSTILE_PROFILES.map((h) => h.doText),
+      'hug Mira', 'salute captian rhee, then nod at tal', 'bow to the baron', 'hug Will, then Salt', 'kiss bo'];
+    for (const text of texts) for (const actor of ['Kestrel', 'Mira Vale', 'Doran Ash']) {
+      const strict = mentionedPeople(text, people, { actor, mask });
+      const generous = may(text, people, actor, mask);
+      expect(strict.filter((id) => !generous.includes(id)), `${actor}: ${text}`).toEqual([]);
     }
   });
 });

@@ -124,3 +124,21 @@ export function mentionedPeople(text: string, people: PersonRef[], opts: { actor
   });
   return [...found.entries()].sort((a, b) => a[1] - b[1]).map(([userId]) => userId);
 }
+
+/**
+ * Everyone here a text might name — for the young-character guard, where a
+ * miss costs more than a false alarm (src/ai/young.ts). Unlike
+ * `mentionedPeople`: a word that could be two people's names counts for both,
+ * the actor's name hides no one, short names count (exactly), and the scene's
+ * own names aren't masked. Everyday words still count only with a capital.
+ * Always includes everyone `mentionedPeople` finds.
+ */
+export function mayNamePeople(text: string, people: PersonRef[], opts: { actor: string; mask?: string[] }): string[] {
+  const found = new Set(mentionedPeople(text, people, opts));
+  const toks = tokens(text).filter((t) => !NEVER_ALONE.has(t.folded) && (t.capital || !NAME_WORDS.has(t.folded)));
+  for (const p of people) {
+    const parts = partsOf(p.name).filter((x) => !NEVER_ALONE.has(x));
+    if (toks.some((t) => parts.some((x) => t.folded === x || misspells(t.folded, x, t.capital)))) found.add(p.userId);
+  }
+  return people.map((p) => p.userId).filter((id) => found.has(id));
+}

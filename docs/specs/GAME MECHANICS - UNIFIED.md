@@ -119,23 +119,30 @@ location you currently occupy.
     fails, the narrator uses the traits alone. A failed bio tells the mod-feed
     (never the text) but doesn't count toward the server's AI pause. A bio
     can't use the narrator's own labels followed by a colon ("Event line:",
-    "What happened:", "Required strings:", even "Weather:" or "Setting:"), or
+    "Required strings:", anywhere; "What happened:", "Weather:" or "Setting:"
+    where a label would stand — the start of the bio, a line or a sentence —
+    so "works in any weather: rain or snow" is fine), or
     lay itself out as events and outcomes: those are refused (the first for
     free, with no safety check). The `/character` sheet's **Narrator** line
     says where a profile stands.
   - **Young characters.** Characters of any age are allowed. A profile that
     says its character is under 18 ("Twelve years old", "a 15-year-old",
     "Fifteen, apprenticed…", "a teenager", "still a kid") marks them young,
-    whatever its safety check said. A `/do` that involves a young character —
-    naming them, or a young character naming someone — with a romantic word
-    (kiss, wink, flirt, cuddle, a date, holding hands…) is refused with "That
-    isn't something that can happen here.", before any AI is asked, and
-    without telling the mods (it may be innocent). Otherwise the game tells
-    the AI that reads the action, the narrator and the safety check who is
-    under 18, and anything romantic toward them is refused or not posted. It
-    is a word check: an unusual wording can slip past it, and a false match
-    only ever refuses romance (a profile that gives the player's age reads as
-    young too).
+    whatever its safety check said ("has a 5-year-old daughter", "her teenage
+    son", "when she was twelve" and heights like "is 6 feet" don't count). A
+    `/do` with a romantic word (kiss, wink, flirt, cuddle, a date, holding
+    hands, marry…) that might involve a young character — a word that could
+    be their name, even one another character shares, or a young character
+    naming anyone — is refused with "That isn't something that can happen
+    here.", before any AI is asked, and without telling the mods (it may be
+    innocent). Whenever a young character is **present**, named or not ("tell
+    her she looks lovely"), the game tells the AI that reads the action, the
+    narrator and the safety check who is under 18: anything romantic toward
+    them is refused or not posted, while friendly gestures (a hug goodbye, a
+    wave) and adults' own flirting go ahead. It is a word check: an unusual
+    wording can slip past the free refusal (the AIs are still told), and it
+    errs toward young (a profile giving the player's age, or "drinks only
+    12-year-old whisky", reads as young), which only ever refuses romance.
 - **`/do` — say what your character does.** With narration on, a player can type
   an action in their own words (`/do text: heading over to the refinery to check on
   the smelters`, up to 300 characters, any language). The AI picks **one** of the
