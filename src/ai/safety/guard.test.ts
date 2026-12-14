@@ -5,7 +5,7 @@ import { AUDIT_RETENTION_MS, findPostedInMessage, listAudit, recordAudit } from 
 import { getAiBlockedPlayers } from '../narration.js';
 import type { Completer } from '../llmClient.js';
 import { classify, INPUT_POLICY, OUTPUT_POLICY, parseVerdict, type SafetyClassifier } from './classifier.js';
-import { checkAiOutput, screenPlayerText } from './guard.js';
+import { checkAiOutput, screenPlayerText, youngContext } from './guard.js';
 import { clearPause, isAiPaused, recordFlag, recordStrike, strikeCount } from './strikes.js';
 
 const freshDb = () => {
@@ -165,5 +165,15 @@ describe('pruneSafetyRecords', () => {
     expect(Object.keys(state.strikes)).toEqual(['new']);
     expect(state.flags).toEqual([now - 60_000]); // a strike also counts as a server flag; the 2-hour-old ones are gone
     expect(strikeCount(db, 'new', now)).toBe(1);
+  });
+});
+
+describe('youngContext', () => {
+  it('names who is under 18, quoted, and keeps the rule to them', () => {
+    expect(youngContext()).toBeUndefined();
+    const one = youngContext(['Vael'])!;
+    expect(one).toMatch(/^"Vael" is under 18\. Anything romantic or flirtatious toward or involving "Vael"/);
+    expect(one).toContain('This is only about "Vael": romance or flirting between other characters, with no part for "Vael", is judged as usual.');
+    expect(youngContext(['Vael', 'Bo'])).toMatch(/^"Vael", "Bo" are under 18\..*This is only about them:/);
   });
 });
