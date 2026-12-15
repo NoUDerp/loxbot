@@ -17,6 +17,7 @@ function fakeInteraction(opts: {
     deferred: false,
     isAutocomplete: () => false,
     isChatInputCommand: () => true,
+    isMessageContextMenuCommand: () => false,
     isButton: () => false,
     client: { commands },
     deferReply: vi.fn(async function (this: typeof interaction) {
@@ -79,5 +80,46 @@ describe('interactionCreate router', () => {
       content: 'Something went wrong running that command.',
     });
     err.mockRestore();
+  });
+});
+
+describe('interactionCreate router — message menu commands', () => {
+  function menuInteraction(menu: unknown, guildId: string | null = 'g1') {
+    const menus = new Map<string, unknown>();
+    if (menu) menus.set('Who posted this?', menu);
+    const i = {
+      commandName: 'Who posted this?', guildId, replied: false, deferred: false,
+      isAutocomplete: () => false, isButton: () => false, isMessageContextMenuCommand: () => true, isChatInputCommand: () => false,
+      client: { commands: new Map(), menus },
+      deferReply: vi.fn(async () => { i.deferred = true; }),
+      reply: vi.fn(async () => {}), editReply: vi.fn(async () => {}), followUp: vi.fn(async () => {}),
+    };
+    return i;
+  }
+
+  it('defers ephemerally, then runs it', async () => {
+    const execute = vi.fn(async () => {});
+    const i = menuInteraction({ execute });
+    await run(i);
+    expect(i.deferReply).toHaveBeenCalledWith({ flags: MessageFlags.Ephemeral });
+    expect(execute).toHaveBeenCalledWith(i);
+  });
+
+  it("doesn't defer one that opens a form", async () => {
+    const i = menuInteraction({ defer: false, execute: vi.fn(async () => {}) });
+    await run(i);
+    expect(i.deferReply).not.toHaveBeenCalled();
+  });
+
+  it('works only in a server, and reports a failure privately', async () => {
+    const outside = menuInteraction({ execute: vi.fn() }, null);
+    await run(outside);
+    expect(outside.reply).toHaveBeenCalledWith(expect.objectContaining({ flags: MessageFlags.Ephemeral }));
+    const failing = menuInteraction({ execute: vi.fn(async () => { throw new Error('x'); }) });
+    await run(failing);
+    expect(failing.editReply).toHaveBeenCalledWith({ content: 'Something went wrong with that.' });
+    const formFailing = menuInteraction({ defer: false, execute: vi.fn(async () => { throw new Error('x'); }) });
+    await run(formFailing);
+    expect(formFailing.reply).toHaveBeenCalledWith(expect.objectContaining({ content: 'Something went wrong with that.' }));
   });
 });

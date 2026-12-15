@@ -43,7 +43,8 @@ CREATE TABLE IF NOT EXISTS players (
   origin TEXT,
   demeanor TEXT,
   portrait_url TEXT,
-  profile_screen TEXT
+  profile_screen TEXT,
+  post_as_character INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS transits (
   user_id TEXT PRIMARY KEY,
@@ -301,6 +302,13 @@ CREATE TABLE IF NOT EXISTS ai_audit (
   message_id TEXT
 );
 CREATE INDEX IF NOT EXISTS ai_audit_at ON ai_audit (at);
+CREATE TABLE IF NOT EXISTS character_posts (
+  message_id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  channel_id TEXT NOT NULL,
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS character_posts_at ON character_posts (at);
 `;
 
 /** Create all tables if they do not exist. Safe to call repeatedly. */
@@ -321,6 +329,7 @@ export function applySchema(db: Db): void {
   if (!playerCols.includes('demeanor')) db.exec('ALTER TABLE players ADD COLUMN demeanor TEXT');
   if (!playerCols.includes('portrait_url')) db.exec('ALTER TABLE players ADD COLUMN portrait_url TEXT');
   if (!playerCols.includes('profile_screen')) db.exec('ALTER TABLE players ADD COLUMN profile_screen TEXT');
+  if (!playerCols.includes('post_as_character')) db.exec('ALTER TABLE players ADD COLUMN post_as_character INTEGER NOT NULL DEFAULT 0');
   // Additive migration: add transit_routes.charter_fuel_cost / rotation if an older DB predates them.
   const routeCols = (db.prepare('PRAGMA table_info(transit_routes)').all() as { name: string }[]).map((c) => c.name);
   if (!routeCols.includes('charter_fuel_cost')) db.exec('ALTER TABLE transit_routes ADD COLUMN charter_fuel_cost INTEGER NOT NULL DEFAULT 0');

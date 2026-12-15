@@ -179,7 +179,7 @@ export async function runOrientation(interaction: ButtonInteraction): Promise<vo
       .setRequired(false);
     const portraitInput = new TextInputBuilder()
       .setCustomId('portrait')
-      .setLabel('Portrait image URL')
+      .setLabel('Portrait image URL (shown publicly)')
       .setStyle(TextInputStyle.Short)
       .setRequired(false);
     modal.addComponents(

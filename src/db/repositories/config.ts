@@ -258,3 +258,7 @@ export const setModFeedChannelId = (db: Db, id: string): void => setConfig(db, '
 export function getVoiceName(db: Db, which: 'world' | 'mud' = 'world'): string {
   return which === 'mud' ? getMudAiName(db) : getWorldAiName(db);
 }
+
+/** Characters post their players' messages on this server (off until a GM turns it on). */
+export const isCharacterPostsEnabled = (db: Db): boolean => getConfig(db, 'character_posts') === '1';
+export const setCharacterPostsEnabled = (db: Db, on: boolean): void => setConfig(db, 'character_posts', on ? '1' : '0');

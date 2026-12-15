@@ -1,6 +1,7 @@
 import { REST, Routes } from 'discord.js';
 import { env } from './lib/env.js';
 import { loadCommands } from './lib/loadCommands.js';
+import { loadMenus } from './lib/loadMenus.js';
 
 /**
  * Register slash commands with Discord. If GUILD_ID is set, commands register
@@ -9,7 +10,8 @@ import { loadCommands } from './lib/loadCommands.js';
  */
 async function main(): Promise<void> {
   const commands = await loadCommands();
-  const body = commands.map((command) => command.data.toJSON());
+  const menus = await loadMenus();
+  const body = [...commands.map((command) => command.data.toJSON()), ...menus.map((menu) => menu.data.toJSON())];
 
   const rest = new REST().setToken(env.DISCORD_TOKEN);
 

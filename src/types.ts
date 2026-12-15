@@ -2,6 +2,8 @@ import type {
   ChatInputCommandInteraction,
   Client,
   Collection,
+  ContextMenuCommandBuilder,
+  MessageContextMenuCommandInteraction,
   SlashCommandBuilder,
   SlashCommandOptionsOnlyBuilder,
   SlashCommandSubcommandsOnlyBuilder,
@@ -21,9 +23,21 @@ export interface Command {
   execute: (interaction: ChatInputCommandInteraction) => Promise<void> | void;
 }
 
+/**
+ * A message menu command (right-click a message → Apps), auto-discovered from
+ * src/menus/. The router defers its reply (ephemeral) unless `defer: false` —
+ * a command that opens a form must reply with the form itself.
+ */
+export interface MenuCommand {
+  data: ContextMenuCommandBuilder;
+  defer?: false;
+  execute: (interaction: MessageContextMenuCommandInteraction) => Promise<void> | void;
+}
+
 /** Client extended with the in-memory command registry. */
 export interface BotClient extends Client {
   commands: Collection<string, Command>;
+  menus: Collection<string, MenuCommand>;
 }
 
 export type Db = DatabaseConstructor.Database;
@@ -66,6 +80,8 @@ export interface PlayerRow {
   portrait_url: string | null;
   /** The narrator's approval of the profile, as JSON (src/ai/profile.ts). */
   profile_screen: string | null;
+  /** 1 when the player's messages in game channels are reposted as their character (src/world/characterPosts.ts). */
+  post_as_character: 0 | 1;
 }
 
 export interface TransitRow {

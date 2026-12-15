@@ -297,6 +297,14 @@ room_keys(thread_id TEXT, user_id TEXT, PRIMARY KEY(thread_id, user_id))
 -- is the parent location/channel. locked flips as the owner leaves/returns.
 ```
 
+### Character posts
+```sql
+players.post_as_character INTEGER NOT NULL DEFAULT 0   -- the player's own switch (opt-in)
+character_posts(message_id TEXT PK, user_id TEXT, channel_id TEXT, at INTEGER)
+-- index character_posts_at(at). One row per reposted message: who wrote it.
+-- Pruned after CHARACTER_POST_RETENTION_MS (180 days) by pruneSafetyRecords.
+```
+
 ### AI audit (content safety)
 ```sql
 ai_audit(id INTEGER PK AUTOINCREMENT, at INTEGER, kind TEXT, user_id TEXT,
@@ -374,6 +382,7 @@ Stored as strings; typed accessors coerce and supply defaults.
 | `ai_lore_meta` | getLoreMeta — JSON `{by, at, chars}`: the GM who saved it and when | none |
 | `ai_lore_screens` | takeLoreScreen — JSON `{day, count}`, UTC day: screened lore saves today (`LORE_SCREENS_PER_DAY` 10) | — |
 | `safety_state` | internal (`src/ai/safety/strikes.ts`) — JSON of recent strikes per player, recent server flags, and `pausedUntil` | — |
+| `character_posts` | isCharacterPostsEnabled / setCharacterPostsEnabled (`'1'` = on) — repost opted-in players' messages as their characters (also needs env `CHARACTER_POSTS`) | off |
 | `ai_spend` | internal (`src/ai/spend.ts`; in the `_meta` DB, bot-wide) — JSON `{day,usd,calls,maxCall}`, UTC day; `usd` includes holds for calls in flight | — |
 
 `ACCUSE_COOLDOWN_MS = 300_000` is a constant in `src/world/law.ts` (not config).
@@ -455,6 +464,11 @@ Each file is the only SQL gateway for its table(s); functions take `db` first.
   `deleteRoom` (transactional, cascades keys)/`setRoomLocked`/
   `setRoomsLockedForOwnerAt`, and `addRoomKey`/`removeRoomKey`/`hasRoomKey`/
   `listRoomKeys`.
+
+- **characterPosts.ts** — `recordCharacterPost`, `findCharacterPost(db, messageId)`
+  → `{messageId, userId, channelId, at}`, `forgetCharacterPost`,
+  `pruneCharacterPosts(db, now)` (older than `CHARACTER_POST_RETENTION_MS`, 180
+  days; called from `retention.ts`). `players.ts` has `setPostAsCharacter`.
 
 `src/db/connection.ts` (not a repo) provides `openDb`, `initDb(dir)`,
 `getDb(guildId)`, `guildDbPath`, `migrateLegacyDb` — the per-guild database pool.
@@ -1251,6 +1265,44 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   best-effort (missing thread permissions → a friendly message, never a crash).
 - **moodFormat.ts** — `formatDeltas(applied)` + `MOOD_EMOJI`: the shared
   mood-delta rendering (😊 ⚡ 🛋 💬), used by both mood flows.
+- **characterPostFlow.ts** — character posts (Tupperbox-style). The decision is
+  pure, in `src/world/characterPosts.ts`: `planCharacterPost(db, IncomingMessage)`
+  → `{post:true, name, locationId, channelId, threadId?}` or `{post:false,
+  reason}`. It skips: outside a server, bots and webhooks, the server switch
+  off, anything but a plain message or reply (forwards, voice messages, system
+  messages), a channel that isn't an active location or a room there, no
+  character, the player's switch off, the character elsewhere, the
+  out-of-character prefixes `\`, `((`, `//` (`OUT_OF_CHARACTER_PREFIXES`), over
+  `MAX_POST_CHARS` (2000), nothing to post, stickers or polls, attachments over
+  `MAX_POST_ATTACHMENT_BYTES` (10 MB), the server's blocked words
+  (`profileTextProblem`), a name Discord refuses for webhooks
+  (`webhookName`: no "discord"/"clyde", not "everyone"/"here"), and a name
+  that would pass for someone else (`impersonates`: the world, MUD or safety
+  AI name, or another active player's character name, NFKC-folded,
+  case- and space-insensitive). Also there:
+  `replyHeader` (a reply's first line, `-# ↪ replying to <name>: <link>`),
+  `splitReplyHeader`/`editProblem` (edits get the same checks), `postAsButton`.
+  The adapter: `WebhookCache` keeps one webhook per location channel (the bot's
+  own, `applicationId` = the bot's, found once, else created once — concurrent
+  asks share one creation; on Discord's 10015 Unknown Webhook it creates a new
+  one once). Posts in rooms go to the parent channel's webhook with `threadId`.
+  `repost` runs per channel in order (`inOrder`) — what to send is worked out
+  in that turn (a reply's target is looked up there, so a later message can't
+  overtake it): send (`allowedMentions:
+  {parse: []}`; the portrait via `avatarFor` — https only, and an expired
+  Discord CDN link (`ex=`) falls back to the member's avatar; attachments
+  re-uploaded; `SuppressEmbeds` when the member lacks Embed Links there) →
+  `recordCharacterPost` → delete the original. A failed send keeps the
+  original; a failed record or delete deletes the copy (never two, never none,
+  never an unrecorded copy). `WebhookCache.find` (for edit/delete) never
+  creates a webhook; `isOwnWebhookPost` (a message whose `applicationId` is
+  the bot's) lets the menus and 🚩 handle posts past the 180-day record.
+  `createPlayer` resets `post_as_character` (a new character opts in afresh).
+  With `CHARACTER_POSTS`, `messageCacheOptions` caps the message cache (50 per
+  channel, swept after 30 minutes) and `messageDelete`/`messageDeleteBulk`
+  forget deleted posts' records. `handleCharacterPost` checks Manage Webhooks and Manage Messages
+  on the location channel first; without them the message stays and the mod-feed
+  is told once per server per restart. `hookForPost`/`postPlace` serve the menus.
 
 ---
 
@@ -1276,6 +1328,17 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   Discord's size limit.
   Each command resolves its guild DB via `getDb(interaction.guildId)`; the router
   rejects DM use so `guildId` is always present.
+- **Message menu commands (`src/menus/`, 3):** right-click a message → Apps.
+  `MenuCommand` (`src/types.ts`: `data` a `ContextMenuCommandBuilder`, optional
+  `defer: false`, `execute`) is loaded by `src/lib/loadMenus.ts` into
+  `client.menus`, registered together with the slash commands by `syncCommands`
+  and `deploy-commands.ts`, and routed by `interactionCreate` (server only;
+  deferred privately unless `defer: false`). `whoPosted` ("Who posted this?",
+  anyone; private, no ping), `editPost` ("Edit character post", author only; a
+  form without the reply line, `editProblem`, then the webhook edits it;
+  `defer: false` because the form must be the first reply), `deletePost` ("Delete
+  character post", author or Manage Messages; through the webhook, else the bot's
+  own delete; the record goes). `/help` lists slash commands only.
 - **Events (`src/events/`):** `channelCreate`, `channelUpdate`, `channelDelete`
   (location auto-sync via `locationSync`, scoped to the channel's guild DB),
   `guildMemberAdd` (greet a joiner via `greetNewMember` — needs the GuildMembers
@@ -1283,7 +1346,11 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   refresh presence), `guildCreate` (set up + start schedules for a newly joined
   server), `guildDelete` (stop that guild's schedules), `messageReactionAdd` /
   `messageReactionRemove` (react-to-board shuttles; `messageReactionAdd` also
-  handles 🚩 reports, §7c), `interactionCreate`
+  handles 🚩 reports, §7c — on a character post the report names the player who
+  wrote it, from `character_posts`, and other webhooks' messages are ignored),
+  `messageCreate` (character posts; returns at once unless env
+  `CHARACTER_POSTS`, which is also what adds the GuildMessages and privileged
+  MessageContent intents via `gatewayIntents`), `interactionCreate`
   (autocomplete — species for `register`, held consumables for `eat`/`drink` —
   plus the persistent `orientation:begin` button → `runOrientation`, then the
   command router + DM guard + error handling), `ready`.

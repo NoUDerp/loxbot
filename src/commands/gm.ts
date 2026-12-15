@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { mkdirSync } from 'node:fs';
 import {
   ChannelType,
+  GatewayIntentBits,
   type GuildChannel,
   type GuildMember,
   PermissionFlagsBits,
@@ -47,6 +48,8 @@ import {
   setWorldAiName,
   setMudAiName,
   setModFeedChannelId,
+  isCharacterPostsEnabled,
+  setCharacterPostsEnabled,
 } from '../db/repositories/config.js';
 import { getShopItem, listShopItems, removeShopItem, upsertShopItem } from '../db/repositories/shopItems.js';
 import { releasePlayer } from '../world/prison.js';
@@ -63,7 +66,7 @@ import { startGuildSchedules } from '../discord/guildSchedules.js';
 import { getLocationWeather, setLocationWeather } from '../db/repositories/locationWeather.js';
 import { getLocation, setLocationBiome, listActiveLocations, listActiveLocationsByPlanet, restoreLocation } from '../db/repositories/locations.js';
 import { initialCondition } from '../world/weather.js';
-import { addBalance, getPlayer, setPlayerLocation } from '../db/repositories/players.js';
+import { addBalance, getPlayer, setCharacterProfile, setPlayerLocation } from '../db/repositories/players.js';
 import { upsertEdge, deleteEdge, listAllRoutes } from '../db/repositories/routes.js';
 import { addSpecies, removeSpecies } from '../db/repositories/species.js';
 import { deleteTransit } from '../db/repositories/transits.js';
@@ -189,7 +192,9 @@ const gm: Command = {
         .addSubcommand((s) => s.setName('narration').setDescription('AI narration: turn on/off, set the daily cap, or show status')
           .addBooleanOption((o) => o.setName('enabled').setDescription('Narrate arrivals, departures, weather and hunt results'))
           .addIntegerOption((o) => o.setName('daily-cap').setDescription('Max AI calls per day for this server').setMinValue(0))
-          .addIntegerOption((o) => o.setName('player-hourly').setDescription("Max narrated lines per hour from one player's actions").setMinValue(0))),
+          .addIntegerOption((o) => o.setName('player-hourly').setDescription("Max narrated lines per hour from one player's actions").setMinValue(0)))
+        .addSubcommand((s) => s.setName('character-posts').setDescription("Repost players' messages as their characters: on/off, or show status")
+          .addBooleanOption((o) => o.setName('enabled').setDescription('Players who opt in post as their character in game channels'))),
     )
     .addSubcommandGroup((g) =>
       g
@@ -478,6 +483,8 @@ const gm: Command = {
           .addIntegerOption((o) => o.setName('fine').setDescription('Fine credits (default: config)')))
         .addSubcommand((s) => s.setName('clear-wanted').setDescription("Clear a player's wanted status")
           .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true)))
+        .addSubcommand((s) => s.setName('clear-portrait').setDescription("Remove a player's portrait (it shows publicly on character posts)")
+          .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true)))
         .addSubcommand((s) => s.setName('ai-block').setDescription("Stop (or allow) the AI narrating a player's actions")
           .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true))
           .addBooleanOption((o) => o.setName('blocked').setDescription('true = block, false = allow again').setRequired(true)))),
@@ -555,6 +562,21 @@ const gm: Command = {
       else if (sub === 'mud-ai-name') {
         setMudAiName(db, interaction.options.getString('name', true));
         await interaction.editReply({ content: 'MUD AI name set.' });
+        return;
+      }
+      else if (sub === 'character-posts') {
+        const enabled = interaction.options.getBoolean('enabled');
+        if (enabled !== null) setCharacterPostsEnabled(db, enabled);
+        const on = isCharacterPostsEnabled(db);
+        const me = interaction.guild?.members.me;
+        const canPost = !!me?.permissions.has([PermissionFlagsBits.ManageWebhooks, PermissionFlagsBits.ManageMessages]);
+        const lines = [
+          `Character posts are **${on ? 'on' : 'off'}** here. Players opt in with the button on their \`/character\` sheet; then their messages in game locations (and rooms there) are reposted under their character's name and portrait. A message starting with \`\\\`, \`((\` or \`//\` stays as typed.`,
+        ];
+        if (on && !interaction.client.options.intents.has(GatewayIntentBits.MessageContent)) lines.push("⚠️ The bot isn't reading messages: whoever runs it must set `CHARACTER_POSTS=true` (and switch on the Message Content intent in the Developer Portal), then restart it.");
+        if (on && !canPost) lines.push('⚠️ The bot needs the **Manage Webhooks** and **Manage Messages** permissions in game channels; until then messages stay as typed.');
+        await interaction.editReply({ content: lines.join('\n') });
+        if (enabled !== null) await postModFeed(interaction.client, db, `🎭 Character posts turned **${enabled ? 'on' : 'off'}** by GM <@${interaction.user.id}>.`);
         return;
       }
       else if (sub === 'narration') {
@@ -829,6 +851,16 @@ const gm: Command = {
           await postModFeed(interaction.client, db,
             `✅ Wanted cleared: ${feedWho(db, p.id)} by GM <@${interaction.user.id}>.`);
         }
+        return;
+      } else if (sub === 'clear-portrait') {
+        const p = interaction.options.getUser('player', true);
+        if (!getPlayer(db, p.id)) {
+          await interaction.editReply({ content: `${p} has no character here.`, allowedMentions: { parse: [] } });
+          return;
+        }
+        setCharacterProfile(db, p.id, { portraitUrl: null });
+        await interaction.editReply({ content: `${p}'s portrait is cleared; their character posts use their own avatar.`, allowedMentions: { parse: [] } });
+        await postModFeed(interaction.client, db, `🖼️ Portrait cleared: ${feedWho(db, p.id)} by GM <@${interaction.user.id}>.`);
         return;
       } else if (sub === 'ai-block') {
         const p = interaction.options.getUser('player', true);

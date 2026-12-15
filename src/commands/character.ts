@@ -6,7 +6,9 @@ import { getDb } from '../db/connection.js';
 import { buildCharacterSheet, CHARACTER_NAME_MAX, editCharacter } from '../world/character.js';
 import { characterEmbed } from '../discord/characterSheet.js';
 import { checkProfileAfterSave, narratorNote } from '../discord/profileCheck.js';
-import { getWorldAiName } from '../db/repositories/config.js';
+import { getWorldAiName, isCharacterPostsEnabled } from '../db/repositories/config.js';
+import { getPlayer, setPostAsCharacter } from '../db/repositories/players.js';
+import { postAsButton } from '../world/characterPosts.js';
 import type { Command } from '../types.js';
 
 const character: Command = {
@@ -23,24 +25,40 @@ const character: Command = {
       .setCustomId('character:edit')
       .setLabel('Edit Character')
       .setStyle(ButtonStyle.Secondary);
+    // With character posts on here: the player's own switch, off until they turn it on.
+    const buttons = () => {
+      const row = new ActionRowBuilder<ButtonBuilder>().addComponents(editButton);
+      if (!isCharacterPostsEnabled(db)) return { content: '', components: [row] };
+      const name = buildCharacterSheet(db, interaction.user.id)?.name ?? sheet.name;
+      const b = postAsButton(name, getPlayer(db, interaction.user.id)?.post_as_character === 1);
+      row.addComponents(new ButtonBuilder().setCustomId('character:post-as').setLabel(b.label)
+        .setStyle(b.on ? ButtonStyle.Success : ButtonStyle.Secondary));
+      return { content: b.note, components: [row] };
+    };
 
     await interaction.editReply({
       embeds: [characterEmbed(sheet, getWorldAiName(db), await narratorNote(db, interaction.user.id))],
-      components: [new ActionRowBuilder<ButtonBuilder>().addComponents(editButton)],
+      ...buttons(),
     });
 
     const msg = await interaction.fetchReply();
+    const until = Date.now() + 300_000;
 
     let btn;
-    try {
-      btn = await msg.awaitMessageComponent({
-        filter: (i) => i.user.id === interaction.user.id,
-        componentType: ComponentType.Button,
-        time: 300_000,
-      });
-    } catch {
-      // Timed out: leave the sheet as-is.
-      return;
+    for (;;) {
+      try {
+        btn = await msg.awaitMessageComponent({
+          filter: (i) => i.user.id === interaction.user.id,
+          componentType: ComponentType.Button,
+          time: Math.max(1, until - Date.now()),
+        });
+      } catch {
+        // Timed out: leave the sheet as-is.
+        return;
+      }
+      if (btn.customId !== 'character:post-as') break;
+      setPostAsCharacter(db, interaction.user.id, getPlayer(db, interaction.user.id)?.post_as_character !== 1);
+      await btn.update(buttons());
     }
 
     const current = buildCharacterSheet(db, interaction.user.id);
@@ -60,7 +78,7 @@ const character: Command = {
       .setValue(current?.bio ?? '');
     const portraitInput = new TextInputBuilder()
       .setCustomId('portrait')
-      .setLabel('Portrait image URL')
+      .setLabel('Portrait image URL (shown publicly)')
       .setStyle(TextInputStyle.Short)
       .setRequired(false)
       .setValue(current?.portraitUrl ?? '');

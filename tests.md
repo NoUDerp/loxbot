@@ -382,6 +382,57 @@ location with a creature.
 
 ---
 
+## 14. Character posts
+
+Setup: `CHARACTER_POSTS=true` in the bot's environment, the **Message Content
+Intent** on in the Developer Portal, the bot restarted, and Manage Webhooks +
+Manage Messages for the bot in game channels.
+
+- [ ] `/gm config character-posts` (no option) → says off, with no warnings.
+  `enabled:true` → on; the mod-feed logs it. Without the env flag → a warning that
+  the bot isn't reading messages.
+- [ ] `/character` → a **Post as <name>** button (only with posts on); press →
+  it turns green and the line above explains, including the `\`, `((`, `//`
+  way out. Press again → off.
+- [ ] Switch on, then type "Hello." in your location → within a second or two it
+  is reposted as your character with your portrait; your original is gone. No
+  one is pinged by "@everyone" or a mention in a post.
+- [ ] Reply to someone's message → the post starts with a small "↪ replying to
+  <name>: <link>" line.
+- [ ] A message with an image → the post carries the image.
+- [ ] `\ ooc`, `(( ooc` and `// ooc` → left as typed.
+- [ ] A message in a channel that isn't a location, or in a location where your
+  character isn't → left as typed.
+- [ ] In your room (thread) at your location → reposted in the room.
+- [ ] Switch off on the sheet → left as typed. Another player who never opted in
+  → left as typed.
+- [ ] Right-click a post → Apps → **Who posted this?** → "<@you>, as **Name**",
+  privately, no ping. On an ordinary message → "That isn't a character post".
+- [ ] **Edit character post** on your own post → a form with the text (without
+  the reply line); change it → the post changes, reply line kept. On someone
+  else's post → "Only its author…", and no form.
+- [ ] **Delete character post** → yours goes; a moderator can delete anyone's;
+  another player can't.
+- [ ] 🚩 a character post → the mod-feed says who reported "a **character post**
+  by <the player>".
+- [ ] Take Manage Webhooks away from the bot → messages stay as typed; the
+  mod-feed is told once (not per message).
+- [ ] Delete the "Character posts" webhook in channel settings → the next post
+  still works (a new one is made).
+- [ ] `/gm player clear-portrait` → the next post uses the player's own avatar.
+- [ ] Type three quick messages in a row → posted in that order.
+- [ ] Name a character "The Curious" (or the same as another player's
+  character) → messages stay as typed.
+- [ ] A post with a link, from a player without Embed Links there → no
+  preview.
+- [ ] A moderator deletes a post through Discord's own menu → no error in the
+  bot's logs (its record is forgotten).
+- [ ] Post in a room (private thread) → reposted there. **Not yet tried on
+  Discord**: if webhooks can't post into private threads, the original
+  stays and the logs say why.
+
+---
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.
