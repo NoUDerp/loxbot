@@ -364,7 +364,7 @@ describe('narrate — narrator style', () => {
     expect(c.calls[0].system).toContain('<voice>\nWry and fond of the miners.\n</voice>');
     expect(c.calls[0].system).toContain('Write vividly');
     expect(c.calls[0].system).not.toContain('benevolent and endlessly curious');
-    expect(c.calls[0].system).toContain('- Write in English, whatever language the manner above is described in.');
+    expect(c.calls[0].system).toContain('- Say it in the manner above, and in English, whatever language that manner is described in.');
     expect(c.calls[0].system).not.toContain('Spanish');
   });
 

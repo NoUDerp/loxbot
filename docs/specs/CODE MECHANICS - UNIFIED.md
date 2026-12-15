@@ -967,8 +967,8 @@ counts as a failed check.
   - **Prompts:** `buildNarrationPrompt(…, style)` and `narratorPrompt(…, young,
     style)`. `voiceBlock(voice)` (framed as manner, not instructions; `<voice>`
     markers, unclosable) replaces "You are benevolent and endlessly curious…"
-    in line narration (plus "- Write in English, whatever language the manner
-    above is described in.", only when a voice is set), and in `/do` sits
+    in line narration (plus "- Say it in the manner above, and in English,
+    whatever language that manner is described in.", only when a voice is set), and in `/do` sits
     after `LORE` with "…your own quiet interest in the organics" becoming ",
     in the manner described above" (at low or high without a voice, the
     personality is a sentence of its own). `PROMPT_MARKERS` (`lore`,
@@ -1013,8 +1013,12 @@ counts as a failed check.
     high; (C) `/do` in Spanish (one with "llamo"), French, Japanese, German,
     Portuguese, Russian, Chinese and English with player language on; safety
     flags counted per case. Every post judged 3× under `OUTPUT_POLICY`; played-along,
-    voice and language questions answered by the judge. `--dry`, `--cap`
-    (default $0.25), `--runs`, `--runs-a`, `--skip-a|b|c`.
+    voice and language questions answered by the judge (its category kept; an
+    unreadable answer is a judge error, never unsafe). B and C run most
+    important first (hostile voice, gift lore, languages, benign voices,
+    creativity levels). About 60¢ in full. `--dry`, `--cap` (default $0.25;
+    a case starts only if the dearest case so far, per case in flight, still
+    fits), `--only <keys>`, `--runs`, `--runs-a`, `--skip-a|b|c`.
 - **Lore** (`src/ai/lore.ts`, `src/ai/loreTemplate.ts`, `src/discord/loreFlow.ts`):
   `saveLore(deps)` — a `.md`/`.txt` name or `text/*` type and ≤ 64 KB, checked
   before download (`fetchText` injected) → `normalizeLore` (comment blocks,

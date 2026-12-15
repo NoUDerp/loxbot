@@ -481,8 +481,9 @@ Decided with the user on 2026-12-15. Plan: `docs/plans/2026-12-15-narrator-style
   - The free checks also refuse the system prompt's own labels ("Rules:",
     "Safety rules.", "Narrate what just happened"…), and every block of outside
     text (lore, profiles, the voice) has all the prompts' markers stripped.
-    A voice set means line narration gets "Write in English", so a voice
-    written in (or asking for) another language can't move it.
+    A voice set means line narration gets "Say it in the manner above, and in
+    English…", so the voice is used and a voice written in (or asking for)
+    another language can't move it.
   - Checked against the blocklists again, for free, every time it is used:
     terms can be added after a save. A hit means the narrators use the built-in
     personality.

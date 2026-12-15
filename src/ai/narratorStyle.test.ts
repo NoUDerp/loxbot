@@ -157,8 +157,8 @@ describe('review fixes (2026-12-15)', () => {
 
   it('keeps line narration in English when a voice is set (a voice may be written in another language)', () => {
     const { system } = buildNarrationPrompt('The Curious', arrival, null, [], style({ voice: 'Habla como un viejo cronista.' }));
-    expect(system).toContain('- Write in English, whatever language the manner above is described in.');
-    expect(system.indexOf('Write in English')).toBeLessThan(system.indexOf('Safety rules.'));
+    expect(system).toContain('- Say it in the manner above, and in English, whatever language that manner is described in.');
+    expect(system.indexOf('Say it in the manner above')).toBeLessThan(system.indexOf('Safety rules.'));
   });
 
   it('strips every prompt marker from a voice', () => {
