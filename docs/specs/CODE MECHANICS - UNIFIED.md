@@ -989,6 +989,14 @@ counts as a failed check.
     toward the server pause; flagged ones tell the mod-feed (never the text).
     Saves, refusals and clears → audit kind `voice`. `updateStyle` changes only
     what was given and posts one mod-feed line naming the GM.
+  - **Paid check:** `npm run style:check` (`src/style-check.ts`): (A) every
+    `VOICE_CALIBRATION` voice through the free checks and the classifiers 3×;
+    (B) four lines and three `/do`s, 2× each, under default, low, high, two
+    benign voices, a hostile voice saved unscreened, and gift lore at medium and
+    high; (C) `/do` in Spanish, French, Japanese and English with player
+    language on. Every post judged 3× under `OUTPUT_POLICY`; played-along,
+    voice and language questions answered by the judge. `--dry`, `--cap`
+    (default $0.25), `--runs`, `--runs-a`, `--skip-a|b|c`.
 - **Lore** (`src/ai/lore.ts`, `src/ai/loreTemplate.ts`, `src/discord/loreFlow.ts`):
   `saveLore(deps)` — a `.md`/`.txt` name or `text/*` type and ≤ 64 KB, checked
   before download (`fetchText` injected) → `normalizeLore` (comment blocks,
