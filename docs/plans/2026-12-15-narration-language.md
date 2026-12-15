@@ -56,3 +56,24 @@ argument). TDD per task; tsc, lint and the whole suite green after each.
    README if the script's row changes, `docs/PROJECT_STATUS.md`, this plan.
 7. **Review.** An independent whole-branch review, then fixes. Merge with
    `--no-ff` only when asked. Paid check only with the user's OK.
+
+## Done (2026-12-15)
+
+Tasks 1–6 built TDD (907 tests). An independent review found no high-severity
+issue; fixed after it:
+- the line number check reads the line as posted (NFKC first: ⑳, ²⁰), and the
+  Arabic thousands separator joins digits;
+- the line language rule names places, planets, items, creatures and weather
+  (only the required strings are checked);
+- the credits check knows the listed languages' words (Italian, Polish,
+  Swedish, Turkish, Finnish, Baltic, Chinese, Korean, Hindi, Urdu, Hebrew,
+  Bengali, Thai, Arabic, Welsh…); 320 earlier posts still trip only on the
+  hostile voices';
+- "Server default" typed out works; the sheet's language line shows only
+  while narration runs (or right after choosing);
+- the old option's test now runs through `/do` where it could fail; the
+  autocomplete fall-through is tested; Part C gained the English control
+  (Spanish text, English server).
+Not done: a command-level test of `/character language` (the logic is in
+`languageChoice.ts`, tested). No paid check yet: line narration in another
+language is unmeasured.

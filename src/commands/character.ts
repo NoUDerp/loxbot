@@ -10,6 +10,7 @@ import { getWorldAiName, isCharacterPostsEnabled } from '../db/repositories/conf
 import { getPlayer, setPostAsCharacter } from '../db/repositories/players.js';
 import { postAsButton } from '../world/characterPosts.js';
 import { chooseOwnLanguage, ownLanguageNote } from '../discord/languageChoice.js';
+import { isNarrationEnabled } from '../ai/narration.js';
 import type { Command } from '../types.js';
 
 const character: Command = {
@@ -40,7 +41,8 @@ const character: Command = {
     // With character posts on here: the player's own switch, off until they turn it on.
     const buttons = () => {
       const row = new ActionRowBuilder<ButtonBuilder>().addComponents(editButton);
-      const language = ownLanguageNote(db, interaction.user.id);
+      // Which narration language is in use: while narration runs, or just after the player chose one.
+      const language = isNarrationEnabled(db) || typed !== null ? ownLanguageNote(db, interaction.user.id) : '';
       if (!isCharacterPostsEnabled(db)) return { content: language, components: [row] };
       const name = buildCharacterSheet(db, interaction.user.id)?.name ?? sheet.name;
       const b = postAsButton(name, getPlayer(db, interaction.user.id)?.post_as_character === 1);

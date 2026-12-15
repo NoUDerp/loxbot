@@ -37,14 +37,12 @@ describe('creativity and server language settings', () => {
     expect(getServerLanguage(db)).toBeNull();
   });
 
-  it('read a corrupt or unlisted server language as English, and ignore the old player-language option', () => {
+  it('read a corrupt or unlisted server language as English', () => {
     const db = freshDb();
     setConfig(db, 'ai_language', 'Klingon');
     expect(getServerLanguage(db)).toBeNull();
     setConfig(db, 'ai_language', 'Russian');
     expect(getServerLanguage(db)).toBeNull();
-    setConfig(db, 'ai_player_language', '1');
-    expect(styleFor(db).language).toBeNull();
   });
 
   it('read a corrupt creativity as medium', () => {

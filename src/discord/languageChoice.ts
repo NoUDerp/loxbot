@@ -32,7 +32,9 @@ export function ownLanguageNote(db: Db, userId: string): string {
 
 /** `/character language`: set the player's own language, or follow the server's. A language not on the list changes nothing. */
 export function chooseOwnLanguage(db: Db, userId: string, typed: string): { ok: boolean; note: string } {
-  if (typed.trim().toLowerCase() === SERVER_DEFAULT) {
+  const t = typed.trim().toLowerCase();
+  // The value from the list, or its label typed out.
+  if (t === SERVER_DEFAULT || t === 'server default' || t === DEFAULT_CHOICE.name.toLowerCase()) {
     setPlayerNarrationLanguage(db, userId, null);
     return { ok: true, note: ownLanguageNote(db, userId) };
   }

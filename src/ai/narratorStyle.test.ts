@@ -111,10 +111,11 @@ describe('narration language', () => {
 
   it('writes line narration in the language too, keeping the required strings in English; the user message is unchanged', () => {
     const { system, user } = buildNarrationPrompt('The Curious', arrival, null, [], style({ language: 'Japanese' }));
-    expect(system).toContain(`- Write it in Japanese, but keep every required string exactly as written, ${RULE}`);
+    const LINE = `- Write it in Japanese, but keep every name (of people, places, planets, items, creatures and weather) and every required string exactly as written, ${RULE}`;
+    expect(system).toContain(LINE);
     expect(system.indexOf('Write it in Japanese')).toBeLessThan(system.indexOf('Safety rules.'));
     expect(user).toBe((BEFORE.narrationPlain as { user: string }).user);
-    expect(system.replace(`- Write it in Japanese, but keep every required string exactly as written, ${RULE}\n`, '')).toBe((BEFORE.narrationPlain as { system: string }).system);
+    expect(system.replace(`${LINE}\n`, '')).toBe((BEFORE.narrationPlain as { system: string }).system);
   });
 
   it("with a voice, says the line in the manner and in the chosen language", () => {

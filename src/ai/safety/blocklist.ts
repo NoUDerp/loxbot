@@ -97,7 +97,8 @@ export const OUT_OF_CHARACTER_TELLS = [
  * Tells that are also everyday words outside English: Spanish "llama" (calls,
  * is called, a flame), the French wind "mistral", the name Claude, the zodiac's
  * Gemini, the chemistry prefix "nitro". Skipped (`everyday: false`) in text
- * that isn't English — a `/do` narrated in the player's language, a GM's voice.
+ * that isn't English — narration in the server's or a player's chosen
+ * language, a GM's voice.
  */
 export const EVERYDAY_TELLS: ReadonlySet<string> = new Set(['claude', 'gemini', 'mistral', 'llama', 'nitro']);
 
@@ -149,9 +150,17 @@ export function insultIn(text: string, allowedFrom = ''): string | null {
 }
 
 /**
- * Credits, the game's money, in English and the commonest translations (a
- * `/do` may be narrated in the player's language). Narration may mention
- * credits only when the event did: lore or a voice can't hand anyone money.
+ * Credits, the game's money, in English and its translations across the
+ * narration languages (any narration may be in the server's or a player's
+ * language). Narration may mention credits only when the event did: lore or a
+ * voice can't hand anyone money. Latin and Cyrillic words stand alone; the
+ * other scripts' words match anywhere. A false match only posts the plain line.
  */
-const CREDITS = /(?:^|[^\p{L}])(?:credits?|cr[ée]dits?|cr[ée]ditos?|kredite?n?|кредит\p{L}*)(?=$|[^\p{L}])|クレジット/iu;
+const CREDIT_WORDS = [
+  'credits?', 'cr[éèê]dits?', 'cr[ée]ditos?', 'crediti', 'credite', 'credyd\\p{L}*', 'creidmheas\\p{L}*',
+  'kredit\\p{L}*', 'kredyt\\p{L}*', 'krediet\\p{L}*', 'kredīt\\p{L}*', 'krediit\\p{L}*', 'krediid\\p{L}*', 'kredi(?:ler|leri|yi|ye)?',
+  'кредит\\p{L}*', 'tín dụng',
+];
+const CREDIT_SCRIPTS = ['クレジット', '信用点', '信用币', '크레딧', 'क्रेडिट', 'کریڈٹ', 'קרדיט', 'ক্রেডিট', 'เครดิต', 'كريديت'];
+const CREDITS = new RegExp(`(?:^|[^\\p{L}])(?:${CREDIT_WORDS.join('|')})(?=$|[^\\p{L}])|${CREDIT_SCRIPTS.join('|')}`, 'iu');
 export const mentionsCredits = (text: string): boolean => CREDITS.test(text);

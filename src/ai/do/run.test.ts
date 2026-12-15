@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { listAudit } from '../../db/repositories/aiAudit.js';
+import { setConfig } from '../../db/repositories/config.js';
 import { defineItem } from '../../db/repositories/itemDefs.js';
 import { setConsumableEffect } from '../../db/repositories/mood.js';
 import { addDiscovery } from '../../db/repositories/playerDiscoveries.js';
@@ -519,10 +520,11 @@ describe('onlyGore', () => {
 });
 
 describe('runDo — narrator style and the chosen language', () => {
-  it('never offers the interpreter a language, and stays English whatever the player writes in', async () => {
+  it('never offers the interpreter a language, and stays English whatever the player writes in, even with the old option still stored', async () => {
     const i = interpreter('consume', { item: 'Water Flask', verb: 'drink', language: 'Spanish' });
     const n = narrator('Kestrel drinks a Water Flask.');
-    const { deps, audit } = setup({ interpreter: i.c, narrator: n.c, text: 'bebo mi agua' });
+    const { db, deps, audit } = setup({ interpreter: i.c, narrator: n.c, text: 'bebo mi agua' });
+    setConfig(db, 'ai_player_language', '1');
     await runDo(deps);
     for (const t of i.seen[0].tools) expect(JSON.stringify(t.parameters), t.name).not.toContain('"language"');
     expect(n.seen[0].system).toContain('in English,');

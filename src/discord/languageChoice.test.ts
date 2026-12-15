@@ -33,6 +33,9 @@ describe("a player's own language", () => {
     expect(getPlayerNarrationLanguage(db, 'p1')).toBe('French');
     expect(chooseOwnLanguage(db, 'p1', 'English')).toEqual({ ok: true, note: 'Your narration language: English (your choice).' });
     expect(chooseOwnLanguage(db, 'p1', SERVER_DEFAULT)).toEqual({ ok: true, note: "Your narration language: Spanish (this server's)." });
+    // Typed rather than picked, the label works too.
+    chooseOwnLanguage(db, 'p1', 'French');
+    expect(chooseOwnLanguage(db, 'p1', ' Server default ').ok).toBe(true);
     expect(getPlayerNarrationLanguage(db, 'p1')).toBeNull();
   });
 

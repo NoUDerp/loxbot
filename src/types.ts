@@ -105,7 +105,7 @@ export type NarrationKind = 'arrival' | 'departure' | 'weather' | 'encounter';
 export interface NarrationHint {
   kind: NarrationKind;
   keep: string[];
-  /** The Discord user whose action caused the line, for per-player AI limits. None for weather. */
+  /** The Discord user whose action caused the line: per-player AI limits, their profile and their narration language. None for weather. */
   actorId?: string;
 }
 

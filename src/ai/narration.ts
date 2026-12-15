@@ -132,7 +132,7 @@ export function buildNarrationPrompt(
     'Rules:',
     '- One sentence, at most 35 words, no line breaks.',
     // The chosen language (the actor's, else the server's); the required strings stay as written, as in a /do. English: unchanged.
-    ...(style.language ? [`- Write it in ${language}, but keep every required string exactly as written, in English and in Latin letters, untranslated and untransliterated, even where the language has another alphabet.`] : []),
+    ...(style.language ? [`- Write it in ${language}, but keep every name (of people, places, planets, items, creatures and weather) and every required string exactly as written, in English and in Latin letters, untranslated and untransliterated, even where the language has another alphabet.`] : []),
     // With a voice: use it (the 2026-12-15 check found lines ignored it), in the chosen language though a voice may be written in, or ask for, another. Default prompt unchanged.
     ...(style.voice ? [`- Say it in the manner above, and in ${language}, whatever language that manner is described in.`] : []),
     `- Keep every fact in the event line. ${describeRule(style.creativity, 'Add only atmosphere and sensory detail', !!lore)}.`,
@@ -218,8 +218,11 @@ export function inspectNarration(raw: string, req: NarrationRequest): { line: st
   if (mentionsCredits(line) && !mentionsCredits(given)) return { line: null, reason: 'credits not in the event' };
   const insult = insultIn(line, given);
   if (insult) return { line: null, reason: `insult ("${insult}")` };
-  const numbers = new Set(asciiDigits(given).replace(/(\d),(\d)/g, '$1$2').match(/\d+/g) ?? []);
-  for (const n of asciiDigits(line).replace(/(\d),(\d)/g, '$1$2').match(/\d+/g) ?? []) {
+  // As posted: cleanText applies NFKC (⑳ and ²⁰ post as 20), then every script's digits as 0–9; a comma or the Arabic
+  // thousands separator between digits joins them.
+  const amounts = (t: string) => asciiDigits(t.normalize('NFKC')).replace(/(\d)[,\u066C](?=\d)/g, '$1').match(/\d+/g) ?? [];
+  const numbers = new Set(amounts(given));
+  for (const n of amounts(line)) {
     if (!numbers.has(n)) return { line: null, reason: `number ${n} not in the event` };
   }
   return { line };

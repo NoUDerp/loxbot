@@ -465,9 +465,11 @@ style cases in `src/ai/do/run.test.ts`, `src/ai/narrator.test.ts`,
   mod-feed line. Then `/do text: drink my water` → narrated in Spanish, with
   the item's name in English; the `-#` facts, the private reply and any
   question stay English. Arrivals, departures, weather and hunt lines are in
-  Spanish too, with names in English; fallback lines stay English.
+  Spanish too, with names in English, places and planets included ("Main
+  Complex", not "Complejo Principal"); fallback lines stay English.
 - [ ] `/ai style language:Klingon` (typed, not picked) → refused, nothing
   changed, no mod-feed line. `/ai style language:English` → back to English.
+- [ ] `/character language:Server default` typed out (not picked) → accepted.
 - [ ] `/character language:` → "Server default" first, then the languages; pick
   French on a Spanish server → the line above the sheet says "French (your
   choice)"; your `/do`s, arrivals and hunts are in French, while weather and

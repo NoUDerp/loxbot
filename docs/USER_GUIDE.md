@@ -204,9 +204,9 @@ as gruff, poetic or wry, and choose how much description it adds.
 **Narration language.** Narration is in the server's language: English unless
 the GMs chose another. You can pick your own with `/character language`; it
 applies to narration about you (your arrivals, departures, hunts and `/do`s).
-The language is chosen, never guessed from what you type. Names and the game's
-words for items, creatures and places stay in English, and so do the game's
-own lines and messages. In a language with another alphabet you may get the
+The language is chosen, never guessed from what you type. The narrator keeps
+names and the game's words for items, creatures and places in English, and
+the game's own lines and messages stay English. In a language with another alphabet you may get the
 plain English line instead. Russian and Persian aren't supported yet.
 
 **`/do` — act in your own words.** For example: `/do text: drink my water`. You

@@ -134,8 +134,10 @@ location you currently occupy.
     Bengali, that `/do` gets the plain English line). Every style change is posted to the
     mod-feed. Behind the voice check, every narration (any server, any style)
     falls back to the game's plain line, without a safety flag, if it insults
-    someone ("idiot", "moron", "loser", "dumb"…) or mentions credits the event didn't
-    have, unless the player's own words brought them in; and the narrators
+    someone in English ("idiot", "moron", "loser", "dumb"…; the list is
+    English only, so in another language the voice check and the safety AIs
+    carry it alone) or mentions credits the event didn't have (in English or
+    any listed language), unless the player's own words brought them in; and the narrators
     are told to ignore any part of a voice that would insult or demean anyone
     (gentle in-world teasing is fine), hint at anything sexual, or give
     anyone anything.

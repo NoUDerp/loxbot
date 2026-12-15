@@ -125,11 +125,11 @@ describe('interactionCreate router — message menu commands', () => {
 });
 
 describe('interactionCreate router — narration language autocomplete', () => {
-  const auto = (commandName: string, focused: string) => {
+  const auto = (commandName: string, focused: string, option = 'language') => {
     const respond = vi.fn(async () => {});
     const i = {
       commandName, guildId: 'g1', isAutocomplete: () => true,
-      options: { getFocused: (full?: boolean) => (full ? { name: 'language', value: focused } : focused) },
+      options: { getFocused: (full?: boolean) => (full ? { name: option, value: focused } : focused) },
       respond,
     };
     return { i, respond };
@@ -144,5 +144,14 @@ describe('interactionCreate router — narration language autocomplete', () => {
     const choices = (player.respond.mock.calls[0] as unknown as [{ value: string }[]])[0];
     expect(choices[0].value).toBe('default');
     expect(choices).toHaveLength(25);
+  });
+
+  it('offers nothing for another option or another command', async () => {
+    const other = auto('ai', 'jap', 'term');
+    await run(other.i);
+    expect(other.respond).toHaveBeenCalledWith([]);
+    const move = auto('move', 'jap');
+    await run(move.i);
+    expect(move.respond).toHaveBeenCalledWith([]);
   });
 });

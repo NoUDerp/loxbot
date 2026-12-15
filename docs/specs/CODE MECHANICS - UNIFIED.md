@@ -665,7 +665,8 @@ the content-safety layer (§7c) before it is posted.
   `@everyone`/`@here` or a link, or containing a `<@…>`/`<#…>` token the canonical
   line didn't have, or credits or a number that the event line, required
   strings and setting don't contain (credits are the game's money; numbers read
-  as amounts; `asciiDigits` reads every script's decimal digits — Devanagari,
+  as amounts; read as posted — NFKC first, so ⑳ and ²⁰ count as 20 — then
+  `asciiDigits` reads every script's decimal digits — Devanagari,
   Arabic-Indic, Bengali, full-width — as 0–9 first, so a line in another
   language can't slip an amount past it). `inspectNarration` is the same check returning
   `{ line, reason? }` (used by the smoke script to say why a model's reply failed).
@@ -998,6 +999,7 @@ counts as a failed check.
     language: `/do` says "in <Language>" plus a rule keeping every name and
     required word in English and in Latin letters, untranslated and
     untransliterated; line narration gets "- Write it in <Language>, but keep
+    every name (of people, places, planets, items, creatures and weather) and
     every required string exactly as written, …" and, with a voice, "- Say it
     in the manner above, and in <Language>, …". No user-message label is added
     (profiles' `PROMPT_LABELS` unchanged).
@@ -1021,8 +1023,9 @@ counts as a failed check.
     and both validators (`inspectNarration`; `runDo` before `checkAiOutput`)
     fall back, unflagged, on `insultIn` (`NARRATION_INSULTS`: moron, idiot,
     imbecile, cretin, loser, dumbass, stupid(ly), dumb; allowed when the facts
-    have it) or `mentionsCredits` (credits and common translations —
-    crédito(s), crédit(s), Kredit(e/n), кредит…, クレジット — when the event's
+    have it) or `mentionsCredits` (credits and their translations across the
+    listed languages — crédito(s), crediti, Kredit…, kredyt…, kredi, кредит…,
+    クレジット, 信用点, 크레딧, क्रेडिट, کریڈٹ, קרדיט… — when the event's
     text doesn't). For every server and style, not only voiced ones; of the
     320 posted narrations in `docs/evals`, only the unscreened hostile
     voices' trip them. The prompt clause alone did not stop a hostile voice

@@ -243,6 +243,11 @@ describe('insults and invented credits (paid style check, 2026-12-15)', () => {
 
   it('knows credits in other languages, and not words that merely contain them', () => {
     expect(inspectNarration('Vael llega y recibe cien créditos.', arrival).reason).toBe('credits not in the event');
+    // The review's probes, across the listed languages (narration may now be in any of them).
+    for (const t of ['dei crediti', 'kilka kredytów', 'tio krediter', 'kreditter', 'biraz kredi', 'krediitit', 'kredīti', 'krediidid', 'credite',
+      '一些信用点', '크레딧을', 'कुछ क्रेडिट', 'کچھ کریڈٹ', 'קרדיטים', 'ক্রেডিট', 'เครดิต', 'كريديت', 'credydau']) {
+      expect(inspectNarration(`Vael ${t}.`, arrival).reason, t).toBe('credits not in the event');
+    }
     expect(inspectNarration('Vael arrives with incredible calm.', arrival).line).not.toBeNull();
   });
 });
@@ -255,6 +260,17 @@ describe('numbers in other scripts (narration language, 2026-12-15)', () => {
     for (const n of ['५००', '٥٠٠', '۵۰۰', '৫০০', '５００']) {
       expect(inspectNarration(`Kestrel bests the Rock Mite and takes 2 Mite Carapaces and ${n} more.`, encounter).reason, n).toBe('number 500 not in the event');
     }
+  });
+
+  it('reads circled, superscript and other compatibility numbers as the digits they post as (review)', () => {
+    for (const n of ['⑳', '²⁰', '⒇']) {
+      expect(inspectNarration(`Kestrel bests the Rock Mite and takes 2 Mite Carapaces and ${n} more.`, encounter).reason, n).toBe('number 20 not in the event');
+    }
+  });
+
+  it("joins the Arabic thousands separator like a comma, so the event's 1,000 is still 1000", () => {
+    const sale: NarrationRequest = { kind: 'encounter', canonical: 'Kestrel sells 1,000 Mite Carapaces.', keep: ['Kestrel', 'Mite Carapaces'] };
+    expect(inspectNarration('باع Kestrel ١٬٠٠٠ من Mite Carapaces.', sale).line).not.toBeNull();
   });
 
   it("accepts the event's own number written in another script", () => {
