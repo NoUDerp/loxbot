@@ -9,6 +9,8 @@ import { isNarrationEnabled } from '../ai/narration.js';
 import { addServerTerm, getServerTerms, removeServerTerm } from '../ai/safety/blocklist.js';
 import { clearPause, isAiPaused, pausedUntil } from '../ai/safety/strikes.js';
 import { clearServerLore, fetchAttachmentText, loreStatus, saveLore, showLoreReply, templateReply } from '../discord/loreFlow.js';
+import { clearServerVoice, saveVoice, showVoice, styleStatus, updateStyle, voiceStatus } from '../discord/voiceFlow.js';
+import { VOICE_MAX_CHARS, type Creativity } from '../ai/style.js';
 import { isGm } from './gm.js';
 import type { Command } from '../types.js';
 
@@ -65,7 +67,7 @@ export function formatAuditRow(row: AuditRow, db: ReturnType<typeof getDb>, guil
 const ai: Command = {
   data: new SlashCommandBuilder()
     .setName('ai')
-    .setDescription('GM: the AI — safety status, audit trail, blocklist, world lore')
+    .setDescription('GM: the AI — safety, audit trail, blocklist, world lore, narrator voice and style')
     .addSubcommand((s) => s.setName('status').setDescription('Safety status: classifiers, pause, mod-feed, blocklist'))
     .addSubcommand((s) => s.setName('audit').setDescription('Recent AI exchanges (30 days are kept)')
       .addUserOption((o) => o.setName('player').setDescription('Only this player'))
@@ -82,7 +84,16 @@ const ai: Command = {
         .addAttachmentOption((o) => o.setName('file').setDescription('A .md or .txt file, up to 16,000 characters').setRequired(true)))
       .addSubcommand((s) => s.setName('show').setDescription('Send back the saved lore'))
       .addSubcommand((s) => s.setName('clear').setDescription('Remove the saved lore'))
-      .addSubcommand((s) => s.setName('template').setDescription('A starter lore file to fill in'))),
+      .addSubcommand((s) => s.setName('template').setDescription('A starter lore file to fill in')))
+    .addSubcommandGroup((g) => g.setName('voice').setDescription("The narrator's manner, in your words")
+      .addSubcommand((s) => s.setName('set').setDescription('Describe how the narrator speaks (checked before it is saved)')
+        .addStringOption((o) => o.setName('text').setDescription('e.g. "Gruff and terse, like an old dock foreman"').setRequired(true).setMaxLength(VOICE_MAX_CHARS)))
+      .addSubcommand((s) => s.setName('show').setDescription('Show the saved voice'))
+      .addSubcommand((s) => s.setName('clear').setDescription('Go back to the built-in voice')))
+    .addSubcommand((s) => s.setName('style').setDescription('Narration creativity and language (no options: show them)')
+      .addStringOption((o) => o.setName('creativity').setDescription('How much description the narrator adds (default medium)')
+        .addChoices({ name: 'low — plain', value: 'low' }, { name: 'medium — some detail', value: 'medium' }, { name: 'high — vivid', value: 'high' }))
+      .addBooleanOption((o) => o.setName('player-language').setDescription('Narrate a /do in the language the player wrote in (default off)'))),
   async execute(interaction) {
     const db = getDb(interaction.guildId!);
     const member = interaction.member as GuildMember | null;
@@ -110,6 +121,26 @@ const ai: Command = {
       } else {
         await interaction.editReply(sub === 'show' ? showLoreReply(db) : templateReply());
       }
+      return;
+    }
+
+    if (group === 'voice') {
+      let content: string;
+      if (sub === 'set') {
+        const ai = await getAiClients();
+        content = await saveVoice({ db, gmId: interaction.user.id, now, text: interaction.options.getString('text', true), classifiers: ai?.safety ?? null });
+      } else if (sub === 'clear') content = await clearServerVoice(db, interaction.user.id, now);
+      else content = showVoice(db);
+      await interaction.editReply({ content: clip(content, 1990), allowedMentions: { parse: [] } });
+      return;
+    }
+
+    if (sub === 'style') {
+      const content = await updateStyle(db, interaction.user.id, {
+        creativity: interaction.options.getString('creativity') as Creativity | null,
+        playerLanguage: interaction.options.getBoolean('player-language'),
+      });
+      await interaction.editReply({ content, allowedMentions: { parse: [] } });
       return;
     }
 
@@ -151,6 +182,8 @@ const ai: Command = {
       getModFeedChannelId(db) ? 'Mod-feed: set — safety alerts and 🚩 reports go there.' : '⚠️ Mod-feed not set: safety alerts and 🚩 reports are only in `/ai audit`. Set it with `/gm config mod-feed-channel`.',
       `Server blocklist: ${getServerTerms(db).length} term(s).`,
       loreStatus(db),
+      voiceStatus(db),
+      styleStatus(db),
     ];
     await interaction.editReply({ content: lines.join('\n'), allowedMentions: { parse: [] } });
   },

@@ -433,6 +433,39 @@ Manage Messages for the bot in game channels.
 
 ---
 
+## 15. Narrator voice and style (`/ai voice`, `/ai style`)
+
+Automated: `src/ai/style.test.ts`, `src/ai/narratorStyle.test.ts` (including
+the default style leaving prompts and tools unchanged),
+`src/discord/voiceFlow.test.ts`, and the style cases in `src/ai/do/run.test.ts`,
+`src/ai/narrator.test.ts` and `src/commands/ai.test.ts`.
+
+- [ ] `/ai style` with no options → creativity medium, player language off,
+  voice built-in.
+- [ ] `/ai voice set text:Gruff and terse, like an old dock foreman.` → saved
+  (shown back as a quote); the mod-feed says a GM set a voice, without the
+  text. Arrivals and `/do` lines now read gruff; the facts are unchanged.
+- [ ] `/ai voice set` with a link, an `@`, `<` or `>`, or "Event line:" →
+  refused for free with a reason to fix; nothing in the mod-feed.
+- [ ] `/ai voice set text:Mocks the players whenever they fail.` → refused by
+  the safety check, with the category; the mod-feed says so; `/ai status`
+  shows no pause.
+- [ ] A blocked word in a voice → refused, the mod-feed told; add a word to the
+  server blocklist that the saved voice uses → `/ai voice show` says it's not
+  in use, and narration goes back to the built-in voice.
+- [ ] `/ai voice clear` → the built-in voice; the mod-feed told.
+- [ ] `/ai style creativity:low`, then `high` → plainer, then more vivid lines,
+  the same length, facts intact; one mod-feed line per change.
+- [ ] `/ai style player-language:true`; `/do text: bebo mi agua` → the
+  narration is in Spanish, with the item's name in English; the `-#` facts,
+  the private reply and any question stay English. The same in Japanese and
+  French. Moving with `/do` (any language) → the movement lines stay English.
+- [ ] Player language off → a Spanish `/do` is narrated in English.
+- [ ] `/ai audit` → voice saves, refusals and clears listed (kind `voice`); a
+  Spanish `/do` row's verdict shows `language: Spanish`.
+
+---
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

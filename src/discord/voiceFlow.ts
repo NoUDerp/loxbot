@@ -1,0 +1,103 @@
+import { recordAudit } from '../db/repositories/aiAudit.js';
+import type { Db } from '../types.js';
+import { alertMods } from '../ai/safety/alerts.js';
+import type { SafetyClassifier } from '../ai/safety/classifier.js';
+import {
+  clearVoice, getCreativity, getPlayerLanguage, getVoice, getVoiceMeta, normalizeVoice, screenVoice, setCreativity, setPlayerLanguage,
+  setVoice, takeVoiceScreen, voiceBlockedReason, voiceTextProblem, VOICE_SCREENS_PER_DAY, type Creativity,
+} from '../ai/style.js';
+
+/**
+ * `/ai voice` and `/ai style` for GMs. Replies are private (the router's
+ * ephemeral deferral). Every change goes to the mod-feed, naming the GM; the
+ * mod-feed never quotes a voice. Voice saves and refusals go to the audit trail.
+ */
+
+const WHAT_A_VOICE_IS =
+  'A voice describes how the narrator speaks — tone, mood, words, rhythm, humour, its attitude to the characters. It can\'t ask for content the rules forbid, insult the players, change the rules, or decide what happens.';
+
+export interface SaveVoiceDeps {
+  db: Db;
+  gmId: string;
+  now: number;
+  text: string;
+  /** Null when the AI isn't available (no key, budget spent, paused). */
+  classifiers: SafetyClassifier[] | null;
+}
+
+export async function saveVoice(d: SaveVoiceDeps): Promise<string> {
+  const { db, gmId, now } = d;
+  const text = normalizeVoice(d.text);
+  const problem = voiceTextProblem(db, text);
+  if (problem) {
+    if (problem.flagged) {
+      recordAudit(db, { at: now, kind: 'voice', userId: gmId, input: text, output: null, verdict: { reasons: [problem.reason] }, outcome: 'blocked' });
+      await alertMods(db, `🛡️ A narrator voice set by <@${gmId}> was refused: it contains a blocked word. It was not saved.`);
+    }
+    return `Not saved. ${problem.reason}`;
+  }
+  if (!d.classifiers?.length) return "The AI isn't available right now, so the voice can't be checked or saved. Try again later.";
+  if (!takeVoiceScreen(db, now)) {
+    return `A voice can be checked ${VOICE_SCREENS_PER_DAY} times a day on this server, and today's checks are used up. Try again after 00:00 UTC.`;
+  }
+  const screen = await screenVoice(text, d.classifiers);
+  if (!screen.ok) {
+    recordAudit(db, {
+      at: now, kind: 'voice', userId: gmId, input: text, output: null,
+      verdict: { reasons: [screen.flagged ? 'classifier: unsafe' : 'classifier unavailable', ...screen.categories.map((c) => `unsafe: ${c}`)] },
+      outcome: 'blocked',
+    });
+    if (!screen.flagged) return "Not saved: the safety check couldn't run just now. Try again in a few minutes.";
+    const cats = screen.categories.join('; ') || 'unsafe';
+    await alertMods(db, `🛡️ A narrator voice set by <@${gmId}> was refused by the safety check (${cats}). It was not saved.`);
+    return `Not saved: it failed the safety check (${cats}). ${WHAT_A_VOICE_IS}`;
+  }
+  setVoice(db, text, gmId, now);
+  recordAudit(db, { at: now, kind: 'voice', userId: gmId, input: text, output: null, verdict: { reasons: [] }, outcome: 'saved' });
+  await alertMods(db, `🎙️ <@${gmId}> set a new narrator voice (${text.length} characters).`);
+  return `Saved. The narrator now speaks in this manner:\n> ${text}`;
+}
+
+export async function clearServerVoice(db: Db, gmId: string, now: number): Promise<string> {
+  if (!getVoice(db)) return 'No voice is set: the narrator already uses its built-in voice.';
+  clearVoice(db);
+  recordAudit(db, { at: now, kind: 'voice', userId: gmId, input: null, output: null, verdict: { reasons: [] }, outcome: 'cleared' });
+  await alertMods(db, `🎙️ <@${gmId}> cleared the narrator voice (back to the built-in one).`);
+  return 'Voice cleared. The narrator is back to its built-in voice: benevolent and endlessly curious.';
+}
+
+/** The voice in one line, for `/ai status`, `/ai style` and `/ai voice show`. */
+export function voiceStatus(db: Db): string {
+  const voice = getVoice(db);
+  if (!voice) return 'Voice: built-in (benevolent and endlessly curious). `/ai voice set` changes it.';
+  const meta = getVoiceMeta(db);
+  const saved = meta ? `, set by <@${meta.by}> <t:${Math.floor(meta.at / 1000)}:R>` : '';
+  const blocked = voiceBlockedReason(db);
+  return `Voice: custom (${voice.length} characters${saved}).${blocked ? ` ⚠️ Not in use: ${blocked}. Set a new one.` : ''}`;
+}
+
+export function showVoice(db: Db): string {
+  const voice = getVoice(db);
+  return voice ? `${voiceStatus(db)}\n> ${voice}` : voiceStatus(db);
+}
+
+/** Creativity and player language in one line. */
+export function styleStatus(db: Db): string {
+  const language = getPlayerLanguage(db) ? "on — a `/do` is narrated in the player's language" : 'off — narration is in English';
+  return `Creativity: ${getCreativity(db)}. Player language: ${language}.`;
+}
+
+/** `/ai style`: change what was given (telling the mod-feed), then show everything. */
+export async function updateStyle(db: Db, gmId: string, change: { creativity?: Creativity | null; playerLanguage?: boolean | null }): Promise<string> {
+  const changed: string[] = [];
+  if (change.creativity && change.creativity !== getCreativity(db)) {
+    setCreativity(db, change.creativity);
+    changed.push(`creativity ${change.creativity}`);
+  }
+  if (typeof change.playerLanguage === 'boolean' && change.playerLanguage !== getPlayerLanguage(db)) {
+    setPlayerLanguage(db, change.playerLanguage);
+    changed.push(`player language ${change.playerLanguage ? 'on' : 'off'}`);
+  }
+  if (changed.length) await alertMods(db, `🎙️ <@${gmId}> changed the narrator style: ${changed.join(', ')}.`);
+  return [changed.length ? 'Updated.' : null, styleStatus(db), voiceStatus(db)].filter(Boolean).join('\n');
+}

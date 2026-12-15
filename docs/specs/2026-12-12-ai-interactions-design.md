@@ -439,6 +439,7 @@ built on `feat/narrator-style`.
 ### Voice, creativity and player language — design (2026-12-15)
 
 Decided with the user on 2026-12-15. Plan: `docs/plans/2026-12-15-narrator-style.md`.
+**Built on `feat/narrator-style` 2026-12-15 (tasks 1–7); the paid checks (task 8) wait for the user's OK.**
 
 - **No change unless a GM sets something.** With no voice, creativity medium
   and player language off, both narrators' prompts are byte-for-byte what they

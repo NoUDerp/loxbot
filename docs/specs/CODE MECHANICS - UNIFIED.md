@@ -896,7 +896,13 @@ counts as a failed check.
   languages; refuses instructions to the bot, anything that decides what other
   characters do, feel, owe or are, any romantic or sexual tie to another named
   character, real-life details about the player, claims of real server
-  authority, plus `CODED_HATE` and the rest), each asking
+  authority, plus `CODED_HATE` and the rest) and `VOICE_POLICY` (for a GM's
+  narrator voice, itself an instruction on manner: allows tone, mood,
+  vocabulary, dialect described in words, humour, in-world attitudes to
+  characters; refuses asking for forbidden content, mocking the players or
+  readers, changing or revealing the rules, out-of-character talk, links or
+  pings, and deciding what happens — outcomes, rewards, deaths, "always"),
+  each asking
   for one line: `SAFE` or `UNSAFE: <category>`. `parseVerdict` reads the first
   word; anything else is an error. `classify(classifiers, text, kind)` (`output`,
   `input`, `lore` or `profile`) runs all in
@@ -941,8 +947,48 @@ counts as a failed check.
   before the cap.
 - **`/ai` (GM):** `status` (client, classifiers, pause, strikes, lore), `audit [player]
   [count]` (withheld model text is shown as "(withheld — not shown)"), `blocklist
-  add|remove|list`, `resume` (lifts a safety pause), `lore set|show|clear|template`.
-  A separate command because `/gm` is at Discord's size limit.
+  add|remove|list`, `resume` (lifts a safety pause), `lore set|show|clear|template`,
+  `voice set|show|clear`, `style [creativity] [player-language]` (status also
+  shows the voice and style). A separate command because `/gm` is at Discord's
+  size limit.
+- **Narrator style** (`src/ai/style.ts`, `src/discord/voiceFlow.ts`; plan
+  `docs/plans/2026-12-15-narrator-style.md`). Config keys `ai_creativity`
+  (`low|medium|high`; missing or corrupt → medium), `ai_player_language` (`'1'`
+  = on), `ai_voice`, `ai_voice_meta` (`{by, at}`), `ai_voice_screens` (`{day,
+  count}`). `styleFor(db, language?)` → `NarrationStyle { voice, creativity,
+  language }` (`voice` from `voiceForPrompt`: null if a blocklist now matches;
+  `language` only while player language is on, via `languageFrom`, which
+  accepts only `LANGUAGES` — 47 English names — and maps English to null).
+  `DEFAULT_STYLE` = no voice, medium, English, and with it both prompts and the
+  `/do` tools are byte-identical to before (fixture
+  `src/ai/__fixtures__/prompts-before-style.json`, test
+  `src/ai/narratorStyle.test.ts`).
+  - **Prompts:** `buildNarrationPrompt(…, style)` and `narratorPrompt(…, young,
+    style)`. `voiceBlock(voice)` (framed as manner, not instructions; `<voice>`
+    markers, unclosable) replaces "You are benevolent and endlessly curious…"
+    in line narration, and in `/do` sits after `LORE` with "…your own quiet
+    interest in the organics" becoming ", in the manner described above".
+    `describeRule(creativity, medium, lore)` swaps only the description rule
+    (low: "Write plainly…"; high: "Write vividly…, a touch of the setting [or
+    the lore], within the same length"); no length limit changes. `/do` only:
+    "in <Language>" plus a rule keeping every name and required word in
+    English, untranslated. Line narration is always English. No user-message
+    label is added (profiles' `PROMPT_LABELS` unchanged).
+  - **Interpreter:** `doTools(scene, { language })` adds an optional `language`
+    enum (`LANGUAGES`) to `move`, `pick_up`, `drop`, `consume`, `hunt`,
+    `gather`, `mine`, `roleplay`, `clarify` while the option is on;
+    `callLanguage(call)` reads it. `runDo` reads it only while the option is on,
+    keeps it across a clarify, passes `styleFor(db, language)` to the narrator
+    and logs `language`. `narrate()` passes `styleFor(db)`.
+  - **Voice save** (`saveVoice`): `normalizeVoice` (cleanText, whitespace folded)
+    → `voiceTextProblem` (empty, > 500, blocklists — a flag — links/web
+    addresses, markup or `@`, `<`/`>`, `promptLabelIn` (exported from
+    `profile.ts`), out-of-character words) → classifiers available → 10 per UTC
+    day (`takeVoiceScreen`) → `screenVoice` (every classifier under
+    `VOICE_POLICY`, fails closed). Refusals keep the old voice and never count
+    toward the server pause; flagged ones tell the mod-feed (never the text).
+    Saves, refusals and clears → audit kind `voice`. `updateStyle` changes only
+    what was given and posts one mod-feed line naming the GM.
 - **Lore** (`src/ai/lore.ts`, `src/ai/loreTemplate.ts`, `src/discord/loreFlow.ts`):
   `saveLore(deps)` — a `.md`/`.txt` name or `text/*` type and ≤ 64 KB, checked
   before download (`fetchText` injected) → `normalizeLore` (comment blocks,
