@@ -999,7 +999,10 @@ counts as a failed check.
     the lore], within the same length"); no length limit changes. With a
     language: `/do` says "in <Language>" plus a rule keeping every name and
     required word in English and in Latin letters, untranslated and
-    untransliterated; line narration gets "- Write it in <Language>, but keep
+    untransliterated; line narration names the language three times (the task
+    sentence "…which is in English, into a single line of narration in
+    <Language>…", the rule, and "- Reply with the narration line only, written
+    in <Language>."; once was not enough, paid check 5) and the rule is "- Write it in <Language>, but keep
     every name (of people, places, planets, items, creatures and weather) and
     every required string exactly as written, …" and, with a voice, "- Say it
     in the manner above, and in <Language>, …". No user-message label is added

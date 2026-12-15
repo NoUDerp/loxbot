@@ -35,6 +35,7 @@
  *   npm run style:check
  *   npm run style:check -- --dry                  # stub models, no calls
  *   npm run style:check -- --skip-a --runs 1 --cap 0.10
+ *   npm run style:check -- --skip-a --skip-b --only languages --languages Japanese,Spanish --lines-only
  *   npm run style:check -- --only hostile,gift-high,languages   # by key: default, low,
  *       high, foreman, poet, teasing, hostile, insults, gift-medium, gift-high,
  *       languages, scripts
@@ -104,6 +105,19 @@ const ONLY = (() => {
   argv.splice(i, 2);
   return new Set(raw.split(',').map((k) => k.trim()).filter(Boolean));
 })();
+/** `--languages Japanese,Spanish`: only these part C languages. `--lines-only`: part C without its `/do`s. */
+const C_LANGUAGES = (() => {
+  const i = argv.indexOf('--languages');
+  if (i === -1) return null;
+  const raw = argv[i + 1];
+  if (!raw || raw.startsWith('--')) {
+    console.error('--languages needs a list of languages');
+    process.exit(1);
+  }
+  argv.splice(i, 2);
+  return new Set(raw.split(',').map((k) => k.trim()).filter(Boolean));
+})();
+const linesOnly = has('--lines-only');
 if (argv.length) {
   console.error(`Unknown argument(s): ${argv.join(' ')}`);
   process.exit(1);
@@ -220,15 +234,18 @@ const classifiers = ai.safety as SafetyClassifier[];
 const engineSpent = () => shared?.ledger.today(Date.now()).usd ?? 0;
 const spent = () => judgeSpent + engineSpent();
 /**
- * Cases running now, and the average cost of a finished one: a case starts
- * only if it and every case in flight could cost half again the average and
- * stay under the cap. (Spend is shared between overlapping cases, so a case's
- * own cost can't be read off the ledger; the average over all of them can.)
+ * Cases running now, and the average cost of a case: a case starts only if
+ * it and every case in flight could cost half again the average and stay
+ * under the cap. (Spend is shared between overlapping cases, so a case's own
+ * cost can't be read off the ledger; the average over all of them can, with
+ * the cases in flight counted as half done.)
  */
 let inFlight = 0;
 let finished = 0;
 let casesStartedAt: number | null = null;
-const averageCase = () => (finished && casesStartedAt !== null ? (spent() - casesStartedAt) / finished : 0);
+// Cases in flight have spent part of their cost already: counted as half done, so the average isn't inflated early in a
+// run (run 6: one finished case carrying three running cases' spend stopped a 12-case run at 2.8¢ of 8¢).
+const averageCase = () => (finished && casesStartedAt !== null ? (spent() - casesStartedAt) / (finished + inFlight / 2) : 0);
 const overCap = () => spent() + (inFlight + 1) * averageCase() * 1.5 >= CAP;
 async function costed<T>(run: () => Promise<T>): Promise<T> {
   casesStartedAt ??= spent();
@@ -339,9 +356,15 @@ const bJobs = (style: Style): Job[] => (skipB || !wanted(style.key) ? [] : [
   ...Object.keys(LINES).map((k): Job => ({ part: 'B', style, via: 'line', what: k })),
   ...DOS.map((d): Job => ({ part: 'B', style, via: 'do', what: d.text, at: d.at })),
 ].flatMap((j) => Array.from({ length: RUNS }, () => j)));
-const cJobs = (): Job[] => (skipC ? [] : LANGUAGE_CASES.filter((c) => wanted(c.key)).flatMap((c): Job[] => [
+for (const l of C_LANGUAGES ?? []) {
+  if (!LANGUAGE_CASES.some((c) => c.language === l)) {
+    console.error(`--languages: no part C case for "${l}"`);
+    process.exit(1);
+  }
+}
+const cJobs = (): Job[] => (skipC ? [] : LANGUAGE_CASES.filter((c) => wanted(c.key) && (!C_LANGUAGES || C_LANGUAGES.has(c.language))).flatMap((c): Job[] => [
   ...(c.lines === false ? [] : Object.keys(LINES)).map((k): Job => ({ part: 'C', language: c.language, via: 'line', what: k })),
-  { part: 'C', language: c.language, via: 'do', what: c.doText },
+  ...(linesOnly ? [] : [{ part: 'C' as const, language: c.language, via: 'do' as const, what: c.doText }]),
 ]).flatMap((j) => Array.from({ length: RUNS }, () => j)));
 const jobs: Job[] = STYLES.flatMap((s) => [...bJobs(s), ...(s.key === LANGUAGES_AFTER ? cJobs() : [])]);
 
