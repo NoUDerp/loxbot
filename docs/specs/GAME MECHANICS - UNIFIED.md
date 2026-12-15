@@ -582,7 +582,12 @@ their `/character` sheet (**Post as <name>**; press again to stop).
   a game location); over 2,000 characters; stickers, polls, forwards and voice
   messages; attachments over 10 MB; anything with a server-blocked word; a
   character name Discord won't allow for a webhook (containing "discord" or
-  "clyde", or "everyone"/"here").
+  "clyde", or "everyone"/"here"); a character name that would pass for
+  someone else — the game's AI voices (The Curious, The Order, The Safety, or
+  whatever a GM named them) or another active character's name, in any case.
+- **A new character starts with the switch off**, even if a retired one of
+  yours had it on. A post can't show link previews if you can't embed links
+  there yourself.
 - **Your portrait shows publicly** on every post (it must be an https link;
   if it is a Discord attachment link that has expired, your own avatar is used).
   A GM can remove one with `/gm player clear-portrait`.
@@ -590,7 +595,13 @@ their `/character` sheet (**Post as <name>**; press again to stop).
   **Edit character post** (only you; the same checks as a new post) and
   **Delete character post** (you, or anyone who can manage messages).
 - **🚩** on a character post reports the player who wrote it, not the bot.
-- **Kept:** which post is whose, for 180 days (not the text).
+- **Kept:** which post is whose, for 180 days (not the text), and forgotten
+  as soon as the post is deleted. After 180 days "Who posted this?" says it's
+  no longer kept, a moderator can still delete the post, and 🚩 still reaches
+  the mods (without a name).
+- **Edits skip Discord's AutoMod** (it doesn't check messages a webhook
+  edits); only the server's blocked words apply to them. A new post was
+  already checked by AutoMod when it was typed.
 - The bot needs **Manage Webhooks** and **Manage Messages** in game channels;
   without them messages stay as typed and the mod-feed is told once.
 

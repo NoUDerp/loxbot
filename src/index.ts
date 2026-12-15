@@ -2,7 +2,7 @@ import { Client, Collection, Partials } from 'discord.js';
 import { initDb } from './db/connection.js';
 import { installGlobalHandlers } from './discord/errorReporter.js';
 import { env } from './lib/env.js';
-import { gatewayIntents } from './lib/intents.js';
+import { gatewayIntents, messageCacheOptions } from './lib/intents.js';
 import { loadCommands } from './lib/loadCommands.js';
 import { loadEvents } from './lib/loadEvents.js';
 import { loadMenus } from './lib/loadMenus.js';
@@ -15,6 +15,7 @@ async function main(): Promise<void> {
     intents: gatewayIntents(env.CHARACTER_POSTS),
     // Reaction events can fire on messages not in cache (e.g. after restart).
     partials: [Partials.Message, Partials.Reaction, Partials.Channel],
+    ...messageCacheOptions(env.CHARACTER_POSTS),
   }) as BotClient;
 
   client.commands = new Collection();

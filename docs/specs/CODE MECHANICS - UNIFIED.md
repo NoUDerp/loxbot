@@ -1275,20 +1275,32 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   out-of-character prefixes `\`, `((`, `//` (`OUT_OF_CHARACTER_PREFIXES`), over
   `MAX_POST_CHARS` (2000), nothing to post, stickers or polls, attachments over
   `MAX_POST_ATTACHMENT_BYTES` (10 MB), the server's blocked words
-  (`profileTextProblem`), and a name Discord refuses for webhooks
-  (`webhookName`: no "discord"/"clyde", not "everyone"/"here"). Also there:
+  (`profileTextProblem`), a name Discord refuses for webhooks
+  (`webhookName`: no "discord"/"clyde", not "everyone"/"here"), and a name
+  that would pass for someone else (`impersonates`: the world, MUD or safety
+  AI name, or another active player's character name, NFKC-folded,
+  case- and space-insensitive). Also there:
   `replyHeader` (a reply's first line, `-# ↪ replying to <name>: <link>`),
   `splitReplyHeader`/`editProblem` (edits get the same checks), `postAsButton`.
   The adapter: `WebhookCache` keeps one webhook per location channel (the bot's
   own, `applicationId` = the bot's, found once, else created once — concurrent
   asks share one creation; on Discord's 10015 Unknown Webhook it creates a new
   one once). Posts in rooms go to the parent channel's webhook with `threadId`.
-  `repost` runs per channel in order (`inOrder`): send (`allowedMentions:
+  `repost` runs per channel in order (`inOrder`) — what to send is worked out
+  in that turn (a reply's target is looked up there, so a later message can't
+  overtake it): send (`allowedMentions:
   {parse: []}`; the portrait via `avatarFor` — https only, and an expired
   Discord CDN link (`ex=`) falls back to the member's avatar; attachments
-  re-uploaded) → `recordCharacterPost` → delete the original. A failed send
-  keeps the original; a failed delete deletes the copy and its record (never two,
-  never none). `handleCharacterPost` checks Manage Webhooks and Manage Messages
+  re-uploaded; `SuppressEmbeds` when the member lacks Embed Links there) →
+  `recordCharacterPost` → delete the original. A failed send keeps the
+  original; a failed record or delete deletes the copy (never two, never none,
+  never an unrecorded copy). `WebhookCache.find` (for edit/delete) never
+  creates a webhook; `isOwnWebhookPost` (a message whose `applicationId` is
+  the bot's) lets the menus and 🚩 handle posts past the 180-day record.
+  `createPlayer` resets `post_as_character` (a new character opts in afresh).
+  With `CHARACTER_POSTS`, `messageCacheOptions` caps the message cache (50 per
+  channel, swept after 30 minutes) and `messageDelete`/`messageDeleteBulk`
+  forget deleted posts' records. `handleCharacterPost` checks Manage Webhooks and Manage Messages
   on the location channel first; without them the message stays and the mod-feed
   is told once per server per restart. `hookForPost`/`postPlace` serve the menus.
 

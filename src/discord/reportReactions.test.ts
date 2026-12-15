@@ -9,11 +9,11 @@ applySchema(db);
 vi.mock('../db/connection.js', () => ({ getDb: () => db }));
 const { handleReportReaction } = await import('./reportReactions.js');
 
-function fakeReaction(opts: { emoji?: string; authorId?: string; content?: string; messageId?: string; webhookId?: string }) {
+function fakeReaction(opts: { emoji?: string; authorId?: string; content?: string; messageId?: string; webhookId?: string; applicationId?: string }) {
   const feedSends: unknown[] = [];
   const removed: string[] = [];
   const feed = { type: 0, send: vi.fn(async (p: unknown) => { feedSends.push(p); }) };
-  const client = { user: { id: 'bot' }, channels: { fetch: vi.fn(async () => feed) } };
+  const client = { user: { id: 'bot' }, application: { id: 'app' }, channels: { fetch: vi.fn(async () => feed) } };
   const reaction = {
     partial: false,
     client,
@@ -21,7 +21,7 @@ function fakeReaction(opts: { emoji?: string; authorId?: string; content?: strin
     users: { remove: vi.fn(async (id: string) => { removed.push(id); }) },
     message: {
       partial: false, guildId: 'g1', channelId: 'c1', id: opts.messageId ?? 'm1', url: 'https://discord.com/channels/g1/c1/m1',
-      webhookId: opts.webhookId ?? null, author: { id: opts.authorId ?? 'bot' }, content: opts.content ?? '**The Curious** · *Vael slips in.*',
+      webhookId: opts.webhookId ?? null, applicationId: opts.applicationId ?? null, author: { id: opts.authorId ?? 'bot' }, content: opts.content ?? '**The Curious** · *Vael slips in.*',
     },
   };
   return { reaction: reaction as never, feedSends, removed };
@@ -83,5 +83,15 @@ describe('reporting a character post', () => {
     await handleReportReaction(other.reaction, reporter('u8'), 1_000);
     expect(other.removed).toEqual([]);
     expect(other.feedSends).toEqual([]);
+  });
+});
+
+describe('reporting a character post past its record', () => {
+  it("still reaches the mods, saying its author is no longer kept", async () => {
+    setModFeedChannelId(db, 'feed');
+    const r = fakeReaction({ authorId: 'hook1', webhookId: 'hook1', applicationId: 'app', messageId: 'ancient' });
+    await handleReportReaction(r.reaction, reporter('u10'), 2_000);
+    expect(r.removed).toEqual(['u10']);
+    expect(JSON.stringify(r.feedSends)).toContain('a **character post** (over 180 days old: its author is no longer kept)');
   });
 });

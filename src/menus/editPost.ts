@@ -26,7 +26,8 @@ const editPost: MenuCommand = {
     }
     const { header, body } = splitReplyHeader(message.content);
     const room = MAX_POST_CHARS - (header ? header.length + 1 : 0);
-    const id = `posts:edit:${message.id}`;
+    // This form's own id: a dismissed earlier form's listener must not take this submission too.
+    const id = `posts:edit:${message.id}:${interaction.id}`;
     const input = new TextInputBuilder().setCustomId('text').setLabel('Message').setStyle(TextInputStyle.Paragraph)
       .setMaxLength(room).setRequired(message.attachments.size === 0);
     if (body) input.setValue(body.slice(0, room));
@@ -41,11 +42,13 @@ const editPost: MenuCommand = {
       await sub.reply({ content: problem, flags: MessageFlags.Ephemeral });
       return;
     }
+    // Finding the webhook can take a while after a restart: answer within Discord's 3 seconds first.
+    await sub.deferReply({ flags: MessageFlags.Ephemeral });
     const hook = await hookForPost(message).catch(() => null);
     const edited = hook
       ? await hook.editMessage(message.id, { content: header ? `${header}\n${text}` : text, threadId: postPlace(message).threadId }).then(() => true, () => false)
       : false;
-    await sub.reply({ content: edited ? 'Edited.' : "That post can't be edited any more.", flags: MessageFlags.Ephemeral });
+    await sub.editReply({ content: edited ? 'Edited.' : "That post can't be edited any more." });
   },
 };
 

@@ -2,6 +2,7 @@ import type { MessageReaction, PartialMessageReaction, PartialUser, User } from 
 import { getDb } from '../db/connection.js';
 import { AUDIT_RETENTION_MS, findPostedInMessage, recordAudit } from '../db/repositories/aiAudit.js';
 import { findCharacterPost } from '../db/repositories/characterPosts.js';
+import { isOwnWebhookPost } from './characterPostFlow.js';
 import { HOUR_MS, RollingQuota } from '../ai/throttle.js';
 import { feedWhere, feedWho, postModFeed } from './aiIdentity.js';
 
@@ -39,7 +40,9 @@ export async function handleReportReaction(
   const guildId = message.guildId;
   if (!guildId) return;
   const characterPost = message.webhookId ? findCharacterPost(getDb(guildId), message.id) : undefined;
-  if (message.author?.id !== reaction.client.user?.id && !characterPost) return;
+  // Past the 180-day record a character post is still this bot's: reported with its author unknown.
+  const oldPost = !characterPost && isOwnWebhookPost(message, reaction.client.application?.id);
+  if (message.author?.id !== reaction.client.user?.id && !characterPost && !oldPost) return;
   await reaction.users.remove(user.id).catch(() => {});
 
   const key = `${message.id}:${user.id}`;
@@ -47,12 +50,13 @@ export async function handleReportReaction(
   seen.add(key);
 
   const db = getDb(guildId);
-  if (characterPost) {
+  if (characterPost || oldPost) {
     recordAudit(db, {
       at: now, kind: 'report', userId: user.id, locationId: message.channelId, outcome: 'reported', messageId: message.id,
-      verdict: { characterPost: true, author: characterPost.userId },
+      verdict: { characterPost: true, author: characterPost?.userId ?? null },
     });
-    await postModFeed(reaction.client, db, `🚩 ${feedWho(db, user.id)} reported a **character post** by ${feedWho(db, characterPost.userId)}${feedWhere(message.channelId)}: ${message.url}`);
+    const by = characterPost ? `by ${feedWho(db, characterPost.userId)}` : '(over 180 days old: its author is no longer kept)';
+    await postModFeed(reaction.client, db, `🚩 ${feedWho(db, user.id)} reported a **character post** ${by}${feedWhere(message.channelId)}: ${message.url}`);
     return;
   }
   const ai = findPostedInMessage(db, message.content ?? '', now - AUDIT_RETENTION_MS);

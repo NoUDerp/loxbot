@@ -1,13 +1,13 @@
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
-import { setCharacterPostsEnabled } from '../db/repositories/config.js';
+import { setCharacterPostsEnabled, setWorldAiName } from '../db/repositories/config.js';
 import { retireLocation, upsertLocation } from '../db/repositories/locations.js';
-import { createPlayer, retirePlayer, setPlayerLocation, setPostAsCharacter } from '../db/repositories/players.js';
+import { createPlayer, getPlayer, retirePlayer, setPlayerLocation, setPostAsCharacter } from '../db/repositories/players.js';
 import { createRoom } from '../db/repositories/rooms.js';
 import { addServerTerm } from '../ai/safety/blocklist.js';
 import {
-  editProblem, MAX_POST_ATTACHMENT_BYTES, postAsButton, MAX_POST_CHARS, planCharacterPost, replyHeader, splitReplyHeader, webhookName, type IncomingMessage,
+  editProblem, impersonates, MAX_POST_ATTACHMENT_BYTES, postAsButton, MAX_POST_CHARS, planCharacterPost, replyHeader, splitReplyHeader, webhookName, type IncomingMessage,
 } from './characterPosts.js';
 
 function world() {
@@ -90,7 +90,9 @@ describe('replyHeader', () => {
   });
 
   it('keeps markup and mentions in the name inert', () => {
-    expect(replyHeader('*Mira* <@123> @everyone', 'https://x')).toBe('-# ↪ replying to \\*Mira\\* <\\@123> \\@everyone: https://x');
+    expect(replyHeader('*Mira* <@123> @everyone', 'https://x')).toBe('-# ↪ replying to \\*Mira\\* \\<\\@123\\> \\@everyone: https://x');
+    // A nickname can't become a masked link or a channel mention in the bot's post.
+    expect(replyHeader('[Mod notice](https://x.co) <#5>', 'https://x')).toBe('-# ↪ replying to \\[Mod notice\\](https://x.co) \\<\\#5\\>: https://x');
   });
 });
 
@@ -122,5 +124,37 @@ describe("the sheet's switch", () => {
     expect(on.note).toContain('**Vael\\_\\***');
     expect(on.note).toContain('`\\`, `((` or `//`');
     expect(on.note).toMatch(/anyone there can see/);
+  });
+});
+
+describe('names that would pass for someone else (the review of 2026-12-14)', () => {
+  it("refuses the game's AI voices and another active character's name, in any case or spacing", () => {
+    const db = world();
+    expect(impersonates(db, 'u1', 'The Curious')).toBe(true);
+    expect(impersonates(db, 'u1', 'the  curious')).toBe(true);
+    expect(impersonates(db, 'u1', 'The Order')).toBe(true);
+    expect(impersonates(db, 'u1', 'The Safety')).toBe(true);
+    setWorldAiName(db, 'Mother');
+    expect(impersonates(db, 'u1', 'mother')).toBe(true);
+    expect(impersonates(db, 'u1', 'The Curious')).toBe(false);
+    createPlayer(db, { userId: 'u2', characterName: 'Mira Tal', species: 'human', locationId: 'bar', now: 0 });
+    expect(impersonates(db, 'u1', 'MIRA TAL')).toBe(true);
+    expect(impersonates(db, 'u2', 'Mira Tal')).toBe(false); // their own name
+    retirePlayer(db, 'u2');
+    expect(impersonates(db, 'u1', 'Mira Tal')).toBe(false); // retired characters don't count
+    expect(impersonates(db, 'u1', 'Vael Corr')).toBe(false);
+  });
+
+  it('leaves such a message as typed', () => {
+    const db = world();
+    createPlayer(db, { userId: 'u2', characterName: 'Vael Corr', species: 'human', locationId: 'bar', now: 0 });
+    expect(planCharacterPost(db, msg())).toEqual({ post: false, reason: "the narrator's or another character's name" });
+  });
+
+  it("a new character starts with the player's switch off, even after a retired one had it on", () => {
+    const db = world();
+    retirePlayer(db, 'u1');
+    createPlayer(db, { userId: 'u1', characterName: 'Someone New', species: 'human', locationId: 'dock', now: 1 });
+    expect(getPlayer(db, 'u1')?.post_as_character).toBe(0);
   });
 });

@@ -1,10 +1,10 @@
 import Database from 'better-sqlite3';
-import { MessageFlags, MessageReferenceType, MessageType } from 'discord.js';
+import { Collection, MessageFlags, MessageReferenceType, MessageType } from 'discord.js';
 import type { Message } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { findCharacterPost } from '../db/repositories/characterPosts.js';
-import { avatarFor, repost, toIncoming, WebhookCache, type HookChannel, type HookPort, type SendOptions } from './characterPostFlow.js';
+import { avatarFor, hookChannel, isOwnWebhookPost, repost, toIncoming, WebhookCache, type HookChannel, type HookPort, type SendOptions } from './characterPostFlow.js';
 
 const NOW = Date.UTC(2026, 11, 14, 12);
 
@@ -178,5 +178,92 @@ describe('toIncoming', () => {
     expect(make({ flags: { has: (f: number) => f === MessageFlags.IsVoiceMessage } })).toMatchObject({ type: 'other' });
     expect(make({ author: { id: 'b', bot: true } })).toMatchObject({ fromPerson: false });
     expect(make({ webhookId: 'w1' })).toMatchObject({ fromPerson: false });
+  });
+});
+
+describe('the review of 2026-12-14', () => {
+  const db = () => {
+    const d = new Database(':memory:');
+    applySchema(d);
+    return d;
+  };
+
+  it("a post that can't be recorded is taken down again, and the original stays", async () => {
+    const log: string[] = [];
+    const d = db();
+    d.exec('DROP TABLE character_posts');
+    let deleted = false;
+    const out = await repost({
+      db: d, now: NOW, cache: new WebhookCache(), channel: fakeChannel(log, fakeHook(log), () => fakeHook(log)), send, authorId: 'u1', postedIn: 'c1',
+      deleteOriginal: async () => { deleted = true; },
+    });
+    expect(out).toBe('original kept');
+    expect(deleted).toBe(false);
+    expect(log).toContain('delete copy h1-m1');
+  });
+
+  it("works out what to send in the channel's turn, and can leave it as typed", async () => {
+    const order: string[] = [];
+    let release!: () => void;
+    const slow = new Promise<void>((r) => { release = r; });
+    const hook: HookPort = { async send(o) { order.push(o.content); return { id: o.content }; }, async editMessage() {}, async deleteMessage() {} };
+    const ch = fakeChannel([], hook, () => hook, 'c7');
+    const base = { db: db(), now: NOW, cache: new WebhookCache(), channel: ch, authorId: 'u1', postedIn: 'c7', deleteOriginal: async () => {} };
+    // The reply's lookup is slow; the message typed after it still posts after it.
+    const a = repost({ ...base, send: async () => { await slow; return { ...send, content: 'reply' }; } });
+    const b = repost({ ...base, send: { ...send, content: 'later' } });
+    const c = repost({ ...base, send: async () => null });
+    await new Promise((r) => setTimeout(r, 5));
+    release();
+    expect(await Promise.all([a, b, c])).toEqual(['reposted', 'reposted', 'left as typed']);
+    expect(order).toEqual(['reply', 'later']);
+  });
+
+  it('finds the webhook to edit or delete with, never making one', async () => {
+    const log: string[] = [];
+    const none = fakeChannel(log, null, () => fakeHook(log));
+    expect(await new WebhookCache().find(none)).toBeNull();
+    expect(none.created).toBe(0);
+    const own = fakeHook(log);
+    expect(await new WebhookCache().find(fakeChannel(log, own, () => fakeHook(log)))).toBe(own);
+  });
+
+  it("knows this bot's webhook posts, and nobody else's", () => {
+    expect(isOwnWebhookPost({ webhookId: 'w', applicationId: 'app' }, 'app')).toBe(true);
+    expect(isOwnWebhookPost({ webhookId: 'w', applicationId: 'other' }, 'app')).toBe(false);
+    expect(isOwnWebhookPost({ webhookId: 'w', applicationId: null }, undefined)).toBe(false);
+    expect(isOwnWebhookPost({ webhookId: null, applicationId: 'app' }, 'app')).toBe(false);
+  });
+});
+
+describe('hookChannel', () => {
+  const discordHook = (applicationId: string, token: string | null) => {
+    const calls: unknown[] = [];
+    return {
+      calls, applicationId, token, isIncoming: () => true,
+      send: async (o: unknown) => { calls.push(['send', o]); return { id: 'm1' }; },
+      editMessage: async (id: string, o: unknown) => { calls.push(['edit', id, o]); },
+      deleteMessage: async (id: string, t?: string) => { calls.push(['delete', id, t]); },
+    };
+  };
+
+  it("uses only this bot's own webhook with a token; never pings; suppresses embeds when asked", async () => {
+    const mine = discordHook('app', 'tok');
+    const channel = {
+      id: 'c1',
+      fetchWebhooks: async () => new Collection([['a', discordHook('other', 'tok')], ['b', discordHook('app', null)], ['c', mine]]),
+      createWebhook: async () => { throw new Error('should not create'); },
+    };
+    const port = (await hookChannel(channel as never, 'app').ownHook())!;
+    await port.send({ ...send, suppressEmbeds: true });
+    await port.send(send);
+    await port.editMessage('m1', { content: 'x' });
+    expect(mine.calls).toEqual([
+      ['send', { content: 'Hello.', username: 'Vael', avatarURL: 'https://a/b.png', files: [], allowedMentions: { parse: [] }, flags: MessageFlags.SuppressEmbeds }],
+      ['send', { content: 'Hello.', username: 'Vael', avatarURL: 'https://a/b.png', files: [], allowedMentions: { parse: [] } }],
+      ['edit', 'm1', { content: 'x', allowedMentions: { parse: [] } }],
+    ]);
+    const none = { id: 'c2', fetchWebhooks: async () => new Collection([['a', discordHook('other', 'tok')]]), createWebhook: async () => mine };
+    expect(await hookChannel(none as never, 'app').ownHook()).toBeNull();
   });
 });

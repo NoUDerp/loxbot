@@ -7,7 +7,7 @@
  * why (for tests and logs, never shown).
  */
 import { profileTextProblem } from '../ai/safety/blocklist.js';
-import { isCharacterPostsEnabled } from '../db/repositories/config.js';
+import { getMudAiName, getSafetyAiName, getWorldAiName, isCharacterPostsEnabled } from '../db/repositories/config.js';
 import { getLocation } from '../db/repositories/locations.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { getRoom } from '../db/repositories/rooms.js';
@@ -72,6 +72,7 @@ export function planCharacterPost(db: Db, m: IncomingMessage): PostPlan {
 
   const name = webhookName(player.character_name);
   if (!name) return no("a name Discord won't take");
+  if (impersonates(db, m.authorId, name)) return no("the narrator's or another character's name");
   return { post: true, name, locationId: location.id, channelId: location.id, ...(m.parentId ? { threadId: m.channelId } : {}) };
 }
 
@@ -85,8 +86,22 @@ export function webhookName(name: string): string | null {
   return n;
 }
 
-/** Markdown and mention characters, inert in the reply line. */
-const inert = (s: string) => s.replace(/([\\*_~`|@])/g, '\\$1');
+const sameName = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
+
+/**
+ * Whether posting under this name would pass for someone else: the game's
+ * AI voices (the narrator's name is the bot's own nickname), or another
+ * active character with the same name (the review of 2026-12-14).
+ */
+export function impersonates(db: Db, userId: string, name: string): boolean {
+  const n = sameName(name);
+  if ([getWorldAiName(db), getMudAiName(db), getSafetyAiName(db)].some((ai) => sameName(ai) === n)) return true;
+  const others = db.prepare("SELECT character_name FROM players WHERE state = 'active' AND user_id != ?").all(userId) as { character_name: string }[];
+  return others.some((o) => sameName(o.character_name) === n);
+}
+
+/** Markdown, link and mention characters, inert in the reply line. */
+const inert = (s: string) => s.replace(/([\\*_~`|@[\]<>#])/g, '\\$1');
 
 /** A reply's first line: who it answers, and a link to it. */
 export function replyHeader(name: string, url: string): string {

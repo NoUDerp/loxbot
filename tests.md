@@ -421,6 +421,15 @@ Manage Messages for the bot in game channels.
   still works (a new one is made).
 - [ ] `/gm player clear-portrait` → the next post uses the player's own avatar.
 - [ ] Type three quick messages in a row → posted in that order.
+- [ ] Name a character "The Curious" (or the same as another player's
+  character) → messages stay as typed.
+- [ ] A post with a link, from a player without Embed Links there → no
+  preview.
+- [ ] A moderator deletes a post through Discord's own menu → no error in the
+  bot's logs (its record is forgotten).
+- [ ] Post in a room (private thread) → reposted there. **Not yet tried on
+  Discord**: if webhooks can't post into private threads, the original
+  stays and the logs say why.
 
 ---
 

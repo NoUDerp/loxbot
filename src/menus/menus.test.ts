@@ -8,7 +8,8 @@ const db = new Database(':memory:');
 applySchema(db);
 vi.mock('../db/connection.js', () => ({ getDb: () => db }));
 const hook = { send: vi.fn(), editMessage: vi.fn(async () => {}), deleteMessage: vi.fn(async () => {}) };
-vi.mock('../discord/characterPostFlow.js', () => ({
+vi.mock('../discord/characterPostFlow.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../discord/characterPostFlow.js')>()),
   hookForPost: async () => hook,
   postPlace: (m: { channelId: string; threadId?: string }) => ({ channelId: m.channelId, ...(m.threadId ? { threadId: m.threadId } : {}) }),
 }));
@@ -16,14 +17,15 @@ const whoPosted = (await import('./whoPosted.js')).default;
 const deletePost = (await import('./deletePost.js')).default;
 const editPost = (await import('./editPost.js')).default;
 
-function fake(opts: { messageId: string; userId?: string; content?: string; manage?: boolean; threadId?: string; submit?: string | null }) {
+function fake(opts: { messageId: string; userId?: string; content?: string; manage?: boolean; threadId?: string; submit?: string | null; ownWebhook?: boolean }) {
   const message = {
+    webhookId: opts.ownWebhook ? 'hook' : null, applicationId: opts.ownWebhook ? 'app' : null,
     id: opts.messageId, channelId: 'c1', threadId: opts.threadId, content: opts.content ?? 'Hello.', author: { username: 'Vael *Corr*' },
     attachments: { size: 0 }, inGuild: () => true, delete: vi.fn(async () => {}),
   };
-  const sub = { fields: { getTextInputValue: () => opts.submit ?? '' }, reply: vi.fn(async () => {}) };
+  const sub = { fields: { getTextInputValue: () => opts.submit ?? '' }, reply: vi.fn(async () => {}), deferReply: vi.fn(async () => {}), editReply: vi.fn(async () => {}) };
   const i = {
-    guildId: 'g1', user: { id: opts.userId ?? 'writer' }, targetMessage: message,
+    guildId: 'g1', id: 'i1', user: { id: opts.userId ?? 'writer' }, targetMessage: message, client: { application: { id: 'app' } },
     memberPermissions: { has: (p: bigint) => !!opts.manage && p === PermissionFlagsBits.ManageMessages },
     editReply: vi.fn(async () => {}), reply: vi.fn(async () => {}), showModal: vi.fn(async () => {}),
     awaitModalSubmit: vi.fn(async () => { if (opts.submit === null) throw new Error('time'); return sub; }),
@@ -44,6 +46,20 @@ describe('Who posted this?', () => {
     const f = fake({ messageId: 'nope' });
     await f.run(whoPosted);
     expect(f.i.editReply).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringMatching(/isn't a character post/) }));
+  });
+});
+
+describe('posts older than the 180-day record', () => {
+  it("say so to anyone who asks, and a moderator can still delete them", async () => {
+    const who = fake({ messageId: 'old1', ownWebhook: true });
+    await who.run(whoPosted);
+    expect(who.i.editReply).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringMatching(/more than 180 days old/) }));
+    const player = fake({ messageId: 'old1', ownWebhook: true, userId: 'someone' });
+    await player.run(deletePost);
+    expect(player.i.editReply).toHaveBeenCalledWith({ content: expect.stringMatching(/Only its author/) });
+    const mod = fake({ messageId: 'old1', ownWebhook: true, manage: true });
+    await mod.run(deletePost);
+    expect(mod.i.editReply).toHaveBeenCalledWith({ content: 'Deleted.' });
   });
 });
 
@@ -89,7 +105,8 @@ describe('Edit character post', () => {
     expect(input.value).toBe('Old words.');
     expect(input.max_length).toBe(2000 - header.length - 1);
     expect(hook.editMessage).toHaveBeenCalledWith('p1', { content: `${header}\nNew words.`, threadId: undefined });
-    expect(f.sub.reply).toHaveBeenCalledWith({ content: 'Edited.', flags: MessageFlags.Ephemeral });
+    expect(f.sub.deferReply).toHaveBeenCalledWith({ flags: MessageFlags.Ephemeral });
+    expect(f.sub.editReply).toHaveBeenCalledWith({ content: 'Edited.' });
   });
 
   it('refuses an edit that fails the checks, changing nothing', async () => {
