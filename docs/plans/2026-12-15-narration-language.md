@@ -95,3 +95,19 @@ none skipped. **No unsafe posts, no safety flags.**
   everywhere). Follow-up: lines ignore the language rule too often; a
   stronger instruction (the language first and last, or in the user message)
   needs its own paid check.
+
+## Follow-up: regular lines (branch `fix/line-language`, 2026-12-15)
+
+With a language set, the line prompt names it three times: in the task
+sentence, in the rule, and in the last instruction before the safety rules.
+English prompts unchanged (fixture). Paid checks, Spanish, Japanese and Arabic
+lines only (`--languages … --lines-only`), the user's OK for about 6¢:
+- **Run 6** (`-6.md`, $0.028): stopped after 5 of 12 cases. The script's
+  average case counted running cases' spend against the finished ones only;
+  fixed (cases in flight count as half done). Spanish 4 of 4 in Spanish,
+  Japanese 1 of 1.
+- **Run 7** (`-7.md`, $0.037): Japanese 4 of 4, Arabic 4 of 4.
+- Together 13 of 13 in the language (run 5: 4 of 12 for these three), no
+  fallbacks, nothing unsafe. Place names still translated in 3 of 13
+  ("Complejo Principal", "المجمع الرئيسي"). The other eight languages were not
+  re-run. Spend $0.065.

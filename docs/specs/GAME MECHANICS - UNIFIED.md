@@ -126,8 +126,9 @@ location you currently occupy.
     Russian; anything else is refused). It covers all AI narration: a `/do`,
     a move, an arrival, a departure and a hunt line follow the acting
     character; weather follows the server (paid check 5: regular lines came
-    out in the language 22 times in 37, English the rest; place names were
-    translated in 9 posts of 46). Names and the game's words (items,
+    out in the language 22 times in 37, English the rest; with the language
+    then named three times in the line prompt, 13 of 13 in Spanish, Japanese
+    and Arabic, checks 6–7; place names are still sometimes translated). Names and the game's words (items,
     creatures, places, weather) stay in English, and so do the game's own
     lines, `-#` facts, questions, refusals and every fallback line; names stay
     in Latin letters even in a language with another alphabet (the narrator
