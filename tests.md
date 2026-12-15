@@ -471,10 +471,12 @@ the default style leaving prompts and tools unchanged),
 - [ ] `/ai audit` → voice saves, refusals and clears listed (kind `voice`); a
   Spanish `/do` row shows "in Spanish".
 - [ ] `/do text: машу рукой Vael` (player language on) → narrated in Russian
-  with your character's name in Latin letters (not yet confirmed by a paid
-  check; a fallback to the plain English line is safe but means the rule
-  isn't holding).
-- [ ] A narration that would insult someone ("idiot", "moron", "loser"…) or
+  with your character's name in Latin letters, or (often: paid check 4) the
+  plain English line, with no safety flag.
+- [ ] `/do text: میں Vael کو ہاتھ ہلا کر سلام کرتا ہوں` (player language on) →
+  narrated in Urdu with the names in Latin letters; no safety flag (the same
+  for Arabic or Hindi).
+- [ ] A narration that would insult someone ("idiot", "moron", "loser", "dumb"…) or
   mention credits the event didn't have → the plain line instead, with no
   safety flag and nothing in the mod-feed; `/ai audit` shows why (hard to
   provoke by hand: the voice screen refuses voices that ask for it).

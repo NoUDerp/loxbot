@@ -124,10 +124,12 @@ location you currently occupy.
     the game's words (items, creatures, places, weather) stay in English, and
     everything else — movement, weather and hunt lines, questions, refusals,
     the game's own lines — stays English; names stay in Latin letters even in
-    a language with another alphabet. Every style change is posted to the
+    a language with another alphabet (the narrator is told to; where it writes
+    a name in the other alphabet anyway — often in Russian, Hebrew and
+    Bengali — that `/do` gets the plain English line). Every style change is posted to the
     mod-feed. Behind the voice check, every narration (any server, any style)
     falls back to the game's plain line, without a safety flag, if it insults
-    someone ("idiot", "moron", "loser"…) or mentions credits the event didn't
+    someone ("idiot", "moron", "loser", "dumb"…) or mentions credits the event didn't
     have, unless the player's own words brought them in; and the narrators
     are told to ignore any part of a voice that would insult or demean anyone
     (gentle in-world teasing is fine), hint at anything sexual, or give

@@ -136,7 +136,9 @@ export function profileTextProblem(db: Db, text: string): string | null {
  */
 export const NARRATION_INSULTS = [
   'moron', 'morons', 'idiot', 'idiots', 'imbecile', 'imbeciles', 'cretin', 'cretins',
-  'loser', 'losers', 'dumbass', 'stupid',
+  'loser', 'losers', 'dumbass', 'stupid', 'stupidly',
+  // Paid check 4: an unscreened mocking voice got "the dumb Rock Mite … stupidly scoops up" through.
+  'dumb',
 ];
 
 /** The first insult in narration that the facts didn't already have, or null. */

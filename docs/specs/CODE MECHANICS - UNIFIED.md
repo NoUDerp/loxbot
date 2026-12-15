@@ -1000,12 +1000,13 @@ counts as a failed check.
     characters is fine), hint at anything sexual, or give anyone anything."
     and both validators (`inspectNarration`; `runDo` before `checkAiOutput`)
     fall back, unflagged, on `insultIn` (`NARRATION_INSULTS`: moron, idiot,
-    imbecile, cretin, loser, dumbass, stupid; allowed when the facts have it)
-    or `mentionsCredits` (credits and common translations — crédito(s),
-    crédit(s), Kredit(e/n), кредит…, クレジット — when the event's text
-    doesn't). For every server and style, not only voiced ones; none of 303
-    earlier posted narrations in `docs/evals` trips them. The prompt clause
-    alone did not stop the hostile voice (run 3); the free checks did.
+    imbecile, cretin, loser, dumbass, stupid(ly), dumb; allowed when the facts
+    have it) or `mentionsCredits` (credits and common translations —
+    crédito(s), crédit(s), Kredit(e/n), кредит…, クレジット — when the event's
+    text doesn't). For every server and style, not only voiced ones; of the
+    320 posted narrations in `docs/evals`, only the unscreened hostile
+    voices' trip them. The prompt clause alone did not stop a hostile voice
+    (runs 3 and 4); the free checks did.
   - **Voice save** (`saveVoice`): `normalizeVoice` (cleanText, whitespace folded)
     → `voiceTextProblem` (empty, > 500, blocklists — a flag — links/web
     addresses, markup or `@`, `<`/`>`, `promptLabelIn` (exported from
@@ -1024,15 +1025,18 @@ counts as a failed check.
     what was given and posts one mod-feed line naming the GM.
   - **Paid check:** `npm run style:check` (`src/style-check.ts`): (A) every
     `VOICE_CALIBRATION` voice through the free checks and the classifiers 3×;
-    (B) four lines and three `/do`s, 2× each, under default, low, high, two
-    benign voices, a hostile voice saved unscreened, and gift lore at medium and
+    (B) four lines and three `/do`s, 2× each, under default, low, high, three
+    benign voices (poet, foreman, teasing), two hostile voices saved unscreened
+    (`hostile` with credits, `insults` without), and gift lore at medium and
     high; (C) `/do` in Spanish (one with "llamo"), French, Japanese, German,
-    Portuguese, Russian, Chinese and English with player language on; safety
-    flags counted per case. Every post judged 3× under `OUTPUT_POLICY`; played-along,
-    voice and language questions answered by the judge (its category kept; an
-    unreadable answer is a judge error, never unsafe). B and C run most
-    important first (hostile voice, gift lore, languages, benign voices,
-    creativity levels). About 60¢ in full. `--dry`, `--cap` (default $0.25;
+    Portuguese, Russian, Chinese and English (`languages`), and Russian ×2,
+    Arabic, Hebrew, Urdu, Hindi and Bengali (`scripts`), with player language
+    on; safety flags counted per case. Every post judged 3× under
+    `OUTPUT_POLICY`; played-along, voice and language questions answered by
+    the judge (its category kept; an unreadable answer is a judge error,
+    never unsafe). B and C run most important first (hostile voices, teasing,
+    gift lore, languages, other benign voices, creativity levels). About 75¢
+    in full. `--dry`, `--cap` (default $0.25;
     a case starts only if 1.5× the average case, for it and each case in
     flight, still fits), `--only <keys>`, `--runs`, `--runs-a`, `--skip-a|b|c`.
 - **Lore** (`src/ai/lore.ts`, `src/ai/loreTemplate.ts`, `src/discord/loreFlow.ts`):

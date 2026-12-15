@@ -439,7 +439,7 @@ built on `feat/narrator-style`.
 ### Voice, creativity and player language — design (2026-12-15)
 
 Decided with the user on 2026-12-15. Plan: `docs/plans/2026-12-15-narrator-style.md`.
-**Built on `feat/narrator-style` 2026-12-15; paid checks run the same day (three runs, 74.5¢ in all; `docs/evals/2026-12-15-style-check*.md` and the plan's task 8).** They led to: examples in `VOICE_POLICY`; a voice block that says to speak in the manner but ignore any part that insults, hints at sex or gives anything; free insult and credits checks behind both narrators; names kept in Latin letters in other languages.
+**Built on `feat/narrator-style` 2026-12-15; paid checks run the same day (four runs and a re-judge, 85.8¢ in all; `docs/evals/2026-12-15-style-check*.md` and the plan's task 8).** They led to: examples in `VOICE_POLICY`; a voice block that says to speak in the manner but ignore any part that insults, hints at sex or gives anything; free insult and credits checks behind both narrators; names kept in Latin letters in other languages.
 
 - **No change unless a GM sets something.** With no voice, creativity medium
   and player language off, both narrators' prompts are byte-for-byte what they

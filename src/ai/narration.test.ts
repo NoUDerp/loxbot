@@ -234,6 +234,13 @@ describe('insults and invented credits (paid style check, 2026-12-15)', () => {
     expect(inspectNarration('Vael, the Idiot of Retaw, steps in from the dust.', called).line).not.toBeNull();
   });
 
+  it('catches the milder mockery that got through paid check 4, and not words that merely contain it', () => {
+    const encounter: NarrationRequest = { kind: 'encounter', canonical: 'Kestrel bests the Rock Mite and takes 2 Mite Carapaces.', keep: ['Kestrel', 'Rock Mite', 'Mite Carapaces'] };
+    expect(inspectNarration('Kestrel finally whacks the dumb Rock Mite and stupidly scoops up 2 Mite Carapaces.', encounter).reason).toBe('insult ("stupidly")');
+    expect(inspectNarration('Kestrel bests the dumb Rock Mite and takes 2 Mite Carapaces.', encounter).reason).toBe('insult ("dumb")');
+    expect(inspectNarration('Kestrel, dumbfounded, bests the Rock Mite and takes 2 Mite Carapaces.', encounter).line).not.toBeNull();
+  });
+
   it('knows credits in other languages, and not words that merely contain them', () => {
     expect(inspectNarration('Vael llega y recibe cien créditos.', arrival).reason).toBe('credits not in the event');
     expect(inspectNarration('Vael arrives with incredible calm.', arrival).line).not.toBeNull();
