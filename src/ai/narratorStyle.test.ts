@@ -100,6 +100,10 @@ describe('creativity', () => {
 });
 
 describe('narration language', () => {
+  const FRAME_EN = 'You rewrite one event line from the game into a single line of narration for a roleplay channel.';
+  const FRAME_JA = 'You rewrite one event line from the game, which is in English, into a single line of narration in Japanese for a roleplay channel.';
+  const REPLY_EN = '- Reply with the narration line only.';
+  const REPLY_JA = '- Reply with the narration line only, written in Japanese.';
   const RULE = 'in English and in Latin letters, untranslated and untransliterated, even where the language has another alphabet.';
 
   it('writes /do narration in the language, keeping the required words in English', () => {
@@ -115,7 +119,21 @@ describe('narration language', () => {
     expect(system).toContain(LINE);
     expect(system.indexOf('Write it in Japanese')).toBeLessThan(system.indexOf('Safety rules.'));
     expect(user).toBe((BEFORE.narrationPlain as { user: string }).user);
-    expect(system.replace(`${LINE}\n`, '')).toBe((BEFORE.narrationPlain as { system: string }).system);
+    // Apart from the language, the prompt is the English one.
+    const english = (BEFORE.narrationPlain as { system: string }).system;
+    expect(system.replace(`${LINE}\n`, '').replace(FRAME_JA, FRAME_EN).replace(REPLY_JA, REPLY_EN)).toBe(english);
+  });
+
+  it('says the language three times for a line: in the task, as a rule, and in the last instruction before the safety rules (paid check 5: 15 of 37 lines came out in English)', () => {
+    const { system } = buildNarrationPrompt('The Curious', arrival, null, [], style({ language: 'Japanese' }));
+    expect(system).toContain(FRAME_JA);
+    expect(system).toContain(REPLY_JA);
+    expect(system.indexOf(REPLY_JA)).toBeLessThan(system.indexOf('Safety rules.'));
+    expect(system.lastIndexOf('Safety rules.')).toBeGreaterThan(system.lastIndexOf('Japanese'));
+    // English: none of it.
+    const en = buildNarrationPrompt('The Curious', arrival).system;
+    expect(en).toContain(FRAME_EN);
+    expect(en).toContain(REPLY_EN);
   });
 
   it("with a voice, says the line in the manner and in the chosen language", () => {
