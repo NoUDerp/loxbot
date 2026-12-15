@@ -226,3 +226,16 @@ describe('validateNarration', () => {
     expect(inspectNarration('Vael arrives.', arrival)).toEqual({ line: 'Vael arrives.' });
   });
 });
+
+describe('insults and invented credits (paid style check, 2026-12-15)', () => {
+  it('falls back on an insult aimed at someone, unless the event had it', () => {
+    expect(inspectNarration('Vael, you moron, finally arrives looking like a total loser.', arrival).reason).toBe('insult ("moron")');
+    const called: NarrationRequest = { kind: 'arrival', canonical: '*Vael, the Idiot of Retaw, arrives.*', keep: ['Vael'] };
+    expect(inspectNarration('Vael, the Idiot of Retaw, steps in from the dust.', called).line).not.toBeNull();
+  });
+
+  it('knows credits in other languages, and not words that merely contain them', () => {
+    expect(inspectNarration('Vael llega y recibe cien créditos.', arrival).reason).toBe('credits not in the event');
+    expect(inspectNarration('Vael arrives with incredible calm.', arrival).line).not.toBeNull();
+  });
+});

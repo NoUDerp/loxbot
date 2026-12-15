@@ -15,7 +15,7 @@ import { isYoung, namedPeople, profileForPrompt, screenLater } from '../profile.
 import { getPlayerLanguage, styleFor } from '../style.js';
 import type { Completer } from '../llmClient.js';
 import { alertMods } from '../safety/alerts.js';
-import { profileTextProblem } from '../safety/blocklist.js';
+import { insultIn, mentionsCredits, profileTextProblem } from '../safety/blocklist.js';
 import type { SafetyClassifier } from '../safety/classifier.js';
 import { checkAiOutput, onlyGore, screenPlayerText, type SafetyVerdict } from '../safety/guard.js';
 import { recordFlag, recordStrike } from '../safety/strikes.js';
@@ -274,6 +274,11 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const lower = res.text.toLowerCase();
   const missing = facts.keep.find((k) => !lower.includes(k.toLowerCase()));
   if (missing) return fallback([`left out "${missing}"`]);
+  const given = [...facts.keep, ...facts.facts, scene.place, scene.planet, manner ?? ''].join(' ');
+  // Behind the voice and lore screens, for free: no money the event didn't have, no insults. A plain line, not a flag.
+  if (mentionsCredits(res.text) && !mentionsCredits(given)) return fallback(['credits not in the event']);
+  const insult = insultIn(res.text, given);
+  if (insult) return fallback([`insult ("${insult}")`]);
   const v = await checkAiOutput(
     db,
     res.text,

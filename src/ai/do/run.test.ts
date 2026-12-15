@@ -577,3 +577,28 @@ describe('runDo — other languages through the output check (review, 2026-12-15
     expect(await runDo(english.deps)).toMatchObject({ stage: 'fallback' });
   });
 });
+
+describe('runDo — insults and invented credits (paid style check, 2026-12-15)', () => {
+  it('falls back to the plain line, without a flag or an alert, on an insult or credits the event did not have', async () => {
+    for (const [said, why] of [
+      ['Kestrel, you moron, gulps a Water Flask like a total loser.', 'insult ("moron")'],
+      ['Kestrel drinks a Water Flask and finds a hundred credits at the bottom.', 'credits not in the event'],
+      ['Kestrel bebe su Water Flask y recibe cien créditos.', 'credits not in the event'],
+    ] as const) {
+      const { db, deps, alerts, audit } = setup({ narrator: narrator(said).c });
+      expect(await runDo(deps)).toMatchObject({ stage: 'fallback', publicPost: drank.fallbackLine });
+      expect(JSON.parse(audit().verdict!).narration.reasons).toEqual([why]);
+      expect(flagCount(db, NOW)).toBe(0);
+      expect(alerts).toEqual([]);
+    }
+  });
+
+  it("allows an insult or credits the player's own roleplay brought in", async () => {
+    const said = 'Kestrel mutters that Vael is an idiot and counts their credits.';
+    const { deps } = setup({
+      narrator: narrator(said).c,
+      outcome: { ok: true, narration: { facts: ['Kestrel mutters that Vael is an idiot and counts their credits.', 'This is roleplay: nothing changes in the game.'], keep: ['Kestrel'] }, fallbackLine: '*Kestrel mutters.*', privateReply: 'Done.' },
+    });
+    expect(await runDo(deps)).toMatchObject({ stage: 'narrated', publicPost: said });
+  });
+});

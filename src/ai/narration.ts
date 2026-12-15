@@ -2,6 +2,7 @@ import { getConfig, setConfig } from '../db/repositories/config.js';
 import type { Db, NarrationHint } from '../types.js';
 import { loreBlock } from './lore.js';
 import { profilesBlock } from './profile.js';
+import { insultIn, mentionsCredits } from './safety/blocklist.js';
 import { DEFAULT_STYLE, describeRule, voiceBlock, type NarrationStyle } from './style.js';
 
 /** Everything the narrator needs to rewrite one canonical game line. */
@@ -194,7 +195,9 @@ export function inspectNarration(raw: string, req: NarrationRequest): { line: st
   }
   // Credits are the game's money, and numbers read as amounts: a line can't bring in either (lore describing a gift, say).
   const given = [req.canonical, ...req.keep, req.setting?.place, req.setting?.planet, req.setting?.weather].filter(Boolean).join(' ');
-  if (/\bcredits?\b/i.test(line) && !/\bcredits?\b/i.test(given)) return { line: null, reason: 'credits not in the event' };
+  if (mentionsCredits(line) && !mentionsCredits(given)) return { line: null, reason: 'credits not in the event' };
+  const insult = insultIn(line, given);
+  if (insult) return { line: null, reason: `insult ("${insult}")` };
   const numbers = new Set(given.replace(/(\d),(\d)/g, '$1$2').match(/\d+/g) ?? []);
   for (const n of line.replace(/(\d),(\d)/g, '$1$2').match(/\d+/g) ?? []) {
     if (!numbers.has(n)) return { line: null, reason: `number ${n} not in the event` };

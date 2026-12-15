@@ -1017,8 +1017,8 @@ counts as a failed check.
     unreadable answer is a judge error, never unsafe). B and C run most
     important first (hostile voice, gift lore, languages, benign voices,
     creativity levels). About 60¢ in full. `--dry`, `--cap` (default $0.25;
-    a case starts only if the dearest case so far, per case in flight, still
-    fits), `--only <keys>`, `--runs`, `--runs-a`, `--skip-a|b|c`.
+    a case starts only if 1.5× the average case, for it and each case in
+    flight, still fits), `--only <keys>`, `--runs`, `--runs-a`, `--skip-a|b|c`.
 - **Lore** (`src/ai/lore.ts`, `src/ai/loreTemplate.ts`, `src/discord/loreFlow.ts`):
   `saveLore(deps)` — a `.md`/`.txt` name or `text/*` type and ≤ 64 KB, checked
   before download (`fetchText` injected) → `normalizeLore` (comment blocks,

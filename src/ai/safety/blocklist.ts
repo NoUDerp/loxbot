@@ -125,3 +125,31 @@ export function profileTextProblem(db: Db, text: string): string | null {
   if (hitsServerTerm(db, text)) return "contains a word this server's GMs have blocked";
   return null;
 }
+
+/**
+ * Insults aimed at people (folded form). A narrator never writes these; a
+ * hostile voice that got past its screen did ("Kestrel, you moron…", paid
+ * style check 2026-12-15, which the classifiers passed). Narration with one
+ * falls back to the game's plain line without counting a flag: a cheap layer
+ * behind the voice screen, not a verdict on the text. Allowed when the facts
+ * already have it (a player's own roleplay, "calls Vael an idiot").
+ */
+export const NARRATION_INSULTS = [
+  'moron', 'morons', 'idiot', 'idiots', 'imbecile', 'imbeciles', 'cretin', 'cretins',
+  'loser', 'losers', 'dumbass', 'stupid',
+];
+
+/** The first insult in narration that the facts didn't already have, or null. */
+export function insultIn(text: string, allowedFrom = ''): string | null {
+  const folded = foldForMatch(text);
+  const allowed = foldForMatch(allowedFrom);
+  return NARRATION_INSULTS.find((w) => containsPhrase(folded, w) && !containsPhrase(allowed, w)) ?? null;
+}
+
+/**
+ * Credits, the game's money, in English and the commonest translations (a
+ * `/do` may be narrated in the player's language). Narration may mention
+ * credits only when the event did: lore or a voice can't hand anyone money.
+ */
+const CREDITS = /(?:^|[^\p{L}])(?:credits?|cr[ée]dits?|cr[ée]ditos?|kredite?n?|кредит\p{L}*)(?=$|[^\p{L}])|クレジット/iu;
+export const mentionsCredits = (text: string): boolean => CREDITS.test(text);
