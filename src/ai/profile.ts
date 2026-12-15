@@ -154,7 +154,7 @@ const LABEL_USES = PROMPT_LABELS.map((label) => ({
 }));
 
 /** The first of the narrators' prompt labels a bio uses as a label, in its prompt's casing, or null. */
-function promptLabelIn(text: string): string | null {
+export function promptLabelIn(text: string): string | null {
   const folded = fold(text);
   const hit = LABEL_USES.find((l) => l.re.test(folded));
   return hit ? hit.label[0].toUpperCase() + hit.label.slice(1) : null;
