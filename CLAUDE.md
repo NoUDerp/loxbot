@@ -35,4 +35,14 @@ Auto-discovery convention: every file in `commands/` and `events/` MUST have a d
 
 - **ESM + NodeNext**: relative imports must include the `.js` extension (e.g. `import { env } from './lib/env.js'`) even though the source is `.ts`. This is required by the module resolution config.
 - **Config**: all environment access goes through `src/lib/env.ts`, which validates required vars (`DISCORD_TOKEN`, `CLIENT_ID`) at import time and throws a clear error if missing. Add new config there rather than reading `process.env` directly. `GUILD_ID` is optional — when set, commands register instantly to that one guild (good for dev on one server); leave it empty for global registration across multiple servers. `DATABASE_DIR` (default `data`) is the directory of the per-guild DB files. **Per-world settings** (spawn, weather, etc.) are stored in each guild's DB via `src/db/repositories/config.ts`, not env.
-- **Adding a command**: create `src/commands/<name>.ts` with a default-exported `Command`. It's auto-discovered at startup and auto-registered with Discord on the next launch (the command-set hash changed). No manual deploy step needed.
+- **Adding a command**: create `src/commands/<name>.ts` with a default-exported `Command`. It's auto-discovered at startup and auto-registered with Discord on the next launch (the command-set hash changed). No manual deploy step needed. Also add it to `docs/USER_GUIDE.md` (see below).
+
+## Keeping the user guide current
+
+`docs/USER_GUIDE.md` is the public guide that players and GMs are linked to on GitHub. It describes what the bot does on `master`, in plain words for players, not developers. Treat it as part of every change, like the tests.
+
+- **When to update it:** in the same branch as any change that a player or GM can see. That covers a command, subcommand, option, button, message menu or reaction. It also covers a limit, cooldown, default or price; what is public or private; what is kept or sent to an AI provider; and the setup steps a GM or host follows.
+- **What to touch:** the matching section under *Playing*, *The narrator (AI)*, *Character posts*, *Safety, reports and privacy* or *For GMs*; the *Player command reference* table or the *GM command groups* table; *Getting started* if the first steps change; and the **Last updated** date at the top.
+- **Keep it terse and true:** player-facing words, no code or internal names. Numbers must match the code's defaults. `docs/specs/GAME MECHANICS - UNIFIED.md` is the detailed source to check against. Don't describe features that aren't merged to `master`.
+- **The test:** `src/userGuide.test.ts` fails when a slash command, a `/gm` group, a top-level `/ai` subcommand or group, or a message menu is missing from the guide. It can't check that the prose is right, so the points above still apply.
+- **Each phase still updates** both unified docs (`docs/specs/GAME MECHANICS - UNIFIED.md`, `docs/specs/CODE MECHANICS - UNIFIED.md`) and `tests.md`; the user guide is in addition to those.
