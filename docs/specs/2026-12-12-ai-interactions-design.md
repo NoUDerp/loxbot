@@ -500,8 +500,9 @@ Decided with the user on 2026-12-15. Plan: `docs/plans/2026-12-15-narrator-style
   player wrote in.
   - **How the game knows the language:** while the option is on, every `/do`
     tool that can lead to narration (the seven actions, roleplay, clarify) gets
-    an optional `language` argument whose values are a fixed list of 46
-    language names, in English. The interpreter fills it in when the player
+    an optional `language` argument whose values are a fixed list of 45
+    language names, in English (not Persian or Russian, which fell back in
+    the paid checks; a language not on the list means English). The interpreter fills it in when the player
     didn't write in English. Code accepts only a name on the list; anything
     else means English. No model-written text reaches the narrator through it,
     and a clarify carries its language to the action the player picks.

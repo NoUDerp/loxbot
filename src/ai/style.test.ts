@@ -220,7 +220,9 @@ describe('review fixes (2026-12-15)', () => {
     expect(voiceTextProblem(db, 'Speaks like ChatGPT would.')).toMatchObject({ flagged: false });
   });
 
-  it('no longer lists Persian', () => {
+  it('no longer lists Persian or Russian', () => {
     expect(languageFrom('Persian')).toBeNull();
+    expect(languageFrom('Russian')).toBeNull();
+    expect(LANGUAGES).toHaveLength(45);
   });
 });

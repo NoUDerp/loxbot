@@ -52,7 +52,7 @@ const NARRATED: readonly string[] = ['move', 'pick_up', 'drop', 'consume', 'hunt
 const language = {
   type: 'string',
   enum: LANGUAGES,
-  description: "The language the player's message is written in (English if unsure)",
+  description: "The language the player's message is written in; English if that language isn't listed, or if unsure",
 };
 
 /**

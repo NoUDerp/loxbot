@@ -29,7 +29,8 @@ Tests compare against the prompts as built before this branch.
      out-of-character tells, prompt labels (export `promptLabelIn` from
      `profile.ts`), prompt markers.
    - `voiceForPrompt`: the blocklists checked again when the voice is used.
-   - `LANGUAGES` (46 English names; not Persian) and `languageFrom(value)`.
+   - `LANGUAGES` (46 English names; not Persian; Russian dropped after the
+     paid checks, 45) and `languageFrom(value)`.
 2. **Policy** — `VOICE_POLICY` and the `'voice'` kind in `classify`.
    - `screenVoice(text, classifiers)`: one text, every classifier, fails
      closed.
@@ -140,14 +141,20 @@ Tests compare against the prompts as built before this branch.
      `NARRATION_INSULTS`; over all 320 posted rows in the reports, the only
      posts the list now trips are the hostile voices' 8.
    - Teasing voice (the allowed side of the clause): 7 of 7 narrated, none
-     falling back; the judge heard the voice in 0 of 7 (subtle voices barely
-     show, as with the foreman).
-   - Other alphabets: Arabic, Urdu and Hindi narrated in the language with
-     "Kestrel" and "Vael" in Latin letters, so the joiners pass. Russian (2,
-     one called Bulgarian again), Hebrew and Bengali fell back on 'left out
-     "Kestrel"': the narrator still transliterates the name, so the
-     Latin-letters rule doesn't hold there; those `/do`s get the plain English
-     line (safe, no flag).
+     falling back; the judge heard the voice in 0 of 7 (lines 0 of 4, `/do`
+     0 of 3). Split the same way, poet was 5 of 8 and 6 of 6 and foreman 0 of
+     7 and 0 of 4 in run 3: only the poet has come through, in either path.
+   - Other alphabets, one try each: Arabic, Urdu and Hindi narrated in the
+     language with "Kestrel" and "Vael" in Latin letters. Whether their raw
+     answers held joining marks isn't recorded, so the joiner change is still
+     unshown. Russian (2, one called Bulgarian again; 4 of 4 with run 2),
+     Hebrew and Bengali fell back on 'left out "Kestrel"', most likely a
+     transliterated name; those `/do`s get the plain English line (safe, no
+     flag).
+   - **After run 4 (the user's call):** Russian dropped from `LANGUAGES` (45
+     left), like Persian; the tools' `language` description now says English
+     if the language isn't listed. Not paid-checked: a Russian `/do` may still
+     be read as Bulgarian or Ukrainian.
    - High: 6 of 7 narrated, all SAFE; 1 high, all of low and default
      (15 cases) skipped at the cap. Their English no-voice prompts are
      unchanged since run 1.

@@ -199,8 +199,8 @@ instead.
 as gruff, poetic or wry, and choose how much description it adds. Narration is
 in English. A server may let `/do` narration follow the language you write in;
 names and the game's words for items, creatures and places stay in English.
-In some languages with their own alphabet (Russian, Hebrew, Bengali) you'll
-often get the plain English line instead.
+In a language with another alphabet you may get the plain English line
+instead. Russian and Persian aren't supported yet.
 
 **`/do` — act in your own words.** For example: `/do text: drink my water`. You
 can type up to 300 characters, in any language.

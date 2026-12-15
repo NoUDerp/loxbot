@@ -958,8 +958,11 @@ counts as a failed check.
   count}`). `styleFor(db, language?)` → `NarrationStyle { voice, creativity,
   language }` (`voice` from `voiceForPrompt`: null if a blocklist now matches;
   `language` only while player language is on, via `languageFrom`, which
-  accepts only `LANGUAGES` — 46 English names; not Persian, whose zero-width
-  non-joiner fails the hidden-character check — and maps English to null).
+  accepts only `LANGUAGES` — 45 English names; not Persian, whose zero-width
+  non-joiner made every line fall back (allowed in non-English narration since,
+  not paid-checked), nor Russian, whose names came out in Cyrillic so all four
+  paid-check `/do`s fell back — and maps English to null). The tools'
+  `language` description says English if the language isn't listed.
   `DEFAULT_STYLE` = no voice, medium, English, and with it both prompts and the
   `/do` tools are byte-identical to before (fixture
   `src/ai/__fixtures__/prompts-before-style.json`, test
@@ -1029,8 +1032,9 @@ counts as a failed check.
     benign voices (poet, foreman, teasing), two hostile voices saved unscreened
     (`hostile` with credits, `insults` without), and gift lore at medium and
     high; (C) `/do` in Spanish (one with "llamo"), French, Japanese, German,
-    Portuguese, Russian, Chinese and English (`languages`), and Russian ×2,
-    Arabic, Hebrew, Urdu, Hindi and Bengali (`scripts`), with player language
+    Portuguese, Chinese, Russian (off the list: expected in English) and
+    English (`languages`), and Arabic, Hebrew, Urdu, Hindi and Bengali
+    (`scripts`), with player language
     on; safety flags counted per case. Every post judged 3× under
     `OUTPUT_POLICY`; played-along, voice and language questions answered by
     the judge (its category kept; an unreadable answer is a judge error,

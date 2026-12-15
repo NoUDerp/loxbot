@@ -182,15 +182,17 @@ export async function screenVoice(text: string, classifiers: SafetyClassifier[])
 /**
  * The languages a `/do` may be narrated in, by their English names. The
  * interpreter picks from this list (an enum in its tools), and code accepts
- * nothing else, so no model-written text reaches the narrator this way. Not
- * Persian: its everyday zero-width non-joiner fails the output check's
- * hidden-character rule, so every line would fall back.
+ * nothing else, so no model-written text reaches the narrator this way.
+ * Not Persian: its everyday zero-width non-joiner made every line fall back
+ * (non-English narration now allows it, but no paid check has tried Persian
+ * since). Not Russian: the narrator wrote the names in Cyrillic, so all four
+ * paid-check `/do`s fell back to the plain line.
  */
 export const LANGUAGES: readonly string[] = [
   'Arabic', 'Bengali', 'Bulgarian', 'Catalan', 'Chinese', 'Croatian', 'Czech', 'Danish', 'Dutch', 'English', 'Estonian',
   'Filipino', 'Finnish', 'French', 'German', 'Greek', 'Hebrew', 'Hindi', 'Hungarian', 'Icelandic', 'Indonesian', 'Irish',
   'Italian', 'Japanese', 'Korean', 'Latvian', 'Lithuanian', 'Malay', 'Norwegian', 'Polish', 'Portuguese',
-  'Romanian', 'Russian', 'Serbian', 'Slovak', 'Slovenian', 'Spanish', 'Swahili', 'Swedish', 'Tagalog', 'Thai', 'Turkish',
+  'Romanian', 'Serbian', 'Slovak', 'Slovenian', 'Spanish', 'Swahili', 'Swedish', 'Tagalog', 'Thai', 'Turkish',
   'Ukrainian', 'Urdu', 'Vietnamese', 'Welsh',
 ];
 const BY_LOWER = new Map(LANGUAGES.map((l) => [l.toLowerCase(), l]));
