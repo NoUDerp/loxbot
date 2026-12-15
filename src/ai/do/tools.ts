@@ -5,7 +5,6 @@
  * call back into a game action — or `invalid` — trusting nothing in it.
  */
 import type { ToolCall, ToolSpec } from '../llmClient.js';
-import { LANGUAGES, languageFrom } from '../style.js';
 import type { DoScene, SceneItem } from './scene.js';
 
 /** The short "how or why" every action may carry; screened before the narrator sees it. */
@@ -47,33 +46,12 @@ function namesFor(scene: DoScene, action: ActionName): string[] {
 
 const obj = (properties: Record<string, unknown>, required: string[]) => ({ type: 'object', properties, required });
 
-/** The tools whose result can be narrated, which carry the player's language while that option is on. */
-const NARRATED: readonly string[] = ['move', 'pick_up', 'drop', 'consume', 'hunt', 'gather', 'mine', 'roleplay', 'clarify'];
-const language = {
-  type: 'string',
-  enum: LANGUAGES,
-  description: "The language the player's message is written in; English if that language isn't listed, or if unsure",
-};
-
 /**
- * The interpreter's tools for this scene. With `language` (the server's
- * player-language option), every tool that can lead to narration also takes the
- * player's language, from a fixed list; without it the tools are exactly as
- * they were before the option existed.
+ * The interpreter's tools for this scene. They never ask for a language: the
+ * narration language is chosen (the server's, or the player's own), not
+ * guessed from the message, so these are the tools from before the style work.
  */
-export function doTools(scene: DoScene, opts: { language?: boolean } = {}): ToolSpec[] {
-  const tools = baseTools(scene);
-  if (!opts.language) return tools;
-  return tools.map((t) => {
-    const p = t.parameters as { properties?: Record<string, unknown> };
-    return NARRATED.includes(t.name) ? { ...t, parameters: { ...p, properties: { ...p.properties, language } } } : t;
-  });
-}
-
-/** The language a call names, if the option offered it and it is on the list and not English; null otherwise. */
-export const callLanguage = (call: ToolCall | undefined): string | null => languageFrom(call?.args?.language);
-
-function baseTools(scene: DoScene): ToolSpec[] {
+export function doTools(scene: DoScene): ToolSpec[] {
   const tools: ToolSpec[] = [];
   const add = (action: ActionName, description: string, build: (names: string[]) => Record<string, unknown>) => {
     const names = namesFor(scene, action);

@@ -3,8 +3,8 @@ import type { Db } from '../types.js';
 import { alertMods } from '../ai/safety/alerts.js';
 import type { SafetyClassifier } from '../ai/safety/classifier.js';
 import {
-  clearVoice, getCreativity, getPlayerLanguage, getVoice, getVoiceMeta, normalizeVoice, screenVoice, setCreativity, setPlayerLanguage,
-  setVoice, takeVoiceScreen, voiceBlockedReason, voiceTextProblem, VOICE_SCREENS_PER_DAY, type Creativity,
+  clearVoice, getCreativity, getServerLanguage, getVoice, getVoiceMeta, languageFrom, normalizeVoice, parseLanguageChoice, screenVoice,
+  setCreativity, setServerLanguage, setVoice, takeVoiceScreen, voiceBlockedReason, voiceTextProblem, VOICE_SCREENS_PER_DAY, type Creativity,
 } from '../ai/style.js';
 
 /**
@@ -82,22 +82,27 @@ export function showVoice(db: Db): string {
   return voice ? `${voiceStatus(db)}\n> ${voice}` : voiceStatus(db);
 }
 
-/** Creativity and player language in one line. */
+/** Creativity and the server's narration language in one line. */
 export function styleStatus(db: Db): string {
-  const language = getPlayerLanguage(db) ? "on — a `/do` is narrated in the player's language" : 'off — narration is in English';
-  return `Creativity: ${getCreativity(db)}. Player language: ${language}.`;
+  return `Creativity: ${getCreativity(db)}. Language: ${getServerLanguage(db) ?? 'English'} (a player's own choice in /character wins for their lines).`;
 }
 
-/** `/ai style`: change what was given (telling the mod-feed), then show everything. */
-export async function updateStyle(db: Db, gmId: string, change: { creativity?: Creativity | null; playerLanguage?: boolean | null }): Promise<string> {
+/** The refusal for a language not on the list (what a GM or player typed, quoted back to them only). */
+export const unknownLanguage = (typed: string): string =>
+  `"${typed.trim().slice(0, 40)}" isn't a language the narrator can use. Start typing and pick one from the list (for example Spanish, Japanese or German).`;
+
+/** `/ai style`: change what was given (telling the mod-feed), then show everything. An unknown language changes nothing. */
+export async function updateStyle(db: Db, gmId: string, change: { creativity?: Creativity | null; language?: string | null }): Promise<string> {
+  const language = typeof change.language === 'string' ? parseLanguageChoice(change.language) : undefined;
+  if (language === null) return unknownLanguage(change.language!);
   const changed: string[] = [];
   if (change.creativity && change.creativity !== getCreativity(db)) {
     setCreativity(db, change.creativity);
     changed.push(`creativity ${change.creativity}`);
   }
-  if (typeof change.playerLanguage === 'boolean' && change.playerLanguage !== getPlayerLanguage(db)) {
-    setPlayerLanguage(db, change.playerLanguage);
-    changed.push(`player language ${change.playerLanguage ? 'on' : 'off'}`);
+  if (language && (languageFrom(language) ?? null) !== getServerLanguage(db)) {
+    setServerLanguage(db, language);
+    changed.push(`language ${language}`);
   }
   if (changed.length) await alertMods(db, `🎙️ <@${gmId}> changed the narrator style: ${changed.join(', ')}.`);
   return [changed.length ? 'Updated.' : null, styleStatus(db), voiceStatus(db)].filter(Boolean).join('\n');

@@ -42,7 +42,7 @@ describe('formatAuditRow', () => {
 });
 
 describe('/ai command shape', () => {
-  type Opt = { name: string; description: string; type: number; options?: Opt[]; choices?: { name: string; value: string }[]; max_length?: number };
+  type Opt = { name: string; description: string; type: number; options?: Opt[]; choices?: { name: string; value: string }[]; max_length?: number; autocomplete?: boolean };
   const json = ai.data.toJSON() as unknown as { name: string; description: string; options: Opt[] };
 
   it('has /ai voice set|show|clear and /ai style with its two options', () => {
@@ -50,8 +50,9 @@ describe('/ai command shape', () => {
     expect(voice.options!.map((o) => o.name)).toEqual(['set', 'show', 'clear']);
     expect(voice.options![0].options![0]).toMatchObject({ name: 'text', required: true, max_length: 500 });
     const style = json.options.find((o) => o.name === 'style')!;
-    expect(style.options!.map((o) => o.name)).toEqual(['creativity', 'player-language']);
+    expect(style.options!.map((o) => o.name)).toEqual(['creativity', 'language']);
     expect(style.options![0].choices!.map((c) => c.value)).toEqual(['low', 'medium', 'high']);
+    expect(style.options![1]).toMatchObject({ name: 'language', autocomplete: true });
   });
 
   it("stays within Discord's limits: 100-character descriptions, 8,000 characters in all", () => {
@@ -79,16 +80,18 @@ describe('/ai voice and /ai style routing', () => {
     expect(await voiceOrStyleReply(d, 'gm', 1000, 'voice', 'set', { text: 'Gruff and terse.' }, classifiers)).toMatch(/^Saved\./);
     expect(asked).toBe(1);
     expect(await voiceOrStyleReply(d, 'gm', 1000, 'voice', 'show', {}, classifiers)).toContain('> Gruff and terse.');
-    expect(await voiceOrStyleReply(d, 'gm', 1000, null, 'style', { creativity: 'low', playerLanguage: true }, classifiers)).toContain('Creativity: low. Player language: on');
+    expect(await voiceOrStyleReply(d, 'gm', 1000, null, 'style', { creativity: 'low', language: 'Japanese' }, classifiers)).toContain('Creativity: low. Language: Japanese');
     expect(await voiceOrStyleReply(d, 'gm', 1000, 'voice', 'clear', {}, classifiers)).toMatch(/^Voice cleared/);
     expect(asked).toBe(1);
     expect(await voiceOrStyleReply(d, 'gm', 1000, null, 'status', {}, classifiers)).toBeNull();
     expect(await voiceOrStyleReply(d, 'gm', 1000, 'lore', 'show', {}, classifiers)).toBeNull();
   });
 
-  it("shows a /do's language in the audit list", () => {
+  it("shows a /do's or a narrated line's language in the audit list", () => {
     const d = db();
     recordAudit(d, { at: 1000, kind: 'do', userId: 'u1', input: 'bebo mi agua', output: 'Kestrel bebe.', verdict: { stage: 'narrated', language: 'Spanish' }, outcome: 'posted' });
     expect(formatAuditRow(listAudit(d)[0], d, 'g')).toContain('narrated; in Spanish');
+    recordAudit(d, { at: 2000, kind: 'narration', userId: 'u1', input: '*Vael arrives.*', output: 'Vael llega.', verdict: { reasons: ['missing "Vael"'], language: 'Spanish' }, outcome: 'replaced' });
+    expect(formatAuditRow(listAudit(d).find((r) => r.kind === 'narration')!, d, 'g')).toContain('**replaced** — in Spanish; missing "Vael"');
   });
 });

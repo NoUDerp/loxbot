@@ -1,4 +1,5 @@
 import { getConfig, setConfig } from '../db/repositories/config.js';
+import { getPlayerNarrationLanguage } from '../db/repositories/players.js';
 import type { Db } from '../types.js';
 import { hasWebAddress, PROMPT_MARKERS, stripMarkers } from './lore.js';
 import { promptLabelIn } from './profile.js';
@@ -9,10 +10,11 @@ import { DISCORD_MARKUP, LINK } from './safety/outputChecks.js';
 
 /**
  * How a server's narrators write (step 2 of the AI design): a GM's voice for
- * The Curious, a creativity level, and whether a `/do` is narrated in the
- * player's language. None of it changes what happens: the game still decides
- * every fact. With nothing set — no voice, medium, player language off — the
- * narrators' prompts are exactly what they were before these settings existed.
+ * The Curious, a creativity level, and the narration language (the server's,
+ * or a player's own for lines about them). None of it changes what happens:
+ * the game still decides every fact. With nothing set — no voice, medium,
+ * English — the narrators' prompts are exactly what they were before these
+ * settings existed.
  */
 
 export type Creativity = 'low' | 'medium' | 'high';
@@ -24,9 +26,14 @@ export function getCreativity(db: Db): Creativity {
 }
 export const setCreativity = (db: Db, level: Creativity): void => setConfig(db, 'ai_creativity', level);
 
-/** Off unless a GM turned it on. */
-export const getPlayerLanguage = (db: Db): boolean => getConfig(db, 'ai_player_language') === '1';
-export const setPlayerLanguage = (db: Db, on: boolean): void => setConfig(db, 'ai_player_language', on ? '1' : '0');
+/**
+ * The server's narration language (`/ai style language`): a listed language
+ * other than English, or null for English (the default; anything stored that
+ * isn't listed reads as English). The old `ai_player_language` option, which
+ * guessed each `/do`'s language, is no longer read.
+ */
+export const getServerLanguage = (db: Db): string | null => languageFrom(getConfig(db, 'ai_language'));
+export const setServerLanguage = (db: Db, language: string | null): void => setConfig(db, 'ai_language', languageFrom(language) ?? 'English');
 
 // --- the voice ---
 
@@ -177,13 +184,13 @@ export async function screenVoice(text: string, classifiers: SafetyClassifier[])
   return { ok, flagged: unsafe.length > 0, categories: unsafe.map((v) => v.category ?? 'unsafe') };
 }
 
-// --- player language ---
+// --- narration language ---
 
 /**
- * The languages a `/do` may be narrated in, by their English names. The
- * interpreter picks from this list (an enum in its tools), and code accepts
- * nothing else, so no model-written text reaches the narrator this way.
- * Not Persian: its everyday zero-width non-joiner made every line fall back
+ * The languages narration may be written in, by their English names. A GM
+ * (for the server) or a player (for their own lines) picks one; nothing is
+ * guessed, and code accepts nothing else, so no free text reaches the
+ * narrators this way. Not Persian: its everyday zero-width non-joiner made every line fall back
  * (non-English narration now allows it, but no paid check has tried Persian
  * since). Not Russian: the narrator wrote the names in Cyrillic, so all four
  * paid-check `/do`s fell back to the plain line.
@@ -204,6 +211,21 @@ export function languageFrom(value: unknown): string | null {
   return l && l !== 'English' ? l : null;
 }
 
+/** A listed language, English included, as listed; anything else is null. For what a GM or player types. */
+export function parseLanguageChoice(value: string): string | null {
+  return BY_LOWER.get(value.trim().toLowerCase()) ?? null;
+}
+
+/**
+ * The language a line about this actor is narrated in: the player's own
+ * choice, else the server's; null for English. No actor (weather), an actor
+ * with no player row, or a stored choice no longer listed: the server's.
+ */
+export function narrationLanguage(db: Db, actorId?: string | null): string | null {
+  const own = actorId ? parseLanguageChoice(getPlayerNarrationLanguage(db, actorId) ?? '') : null;
+  return own ? languageFrom(own) : getServerLanguage(db);
+}
+
 /** How the narrators write on this server. */
 export interface NarrationStyle {
   /** The GM's voice, already checked; null for the built-in personality. */
@@ -215,12 +237,12 @@ export interface NarrationStyle {
 
 export const DEFAULT_STYLE: NarrationStyle = { voice: null, creativity: 'medium', language: null };
 
-/** The server's style; `language` (the player's, from the interpreter) counts only while player language is on. */
-export function styleFor(db: Db, language?: string | null): NarrationStyle {
+/** The server's voice and creativity, and the language for a line about `actorId` (see `narrationLanguage`). */
+export function styleFor(db: Db, opts: { actorId?: string | null } = {}): NarrationStyle {
   return {
     voice: voiceForPrompt(db),
     creativity: getCreativity(db),
-    language: getPlayerLanguage(db) ? languageFrom(language) : null,
+    language: narrationLanguage(db, opts.actorId),
   };
 }
 

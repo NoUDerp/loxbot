@@ -111,6 +111,17 @@ export function setProfileScreen(db: Db, userId: string, record: string): void {
   db.prepare('UPDATE players SET profile_screen = ? WHERE user_id = ?').run(record, userId);
 }
 
+/** The player's own narration language as stored (a listed name, English included), or null for the server's. */
+export function getPlayerNarrationLanguage(db: Db, userId: string): string | null {
+  const row = db.prepare('SELECT narration_language FROM players WHERE user_id = ?').get(userId) as { narration_language: string | null } | undefined;
+  return row?.narration_language ?? null;
+}
+
+/** Set by the player (`/character language`); callers pass a listed name or null. Kept when they register a new character. */
+export function setPlayerNarrationLanguage(db: Db, userId: string, language: string | null): void {
+  db.prepare('UPDATE players SET narration_language = ? WHERE user_id = ?').run(language, userId);
+}
+
 /** Whether the player's messages in game channels are reposted as their character. */
 export function setPostAsCharacter(db: Db, userId: string, on: boolean): void {
   db.prepare('UPDATE players SET post_as_character = ? WHERE user_id = ?').run(on ? 1 : 0, userId);

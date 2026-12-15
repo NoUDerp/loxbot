@@ -44,7 +44,8 @@ CREATE TABLE IF NOT EXISTS players (
   demeanor TEXT,
   portrait_url TEXT,
   profile_screen TEXT,
-  post_as_character INTEGER NOT NULL DEFAULT 0
+  post_as_character INTEGER NOT NULL DEFAULT 0,
+  narration_language TEXT
 );
 CREATE TABLE IF NOT EXISTS transits (
   user_id TEXT PRIMARY KEY,
@@ -330,6 +331,7 @@ export function applySchema(db: Db): void {
   if (!playerCols.includes('portrait_url')) db.exec('ALTER TABLE players ADD COLUMN portrait_url TEXT');
   if (!playerCols.includes('profile_screen')) db.exec('ALTER TABLE players ADD COLUMN profile_screen TEXT');
   if (!playerCols.includes('post_as_character')) db.exec('ALTER TABLE players ADD COLUMN post_as_character INTEGER NOT NULL DEFAULT 0');
+  if (!playerCols.includes('narration_language')) db.exec('ALTER TABLE players ADD COLUMN narration_language TEXT');
   // Additive migration: add transit_routes.charter_fuel_cost / rotation if an older DB predates them.
   const routeCols = (db.prepare('PRAGMA table_info(transit_routes)').all() as { name: string }[]).map((c) => c.name);
   if (!routeCols.includes('charter_fuel_cost')) db.exec('ALTER TABLE transit_routes ADD COLUMN charter_fuel_cost INTEGER NOT NULL DEFAULT 0');

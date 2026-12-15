@@ -82,6 +82,8 @@ export interface PlayerRow {
   profile_screen: string | null;
   /** 1 when the player's messages in game channels are reposted as their character (src/world/characterPosts.ts). */
   post_as_character: 0 | 1;
+  /** The player's own narration language (a listed name, English included); null: the server's. */
+  narration_language: string | null;
 }
 
 export interface TransitRow {

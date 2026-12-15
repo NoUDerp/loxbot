@@ -9,16 +9,28 @@ import { checkProfileAfterSave, narratorNote } from '../discord/profileCheck.js'
 import { getWorldAiName, isCharacterPostsEnabled } from '../db/repositories/config.js';
 import { getPlayer, setPostAsCharacter } from '../db/repositories/players.js';
 import { postAsButton } from '../world/characterPosts.js';
+import { chooseOwnLanguage, ownLanguageNote } from '../discord/languageChoice.js';
 import type { Command } from '../types.js';
 
 const character: Command = {
-  data: new SlashCommandBuilder().setName('character').setDescription('View and edit your character sheet.'),
+  data: new SlashCommandBuilder().setName('character').setDescription('View and edit your character sheet.')
+    .addStringOption((o) => o.setName('language').setDescription('The language AI narration about you is written in (start typing)')
+      .setAutocomplete(true).setMaxLength(40)),
   async execute(interaction) {
     const db = getDb(interaction.guildId!);
     const sheet = buildCharacterSheet(db, interaction.user.id);
     if (!sheet) {
       await interaction.editReply({ content: 'You have not registered a character yet.' });
       return;
+    }
+    // Their own narration language, if they gave one (players may choose on any server).
+    const typed = interaction.options.getString('language');
+    if (typed !== null) {
+      const chosen = chooseOwnLanguage(db, interaction.user.id, typed);
+      if (!chosen.ok) {
+        await interaction.editReply({ content: chosen.note, allowedMentions: { parse: [] } });
+        return;
+      }
     }
 
     const editButton = new ButtonBuilder()
@@ -28,12 +40,13 @@ const character: Command = {
     // With character posts on here: the player's own switch, off until they turn it on.
     const buttons = () => {
       const row = new ActionRowBuilder<ButtonBuilder>().addComponents(editButton);
-      if (!isCharacterPostsEnabled(db)) return { content: '', components: [row] };
+      const language = ownLanguageNote(db, interaction.user.id);
+      if (!isCharacterPostsEnabled(db)) return { content: language, components: [row] };
       const name = buildCharacterSheet(db, interaction.user.id)?.name ?? sheet.name;
       const b = postAsButton(name, getPlayer(db, interaction.user.id)?.post_as_character === 1);
       row.addComponents(new ButtonBuilder().setCustomId('character:post-as').setLabel(b.label)
         .setStyle(b.on ? ButtonStyle.Success : ButtonStyle.Secondary));
-      return { content: b.note, components: [row] };
+      return { content: [language, b.note].filter(Boolean).join('\n'), components: [row] };
     };
 
     await interaction.editReply({

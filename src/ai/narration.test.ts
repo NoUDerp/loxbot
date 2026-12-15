@@ -246,3 +246,19 @@ describe('insults and invented credits (paid style check, 2026-12-15)', () => {
     expect(inspectNarration('Vael arrives with incredible calm.', arrival).line).not.toBeNull();
   });
 });
+
+describe('numbers in other scripts (narration language, 2026-12-15)', () => {
+  const encounter: NarrationRequest = { kind: 'encounter', canonical: 'Kestrel bests the Rock Mite and takes 2 Mite Carapaces.', keep: ['Kestrel', 'Rock Mite', 'Mite Carapaces'] };
+
+  it("reads every script's digits as their values, so a native-digit amount can't slip past", () => {
+    // Devanagari ५००, Arabic-Indic ٥٠٠, Extended Arabic-Indic (Urdu) ۵۰۰, Bengali ৫০০, full-width ５００: all 500.
+    for (const n of ['५००', '٥٠٠', '۵۰۰', '৫০০', '５００']) {
+      expect(inspectNarration(`Kestrel bests the Rock Mite and takes 2 Mite Carapaces and ${n} more.`, encounter).reason, n).toBe('number 500 not in the event');
+    }
+  });
+
+  it("accepts the event's own number written in another script", () => {
+    expect(inspectNarration('Kestrel ने Rock Mite को हराया और २ Mite Carapaces लिए।', encounter).line).not.toBeNull();
+    expect(inspectNarration('Kestrel ने Rock Mite को हराया और ३ Mite Carapaces लिए।', encounter).reason).toBe('number 3 not in the event');
+  });
+});

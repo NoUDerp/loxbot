@@ -123,3 +123,26 @@ describe('interactionCreate router — message menu commands', () => {
     expect(formFailing.reply).toHaveBeenCalledWith(expect.objectContaining({ content: 'Something went wrong with that.' }));
   });
 });
+
+describe('interactionCreate router — narration language autocomplete', () => {
+  const auto = (commandName: string, focused: string) => {
+    const respond = vi.fn(async () => {});
+    const i = {
+      commandName, guildId: 'g1', isAutocomplete: () => true,
+      options: { getFocused: (full?: boolean) => (full ? { name: 'language', value: focused } : focused) },
+      respond,
+    };
+    return { i, respond };
+  };
+
+  it('offers the listed languages for /ai style, and "server default" too for /character', async () => {
+    const gm = auto('ai', 'jap');
+    await run(gm.i);
+    expect(gm.respond).toHaveBeenCalledWith([{ name: 'Japanese', value: 'Japanese' }]);
+    const player = auto('character', '');
+    await run(player.i);
+    const choices = (player.respond.mock.calls[0] as unknown as [{ value: string }[]])[0];
+    expect(choices[0].value).toBe('default');
+    expect(choices).toHaveLength(25);
+  });
+});

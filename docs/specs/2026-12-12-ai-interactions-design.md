@@ -534,6 +534,55 @@ Decided with the user on 2026-12-15. Plan: `docs/plans/2026-12-15-narrator-style
   (facts kept), the lore-gift case at high, and whether the language and voice
   were followed.
 
+### Narration language — chosen, not guessed (2026-12-15, replaces player language)
+
+The user feared the interpreter's guess is poor (it read Russian as Bulgarian
+twice). Decided with the user: a **server** language that GMs set, English by
+default; each **player** may choose their own over it; **no guessing**; and it
+covers **all AI narration**, not only `/do`.
+
+- **Settings.** `/ai style language:<name>` (GM; autocomplete from
+  `LANGUAGES`, the same 45; English is the default and clears it), stored as
+  config `ai_language`. `/character language:<name>` (player; the same list
+  plus "server default"), stored as `players.narration_language` (null = the
+  server's). A player may pick English on a Spanish server. A value not on the
+  list is refused with the list's hint, never stored. The server change goes
+  to the mod-feed like every style change; a player's choice doesn't.
+  Players may choose on every server, with no GM switch (the user's call,
+  asked with the consequence: any player can put their own lines into any
+  listed language in public channels, unannounced, where the free insult list
+  doesn't reach).
+- **Which language a line uses.** The acting character's choice, else the
+  server's. Lines with no actor (weather) use the server's. So: a `/do`, a
+  move (from `/move` or a `/do`), an arrival, a departure and a hunt line follow
+  the actor; weather follows the server.
+- **No guessing.** The interpreter's tools lose the `language` argument, so
+  they are always the tools from before the style work (the fixture pins
+  them). A player who writes in Spanish on an English server, with no choice
+  of their own, gets English narration.
+- **Line narration in another language** (new): the prompt says "in
+  <Language>" with the same rule as `/do` (required strings exactly as written,
+  English, Latin letters, untranslated and untransliterated); a voice's rule
+  says "in <Language>" instead of "in English". The output check gets the
+  language (everyday tells allowed; joiners and direction marks allowed). The
+  English prompts don't change (fixture). Limits stay (35 words, 280 chars):
+  a longer language may fall back more often. The line validator's "number
+  not in the event" check reads every script's decimal digits (Devanagari,
+  Arabic-Indic, Bengali…) as their values, so a native-digit amount can't slip
+  past it (numerals written as words, in any language, never could be
+  checked; credits have their own check). `/do` narration has no number check,
+  in English either.
+- **Stays English:** the game's own lines, `-#` facts, every question,
+  refusal and confirmation, and every fallback line.
+- **What it costs in safety.** The free insult list is English: in another
+  language the voice screen and the classifiers carry it alone. The credits
+  check knows the common translations.
+- **The old option goes.** `ai_player_language` is no longer read; a server
+  that had it on narrates in English until a GM picks a language.
+- **Paid check (with the user's OK):** line narration (arrival, departure,
+  weather, hunt) and `/do` in several languages through the production path,
+  judged as before, with the fallback reasons read per case.
+
 ## Character profiles (2026-12-14, user request)
 
 Built on `feat/character-profiles` (plan `docs/plans/2026-12-14-character-profiles.md`;
