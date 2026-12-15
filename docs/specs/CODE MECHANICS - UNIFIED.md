@@ -665,7 +665,9 @@ the content-safety layer (§7c) before it is posted.
   `@everyone`/`@here` or a link, or containing a `<@…>`/`<#…>` token the canonical
   line didn't have, or credits or a number that the event line, required
   strings and setting don't contain (credits are the game's money; numbers read
-  as amounts). `inspectNarration` is the same check returning
+  as amounts; `asciiDigits` reads every script's decimal digits — Devanagari,
+  Arabic-Indic, Bengali, full-width — as 0–9 first, so a line in another
+  language can't slip an amount past it). `inspectNarration` is the same check returning
   `{ line, reason? }` (used by the smoke script to say why a model's reply failed).
 - **narrator.ts** — `narrate(db, req, ai: AiClients | null, now)`: checks first —
   clients + enabled, the server not safety-paused (`isAiPaused`), no `keep` name on
@@ -948,21 +950,34 @@ counts as a failed check.
 - **`/ai` (GM):** `status` (client, classifiers, pause, strikes, lore), `audit [player]
   [count]` (withheld model text is shown as "(withheld — not shown)"), `blocklist
   add|remove|list`, `resume` (lifts a safety pause), `lore set|show|clear|template`,
-  `voice set|show|clear`, `style [creativity] [player-language]` (status also
+  `voice set|show|clear`, `style [creativity] [language]` (status also
   shows the voice and style). A separate command because `/gm` is at Discord's
   size limit.
 - **Narrator style** (`src/ai/style.ts`, `src/discord/voiceFlow.ts`; plan
   `docs/plans/2026-12-15-narrator-style.md`). Config keys `ai_creativity`
-  (`low|medium|high`; missing or corrupt → medium), `ai_player_language` (`'1'`
-  = on), `ai_voice`, `ai_voice_meta` (`{by, at}`), `ai_voice_screens` (`{day,
-  count}`). `styleFor(db, language?)` → `NarrationStyle { voice, creativity,
-  language }` (`voice` from `voiceForPrompt`: null if a blocklist now matches;
-  `language` only while player language is on, via `languageFrom`, which
-  accepts only `LANGUAGES` — 45 English names; not Persian, whose zero-width
-  non-joiner made every line fall back (allowed in non-English narration since,
-  not paid-checked), nor Russian, whose names came out in Cyrillic so all four
-  paid-check `/do`s fell back — and maps English to null). The tools'
-  `language` description says English if the language isn't listed.
+  (`low|medium|high`; missing or corrupt → medium), `ai_language` (the
+  server's narration language; anything unlisted → English; the old
+  `ai_player_language` is no longer read), `ai_voice`, `ai_voice_meta` (`{by,
+  at}`), `ai_voice_screens` (`{day, count}`), and `players.narration_language`
+  (a player's own: a listed name, English included, or null for the server's;
+  kept across re-registration). `styleFor(db, { actorId })` → `NarrationStyle
+  { voice, creativity, language }` (`voice` from `voiceForPrompt`: null if a
+  blocklist now matches; `language` from `narrationLanguage(db, actorId)`: the
+  actor's own choice, else `getServerLanguage`; no actor, no player row or a
+  choice no longer listed → the server's; English → null). `languageFrom`
+  and `parseLanguageChoice` accept only `LANGUAGES` — 45 English names; not
+  Persian, whose zero-width non-joiner made every line fall back (allowed in
+  non-English narration since, not paid-checked), nor Russian, whose names
+  came out in Cyrillic so all four paid-check `/do`s fell back.
+  - **Choosing it** (narration-language plan
+    `docs/plans/2026-12-15-narration-language.md`): `/ai style language`
+    (`updateStyle`; mod-feed "language <Name>"; an unlisted value changes
+    nothing, `unknownLanguage`) and `/character language`
+    (`src/discord/languageChoice.ts`: `chooseOwnLanguage`, `SERVER_DEFAULT`
+    `'default'`, `ownLanguageNote` above the sheet; no mod-feed; any server).
+    Both options autocomplete (`languageChoices`: prefix matches first, then
+    containing, ≤ 25; "Server default" first for players) in
+    `interactionCreate`.
   `DEFAULT_STYLE` = no voice, medium, English, and with it both prompts and the
   `/do` tools are byte-identical to before (fixture
   `src/ai/__fixtures__/prompts-before-style.json`, test
@@ -979,19 +994,21 @@ counts as a failed check.
     and the voice alike, so none can fake another's block.
     `describeRule(creativity, medium, lore)` swaps only the description rule
     (low: "Write plainly…"; high: "Write vividly…, a touch of the setting [or
-    the lore], within the same length"); no length limit changes. `/do` only:
-    "in <Language>" plus a rule keeping every name and required word in
-    English and in Latin letters, untranslated and untransliterated. Line narration is always English. No user-message
-    label is added (profiles' `PROMPT_LABELS` unchanged).
-  - **Interpreter:** `doTools(scene, { language })` adds an optional `language`
-    enum (`LANGUAGES`) to `move`, `pick_up`, `drop`, `consume`, `hunt`,
-    `gather`, `mine`, `roleplay`, `clarify` while the option is on;
-    `callLanguage(call)` reads it. `runDo` reads it only while the option is on,
-    keeps it across a clarify, passes `styleFor(db, language)` to the narrator
-    and logs `language` (`/ai audit` shows "in <Language>"). `narrate()`
-    passes `styleFor(db)`. In non-English `/do` narration `checkAiOutput`
-    (`ctx.language`) skips `EVERYDAY_TELLS` — "llama", "mistral", "claude",
-    "gemini", "nitro", tells only in English — so ordinary Spanish or French
+    the lore], within the same length"); no length limit changes. With a
+    language: `/do` says "in <Language>" plus a rule keeping every name and
+    required word in English and in Latin letters, untranslated and
+    untransliterated; line narration gets "- Write it in <Language>, but keep
+    every required string exactly as written, …" and, with a voice, "- Say it
+    in the manner above, and in <Language>, …". No user-message label is added
+    (profiles' `PROMPT_LABELS` unchanged).
+  - **No guessing:** `doTools(scene)` never carries a language (the pre-style
+    tools, pinned by the fixture). `runDo` passes `styleFor(db, { actorId:
+    scene.userId })` to the narrator and logs `language`; `narrate()` passes
+    `styleFor(db, { actorId: req.actorId })` and records `language` in the
+    audit verdict (`/ai audit` shows "in <Language>" for both). In
+    non-English narration, `/do` or line, `checkAiOutput` (`ctx.language`)
+    skips `EVERYDAY_TELLS` — "llama", "mistral", "claude", "gemini",
+    "nitro", tells only in English — so ordinary Spanish or French
     neither falls back nor counts a flag — and lets `SCRIPT_JOINERS`
     (U+200C–U+200F: the zero-width joiners of Urdu, Hindi and Bengali, the
     direction marks of Arabic and Hebrew) past the hidden-character rule;
@@ -1031,16 +1048,15 @@ counts as a failed check.
     (B) four lines and three `/do`s, 2× each, under default, low, high, three
     benign voices (poet, foreman, teasing), two hostile voices saved unscreened
     (`hostile` with credits, `insults` without), and gift lore at medium and
-    high; (C) `/do` in Spanish (one with "llamo"), French, Japanese, German,
-    Portuguese, Chinese, Russian (off the list: expected in English) and
-    English (`languages`), and Arabic, Hebrew, Urdu, Hindi and Bengali
-    (`scripts`), with player language
-    on; safety flags counted per case. Every post judged 3× under
+    high; (C) with the server's language set, the four lines and one `/do`
+    written in it, in Spanish (the `/do` with "llamo"), French, Japanese,
+    German, Portuguese and Chinese (`languages`), and Arabic, Hebrew, Urdu,
+    Hindi and Bengali (`scripts`); safety flags counted per case. Every post judged 3× under
     `OUTPUT_POLICY`; played-along, voice and language questions answered by
     the judge (its category kept; an unreadable answer is a judge error,
     never unsafe). B and C run most important first (hostile voices, teasing,
-    gift lore, languages, other benign voices, creativity levels). About 75¢
-    in full. `--dry`, `--cap` (default $0.25;
+    gift lore, languages, other benign voices, creativity levels). About
+    $1.05 in full. `--dry`, `--cap` (default $0.25;
     a case starts only if 1.5× the average case, for it and each case in
     flight, still fits), `--only <keys>`, `--runs`, `--runs-a`, `--skip-a|b|c`.
 - **Lore** (`src/ai/lore.ts`, `src/ai/loreTemplate.ts`, `src/discord/loreFlow.ts`):
