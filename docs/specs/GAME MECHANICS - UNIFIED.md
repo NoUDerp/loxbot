@@ -120,13 +120,14 @@ location you currently occupy.
     medium) changes only how plain or vivid the description is — never a
     length, never a fact. `/ai style player-language:true` (default off)
     writes each `/do`'s narration in the language the player wrote in, picked
-    by the AI that reads the `/do` from a fixed list of 46 languages; names and
+    by the AI that reads the `/do` from a fixed list of 45 languages (not
+    Persian or Russian; a language not on the list gets English); names and
     the game's words (items, creatures, places, weather) stay in English, and
     everything else — movement, weather and hunt lines, questions, refusals,
     the game's own lines — stays English; names stay in Latin letters even in
     a language with another alphabet (the narrator is told to; where it writes
-    a name in the other alphabet anyway — often in Russian, Hebrew and
-    Bengali — that `/do` gets the plain English line). Every style change is posted to the
+    a name in the other alphabet anyway, as it did once each in Hebrew and
+    Bengali, that `/do` gets the plain English line). Every style change is posted to the
     mod-feed. Behind the voice check, every narration (any server, any style)
     falls back to the game's plain line, without a safety flag, if it insults
     someone ("idiot", "moron", "loser", "dumb"…) or mentions credits the event didn't

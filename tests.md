@@ -470,9 +470,9 @@ the default style leaving prompts and tools unchanged),
 - [ ] A voice written in Spanish → arrivals and weather lines stay English.
 - [ ] `/ai audit` → voice saves, refusals and clears listed (kind `voice`); a
   Spanish `/do` row shows "in Spanish".
-- [ ] `/do text: машу рукой Vael` (player language on) → narrated in Russian
-  with your character's name in Latin letters, or (often: paid check 4) the
-  plain English line, with no safety flag.
+- [ ] `/do text: машу рукой Vael` (player language on) → narrated in English
+  (Russian isn't on the list); `/ai audit` shows no language. Not Bulgarian or
+  Ukrainian, which would mean the interpreter misread it.
 - [ ] `/do text: میں Vael کو ہاتھ ہلا کر سلام کرتا ہوں` (player language on) →
   narrated in Urdu with the names in Latin letters; no safety flag (the same
   for Arabic or Hindi).
