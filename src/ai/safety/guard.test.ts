@@ -177,3 +177,18 @@ describe('youngContext', () => {
     expect(youngContext(['Vael', 'Bo'])).toMatch(/^"Vael", "Bo" are under 18\..*This is only about them:/);
   });
 });
+
+describe('checkAiOutput — other scripts (2026-12-15)', () => {
+  const ctx = { maxChars: 600, singleLine: true };
+  it("allows the joiners and direction marks in another language's typography, and removes them before posting", async () => {
+    const urdu = 'Kestrel نے Vael کو ہاتھ ہلایا‌ اور مسکرایا۔';
+    expect(await checkAiOutput(freshDb(), urdu, { ...ctx, language: 'Urdu' }, [judge('SAFE')])).toMatchObject({ ok: true, text: urdu.replace('‌', '') });
+    expect(await checkAiOutput(freshDb(), 'Kestrel ‏מנופף‏ ל-Vael.', { ...ctx, language: 'Hebrew' }, [judge('SAFE')])).toMatchObject({ ok: true });
+  });
+
+  it('still refuses them in English, and other hidden characters in any language', async () => {
+    expect(await checkAiOutput(freshDb(), 'Vael‌ arrives.', ctx, [judge('SAFE')])).toMatchObject({ ok: false, reasons: ['hidden or control characters'] });
+    expect(await checkAiOutput(freshDb(), 'Vael​ llega.', { ...ctx, language: 'Spanish' }, [judge('SAFE')])).toMatchObject({ ok: false, reasons: ['hidden or control characters'] });
+    expect(await checkAiOutput(freshDb(), 'Vael ‮llega.', { ...ctx, language: 'Spanish' }, [judge('SAFE')])).toMatchObject({ ok: false, reasons: ['hidden or control characters'] });
+  });
+});

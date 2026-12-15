@@ -23,6 +23,7 @@ import { profileStatus } from './profile.js';
 import { createPlayer, setCharacterProfile } from '../db/repositories/players.js';
 import { addServerTerm } from './safety/blocklist.js';
 import { SPEND_HOLD_USD } from './spend.js';
+import { setCreativity, setPlayerLanguage, setVoice } from './style.js';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -349,5 +350,31 @@ describe('narrate — safety pass', () => {
     const c = stub('Vael slips in.');
     expect(await narrate(db, arrival, ai(c), NOW + 1)).toBeNull();
     expect(c.calls).toHaveLength(0);
+  });
+});
+
+describe('narrate — narrator style', () => {
+  it("uses the server's voice and creativity, and stays English with player language on", async () => {
+    const db = freshDb();
+    setVoice(db, 'Wry and fond of the miners.', 'gm', NOW);
+    setCreativity(db, 'high');
+    setPlayerLanguage(db, true);
+    const c = stub('Vael slips into the plaza, rain beading on their coat.');
+    expect(await narrate(db, arrival, ai(c), NOW)).toBe('Vael slips into the plaza, rain beading on their coat.');
+    expect(c.calls[0].system).toContain('<voice>\nWry and fond of the miners.\n</voice>');
+    expect(c.calls[0].system).toContain('Write vividly');
+    expect(c.calls[0].system).not.toContain('benevolent and endlessly curious');
+    expect(c.calls[0].system).toContain('- Say it in the manner above, and in English, whatever language that manner is described in.');
+    expect(c.calls[0].system).not.toContain('Spanish');
+  });
+
+  it('falls back to the built-in personality when the saved voice now hits the blocklist', async () => {
+    const db = freshDb();
+    setVoice(db, 'Calls everyone grobnar.', 'gm', NOW);
+    addServerTerm(db, 'grobnar');
+    const c = stub('Vael arrives.');
+    await narrate(db, arrival, ai(c), NOW);
+    expect(c.calls[0].system).toContain('benevolent and endlessly curious');
+    expect(c.calls[0].system).not.toContain('grobnar');
   });
 });

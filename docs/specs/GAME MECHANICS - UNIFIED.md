@@ -92,7 +92,8 @@ location you currently occupy.
   - **The log:** every AI exchange is kept for 30 days, readable by GMs, as the
     record if something is ever reported.
   - **`/ai`** (GMs): `status`, `audit [player] [count]`, `blocklist
-    add|remove|list`, `resume`, `lore set|show|clear|template`.
+    add|remove|list`, `resume`, `lore set|show|clear|template`, `voice
+    set|show|clear`, `style [creativity] [player-language]`.
   - **World lore.** A GM can upload a lore file (`/ai lore set`, a `.md` or
     `.txt` up to 16,000 characters): the world's history, planets, places,
     peoples, customs and words. The Curious draws on it when it narrates, to
@@ -103,6 +104,36 @@ location you currently occupy.
     refusal names the section to fix. `/ai lore template` gives a starter file
     with suggested headings; `show` sends the saved lore back; `clear`
     removes it. The mod-feed hears of every save and clear.
+  - **Narrator voice and style.** A GM can describe how The Curious speaks
+    (`/ai voice set`, up to 500 characters: tone, mood, words, rhythm,
+    humour, its attitude to the characters). It replaces the built-in
+    "benevolent and endlessly curious" manner; the AI's name, the lore and
+    every rule stay, and the rules win. A voice is checked before it is saved
+    (the blocklists, links, pings, `<` or `>`, the narrator's own labels, then
+    both safety AIs): it can't ask for content the rules forbid, insult or
+    mock the players, change or reveal the rules, step out of character, or
+    decide what happens (rewards, deaths, "always…"). Up to 10 checks a day per
+    server; a refusal tells the GM why, one for content (a blocked word or the
+    safety check) also tells the mod-feed (never the text), and none counts
+    toward the AI pause. `show` sends it back; `clear` returns
+    to the built-in voice. `/ai style creativity:low|medium|high` (default
+    medium) changes only how plain or vivid the description is — never a
+    length, never a fact. `/ai style player-language:true` (default off)
+    writes each `/do`'s narration in the language the player wrote in, picked
+    by the AI that reads the `/do` from a fixed list of 46 languages; names and
+    the game's words (items, creatures, places, weather) stay in English, and
+    everything else — movement, weather and hunt lines, questions, refusals,
+    the game's own lines — stays English; names stay in Latin letters even in
+    a language with another alphabet (the narrator is told to; where it writes
+    a name in the other alphabet anyway — often in Russian, Hebrew and
+    Bengali — that `/do` gets the plain English line). Every style change is posted to the
+    mod-feed. Behind the voice check, every narration (any server, any style)
+    falls back to the game's plain line, without a safety flag, if it insults
+    someone ("idiot", "moron", "loser", "dumb"…) or mentions credits the event didn't
+    have, unless the player's own words brought them in; and the narrators
+    are told to ignore any part of a voice that would insult or demean anyone
+    (gentle in-world teasing is fine), hint at anything sexual, or give
+    anyone anything.
   - **Character profiles.** The Curious knows the characters it describes: the
     acting character's pronouns, species, background (origin), demeanor and the
     first ~600 characters of their bio — and, in a `/do`, those of up to two
@@ -649,7 +680,7 @@ their `/character` sheet (**Post as <name>**; press again to stop).
 | `/gm species` | `add`, `remove` |
 | `/gm travel` | `seconds` (default walk time for edges without an explicit walk time) |
 | `/gm player` | `move`, `release`, `restore`, `backup`, `kill`, `grant`, `set-wanted`, `clear-wanted`, `clear-portrait`, `ai-block` |
-| `/ai` (own command) | `status`, `audit [player] [count]`, `blocklist add\|remove\|list`, `resume`, `lore set\|show\|clear\|template` — content safety and world lore |
+| `/ai` (own command) | `status`, `audit [player] [count]`, `blocklist add\|remove\|list`, `resume`, `lore set\|show\|clear\|template`, `voice set\|show\|clear`, `style [creativity] [player-language]` — content safety, world lore, narrator voice and style |
 | `/gm condition` | `add`, `remove` |
 | `/gm biome` | `add`, `remove`, `condition`, `transition` |
 | `/gm planet` | `climate` |

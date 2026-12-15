@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { getCharacterProfile, getPlayer, getProfileScreen, setProfileScreen } from '../db/repositories/players.js';
 import { recordAudit } from '../db/repositories/aiAudit.js';
 import type { Db } from '../types.js';
-import { hasWebAddress, stripMarkers } from './lore.js';
+import { hasWebAddress, PROMPT_MARKERS, stripMarkers } from './lore.js';
 import { isAiBlocked } from './narration.js';
 import { alertMods } from './safety/alerts.js';
 import { hitsBaseline, hitsServerTerm, outOfCharacterTell } from './safety/blocklist.js';
@@ -33,7 +33,7 @@ export const PROFILE_SCREENS_PER_DAY = 10;
 /** Other characters a `/do` may bring in by naming them. */
 export const MAX_NAMED_PROFILES = 2;
 
-const MARKERS = ['characters', 'lore'] as const;
+const MARKERS = PROMPT_MARKERS;
 
 /** One line of text: invisible characters and prompt markers removed, whitespace collapsed. */
 const oneLine = (s: string) => stripMarkers(cleanText(s), MARKERS).replace(/\s+/g, ' ').trim();
@@ -154,7 +154,7 @@ const LABEL_USES = PROMPT_LABELS.map((label) => ({
 }));
 
 /** The first of the narrators' prompt labels a bio uses as a label, in its prompt's casing, or null. */
-function promptLabelIn(text: string): string | null {
+export function promptLabelIn(text: string): string | null {
   const folded = fold(text);
   const hit = LABEL_USES.find((l) => l.re.test(folded));
   return hit ? hit.label[0].toUpperCase() + hit.label.slice(1) : null;

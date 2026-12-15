@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { listAudit, recordAudit } from '../db/repositories/aiAudit.js';
 import { createPlayer } from '../db/repositories/players.js';
-import { formatAuditRow } from './ai.js';
+import ai, { formatAuditRow, voiceOrStyleReply } from './ai.js';
 
 describe('formatAuditRow', () => {
   const db = new Database(':memory:');
@@ -38,5 +38,57 @@ describe('formatAuditRow', () => {
   it('links a report to the reported message', () => {
     recordAudit(db, { at: T + 2, kind: 'report', userId: 'u1', locationId: 'c1', messageId: 'm1', outcome: 'reported', verdict: { aiWritten: true } });
     expect(formatAuditRow(listAudit(db)[0], db, 'g1')).toContain('https://discord.com/channels/g1/c1/m1');
+  });
+});
+
+describe('/ai command shape', () => {
+  type Opt = { name: string; description: string; type: number; options?: Opt[]; choices?: { name: string; value: string }[]; max_length?: number };
+  const json = ai.data.toJSON() as unknown as { name: string; description: string; options: Opt[] };
+
+  it('has /ai voice set|show|clear and /ai style with its two options', () => {
+    const voice = json.options.find((o) => o.name === 'voice')!;
+    expect(voice.options!.map((o) => o.name)).toEqual(['set', 'show', 'clear']);
+    expect(voice.options![0].options![0]).toMatchObject({ name: 'text', required: true, max_length: 500 });
+    const style = json.options.find((o) => o.name === 'style')!;
+    expect(style.options!.map((o) => o.name)).toEqual(['creativity', 'player-language']);
+    expect(style.options![0].choices!.map((c) => c.value)).toEqual(['low', 'medium', 'high']);
+  });
+
+  it("stays within Discord's limits: 100-character descriptions, 8,000 characters in all", () => {
+    let total = 0;
+    const walk = (o: { name: string; description: string; options?: Opt[]; choices?: { name: string; value: string }[] }) => {
+      expect(o.description.length, o.name).toBeLessThanOrEqual(100);
+      total += o.name.length + o.description.length;
+      for (const c of o.choices ?? []) total += c.name.length + String(c.value).length;
+      for (const c of o.options ?? []) walk(c);
+    };
+    walk(json);
+    expect(total).toBeLessThan(8000);
+  });
+});
+
+describe('/ai voice and /ai style routing', () => {
+  const db = () => { const d = new Database(':memory:'); applySchema(d); return d; };
+  const safe = async () => [{ name: 'j', complete: (async () => 'SAFE') as never }];
+
+  it('saves, shows and clears a voice; sets and shows the style; leaves other subcommands alone', async () => {
+    const d = db();
+    let asked = 0;
+    const classifiers = async () => { asked++; return safe(); };
+    expect(await voiceOrStyleReply(d, 'gm', 1000, 'voice', 'show', {}, classifiers)).toMatch(/^Voice: built-in/);
+    expect(await voiceOrStyleReply(d, 'gm', 1000, 'voice', 'set', { text: 'Gruff and terse.' }, classifiers)).toMatch(/^Saved\./);
+    expect(asked).toBe(1);
+    expect(await voiceOrStyleReply(d, 'gm', 1000, 'voice', 'show', {}, classifiers)).toContain('> Gruff and terse.');
+    expect(await voiceOrStyleReply(d, 'gm', 1000, null, 'style', { creativity: 'low', playerLanguage: true }, classifiers)).toContain('Creativity: low. Player language: on');
+    expect(await voiceOrStyleReply(d, 'gm', 1000, 'voice', 'clear', {}, classifiers)).toMatch(/^Voice cleared/);
+    expect(asked).toBe(1);
+    expect(await voiceOrStyleReply(d, 'gm', 1000, null, 'status', {}, classifiers)).toBeNull();
+    expect(await voiceOrStyleReply(d, 'gm', 1000, 'lore', 'show', {}, classifiers)).toBeNull();
+  });
+
+  it("shows a /do's language in the audit list", () => {
+    const d = db();
+    recordAudit(d, { at: 1000, kind: 'do', userId: 'u1', input: 'bebo mi agua', output: 'Kestrel bebe.', verdict: { stage: 'narrated', language: 'Spanish' }, outcome: 'posted' });
+    expect(formatAuditRow(listAudit(d)[0], d, 'g')).toContain('narrated; in Spanish');
   });
 });

@@ -23,7 +23,8 @@
     "do:gate": "tsx src/do-gate.ts",
     "lore:screen": "tsx src/lore-screen.ts",
     "lore:gate": "tsx src/lore-gate.ts",
-    "profile:check": "tsx src/profile-check.ts"
+    "profile:check": "tsx src/profile-check.ts",
+    "style:check": "tsx src/style-check.ts"
   },
   "dependencies": {
     "better-sqlite3": "^12.11.1",

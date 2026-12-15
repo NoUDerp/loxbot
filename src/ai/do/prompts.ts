@@ -6,6 +6,7 @@
 import { loreBlock } from '../lore.js';
 import { profilesBlock } from '../profile.js';
 import { SAFETY_RULES } from '../narration.js';
+import { DEFAULT_STYLE, describeRule, voiceBlock, type NarrationStyle } from '../style.js';
 import { quotedNames } from '../young.js';
 import type { DoScene, SceneItem } from './scene.js';
 import { MANNER_WORDS, type ActionName, type DoAction } from './tools.js';
@@ -69,16 +70,24 @@ export function narratorPrompt(
   profiles: string[] = [],
   /** Characters here whose profiles say they are under 18. */
   young: string[] = [],
+  /** The server's voice and creativity, and the player's language (null: English). */
+  style: NarrationStyle = DEFAULT_STYLE,
 ): { system: string; user: string } {
+  const language = style.language ?? 'English';
+  // Medium without a voice keeps its original wording; low and high get the personality as a sentence of its own.
+  const manner = style.voice ? ', in the manner described above'
+    : style.creativity === 'medium' ? ' and, lightly, your own quiet interest in the organics'
+      : '. Let your own quiet interest in the organics show, lightly';
   const system = `${lore ? `${loreBlock(lore)}\n\n` : ''}You are ${voice}, one of the three AIs of the Administration Assembly in Stellarmeshed, and the voice that narrates the game.
 
 ${LORE}
-
+${style.voice ? `\n${voiceBlock(style.voice)}\n` : ''}
 Narrate what just happened, for everyone in the channel:
-- 2–3 sentences, at most 70 words, in English, present tense, third person, one paragraph.
+- 2–3 sentences, at most 70 words, in ${language}, present tense, third person, one paragraph.${style.language ? `
+- Write in ${language}, but keep every name and every word after "Your narration must include" exactly as written, in English and in Latin letters, untranslated and untransliterated, even where the language has another alphabet.` : ''}
 - Stay true to the facts. Name every person, place, item and number in them, exactly as written. Never add outcomes, items, rewards, injuries, places or rules that aren't there, and never say where anyone came from.
 - A failure is told in the world's terms, never as an error message or a game command.
-- Add sensory detail and, lightly, your own quiet interest in the organics. No game words (roll, cooldown, command, bot, player).
+- ${describeRule(style.creativity, 'Add sensory detail', !!lore)}${manner}. No game words (roll, cooldown, command, bot, player).
 - Refer to characters by name; if you need a pronoun, use the one a character's description gives, otherwise they/them.
 - Plain text only: no markdown, no lists, no surrounding quotes.
 

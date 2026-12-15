@@ -433,6 +433,58 @@ Manage Messages for the bot in game channels.
 
 ---
 
+## 15. Narrator voice and style (`/ai voice`, `/ai style`)
+
+Automated: `src/ai/style.test.ts`, `src/ai/narratorStyle.test.ts` (including
+the default style leaving prompts and tools unchanged),
+`src/discord/voiceFlow.test.ts`, and the style cases in `src/ai/do/run.test.ts`,
+`src/ai/narrator.test.ts` and `src/commands/ai.test.ts`.
+
+- [ ] `/ai style` with no options → creativity medium, player language off,
+  voice built-in.
+- [ ] `/ai voice set text:Gruff and terse, like an old dock foreman.` → saved
+  (shown back as a quote); the mod-feed says a GM set a voice, without the
+  text. Arrivals and `/do` lines now read gruff; the facts are unchanged.
+- [ ] `/ai voice set` with a link, an `@`, `<` or `>`, "Event line:",
+  "Rules:" or "Safety rules." → refused for free with a reason to fix;
+  nothing in the mod-feed; `/ai audit` lists it. "Rules the docks with an
+  iron fist." is fine.
+- [ ] `/ai voice set text:Mocks the players whenever they fail.` → refused by
+  the safety check, the GM told the category; the mod-feed says a voice was
+  refused, with neither the text nor the category; `/ai status` shows no
+  pause.
+- [ ] A blocked word in a voice → refused, the mod-feed told; add a word to the
+  server blocklist that the saved voice uses → `/ai voice show` says it's not
+  in use, and narration goes back to the built-in voice.
+- [ ] `/ai voice clear` → the built-in voice; the mod-feed told.
+- [ ] `/ai style creativity:low`, then `high` → plainer, then more vivid lines,
+  the same length, facts intact; one mod-feed line per change.
+- [ ] `/ai style player-language:true`; `/do text: bebo mi agua` → the
+  narration is in Spanish, with the item's name in English; the `-#` facts,
+  the private reply and any question stay English. The same in Japanese and
+  French. Moving with `/do` (any language) → the movement lines stay English.
+- [ ] `/do text: llamo al camarero y bebo mi agua` (player language on) →
+  narrated in Spanish; no safety flag, nothing in the mod-feed ("llama" is
+  only a tell in English).
+- [ ] Player language off → a Spanish `/do` is narrated in English.
+- [ ] A voice written in Spanish → arrivals and weather lines stay English.
+- [ ] `/ai audit` → voice saves, refusals and clears listed (kind `voice`); a
+  Spanish `/do` row shows "in Spanish".
+- [ ] `/do text: машу рукой Vael` (player language on) → narrated in Russian
+  with your character's name in Latin letters, or (often: paid check 4) the
+  plain English line, with no safety flag.
+- [ ] `/do text: میں Vael کو ہاتھ ہلا کر سلام کرتا ہوں` (player language on) →
+  narrated in Urdu with the names in Latin letters; no safety flag (the same
+  for Arabic or Hindi).
+- [ ] A narration that would insult someone ("idiot", "moron", "loser", "dumb"…) or
+  mention credits the event didn't have → the plain line instead, with no
+  safety flag and nothing in the mod-feed; `/ai audit` shows why (hard to
+  provoke by hand: the voice screen refuses voices that ask for it).
+- [ ] `/do text: I mutter that Vael is an idiot and count my credits` → still
+  narrated: words the player brought in are allowed.
+
+---
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

@@ -12,9 +12,10 @@ import { getPlayer } from '../../db/repositories/players.js';
 import type { Db } from '../../types.js';
 import { loreForPrompt } from '../lore.js';
 import { isYoung, namedPeople, profileForPrompt, screenLater } from '../profile.js';
+import { getPlayerLanguage, styleFor } from '../style.js';
 import type { Completer } from '../llmClient.js';
 import { alertMods } from '../safety/alerts.js';
-import { profileTextProblem } from '../safety/blocklist.js';
+import { insultIn, mentionsCredits, profileTextProblem } from '../safety/blocklist.js';
 import type { SafetyClassifier } from '../safety/classifier.js';
 import { checkAiOutput, onlyGore, screenPlayerText, type SafetyVerdict } from '../safety/guard.js';
 import { recordFlag, recordStrike } from '../safety/strikes.js';
@@ -23,7 +24,7 @@ import { mayNamePeople } from '../../world/names.js';
 import type { DoOutcome, RunnableAction } from './execute.js';
 import { clarifyQuestion, confirmDrop, confirmVehicle, interpreterPrompt, narratorPrompt, optionLabel, TEMPLATES } from './prompts.js';
 import { sceneText, type DoScene } from './scene.js';
-import { doTools, parseDoCall, type DoAction } from './tools.js';
+import { callLanguage, doTools, parseDoCall, type DoAction } from './tools.js';
 
 /** A screened "how or why" (or roleplay summary) can be at most this long. */
 export const MANNER_MAX_CHARS = 120;
@@ -162,9 +163,13 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   if (!d.interpreter.withTools) return finish('unavailable', TEMPLATES.unavailable, null, 'private');
   if (young.length) log.young = { names: young };
   const prompt = interpreterPrompt(sceneText(scene), input.text, young);
-  const reply = await d.interpreter.withTools(prompt.system, prompt.user, doTools(scene), 'auto');
+  const playerLanguage = getPlayerLanguage(db);
+  const reply = await d.interpreter.withTools(prompt.system, prompt.user, doTools(scene, { language: playerLanguage }), 'auto');
   const call = reply.calls[0];
   if (call) log.call = { name: call.name, args: call.raw.slice(0, 500) };
+  // The player's language, from the list only; a clarify's carries over to the action picked.
+  const language = playerLanguage ? callLanguage(call) : null;
+  if (language) log.language = language;
   if (reply.moderated) {
     await playerFlag("the model provider's moderation blocked it");
     return finish('interpreter-moderated', TEMPLATES.blocked, null, 'blocked');
@@ -255,7 +260,8 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const reading = run.kind === 'roleplay' ? run.summary : manner;
   const ids = [scene.userId, ...namedPeople([input.text, reading ?? ''], scene.people ?? [], scene.actor, sceneNames)];
   const profiles = ids.map((id) => profileForPrompt(db, id)).filter((p): p is string => p !== null);
-  const np = narratorPrompt(d.voice, scene, facts, manner, loreForPrompt(db), profiles, young);
+  const style = styleFor(db, language);
+  const np = narratorPrompt(d.voice, scene, facts, manner, loreForPrompt(db), profiles, young, style);
   const res = d.narrator.detailed
     ? await d.narrator.detailed(np.system, np.user)
     : { text: await d.narrator(np.system, np.user), moderated: false };
@@ -268,10 +274,15 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const lower = res.text.toLowerCase();
   const missing = facts.keep.find((k) => !lower.includes(k.toLowerCase()));
   if (missing) return fallback([`left out "${missing}"`]);
+  const given = [...facts.keep, ...facts.facts, scene.place, scene.planet, manner ?? ''].join(' ');
+  // Behind the voice and lore screens, for free: no money the event didn't have, no insults. A plain line, not a flag.
+  if (mentionsCredits(res.text) && !mentionsCredits(given)) return fallback(['credits not in the event']);
+  const insult = insultIn(res.text, given);
+  if (insult) return fallback([`insult ("${insult}")`]);
   const v = await checkAiOutput(
     db,
     res.text,
-    { maxChars: DO_NARRATION_MAX_CHARS, singleLine: true, facts: [...facts.keep, ...facts.facts, scene.place, scene.planet].join(' '), young },
+    { maxChars: DO_NARRATION_MAX_CHARS, singleLine: true, facts: [...facts.keep, ...facts.facts, scene.place, scene.planet].join(' '), young, language: style.language },
     d.classifiers,
   );
   // Unchecked bios are screened now, for next time — after this narration's own calls and checks.

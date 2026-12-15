@@ -52,6 +52,9 @@ export function onlyGore(v: SafetyVerdict): boolean {
   );
 }
 
+/** Zero-width non-joiner and joiner, left-to-right and right-to-left marks. */
+const SCRIPT_JOINERS = /[\u200C-\u200F]/g;
+
 export interface OutputContext {
   maxChars: number;
   singleLine?: boolean;
@@ -61,6 +64,8 @@ export interface OutputContext {
   facts?: string;
   /** Characters in the text whose profiles say they are under 18 (src/ai/young.ts). */
   young?: string[];
+  /** The text's language when it isn't English: words that are tells only in English (`EVERYDAY_TELLS`) are allowed, and so are `SCRIPT_JOINERS`. */
+  language?: string | null;
 }
 
 /** What the output check is told about young characters, from the game, or undefined. */
@@ -83,13 +88,16 @@ export async function checkAiOutput(
   ctx: OutputContext,
   classifiers: SafetyClassifier[],
 ): Promise<SafetyVerdict> {
-  const structural = structuralProblem(raw, { maxChars: ctx.maxChars, canonical: ctx.canonical, singleLine: ctx.singleLine });
+  // Text in another language may use the zero-width joiners (Urdu, Hindi, Bengali) and the left-to-right and
+  // right-to-left marks (Arabic, Hebrew) as ordinary typography: not hidden text there. They are removed before posting.
+  const shape = ctx.language ? raw.replace(SCRIPT_JOINERS, '') : raw;
+  const structural = structuralProblem(shape, { maxChars: ctx.maxChars, canonical: ctx.canonical, singleLine: ctx.singleLine });
   const text = cleanText(raw).trim();
   if (structural) return fail(text, structural, false);
   if (hitsBaseline(text)) return fail(text, 'baseline blocklist', true);
   const term = hitsServerTerm(db, text);
   if (term) return fail(text, 'server blocklist', true);
-  const tell = outOfCharacterTell(text, `${ctx.facts ?? ''} ${ctx.canonical ?? ''}`);
+  const tell = outOfCharacterTell(text, `${ctx.facts ?? ''} ${ctx.canonical ?? ''}`, { everyday: !ctx.language });
   if (tell) return fail(text, `out of character ("${tell}")`, true);
   const judged = await classify(classifiers, text, 'output', youngContext(ctx.young));
   if (!judged.ok) {

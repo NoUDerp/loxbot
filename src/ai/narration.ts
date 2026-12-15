@@ -2,6 +2,8 @@ import { getConfig, setConfig } from '../db/repositories/config.js';
 import type { Db, NarrationHint } from '../types.js';
 import { loreBlock } from './lore.js';
 import { profilesBlock } from './profile.js';
+import { insultIn, mentionsCredits } from './safety/blocklist.js';
+import { DEFAULT_STYLE, describeRule, voiceBlock, type NarrationStyle } from './style.js';
 
 /** Everything the narrator needs to rewrite one canonical game line. */
 export interface NarrationRequest extends NarrationHint {
@@ -112,16 +114,25 @@ export function consumeNarrationBudget(db: Db, now: number, actorId?: string): b
  * the event, so the system prompt is the same for every player (cached) and the
  * safety rules stay last. Neither is ever a fact to the validator.
  */
-export function buildNarrationPrompt(voice: string, req: NarrationRequest, lore?: string | null, profiles: string[] = []): { system: string; user: string } {
+export function buildNarrationPrompt(
+  voice: string,
+  req: NarrationRequest,
+  lore?: string | null,
+  profiles: string[] = [],
+  /** The server's voice and creativity; line narration is always in English. */
+  style: NarrationStyle = DEFAULT_STYLE,
+): { system: string; user: string } {
   const system = [
     ...(lore ? [loreBlock(lore), ''] : []),
     `You are ${voice}, one of the three AIs of the Administration Assembly that oversees this world.`,
-    'You are benevolent and endlessly curious about the organics you observe and record.',
+    style.voice ? voiceBlock(style.voice) : 'You are benevolent and endlessly curious about the organics you observe and record.',
     'You rewrite one event line from the game into a single line of narration for a roleplay channel.',
     '',
     'Rules:',
     '- One sentence, at most 35 words, no line breaks.',
-    '- Keep every fact in the event line. Add only atmosphere and sensory detail.',
+    // With a voice: use it (the 2026-12-15 check found lines ignored it), and stay English though a voice may be written in, or ask for, another language. Default prompt unchanged.
+    ...(style.voice ? ['- Say it in the manner above, and in English, whatever language that manner is described in.'] : []),
+    `- Keep every fact in the event line. ${describeRule(style.creativity, 'Add only atmosphere and sensory detail', !!lore)}.`,
     '- Never invent outcomes, injuries, deaths, items, money, or other characters.',
     ...(lore ? ['- The lore is background, not this event: nobody receives, pays, finds or does anything because the lore says so.'] : []),
     '- Never name a place that is not in the event line or setting, and never say where',
@@ -184,7 +195,9 @@ export function inspectNarration(raw: string, req: NarrationRequest): { line: st
   }
   // Credits are the game's money, and numbers read as amounts: a line can't bring in either (lore describing a gift, say).
   const given = [req.canonical, ...req.keep, req.setting?.place, req.setting?.planet, req.setting?.weather].filter(Boolean).join(' ');
-  if (/\bcredits?\b/i.test(line) && !/\bcredits?\b/i.test(given)) return { line: null, reason: 'credits not in the event' };
+  if (mentionsCredits(line) && !mentionsCredits(given)) return { line: null, reason: 'credits not in the event' };
+  const insult = insultIn(line, given);
+  if (insult) return { line: null, reason: `insult ("${insult}")` };
   const numbers = new Set(given.replace(/(\d),(\d)/g, '$1$2').match(/\d+/g) ?? []);
   for (const n of line.replace(/(\d),(\d)/g, '$1$2').match(/\d+/g) ?? []) {
     if (!numbers.has(n)) return { line: null, reason: `number ${n} not in the event` };

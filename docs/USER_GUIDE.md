@@ -195,6 +195,13 @@ game still decides everything. The narrator only describes what already
 happened, and if it can't write a safe line, the plain game line is posted
 instead.
 
+**Each server's narrator.** The GMs may give the narrator its own voice, such
+as gruff, poetic or wry, and choose how much description it adds. Narration is
+in English. A server may let `/do` narration follow the language you write in;
+names and the game's words for items, creatures and places stay in English.
+In some languages with their own alphabet (Russian, Hebrew, Bengali) you'll
+often get the plain English line instead.
+
 **`/do` — act in your own words.** For example: `/do text: drink my water`. You
 can type up to 300 characters, in any language.
 - **What it can do:** the AI picks **one** game action and the game runs it
@@ -365,8 +372,8 @@ tools, which are under `/ai`.
 | `/gm economy`, `/gm steal` | Gambling, the engagement drip, theft odds |
 
 ### AI and safety (`/ai`)
-- `/ai status` shows the safety status: classifiers, pause, mod-feed and
-  blocklist.
+- `/ai status` shows the safety status (classifiers, pause, mod-feed and
+  blocklist), the lore, and the narrator's voice and style.
 - `/ai audit` shows recent AI exchanges (30 days are kept). Add a player to see
   only theirs.
 - `/ai blocklist add|remove|list` manages this server's own blocked words.
@@ -374,6 +381,15 @@ tools, which are under `/ai`.
 - `/ai lore template|set|show|clear` manages the world lore the narrator draws
   on. Lore is a `.md` or `.txt` file of up to 16,000 characters, and it is
   checked before it is saved.
+- `/ai voice set|show|clear` sets the narrator's voice in your own words: how
+  it speaks, such as tone, mood, vocabulary or humour, in up to 500
+  characters. It replaces the built-in "benevolent and curious" manner, and it
+  is checked before it is saved. A voice can't ask for content the rules
+  forbid, insult the players, change the rules, or decide what happens.
+- `/ai style` sets **creativity**: low (plain), medium (the default) or high
+  (vivid). It changes only the style, never the length or the facts.
+  `player-language:true` writes each `/do`'s narration in the language the
+  player wrote in. With no options, `/ai style` shows the current settings.
 - `/gm config narration` turns narration on or off, sets the daily and
   per-player limits, and with no options shows the status.
 - `/gm player ai-block` keeps one player's actions away from the AI.
