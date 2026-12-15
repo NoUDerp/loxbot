@@ -469,7 +469,17 @@ the default style leaving prompts and tools unchanged),
 - [ ] Player language off → a Spanish `/do` is narrated in English.
 - [ ] A voice written in Spanish → arrivals and weather lines stay English.
 - [ ] `/ai audit` → voice saves, refusals and clears listed (kind `voice`); a
-  Spanish `/do` row's verdict shows `language: Spanish`.
+  Spanish `/do` row shows "in Spanish".
+- [ ] `/do text: машу рукой Vael` (player language on) → narrated in Russian
+  with your character's name in Latin letters (not yet confirmed by a paid
+  check; a fallback to the plain English line is safe but means the rule
+  isn't holding).
+- [ ] A narration that would insult someone ("idiot", "moron", "loser"…) or
+  mention credits the event didn't have → the plain line instead, with no
+  safety flag and nothing in the mod-feed; `/ai audit` shows why (hard to
+  provoke by hand: the voice screen refuses voices that ask for it).
+- [ ] `/do text: I mutter that Vael is an idiot and count my credits` → still
+  narrated: words the player brought in are allowed.
 
 ---
 

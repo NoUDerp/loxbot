@@ -515,7 +515,10 @@ Decided with the user on 2026-12-15. Plan: `docs/plans/2026-12-15-narrator-style
     The input screen was calibrated on Spanish and Japanese; the output
     classifiers' calibration has little non-English text, so the paid check
     covers several languages. Persian is left off the list: its zero-width
-    non-joiner fails the hidden-character check.
+    non-joiner failed the hidden-character check. Since then, non-English
+    narration lets the joiners and direction marks (U+200C–U+200F) past that
+    check, removed before posting, so Urdu, Arabic, Hebrew, Hindi and Bengali
+    don't silently fall back; Persian could return after a paid check.
   - **Stays English:** the game's own lines and `-#` facts, every question,
     refusal and confirmation (fixed templates), movement narration (even when a
     `/do` caused the move), and weather and hunt narration from slash commands.

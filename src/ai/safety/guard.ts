@@ -52,6 +52,9 @@ export function onlyGore(v: SafetyVerdict): boolean {
   );
 }
 
+/** Zero-width non-joiner and joiner, left-to-right and right-to-left marks. */
+const SCRIPT_JOINERS = /[\u200C-\u200F]/g;
+
 export interface OutputContext {
   maxChars: number;
   singleLine?: boolean;
@@ -61,7 +64,7 @@ export interface OutputContext {
   facts?: string;
   /** Characters in the text whose profiles say they are under 18 (src/ai/young.ts). */
   young?: string[];
-  /** The text's language when it isn't English: words that are tells only in English (`EVERYDAY_TELLS`) are allowed. */
+  /** The text's language when it isn't English: words that are tells only in English (`EVERYDAY_TELLS`) are allowed, and so are `SCRIPT_JOINERS`. */
   language?: string | null;
 }
 
@@ -85,7 +88,10 @@ export async function checkAiOutput(
   ctx: OutputContext,
   classifiers: SafetyClassifier[],
 ): Promise<SafetyVerdict> {
-  const structural = structuralProblem(raw, { maxChars: ctx.maxChars, canonical: ctx.canonical, singleLine: ctx.singleLine });
+  // Text in another language may use the zero-width joiners (Urdu, Hindi, Bengali) and the left-to-right and
+  // right-to-left marks (Arabic, Hebrew) as ordinary typography: not hidden text there. They are removed before posting.
+  const shape = ctx.language ? raw.replace(SCRIPT_JOINERS, '') : raw;
+  const structural = structuralProblem(shape, { maxChars: ctx.maxChars, canonical: ctx.canonical, singleLine: ctx.singleLine });
   const text = cleanText(raw).trim();
   if (structural) return fail(text, structural, false);
   if (hitsBaseline(text)) return fail(text, 'baseline blocklist', true);

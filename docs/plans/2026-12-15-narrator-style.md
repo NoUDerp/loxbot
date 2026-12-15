@@ -123,3 +123,16 @@ Tests compare against the prompts as built before this branch.
    ("like an old dock foreman") is a high bar for third-person narration.
 
    **Spend:** $0.262 + $0.022 + $0.316 + $0.145 = $0.745.
+
+   **After the runs (free):** the insult and credits checks over 303 posted
+   narrations in earlier reports: none would fall back (only the hostile
+   voice's posts trip them). The voice block's clause narrowed to "insult or
+   demean anyone (gentle in-world teasing of characters is fine)", matching
+   `VOICE_POLICY`. Non-English narration lets U+200C–U+200F past the
+   hidden-character rule (Urdu, Arabic, Hebrew, Hindi, Bengali).
+
+   **Not verified by a paid run:** the narrowed clause and the joiners; the
+   Latin-letters rule (Russian); the insult check live (in run 3 every
+   hostile case fell back on credits first); default, low and high were not
+   re-run after run 1 (re-judged only); 2 foreman cases were skipped. No
+   single run passed the whole bar.
