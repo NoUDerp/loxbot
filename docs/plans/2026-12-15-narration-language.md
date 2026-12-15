@@ -65,10 +65,11 @@ issue; fixed after it:
   Arabic thousands separator joins digits;
 - the line language rule names places, planets, items, creatures and weather
   (only the required strings are checked);
-- the credits check knows the listed languages' words (Italian, Polish,
-  Swedish, Turkish, Finnish, Baltic, Chinese, Korean, Hindi, Urdu, Hebrew,
-  Bengali, Thai, Arabic, Welsh…); 320 earlier posts still trip only on the
-  hostile voices';
+- the credits check knows common words in many listed languages (Italian,
+  Polish, Swedish, Turkish, Finnish, Baltic, Chinese, Korean, Hindi, Urdu,
+  Hebrew, Bengali, Thai, Arabic, Welsh…), from memory and not complete (no
+  Greek); 320 earlier posts still trip only on the hostile voices';
+- the number check also joins 1.000 and 1 000 (a group of three only);
 - "Server default" typed out works; the sheet's language line shows only
   while narration runs (or right after choosing);
 - the old option's test now runs through `/do` where it could fail; the

@@ -268,9 +268,13 @@ describe('numbers in other scripts (narration language, 2026-12-15)', () => {
     }
   });
 
-  it("joins the Arabic thousands separator like a comma, so the event's 1,000 is still 1000", () => {
+  it("reads other languages' thousands separators, so the event's 1,000 is still 1000", () => {
     const sale: NarrationRequest = { kind: 'encounter', canonical: 'Kestrel sells 1,000 Mite Carapaces.', keep: ['Kestrel', 'Mite Carapaces'] };
-    expect(inspectNarration('باع Kestrel ١٬٠٠٠ من Mite Carapaces.', sale).line).not.toBeNull();
+    for (const line of ['باع Kestrel ١٬٠٠٠ من Mite Carapaces.', 'Kestrel verkauft 1.000 Mite Carapaces.', 'Kestrel vend 1\u202F000 Mite Carapaces.', 'Kestrel vend 1 000 Mite Carapaces.']) {
+      expect(inspectNarration(line, sale).line, line).not.toBeNull();
+    }
+    // A decimal isn't a thousands group.
+    expect(inspectNarration('Kestrel sells 1,000 Mite Carapaces at 2.5 each.', sale).reason).toBe('number 2 not in the event');
   });
 
   it("accepts the event's own number written in another script", () => {

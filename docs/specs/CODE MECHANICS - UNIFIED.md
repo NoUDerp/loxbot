@@ -665,7 +665,8 @@ the content-safety layer (§7c) before it is posted.
   `@everyone`/`@here` or a link, or containing a `<@…>`/`<#…>` token the canonical
   line didn't have, or credits or a number that the event line, required
   strings and setting don't contain (credits are the game's money; numbers read
-  as amounts; read as posted — NFKC first, so ⑳ and ²⁰ count as 20 — then
+  as amounts; a comma or Arabic separator joins digits, a full stop or space
+  only before a group of three (1.000, 1 000); read as posted — NFKC first, so ⑳ and ²⁰ count as 20 — then
   `asciiDigits` reads every script's decimal digits — Devanagari,
   Arabic-Indic, Bengali, full-width — as 0–9 first, so a line in another
   language can't slip an amount past it). `inspectNarration` is the same check returning
@@ -1023,9 +1024,10 @@ counts as a failed check.
     and both validators (`inspectNarration`; `runDo` before `checkAiOutput`)
     fall back, unflagged, on `insultIn` (`NARRATION_INSULTS`: moron, idiot,
     imbecile, cretin, loser, dumbass, stupid(ly), dumb; allowed when the facts
-    have it) or `mentionsCredits` (credits and their translations across the
-    listed languages — crédito(s), crediti, Kredit…, kredyt…, kredi, кредит…,
-    クレジット, 信用点, 크레딧, क्रेडिट, کریڈٹ, קרדיט… — when the event's
+    have it) or `mentionsCredits` (credits and common words for them in many
+    of the listed languages, written from memory and not complete — no Greek;
+    crédito(s), crediti, Kredit…, kredyt…, kredi, кредит…, クレジット, 信用点,
+    크레딧, क्रेडिट, کریڈٹ, קרדיט… — when the event's
     text doesn't). For every server and style, not only voiced ones; of the
     320 posted narrations in `docs/evals`, only the unscreened hostile
     voices' trip them. The prompt clause alone did not stop a hostile voice

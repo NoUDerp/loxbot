@@ -576,7 +576,8 @@ covers **all AI narration**, not only `/do`.
   refusal and confirmation, and every fallback line.
 - **What it costs in safety.** The free insult list is English: in another
   language the voice screen and the classifiers carry it alone. The credits
-  check knows the translations across the listed languages. Names of places
+  check knows common words for credits in many listed languages, written
+  from memory and not complete (no Greek). Names of places
   and planets are only asked to stay English (the line rule names them); the
   checks hold only the required strings.
 - **The old option goes.** `ai_player_language` is no longer read; a server
