@@ -436,5 +436,7 @@ Manage Messages for the bot in game channels.
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.
+- [ ] `docs/USER_GUIDE.md` matches what you just saw: commands, limits and
+  setup steps (`src/userGuide.test.ts` only checks that every command is named).
 - [ ] Restart the bot: locations/weather/transit/rooms reconcile, timers resume,
   no crash; the bot re-nicknames itself.

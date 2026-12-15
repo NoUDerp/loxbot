@@ -2,6 +2,9 @@
 
 An extensible Discord bot built with [discord.js](https://discord.js.org/) and TypeScript.
 
+**Playing or running a game?** Read the **[User Guide](docs/USER_GUIDE.md)**: getting
+started, every command, and GM setup. This README is for developers and hosts.
+
 Commands and gateway events are auto-discovered — adding a feature is just dropping
 a file into `src/commands/` or `src/events/`.
 
@@ -114,9 +117,9 @@ characters present, and tracks players moving between them.
 
 ### Playing
 - `/register name:<name> species:<species>` — create your character at spawn.
-- `/move` — pick a connected destination. Hops on the same planet are **instant**;
-  crossing planets via an open route takes time (and bad weather can block or add a
-  flat delay). The destination channel appears for you on arrival. A public notice
+- `/move` — pick a destination a GM has linked to where you stand (`/gm link add`).
+  Each link has its own walk time (0 s is instant) and may allow a faster, paid
+  vehicle; bad weather can block travel or add a flat delay. The destination channel appears for you on arrival. A public notice
   posts in the place you leave and the place you arrive. Each occupied location
   keeps a pinned **"who is here"** roster that updates as people come and go.
 - `/do text:<what your character does>` — while AI narration is on (the default),
@@ -156,7 +159,7 @@ Off by default, in three places:
 Who posted what is kept for 180 days, then forgotten (the posts stay).
 
 ### GM tools
-`/gm route cut|open|duration`, `/gm travel seconds`, `/gm species add|remove`,
+`/gm link add|remove|list`, `/gm travel seconds`, `/gm species add|remove`,
 `/gm player restore`, `/gm player backup`. World lore for the narrator:
 `/ai lore template` (a starter file), `/ai lore set file:` (checked before it is
 saved), `/ai lore show`, `/ai lore clear`.

@@ -1,0 +1,387 @@
+<!--
+  MAINTAINERS: this guide describes what the bot does on `master` for players
+  and GMs. Any change that alters something a player or GM can see — a command,
+  option, button, menu, limit, default, message or rule — updates this file in
+  the same branch. Checklist and details: "Keeping the user guide current" in
+  CLAUDE.md. `src/userGuide.test.ts` fails if a command or message menu is
+  missing from this guide. Update the "Last updated" line below when you edit.
+-->
+
+# loxbot User Guide
+
+loxbot runs a Discord server as a living science-fiction world, **Stellarmeshed**.
+You play one character. Each place in the world is a channel, and you see only
+the place where your character is standing right now.
+
+> **Last updated:** 2026-12-15. If something here doesn't match what the bot
+> does, the bot wins. Please tell a GM so the guide can be fixed.
+
+**Contents**
+
+- [Getting started](#getting-started)
+- [Playing](#playing)
+- [The narrator (AI)](#the-narrator-ai)
+- [Character posts](#character-posts)
+- [Safety, reports and privacy](#safety-reports-and-privacy)
+- [Player command reference](#player-command-reference)
+- [For GMs](#for-gms)
+
+---
+
+## Getting started
+
+**1. Create your character.** Go to the server's **#orientation** channel and
+press **Begin Orientation**. The steps are private, so only you see them:
+- agree to the rules;
+- confirm your age;
+- pick a species and your traits (pronouns, origin, demeanor);
+- give a name (up to 32 characters), a bio and a portrait image link.
+
+The bio and portrait are optional, and both can be shown publicly. Your server
+nickname becomes your character's name, and you start with **1,000 credits**.
+On some servers you start in a prison cell.
+
+**2. Check your sheet.** `/character` shows your portrait, traits, bio, mood,
+credits and location. **Edit Character** changes your name, bio or portrait.
+Your species can't be changed. You get one character per server.
+
+**3. Look around.** Of the world's place channels, you see only the one you're in.
+- The pinned **roster** lists who is here.
+- The pinned **weather** card shows the conditions.
+- `/map` shows the places you've discovered (only you see it).
+
+**4. Move.** `/move` lists the places you can reach from here. Pick one, then
+choose to walk (free) or take a vehicle (faster, costs a fare) where vehicles
+run. The new place's channel appears when you arrive, and the old one
+disappears.
+
+**5. Do things.** Every action has a slash command: `/inventory`, `/mine`,
+`/hunt`, `/buy`, and so on. If the server has AI narration on, you can also
+describe an action in your own words with `/do`, for example
+`/do text: head over to the refinery`.
+
+**6. Answer the bot.** When the bot asks you something, answer with a reaction:
+👍/👎, or a number like 1️⃣ 2️⃣ 3️⃣. Questions about your own belongings come
+as a private dropdown instead. Unanswered questions expire after about a minute.
+
+**7. Speak as your character (if your server allows it).** Press
+**Post as <name>** on your `/character` sheet. Your messages in game channels
+are then reposted under your character's name and portrait.
+
+> The bot never sends direct messages. Anything private appears as a reply only
+> you can see ("Only you can see this").
+
+---
+
+## Playing
+
+### Your character
+- `/character` shows your sheet. **Edit Character** changes your name, bio and
+  portrait at any time; it is still the same character.
+- **Mood:** four bars, each 0–100 and starting at 50: Happiness, Energy,
+  Comfort and Sociability. They change only when you do something, never with
+  time passing.
+  - High Happiness and Energy make you a little better at hunting and gathering.
+  - Low Happiness and Energy make you a little worse.
+- **Leaving the server retires your character.** If you come back and register
+  again, you start fresh with 1,000 credits.
+- `/register name:<name> species:<species>` is a bare-bones fallback for
+  creating a character, with no bio or traits. Use orientation if you can.
+
+### Moving around
+- `/move` goes only to places a GM has linked to where you stand. Walking is
+  free. A vehicle is faster but costs a fare, and only some routes have one.
+- Longer trips take real time. While travelling you are in no channel, and you
+  can't `/move` again until you arrive.
+- When you leave and arrive, the bot posts a notice in each place, so others
+  see you come and go.
+- **Weather** can slow a trip. A blizzard blocks travel completely.
+- `/weather` shows the weather where you are.
+- `/map` is your own fog-of-war map:
+  - arriving somewhere reveals that place and its neighbours;
+  - in bad visibility, places read "conditions unknown".
+
+### Starports, shuttles and ships
+- Some places are **starports**. A shuttle leaves on a schedule for another
+  starport.
+- **To board,** react 🚀 to the boarding message. **To get off,** remove your
+  reaction.
+- Shuttles are free. You can't board while you are **wanted** or imprisoned.
+- `/charter` flies your own ship from a starport to any other starport when you
+  like. It burns fuel. Wanted characters may charter; imprisoned characters
+  may not.
+
+### Items, gathering and crafting
+- **Your belongings:** `/inventory` lists what you carry.
+- **Dropping and picking up:** `/drop` puts an item on the ground here, and
+  anyone can take it. `/pickup` takes an item from the ground.
+- **Mining and gathering:** `/mine` and `/gather` start a timed session that
+  pays out when it ends.
+  - Run the command again to see how long is left.
+  - Moving or boarding a shuttle ends the session early, and you keep what you
+    have gathered so far.
+  - Bad weather shrinks the haul.
+- **Crafting:** `/craft` lists the recipes you can make here and what each one
+  needs.
+
+### Money, shops and trade
+- **Your money:** `/balance` shows your credits.
+- **Shops:** `/buy` and `/sell` trade one item at a time with the shop here.
+  Shops buy for less than they sell.
+- **Earning:** you earn a few credits automatically for visiting somewhere new
+  and for finishing a mining or hunting session. This is capped per hour, and
+  chatting never earns anything.
+- **Giving:** `/give to:@player` hands an item to someone in the same place.
+- **Trading:** `/trade with:@player` offers a swap. They accept with 👍 or
+  refuse with 👎.
+
+### Hunting, ruins and death
+- `/hunt` fights a creature here and `/pillage` raids a ruin. Each can win you
+  loot, or lose. A loss can kill you.
+- **If you die,** everything you carry stays on your corpse where you fell, and
+  you wake up empty-handed at the respawn point.
+- `/loot` takes items from any corpse here: yours, if you get back first, or
+  anyone else's.
+
+### Food, drink and play
+- `/eat item:<item>` and `/drink item:<item>` consume one of the item, which
+  changes your mood.
+- `/play rest`, `/play socialize` and `/play game` lift your mood. Each has a
+  short cooldown.
+- **Gambling** works only at places a GM has set up for it:
+  `/play coinflip bet:<n>` or `/play dice bet:<n>`. The house keeps a small edge.
+
+### Law and crime
+- `/steal from:@player` tries to rob someone here.
+  - **If it works,** you privately pick one of their items.
+  - **If it fails,** you're caught in public and become **wanted**.
+- `/accuse player:@player` marks someone here as wanted. You can accuse once
+  every 5 minutes.
+- **While wanted** (about an hour by default), shops won't serve you and you
+  can't board shuttles.
+- `/apprehend player:@player` takes down a wanted character here. They die and
+  respawn, and their wanted status is cleared.
+- `/payfine` clears your own wanted status if you can afford the fine. Part of
+  the fine goes to your victim.
+- `/wanted` lists who is wanted. Add a player to check one person.
+
+### Private rooms
+- **Making a room:** `/room create name:<name>` opens a private thread in your
+  current place. You get one room per place.
+- **Keys:** `/room key user:@player` lets someone in, and `/room revoke
+  user:@player` takes their key back.
+- **Entering:** `/room enter` joins a room here that you own or have a key to.
+  You must be in the room's place.
+- **Leaving the place:**
+  - When you, the owner, leave, nobody new can enter until you return.
+  - A guest who leaves the place is removed from the room. Their key still
+    works when they come back.
+- **Closing a room:** `/room disband` closes your room.
+
+---
+
+## The narrator (AI)
+
+The world is run by three AIs:
+- **The Curious** is the bot's public voice;
+- **The Safety** audits the others and runs the private mod-feed;
+- **The Order** keeps the law.
+
+A GM may rename The Curious and The Order.
+
+**Narration.** On servers with AI narration turned on, The Curious describes
+arrivals, departures, weather changes and hunt results in a line of prose. The
+game still decides everything. The narrator only describes what already
+happened, and if it can't write a safe line, the plain game line is posted
+instead.
+
+**`/do` — act in your own words.** For example: `/do text: drink my water`. You
+can type up to 300 characters, in any language.
+- **What it can do:** the AI picks **one** game action and the game runs it
+  exactly as the slash command would. The actions are move, pick up, drop, eat
+  or drink, hunt, gather, mine, look around, or plain roleplay such as a
+  gesture, a line or a mood. The Curious then narrates the result in the channel.
+- **Your words stay private.** What you typed is never posted. Questions such
+  as "which item?" or "pay the fare?" come to you privately.
+- **One action at a time:** "walk to the market and buy bread" does only the
+  walk.
+- **Limits:** one `/do` at a time, then a 15-second pause.
+- **Not yet available through `/do`:** buying, selling, stealing, giving and
+  trading. Use their commands instead.
+- **Flirting:** light flirting between adults is fine, such as a compliment, a
+  wink, a dance or a quick kiss. Anything sexual is refused, and so is any
+  romance involving a character under 18.
+
+**Your profile.** The narrator knows a little about the characters it
+describes: pronouns, species, background, demeanor and the start of the bio
+(about 600 characters).
+- It uses this for looks, manner and pronouns only. A bio never changes what
+  happens in the game.
+- Your bio is safety-checked before the narrator uses it. The **Narrator**
+  line on your `/character` sheet says whether it is in use.
+- Your bio can't contain lines that look like the narrator's own instructions,
+  such as "Event line:" or "Required strings:".
+
+**Narration limits.** Each server has a daily limit on AI lines, and each
+player's actions are narrated at most about 20 times an hour. Past a limit,
+lines are simply posted plain.
+
+---
+
+## Character posts
+
+Tupperbox-style posting: speak as your character instead of yourself. This is
+off unless the bot's host and a GM have both turned it on, and then each player
+opts in.
+
+- **To turn it on:** press **Post as <name>** on your `/character` sheet. Press
+  it again to stop. A new character starts with it off.
+- **What happens:**
+  - Your message in a game channel, or in a room there, is reposted under your
+    character's name and portrait, and your original is deleted.
+  - Attachments come along.
+  - A reply shows whom it answers.
+  - Reposted messages never ping anyone.
+- **Posting as yourself:** start the message with `\`, `((` or `//`.
+- **Left as typed:**
+  - messages outside the place your character is in;
+  - messages over 2,000 characters;
+  - stickers, polls, forwards and voice messages;
+  - files over 10 MB;
+  - anything containing a word the server has blocked;
+  - messages from a character whose name could be mistaken for one of the
+    game's AIs or another active character.
+- **Right-click a post → Apps:**
+  - **Who posted this?** — anyone can check; only you see the answer;
+  - **Edit character post** — only the author;
+  - **Delete character post** — the author, or anyone who can manage messages.
+- **Your portrait shows publicly** on every post.
+- **What is kept:** who posted which message, for 180 days. The text itself is
+  not kept.
+
+---
+
+## Safety, reports and privacy
+
+- **Checks on AI text:** everything the AI writes is checked before anyone sees
+  it.
+  - The checks are rules for a 13+ audience, code checks, a blocklist, and two
+    separate safety AIs that must both approve the line.
+  - If any check fails, the plain game line is posted instead.
+- **Checks on names and bios:** blocklisted words are refused.
+- **🚩 Report:** react 🚩 to any message the bot posted, including a character
+  post. The mods get a private link to it, and the 🚩 disappears again so your
+  report stays discreet.
+- **What is sent to AI providers:** while AI is on, character and place names,
+  profiles, `/do` text and the server's lore go to OpenRouter and the AI
+  provider it routes to. The bot uses only providers that don't keep or train
+  on what they receive.
+- **The AI log:** every AI exchange is kept for 30 days for the server's GMs,
+  as a record if something is reported.
+
+Full details: [Privacy Policy](PRIVACY_POLICY.md) and
+[Terms of Service](TERMS_OF_SERVICE.md).
+
+---
+
+## Player command reference
+
+| Command | What it does |
+|---|---|
+| **Begin Orientation** (button in #orientation) | Create your character |
+| `/character` | Your sheet; **Edit Character**; **Post as <name>** when character posts are on |
+| `/register` | Fallback character creation (no bio or traits) |
+| `/do text:<…>` | Act in your own words (when AI narration is on) |
+| `/move` | Travel to a linked place |
+| `/map` | Your private map |
+| `/weather` | Weather where you are |
+| 🚀 reaction | Board a shuttle |
+| `/charter` | Fly your own ship to another starport (uses fuel) |
+| `/inventory` | What you carry |
+| `/drop`, `/pickup` | Put down or take up an item here |
+| `/mine`, `/gather` | Start a harvesting session |
+| `/craft` | Make something from a recipe available here |
+| `/balance` | Your credits |
+| `/buy`, `/sell` | Trade with the shop here |
+| `/give`, `/trade` | Give or swap items with someone here |
+| `/steal` | Try to rob someone here |
+| `/hunt`, `/pillage` | Fight a creature, raid a ruin |
+| `/loot` | Take items from a corpse here |
+| `/eat`, `/drink` | Consume food or drink for a mood effect |
+| `/play rest\|socialize\|game` | Lift your mood (cooldown) |
+| `/play coinflip\|dice bet:<n>` | Gamble at a gambling place |
+| `/room create\|enter\|key\|revoke\|disband` | Private rooms |
+| `/wanted`, `/accuse`, `/apprehend`, `/payfine` | The law |
+| **Who posted this?**, **Edit character post**, **Delete character post** | Right-click a character post → Apps |
+| `/help` | List every command |
+| `/ping` | Check the bot is alive |
+
+---
+
+## For GMs
+
+GMs are server administrators, plus anyone with the role set by
+`/gm config gm-role`. Every GM command is under `/gm`, except the AI and safety
+tools, which are under `/ai`.
+
+### Setting up a world
+1. **Make a planet.** Create a Discord category for the planet, with one text
+   channel per place. Then run `/gm world add-planet planet:<category>`. Any
+   channels you add to the category later are registered automatically.
+2. **Link places** so players can travel between them:
+   `/gm link add a:<channel> b:<channel>`. Links work in both directions. You
+   can also allow vehicles and set travel times and a fare.
+3. **Set the start point** with `/gm config spawn location:<channel>`.
+   Optionally, set a respawn point with `/gm config respawn`.
+4. **Add species** players can pick: `/gm species add`. Optionally, set the
+   trait choices offered (pronouns, origin, demeanor) with `/gm traits set`.
+5. **Set up channels:**
+   - `/gm config orientation-channel` (where new players start);
+   - `/gm config mod-feed-channel` (a private staff channel for safety and law
+     alerts);
+   - `/gm config error-channel`.
+6. **Optional:**
+   - weather: `/gm weather seed-defaults`, then `/gm planet climate`;
+   - starports: `/gm starport add`;
+   - a prison: `/gm prison`;
+   - items, shops, resources, recipes and encounters (the `/gm item`,
+     `/gm shop`, `/gm resource`, `/gm recipe` and `/gm encounter` groups).
+
+### GM command groups
+
+| Group | For |
+|---|---|
+| `/gm world` | Planets (categories) |
+| `/gm link`, `/gm travel` | Travel links between places; default walk time |
+| `/gm config` | Spawn, respawn, channels, GM role, AI names, narration, character posts, wanted rules |
+| `/gm species`, `/gm traits` | What players can pick at orientation |
+| `/gm player` | Move, release, restore, back up, kill or grant to a player; set or clear wanted; clear a portrait; block from AI |
+| `/gm condition`, `/gm biome`, `/gm planet`, `/gm weather` | Weather |
+| `/gm map` | Map detail threshold |
+| `/gm starport`, `/gm ship`, `/gm charter` | Shuttles, ships and fuel |
+| `/gm prison` | Prison planet and cells |
+| `/gm item`, `/gm shop`, `/gm resource`, `/gm node`, `/gm recipe` | Items, shops, harvesting, crafting |
+| `/gm encounter`, `/gm spawn` | Hunts and ruins |
+| `/gm economy`, `/gm steal` | Gambling, the engagement drip, theft odds |
+
+### AI and safety (`/ai`)
+- `/ai status` shows the safety status: classifiers, pause, mod-feed and
+  blocklist.
+- `/ai audit` shows recent AI exchanges (30 days are kept). Add a player to see
+  only theirs.
+- `/ai blocklist add|remove|list` manages this server's own blocked words.
+- `/ai resume` lifts an automatic safety pause early.
+- `/ai lore template|set|show|clear` manages the world lore the narrator draws
+  on. Lore is a `.md` or `.txt` file of up to 16,000 characters, and it is
+  checked before it is saved.
+- `/gm config narration` turns narration on or off, sets the daily and
+  per-player limits, and with no options shows the status.
+- `/gm player ai-block` keeps one player's actions away from the AI.
+
+### Character posts
+1. The bot's host enables them (see the [README](../README.md#character-posts-setup)).
+2. The bot needs **Manage Webhooks** and **Manage Messages** in game channels.
+3. Turn them on with `/gm config character-posts enabled:true`.
+
+The full rules, numbers and defaults are in
+[GAME MECHANICS — UNIFIED](specs/GAME%20MECHANICS%20-%20UNIFIED.md).
