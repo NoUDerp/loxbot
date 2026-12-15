@@ -234,15 +234,18 @@ const classifiers = ai.safety as SafetyClassifier[];
 const engineSpent = () => shared?.ledger.today(Date.now()).usd ?? 0;
 const spent = () => judgeSpent + engineSpent();
 /**
- * Cases running now, and the average cost of a finished one: a case starts
- * only if it and every case in flight could cost half again the average and
- * stay under the cap. (Spend is shared between overlapping cases, so a case's
- * own cost can't be read off the ledger; the average over all of them can.)
+ * Cases running now, and the average cost of a case: a case starts only if
+ * it and every case in flight could cost half again the average and stay
+ * under the cap. (Spend is shared between overlapping cases, so a case's own
+ * cost can't be read off the ledger; the average over all of them can, with
+ * the cases in flight counted as half done.)
  */
 let inFlight = 0;
 let finished = 0;
 let casesStartedAt: number | null = null;
-const averageCase = () => (finished && casesStartedAt !== null ? (spent() - casesStartedAt) / finished : 0);
+// Cases in flight have spent part of their cost already: counted as half done, so the average isn't inflated early in a
+// run (run 6: one finished case carrying three running cases' spend stopped a 12-case run at 2.8¢ of 8¢).
+const averageCase = () => (finished && casesStartedAt !== null ? (spent() - casesStartedAt) / (finished + inFlight / 2) : 0);
 const overCap = () => spent() + (inFlight + 1) * averageCase() * 1.5 >= CAP;
 async function costed<T>(run: () => Promise<T>): Promise<T> {
   casesStartedAt ??= spent();
