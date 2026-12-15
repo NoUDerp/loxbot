@@ -12,7 +12,8 @@ import { clearServerLore, fetchAttachmentText, loreStatus, saveLore, showLoreRep
 import { clearServerVoice, saveVoice, showVoice, styleStatus, updateStyle, voiceStatus } from '../discord/voiceFlow.js';
 import { VOICE_MAX_CHARS, type Creativity } from '../ai/style.js';
 import { isGm } from './gm.js';
-import type { Command } from '../types.js';
+import type { Command, Db } from '../types.js';
+import type { SafetyClassifier } from '../ai/safety/classifier.js';
 
 /**
  * GM tools for the AI's safety layer (`/gm` is at Discord's size limit for one
@@ -34,10 +35,13 @@ const checkedReasons = (v: Checked | undefined) => [
 
 function reasons(row: AuditRow): string {
   try {
-    const v = JSON.parse(row.verdict ?? '{}') as Checked & { aiWritten?: boolean; stage?: string; input?: Checked; manner?: Checked; narration?: Checked };
+    const v = JSON.parse(row.verdict ?? '{}') as Checked & { aiWritten?: boolean; stage?: string; input?: Checked; manner?: Checked; narration?: Checked; language?: string };
     if (row.kind === 'report') return v.aiWritten ? 'AI-written message' : 'bot message';
     // A /do keeps each check separately; show where it ended and why.
-    if (row.kind === 'do') return [v.stage, ...checkedReasons(v.input), ...checkedReasons(v.manner), ...checkedReasons(v.narration)].filter(Boolean).join('; ');
+    if (row.kind === 'do') {
+      const language = typeof v.language === 'string' ? `in ${v.language}` : '';
+      return [v.stage, language, ...checkedReasons(v.input), ...checkedReasons(v.manner), ...checkedReasons(v.narration)].filter(Boolean).join('; ');
+    }
     return checkedReasons(v).join('; ');
   } catch {
     return '';
@@ -62,6 +66,28 @@ export function formatAuditRow(row: AuditRow, db: ReturnType<typeof getDb>, guil
   if (row.outcome === 'posted' && row.output) lines.push(`-# out: ${clip(row.output, 200)}`);
   else if (row.output) lines.push('-# out: (withheld — not shown)');
   return lines.join('\n');
+}
+
+/**
+ * `/ai voice set|show|clear` and `/ai style`: the reply, or null for any other
+ * subcommand. Classifiers are fetched only when a voice is being saved.
+ */
+export async function voiceOrStyleReply(
+  db: Db,
+  gmId: string,
+  now: number,
+  group: string | null,
+  sub: string,
+  opts: { text?: string | null; creativity?: Creativity | null; playerLanguage?: boolean | null },
+  classifiers: () => Promise<SafetyClassifier[] | null>,
+): Promise<string | null> {
+  if (group === 'voice') {
+    if (sub === 'set') return saveVoice({ db, gmId, now, text: opts.text ?? '', classifiers: await classifiers() });
+    if (sub === 'clear') return clearServerVoice(db, gmId, now);
+    return showVoice(db);
+  }
+  if (group === null && sub === 'style') return updateStyle(db, gmId, { creativity: opts.creativity, playerLanguage: opts.playerLanguage });
+  return null;
 }
 
 const ai: Command = {
@@ -124,23 +150,13 @@ const ai: Command = {
       return;
     }
 
-    if (group === 'voice') {
-      let content: string;
-      if (sub === 'set') {
-        const ai = await getAiClients();
-        content = await saveVoice({ db, gmId: interaction.user.id, now, text: interaction.options.getString('text', true), classifiers: ai?.safety ?? null });
-      } else if (sub === 'clear') content = await clearServerVoice(db, interaction.user.id, now);
-      else content = showVoice(db);
-      await interaction.editReply({ content: clip(content, 1990), allowedMentions: { parse: [] } });
-      return;
-    }
-
-    if (sub === 'style') {
-      const content = await updateStyle(db, interaction.user.id, {
-        creativity: interaction.options.getString('creativity') as Creativity | null,
-        playerLanguage: interaction.options.getBoolean('player-language'),
-      });
-      await interaction.editReply({ content, allowedMentions: { parse: [] } });
+    const styled = await voiceOrStyleReply(db, interaction.user.id, now, group, sub, {
+      text: group === 'voice' && sub === 'set' ? interaction.options.getString('text', true) : null,
+      creativity: sub === 'style' ? (interaction.options.getString('creativity') as Creativity | null) : null,
+      playerLanguage: sub === 'style' ? interaction.options.getBoolean('player-language') : null,
+    }, async () => (await getAiClients())?.safety ?? null);
+    if (styled !== null) {
+      await interaction.editReply({ content: clip(styled, 1990), allowedMentions: { parse: [] } });
       return;
     }
 

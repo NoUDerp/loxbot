@@ -260,7 +260,8 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const reading = run.kind === 'roleplay' ? run.summary : manner;
   const ids = [scene.userId, ...namedPeople([input.text, reading ?? ''], scene.people ?? [], scene.actor, sceneNames)];
   const profiles = ids.map((id) => profileForPrompt(db, id)).filter((p): p is string => p !== null);
-  const np = narratorPrompt(d.voice, scene, facts, manner, loreForPrompt(db), profiles, young, styleFor(db, language));
+  const style = styleFor(db, language);
+  const np = narratorPrompt(d.voice, scene, facts, manner, loreForPrompt(db), profiles, young, style);
   const res = d.narrator.detailed
     ? await d.narrator.detailed(np.system, np.user)
     : { text: await d.narrator(np.system, np.user), moderated: false };
@@ -276,7 +277,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const v = await checkAiOutput(
     db,
     res.text,
-    { maxChars: DO_NARRATION_MAX_CHARS, singleLine: true, facts: [...facts.keep, ...facts.facts, scene.place, scene.planet].join(' '), young },
+    { maxChars: DO_NARRATION_MAX_CHARS, singleLine: true, facts: [...facts.keep, ...facts.facts, scene.place, scene.planet].join(' '), young, language: style.language },
     d.classifiers,
   );
   // Unchecked bios are screened now, for next time — after this narration's own calls and checks.

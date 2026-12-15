@@ -29,7 +29,7 @@ Tests compare against the prompts as built before this branch.
      out-of-character tells, prompt labels (export `promptLabelIn` from
      `profile.ts`), prompt markers.
    - `voiceForPrompt`: the blocklists checked again when the voice is used.
-   - `LANGUAGES` (about 45 English names) and `languageFrom(value)`.
+   - `LANGUAGES` (46 English names; not Persian) and `languageFrom(value)`.
 2. **Policy** — `VOICE_POLICY` and the `'voice'` kind in `classify`.
    - `screenVoice(text, classifiers)`: one text, every classifier, fails
      closed.

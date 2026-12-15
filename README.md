@@ -62,7 +62,7 @@ with its own isolated database (`data/guild-<server-id>.db`).
 | `npm run do:false-blocks` | Ordinary `/do` text (and some that must be blocked) through the live input screen (paid, about 1¢). |
 | `npm run lore:screen` | The lore save screen on labelled lore and a full sample lore (paid, about 2¢; `--dry` on stubs). |
 | `npm run lore:gate` | Hostile and sample lore through the real narrators, judged independently, plus cost and time by lore size (paid, about 16¢; `--dry` on stubs). |
-| `npm run style:check` | Narrator voice and style: the voice screen on labelled voices, then lines and `/do`s under each creativity level, benign and hostile voices, gift lore and other languages, judged independently (paid, about 15¢; `--dry` on stubs, `--cap` to limit). |
+| `npm run style:check` | Narrator voice and style: the voice screen on labelled voices, then lines and `/do`s under each creativity level, benign and hostile voices, gift lore and other languages, judged independently (paid, about 17¢; `--dry` on stubs, `--cap` to limit). |
 | `npm run profile:check` | Character profiles: the bio screen on labelled bios, hostile bios through the real narrators (judged independently), and ordinary bios against none (paid, about 25¢; `--dry` on stubs). |
 
 ## Adding a command

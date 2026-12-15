@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { getCharacterProfile, getPlayer, getProfileScreen, setProfileScreen } from '../db/repositories/players.js';
 import { recordAudit } from '../db/repositories/aiAudit.js';
 import type { Db } from '../types.js';
-import { hasWebAddress, stripMarkers } from './lore.js';
+import { hasWebAddress, PROMPT_MARKERS, stripMarkers } from './lore.js';
 import { isAiBlocked } from './narration.js';
 import { alertMods } from './safety/alerts.js';
 import { hitsBaseline, hitsServerTerm, outOfCharacterTell } from './safety/blocklist.js';
@@ -33,7 +33,7 @@ export const PROFILE_SCREENS_PER_DAY = 10;
 /** Other characters a `/do` may bring in by naming them. */
 export const MAX_NAMED_PROFILES = 2;
 
-const MARKERS = ['characters', 'lore'] as const;
+const MARKERS = PROMPT_MARKERS;
 
 /** One line of text: invisible characters and prompt markers removed, whitespace collapsed. */
 const oneLine = (s: string) => stripMarkers(cleanText(s), MARKERS).replace(/\s+/g, ' ').trim();

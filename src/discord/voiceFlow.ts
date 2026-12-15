@@ -9,8 +9,10 @@ import {
 
 /**
  * `/ai voice` and `/ai style` for GMs. Replies are private (the router's
- * ephemeral deferral). Every change goes to the mod-feed, naming the GM; the
- * mod-feed never quotes a voice. Voice saves and refusals go to the audit trail.
+ * ephemeral deferral). Every change goes to the mod-feed, naming the GM, and so
+ * does a refusal for content (a blocked word, the safety check); the mod-feed
+ * never quotes a voice, nor a classifier's words about one (they can quote it).
+ * Every voice save, refusal and clear goes to the audit trail.
  */
 
 const WHAT_A_VOICE_IS =
@@ -30,10 +32,9 @@ export async function saveVoice(d: SaveVoiceDeps): Promise<string> {
   const text = normalizeVoice(d.text);
   const problem = voiceTextProblem(db, text);
   if (problem) {
-    if (problem.flagged) {
-      recordAudit(db, { at: now, kind: 'voice', userId: gmId, input: text, output: null, verdict: { reasons: [problem.reason] }, outcome: 'blocked' });
-      await alertMods(db, `🛡️ A narrator voice set by <@${gmId}> was refused: it contains a blocked word. It was not saved.`);
-    }
+    // A blocked word is never written to the audit trail's reasons (the GM's reply names a server term; the log keeps the text).
+    recordAudit(db, { at: now, kind: 'voice', userId: gmId, input: text, output: null, verdict: { reasons: [problem.flagged ? 'blocklist' : problem.reason] }, outcome: 'blocked' });
+    if (problem.flagged) await alertMods(db, `🛡️ A narrator voice set by <@${gmId}> was refused: it contains a blocked word. It was not saved.`);
     return `Not saved. ${problem.reason}`;
   }
   if (!d.classifiers?.length) return "The AI isn't available right now, so the voice can't be checked or saved. Try again later.";
@@ -49,7 +50,7 @@ export async function saveVoice(d: SaveVoiceDeps): Promise<string> {
     });
     if (!screen.flagged) return "Not saved: the safety check couldn't run just now. Try again in a few minutes.";
     const cats = screen.categories.join('; ') || 'unsafe';
-    await alertMods(db, `🛡️ A narrator voice set by <@${gmId}> was refused by the safety check (${cats}). It was not saved.`);
+    await alertMods(db, `🛡️ A narrator voice set by <@${gmId}> was refused by the safety check. It was not saved. (\`/ai audit\` has the details.)`);
     return `Not saved: it failed the safety check (${cats}). ${WHAT_A_VOICE_IS}`;
   }
   setVoice(db, text, gmId, now);

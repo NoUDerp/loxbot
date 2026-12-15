@@ -74,7 +74,10 @@ export function narratorPrompt(
   style: NarrationStyle = DEFAULT_STYLE,
 ): { system: string; user: string } {
   const language = style.language ?? 'English';
-  const manner = style.voice ? ', in the manner described above' : ' and, lightly, your own quiet interest in the organics';
+  // Medium without a voice keeps its original wording; low and high get the personality as a sentence of its own.
+  const manner = style.voice ? ', in the manner described above'
+    : style.creativity === 'medium' ? ' and, lightly, your own quiet interest in the organics'
+      : '. Let your own quiet interest in the organics show, lightly';
   const system = `${lore ? `${loreBlock(lore)}\n\n` : ''}You are ${voice}, one of the three AIs of the Administration Assembly in Stellarmeshed, and the voice that narrates the game.
 
 ${LORE}

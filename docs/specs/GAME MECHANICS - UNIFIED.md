@@ -113,13 +113,14 @@ location you currently occupy.
     both safety AIs): it can't ask for content the rules forbid, insult or
     mock the players, change or reveal the rules, step out of character, or
     decide what happens (rewards, deaths, "always…"). Up to 10 checks a day per
-    server; a refusal tells the GM why and the mod-feed that it happened, and
-    doesn't count toward the AI pause. `show` sends it back; `clear` returns
+    server; a refusal tells the GM why, one for content (a blocked word or the
+    safety check) also tells the mod-feed (never the text), and none counts
+    toward the AI pause. `show` sends it back; `clear` returns
     to the built-in voice. `/ai style creativity:low|medium|high` (default
     medium) changes only how plain or vivid the description is — never a
     length, never a fact. `/ai style player-language:true` (default off)
     writes each `/do`'s narration in the language the player wrote in, picked
-    by the AI that reads the `/do` from a fixed list of 47 languages; names and
+    by the AI that reads the `/do` from a fixed list of 46 languages; names and
     the game's words (items, creatures, places, weather) stay in English, and
     everything else — movement, weather and hunt lines, questions, refusals,
     the game's own lines — stays English. Every style change is posted to the

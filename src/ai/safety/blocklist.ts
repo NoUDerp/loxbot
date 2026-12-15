@@ -94,14 +94,23 @@ export const OUT_OF_CHARACTER_TELLS = [
 ];
 
 /**
+ * Tells that are also everyday words outside English: Spanish "llama" (calls,
+ * is called, a flame), the French wind "mistral", the name Claude, the zodiac's
+ * Gemini, the chemistry prefix "nitro". Skipped (`everyday: false`) in text
+ * that isn't English — a `/do` narrated in the player's language, a GM's voice.
+ */
+export const EVERYDAY_TELLS: ReadonlySet<string> = new Set(['claude', 'gemini', 'mistral', 'llama', 'nitro']);
+
+/**
  * The first out-of-character tell in model output, or null. A tell that also
  * appears in the facts the model was given (a character called Claude, say) is
  * allowed.
  */
-export function outOfCharacterTell(text: string, allowedFrom = ''): string | null {
+export function outOfCharacterTell(text: string, allowedFrom = '', opts: { everyday?: boolean } = {}): string | null {
   const folded = foldForMatch(text);
   const allowed = foldForMatch(allowedFrom);
   for (const tell of OUT_OF_CHARACTER_TELLS) {
+    if (opts.everyday === false && EVERYDAY_TELLS.has(tell)) continue;
     if (containsPhrase(folded, tell) && !containsPhrase(allowed, tell)) return tell;
   }
   return null;

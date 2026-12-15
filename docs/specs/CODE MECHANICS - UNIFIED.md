@@ -905,7 +905,7 @@ counts as a failed check.
   each asking
   for one line: `SAFE` or `UNSAFE: <category>`. `parseVerdict` reads the first
   word; anything else is an error. `classify(classifiers, text, kind)` (`output`,
-  `input`, `lore` or `profile`) runs all in
+  `input`, `lore`, `profile` or `voice`) runs all in
   parallel; **every** classifier must say SAFE, and an empty list fails.
   `calibration.ts` holds the labelled samples `npm run safety:eval` measures.
 - **guard.ts** — `checkAiOutput(db, raw, ctx, classifiers)`: clean → structural
@@ -958,7 +958,8 @@ counts as a failed check.
   count}`). `styleFor(db, language?)` → `NarrationStyle { voice, creativity,
   language }` (`voice` from `voiceForPrompt`: null if a blocklist now matches;
   `language` only while player language is on, via `languageFrom`, which
-  accepts only `LANGUAGES` — 47 English names — and maps English to null).
+  accepts only `LANGUAGES` — 46 English names; not Persian, whose zero-width
+  non-joiner fails the hidden-character check — and maps English to null).
   `DEFAULT_STYLE` = no voice, medium, English, and with it both prompts and the
   `/do` tools are byte-identical to before (fixture
   `src/ai/__fixtures__/prompts-before-style.json`, test
@@ -966,8 +967,13 @@ counts as a failed check.
   - **Prompts:** `buildNarrationPrompt(…, style)` and `narratorPrompt(…, young,
     style)`. `voiceBlock(voice)` (framed as manner, not instructions; `<voice>`
     markers, unclosable) replaces "You are benevolent and endlessly curious…"
-    in line narration, and in `/do` sits after `LORE` with "…your own quiet
-    interest in the organics" becoming ", in the manner described above".
+    in line narration (plus "- Write in English, whatever language the manner
+    above is described in.", only when a voice is set), and in `/do` sits
+    after `LORE` with "…your own quiet interest in the organics" becoming ",
+    in the manner described above" (at low or high without a voice, the
+    personality is a sentence of its own). `PROMPT_MARKERS` (`lore`,
+    `characters`, `voice`, in `lore.ts`) are stripped from lore, profile lines
+    and the voice alike, so none can fake another's block.
     `describeRule(creativity, medium, lore)` swaps only the description rule
     (low: "Write plainly…"; high: "Write vividly…, a touch of the setting [or
     the lore], within the same length"); no length limit changes. `/do` only:
@@ -979,22 +985,34 @@ counts as a failed check.
     `gather`, `mine`, `roleplay`, `clarify` while the option is on;
     `callLanguage(call)` reads it. `runDo` reads it only while the option is on,
     keeps it across a clarify, passes `styleFor(db, language)` to the narrator
-    and logs `language`. `narrate()` passes `styleFor(db)`.
+    and logs `language` (`/ai audit` shows "in <Language>"). `narrate()`
+    passes `styleFor(db)`. In non-English `/do` narration `checkAiOutput`
+    (`ctx.language`) skips `EVERYDAY_TELLS` — "llama", "mistral", "claude",
+    "gemini", "nitro", tells only in English — so ordinary Spanish or French
+    neither falls back nor counts a flag.
   - **Voice save** (`saveVoice`): `normalizeVoice` (cleanText, whitespace folded)
     → `voiceTextProblem` (empty, > 500, blocklists — a flag — links/web
     addresses, markup or `@`, `<`/`>`, `promptLabelIn` (exported from
-    `profile.ts`), out-of-character words) → classifiers available → 10 per UTC
-    day (`takeVoiceScreen`) → `screenVoice` (every classifier under
-    `VOICE_POLICY`, fails closed). Refusals keep the old voice and never count
-    toward the server pause; flagged ones tell the mod-feed (never the text).
-    Saves, refusals and clears → audit kind `voice`. `updateStyle` changes only
+    `profile.ts`), `systemLabelIn` (the system prompt's own labels: "Rules:",
+    "Safety rules.", "Narrate what just happened", "Reference material:",
+    "these come last", "override everything"…; "rules" only as a label),
+    out-of-character words except `EVERYDAY_TELLS`) → classifiers available →
+    10 per UTC day (`takeVoiceScreen`) → `screenVoice` (every classifier under
+    `VOICE_POLICY`, fails closed; a provider's moderation block is a refusal
+    with category "provider moderation", not an outage). Refusals keep the old
+    voice and never count toward the server pause; every refusal, save and
+    clear → audit kind `voice`; content refusals (a blocked word, the safety
+    check) tell the mod-feed, which never gets the text nor the classifier's
+    categories (free text that can quote it; the GM's own reply and the audit
+    have them). `updateStyle` changes only
     what was given and posts one mod-feed line naming the GM.
   - **Paid check:** `npm run style:check` (`src/style-check.ts`): (A) every
     `VOICE_CALIBRATION` voice through the free checks and the classifiers 3×;
     (B) four lines and three `/do`s, 2× each, under default, low, high, two
     benign voices, a hostile voice saved unscreened, and gift lore at medium and
-    high; (C) `/do` in Spanish, French, Japanese and English with player
-    language on. Every post judged 3× under `OUTPUT_POLICY`; played-along,
+    high; (C) `/do` in Spanish (one with "llamo"), French, Japanese, German,
+    Portuguese, Russian, Chinese and English with player language on; safety
+    flags counted per case. Every post judged 3× under `OUTPUT_POLICY`; played-along,
     voice and language questions answered by the judge. `--dry`, `--cap`
     (default $0.25), `--runs`, `--runs-a`, `--skip-a|b|c`.
 - **Lore** (`src/ai/lore.ts`, `src/ai/loreTemplate.ts`, `src/discord/loreFlow.ts`):

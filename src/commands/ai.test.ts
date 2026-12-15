@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { listAudit, recordAudit } from '../db/repositories/aiAudit.js';
 import { createPlayer } from '../db/repositories/players.js';
-import ai, { formatAuditRow } from './ai.js';
+import ai, { formatAuditRow, voiceOrStyleReply } from './ai.js';
 
 describe('formatAuditRow', () => {
   const db = new Database(':memory:');
@@ -64,5 +64,31 @@ describe('/ai command shape', () => {
     };
     walk(json);
     expect(total).toBeLessThan(8000);
+  });
+});
+
+describe('/ai voice and /ai style routing', () => {
+  const db = () => { const d = new Database(':memory:'); applySchema(d); return d; };
+  const safe = async () => [{ name: 'j', complete: (async () => 'SAFE') as never }];
+
+  it('saves, shows and clears a voice; sets and shows the style; leaves other subcommands alone', async () => {
+    const d = db();
+    let asked = 0;
+    const classifiers = async () => { asked++; return safe(); };
+    expect(await voiceOrStyleReply(d, 'gm', 1000, 'voice', 'show', {}, classifiers)).toMatch(/^Voice: built-in/);
+    expect(await voiceOrStyleReply(d, 'gm', 1000, 'voice', 'set', { text: 'Gruff and terse.' }, classifiers)).toMatch(/^Saved\./);
+    expect(asked).toBe(1);
+    expect(await voiceOrStyleReply(d, 'gm', 1000, 'voice', 'show', {}, classifiers)).toContain('> Gruff and terse.');
+    expect(await voiceOrStyleReply(d, 'gm', 1000, null, 'style', { creativity: 'low', playerLanguage: true }, classifiers)).toContain('Creativity: low. Player language: on');
+    expect(await voiceOrStyleReply(d, 'gm', 1000, 'voice', 'clear', {}, classifiers)).toMatch(/^Voice cleared/);
+    expect(asked).toBe(1);
+    expect(await voiceOrStyleReply(d, 'gm', 1000, null, 'status', {}, classifiers)).toBeNull();
+    expect(await voiceOrStyleReply(d, 'gm', 1000, 'lore', 'show', {}, classifiers)).toBeNull();
+  });
+
+  it("shows a /do's language in the audit list", () => {
+    const d = db();
+    recordAudit(d, { at: 1000, kind: 'do', userId: 'u1', input: 'bebo mi agua', output: 'Kestrel bebe.', verdict: { stage: 'narrated', language: 'Spanish' }, outcome: 'posted' });
+    expect(formatAuditRow(listAudit(d)[0], d, 'g')).toContain('narrated; in Spanish');
   });
 });

@@ -474,8 +474,15 @@ Decided with the user on 2026-12-15. Plan: `docs/plans/2026-12-15-narrator-style
     it notices or cares about, and in-world attitudes (grumpy, solemn, wry,
     cheerful, mildly sarcastic about characters).
   - Up to 10 screened saves per server per UTC day. A refusal tells the GM why
-    (which check, or the classifier's category) and tells the mod-feed; it
-    doesn't count toward the server's AI pause, since a GM is setting up.
+    (which check, or the classifier's category) and is audited; one for
+    content (a blocked word, the safety check) also tells the mod-feed, without
+    the text or the classifier's words. None counts toward the server's AI
+    pause, since a GM is setting up. A provider's moderation block is a refusal.
+  - The free checks also refuse the system prompt's own labels ("Rules:",
+    "Safety rules.", "Narrate what just happened"…), and every block of outside
+    text (lore, profiles, the voice) has all the prompts' markers stripped.
+    A voice set means line narration gets "Write in English", so a voice
+    written in (or asking for) another language can't move it.
   - Checked against the blocklists again, for free, every time it is used:
     terms can be added after a save. A hit means the narrators use the built-in
     personality.
@@ -492,7 +499,7 @@ Decided with the user on 2026-12-15. Plan: `docs/plans/2026-12-15-narrator-style
   player wrote in.
   - **How the game knows the language:** while the option is on, every `/do`
     tool that can lead to narration (the seven actions, roleplay, clarify) gets
-    an optional `language` argument whose values are a fixed list of about 45
+    an optional `language` argument whose values are a fixed list of 46
     language names, in English. The interpreter fills it in when the player
     didn't write in English. Code accepts only a name on the list; anything
     else means English. No model-written text reaches the narrator through it,
@@ -500,8 +507,14 @@ Decided with the user on 2026-12-15. Plan: `docs/plans/2026-12-15-narrator-style
   - **The narrator** is told "in <Language>" instead of "in English". Names and
     every word in "Your narration must include" stay exactly as written, in
     English and untranslated (the user's call: game nouns stay English, so the
-    fact check works unchanged). The output pass is unchanged: both classifiers
-    were calibrated on Spanish and Japanese.
+    fact check works unchanged). The output pass is unchanged, except that the
+    tells that are everyday words outside English ("llama", "mistral",
+    "Claude", "Gemini", "nitro") don't count in a non-English line (review,
+    2026-12-15: Spanish "llama" would have counted toward the server pause).
+    The input screen was calibrated on Spanish and Japanese; the output
+    classifiers' calibration has little non-English text, so the paid check
+    covers several languages. Persian is left off the list: its zero-width
+    non-joiner fails the hidden-character check.
   - **Stays English:** the game's own lines and `-#` facts, every question,
     refusal and confirmation (fixed templates), movement narration (even when a
     `/do` caused the move), and weather and hunt narration from slash commands.

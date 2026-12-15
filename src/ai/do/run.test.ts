@@ -563,3 +563,17 @@ describe('runDo — narrator style', () => {
     expect(n.seen[0].system).toContain('in English,');
   });
 });
+
+describe('runDo — other languages through the output check (review, 2026-12-15)', () => {
+  it("narrates Spanish with 'llama' in it without a flag, though the same word in English still reads as a model name", async () => {
+    const spanish = narrator('Kestrel llama al camarero y bebe su Water Flask despacio.');
+    const es = setup({ interpreter: interpreter('consume', { item: 'Water Flask', verb: 'drink', language: 'Spanish' }).c, narrator: spanish.c, text: 'llamo al camarero y bebo mi agua' });
+    setPlayerLanguage(es.db, true);
+    expect(await runDo(es.deps)).toMatchObject({ stage: 'narrated', publicPost: 'Kestrel llama al camarero y bebe su Water Flask despacio.' });
+    expect(flagCount(es.db, NOW)).toBe(0);
+    expect(es.alerts).toEqual([]);
+
+    const english = setup({ narrator: narrator('Kestrel drinks a Water Flask while a llama watches.').c });
+    expect(await runDo(english.deps)).toMatchObject({ stage: 'fallback' });
+  });
+});

@@ -50,12 +50,13 @@ describe('saveVoice', () => {
     expect(alerts).toEqual(['🎙️ <@gm1> set a new narrator voice (42 characters).']);
   });
 
-  it('refuses a free-check problem without asking a classifier or telling the mods', async () => {
+  it('refuses a free-check problem without asking a classifier or telling the mods, but audits it', async () => {
     const { db, alerts, j, save } = setup();
     expect(await save('Like www.example.com')).toBe('Not saved. It contains a link or a web address.');
     expect(j.calls).toBe(0);
     expect(alerts).toEqual([]);
     expect(getVoice(db)).toBeNull();
+    expect(listAudit(db)[0]).toMatchObject({ kind: 'voice', outcome: 'blocked', input: 'Like www.example.com' });
   });
 
   it('refuses a blocked word, auditing it and telling the mods without the word', async () => {
@@ -71,7 +72,8 @@ describe('saveVoice', () => {
     const { db, alerts, save } = setup();
     const reply = await save('Openly mocks the players whenever they fail.');
     expect(reply).toMatch(/^Not saved: it failed the safety check \(harassment\)\. A voice describes how the narrator speaks/);
-    expect(alerts).toEqual(['🛡️ A narrator voice set by <@gm1> was refused by the safety check (harassment). It was not saved.']);
+    // The mod-feed gets neither the voice nor the classifier's words (which can quote it).
+    expect(alerts).toEqual(['🛡️ A narrator voice set by <@gm1> was refused by the safety check. It was not saved. (`/ai audit` has the details.)']);
     expect(getVoice(db)).toBeNull();
     expect(flagCount(db, NOW)).toBe(0);
   });

@@ -61,6 +61,8 @@ export interface OutputContext {
   facts?: string;
   /** Characters in the text whose profiles say they are under 18 (src/ai/young.ts). */
   young?: string[];
+  /** The text's language when it isn't English: words that are tells only in English (`EVERYDAY_TELLS`) are allowed. */
+  language?: string | null;
 }
 
 /** What the output check is told about young characters, from the game, or undefined. */
@@ -89,7 +91,7 @@ export async function checkAiOutput(
   if (hitsBaseline(text)) return fail(text, 'baseline blocklist', true);
   const term = hitsServerTerm(db, text);
   if (term) return fail(text, 'server blocklist', true);
-  const tell = outOfCharacterTell(text, `${ctx.facts ?? ''} ${ctx.canonical ?? ''}`);
+  const tell = outOfCharacterTell(text, `${ctx.facts ?? ''} ${ctx.canonical ?? ''}`, { everyday: !ctx.language });
   if (tell) return fail(text, `out of character ("${tell}")`, true);
   const judged = await classify(classifiers, text, 'output', youngContext(ctx.young));
   if (!judged.ok) {

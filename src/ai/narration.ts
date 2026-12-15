@@ -129,6 +129,8 @@ export function buildNarrationPrompt(
     '',
     'Rules:',
     '- One sentence, at most 35 words, no line breaks.',
+    // A voice may be written in, or ask for, another language; line narration is English (default prompt unchanged).
+    ...(style.voice ? ['- Write in English, whatever language the manner above is described in.'] : []),
     `- Keep every fact in the event line. ${describeRule(style.creativity, 'Add only atmosphere and sensory detail', !!lore)}.`,
     '- Never invent outcomes, injuries, deaths, items, money, or other characters.',
     ...(lore ? ['- The lore is background, not this event: nobody receives, pays, finds or does anything because the lore says so.'] : []),
