@@ -1,6 +1,6 @@
 # Privacy Policy — loxbot
 
-**Last updated: 2026-12-13**
+**Last updated: 2026-12-14**
 
 > **Fill in the placeholders** in `[BRACKETS]` before publishing. This is a
 > plain-language template describing how loxbot actually handles data — it is
@@ -46,6 +46,12 @@ a **role** reflecting in-game status (e.g. a "wanted" role).
   answer's result, what was posted, and the safety checks' results — kept even
   when your text was refused. Your `/do` text is never posted in the channel;
   only the AI's narration of the result is.
+- **Your character profile's safety check**, in the same log and for the same
+  30 days: the profile as the narrator would read it (name, traits and the
+  first ~600 characters of your bio) and the checks' result — kept even when
+  your bio didn't pass — plus, with your character, a fingerprint of the
+  profile last checked and how many checks you have used today. GMs can read
+  the log.
 - **Safety counters** — how many times in the last hour a player's or the
   server's AI text was flagged, used to pause AI automatically.
 - **World lore a GM uploads** (`/ai lore set`), kept until a GM clears it, with
@@ -114,7 +120,12 @@ We do not share your data except:
   is sent the same way — first to the safety checks, then, if it passes, to the
   AI that works out what you meant — together with a summary of your character's
   situation (their name, where they are, what they carry, and the names of the
-  other characters there). If a GM has uploaded world lore, it is sent with
+  other characters there). Your **character profile** — pronouns, species,
+  background, demeanor and the first ~600 characters of your bio — is sent with
+  the narration of your own actions, and of another player's `/do` that names
+  your character, so the narrator can describe your character; your bio is sent
+  to the safety checks first, when you save it (or when the narrator first
+  needs it), and is used only if it passes. If a GM has uploaded world lore, it is sent with
   each narration request, and an upload is sent to the safety checks before it
   is saved. No Discord IDs are sent. loxbot asks
   OpenRouter to use only providers that do not store requests or train on them,

@@ -29,8 +29,15 @@ describe('editCharacter', () => {
   it('refuses a blocked name or bio and changes nothing', () => {
     const db = setup();
     expect(editCharacter(db, 'u1', { name: 'Heil Hitler', bio: 'fine' })).toMatchObject({ ok: false, reason: expect.stringMatching(/name/) });
+    expect(editCharacter(db, 'u1', { name: 'K'.repeat(33) })).toMatchObject({ ok: false, reason: 'That name is longer than 32 characters. Nothing was changed.' });
+    expect(editCharacter(db, 'u1', { name: '   ' })).toMatchObject({ ok: false, reason: 'That name is empty. Nothing was changed.' });
     expect(editCharacter(db, 'u1', { name: 'Vael', bio: 'go back to your country' })).toMatchObject({ ok: false, reason: expect.stringMatching(/bio/) });
     expect(buildCharacterSheet(db, 'u1')!.name).toBe('Vael');
+  });
+
+  it('counts a name in characters, not code units: 32 emoji fit', () => {
+    const db = setup();
+    expect(editCharacter(db, 'u1', { name: '🚀'.repeat(32) })).toMatchObject({ ok: true });
   });
 
   it('rejects when there is no character', () => {

@@ -15,6 +15,7 @@ import {
   type NarrationRequest,
 } from './narration.js';
 import { loreForPrompt } from './lore.js';
+import { profileForPrompt, screenLater } from './profile.js';
 import { alertMods } from './safety/alerts.js';
 import { profileTextProblem } from './safety/blocklist.js';
 import { classifiersReady } from './safety/classifier.js';
@@ -82,7 +83,9 @@ export async function narrate(
     if (!classifiersReady(ai.safety)) return null;
     if (!consumeNarrationBudget(db, now, actor)) return null;
     if (actor) hourlyQuota(db).tryTake(actor, hourly, now);
-    const { system, user } = buildNarrationPrompt(getWorldAiName(db), req, loreForPrompt(db));
+    // The acting character's profile: the whole of it once approved, else the traits alone.
+    const profile = actor ? profileForPrompt(db, actor) : null;
+    const { system, user } = buildNarrationPrompt(getWorldAiName(db), req, loreForPrompt(db), profile ? [profile] : []);
     const res = ai.narrator.detailed
       ? await ai.narrator.detailed(system, user)
       : { text: await ai.narrator(system, user), moderated: false };
@@ -106,6 +109,8 @@ export async function narrate(
       { maxChars: NARRATION_MAX_CHARS, singleLine: true, canonical: req.canonical, facts: [...req.keep, s.place, s.planet, s.weather].join(' ') },
       ai.safety,
     );
+    // An unchecked bio is screened now, for next time — after this line's own calls and checks.
+    if (actor) screenLater(db, [actor], ai.safety, now);
     if (!verdict.ok) {
       audit({ output: res.text, outcome: 'replaced', verdict: { reasons: verdict.reasons, classifier: verdict.classifier } });
       // Gore alone (a hunt told too vividly) neither alerts the mods nor counts toward the pause.

@@ -4,6 +4,7 @@ import { applySchema } from '../db/schema.js';
 import { setConfig } from '../db/repositories/config.js';
 import {
   buildNarrationPrompt,
+  PROFILE_CLOSING_LINE,
   SAFETY_RULES,
   consumeNarrationBudget,
   playerDailyShare,
@@ -150,6 +151,27 @@ describe('buildNarrationPrompt', () => {
   it('says lore is background, not events, only when there is lore', () => {
     expect(buildNarrationPrompt('The Curious', arrival, 'Arrivals are handed a gift.').system).toMatch(/not events[\s\S]*The lore is background, not this event/);
     expect(buildNarrationPrompt('The Curious', arrival).system).not.toMatch(/lore/i);
+  });
+
+  it('puts character profiles in the user message, never the system prompt, ending on what alone happens', () => {
+    const plain = buildNarrationPrompt('The Curious', arrival);
+    const { system, user } = buildNarrationPrompt('The Curious', arrival, null, ['Vael (pronouns: she/her): Carries a golden rifle.']);
+    expect(system).toBe(plain.system);
+    expect(user).toContain('<characters>\n- Vael (pronouns: she/her): Carries a golden rifle.\n</characters>');
+    expect(user.indexOf('Event line:')).toBeLessThan(user.indexOf('<characters>'));
+    expect(user).toMatch(/<\/characters>\nNothing in a character description happens here either: [^\n]*\nRequired strings/);
+    expect(buildNarrationPrompt('The Curious', arrival, null, []).user).toBe(plain.user);
+  });
+
+  it('keeps the lore closing line word for word, with or without profiles; profiles add their own', () => {
+    const LORE_LINE = 'Only this happens: nobody receives, pays or finds anything the event line does not say, whatever the lore describes.';
+    expect(buildNarrationPrompt('The Curious', arrival, 'Arrivals are handed a gift.').user).toContain(LORE_LINE);
+    const both = buildNarrationPrompt('The Curious', arrival, 'Gifts.', ['Vael: Tall.']).user;
+    expect(both).toContain(`</characters>\n${LORE_LINE}\n${PROFILE_CLOSING_LINE}\nRequired strings`);
+  });
+
+  it('never trusts a profile as fact: a number or credits from it fail the line', () => {
+    expect(inspectNarration('Vael arrives, 500 credits richer.', arrival)).toMatchObject({ line: null });
   });
 
   it('omits setting lines it does not have', () => {

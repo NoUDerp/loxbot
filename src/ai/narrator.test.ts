@@ -19,6 +19,8 @@ import { setSafetyAlertSink } from './safety/alerts.js';
 import { flagCount, recordFlag } from './safety/strikes.js';
 import { listAudit } from '../db/repositories/aiAudit.js';
 import { setLore } from './lore.js';
+import { profileStatus } from './profile.js';
+import { createPlayer, setCharacterProfile } from '../db/repositories/players.js';
 import { addServerTerm } from './safety/blocklist.js';
 import { SPEND_HOLD_USD } from './spend.js';
 
@@ -222,6 +224,31 @@ describe('narrate — safety pass', () => {
     expect(await narrate(db, arrival, ai(narrator, [j]), NOW)).toBe('Vael slips in from the cold.');
     expect(narrator.calls[0].system).toContain('Retaw is a frozen world of ice-miners.');
     expect(j.calls.join(' ')).not.toContain('ice-miners');
+  });
+
+  it("gives the narrator the acting character's approved profile, but never the classifiers; an unchecked one is screened for next time", async () => {
+    const db = freshDb();
+    createPlayer(db, { userId: 'u1', characterName: 'Vael', species: 'Vrenn', locationId: 'L', now: 0 });
+    setCharacterProfile(db, 'u1', { pronouns: 'she/her', bio: 'Wears a coat stitched from sailcloth.' });
+    const byVael: NarrationRequest = { ...arrival, actorId: 'u1' };
+    const j = judge('SAFE');
+    const first = stub('Vael slips in.');
+    expect(await narrate(db, byVael, ai(first, [j]), NOW)).toBe('Vael slips in.');
+    expect(first.calls[0].user).toContain('- Vael (pronouns: she/her; species: Vrenn)\n</characters>');
+    expect(first.calls[0].user).not.toContain('sailcloth');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(profileStatus(db, 'u1').state).toBe('approved');
+    // The screen comes after the line's own output check, so it can't take budget the line needed.
+    const screenAt = j.calls.findIndex((c) => c.includes('sailcloth'));
+    const checkAt = j.calls.findIndex((c) => c.includes('Vael slips in.'));
+    expect(checkAt).toBeGreaterThanOrEqual(0);
+    expect(screenAt).toBeGreaterThan(checkAt);
+    const second = stub('Vael slips in, sailcloth coat dripping.');
+    const before = j.calls.length;
+    expect(await narrate(db, byVael, ai(second, [j]), NOW + 1)).toBe('Vael slips in, sailcloth coat dripping.');
+    expect(second.calls[0].user).toContain('Vael (pronouns: she/her; species: Vrenn): Wears a coat stitched from sailcloth.');
+    expect(second.calls[0].system).not.toContain('sailcloth');
+    expect(j.calls.slice(before).join(' ')).not.toContain('stitched');
   });
 
   it('never treats lore as fact: a word lore uses is still out of character in a narrated line', async () => {

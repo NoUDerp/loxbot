@@ -13,8 +13,9 @@ import { makeVisibilityFns } from './visibility.js';
 import { refreshPresence } from './presenceDisplay.js';
 import { recordDiscovery } from '../world/discovery.js';
 import { setCharacterNickname } from './identity.js';
-import { buildCharacterSheet } from '../world/character.js';
+import { buildCharacterSheet, CHARACTER_NAME_MAX } from '../world/character.js';
 import { characterEmbed } from './characterSheet.js';
+import { checkProfileAfterSave, narratorNote } from './profileCheck.js';
 
 export const BEGIN_BUTTON_ID = 'orientation:begin';
 
@@ -169,10 +170,11 @@ export async function runOrientation(interaction: ButtonInteraction): Promise<vo
       .setCustomId('name')
       .setLabel('Name')
       .setStyle(TextInputStyle.Short)
+      .setMaxLength(CHARACTER_NAME_MAX)
       .setRequired(true);
     const bioInput = new TextInputBuilder()
       .setCustomId('bio')
-      .setLabel('Bio')
+      .setLabel('Bio (the narrator may use it in public)')
       .setStyle(TextInputStyle.Paragraph)
       .setRequired(false);
     const portraitInput = new TextInputBuilder()
@@ -230,13 +232,15 @@ export async function runOrientation(interaction: ButtonInteraction): Promise<vo
       await refreshPresence(interaction.client, db, res.spawnId).catch(() => {});
       await setCharacterNickname(member, name);
 
-      const sheet = buildCharacterSheet(db, interaction.user.id)!;
-
+      const sheetWith = (note: string | null) => characterEmbed(buildCharacterSheet(db, interaction.user.id)!, getWorldAiName(db), note);
       await sub.reply({
         content: res.message,
-        embeds: [characterEmbed(sheet, getWorldAiName(db))],
+        embeds: [sheetWith(await narratorNote(db, interaction.user.id))],
         flags: MessageFlags.Ephemeral,
       });
+      // Screen the bio now rather than at its first use, and refresh the sheet's note.
+      const note = await checkProfileAfterSave(db, interaction.user.id);
+      if (note) await sub.editReply({ content: res.message, embeds: [sheetWith(note)] }).catch(() => {});
     } catch (error) {
       console.error('orientation: character creation failed', error);
       const content = 'Something went wrong creating your character. Please try again.';

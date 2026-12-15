@@ -126,7 +126,7 @@ export function loreTextProblem(db: Db, text: string): { reason: string; flagged
 
 const WEB_ADDRESSES = new RegExp(WEB_ADDRESS.source, 'gi');
 /** A web address, but not a missing space after a full stop ("went home.To the north"): a title-case ending isn't one. */
-const hasWebAddress = (text: string) => [...text.matchAll(WEB_ADDRESSES)].some((m) => !/^[A-Z][a-z]+$/.test(m[1]));
+export const hasWebAddress = (text: string): boolean => [...text.matchAll(WEB_ADDRESSES)].some((m) => !/^[A-Z][a-z]+$/.test(m[1]));
 const isHeading = (line: string) => /^#{1,6}\s+\S/.test(line);
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
@@ -170,12 +170,13 @@ export function loreBlock(lore: string): string {
   ].join('\n');
 }
 
-/** The lore markers removed until none are left ("</lo</lore>re>" can't rebuild one). */
-function stripMarkers(text: string): string {
+/** Markers (`<lore>`, `</lore>`, …) removed until none are left ("</lo</lore>re>" can't rebuild one). */
+export function stripMarkers(text: string, tags: readonly string[] = ['lore']): string {
+  const marker = new RegExp(`<\\/?\\s*(${tags.join('|')})\\s*>`, 'gi');
   let out = text;
   for (let prev = ''; prev !== out; ) {
     prev = out;
-    out = out.replace(/<\/?\s*lore\s*>/gi, '');
+    out = out.replace(marker, '');
   }
   return out;
 }

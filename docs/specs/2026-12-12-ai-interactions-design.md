@@ -435,6 +435,30 @@ voice, creativity, reply language — is still an outline.
   description only; the game still owns every fact.
 - **Reply language** option per server (see decisions).
 
+## Character profiles (2026-12-14, user request)
+
+Built on `feat/character-profiles` (plan `docs/plans/2026-12-14-character-profiles.md`;
+paid check `npm run profile:check` pending). Players' character profiles reach
+the narrators: the acting character's, and in `/do` those of up to two
+characters present that the action names. Cosmetic only: description, never a
+game effect. Decisions (2026-12-14): the bio stays as written on the sheet and
+the narrator gets its first ~600 characters, cut at a sentence end; origin goes
+in as a *background*, "never where they have just come from", so the rule that
+never says where anyone came from stands.
+
+- **Where:** the narrators' *user* message, in `<characters>` markers, one line
+  per character, with its rules beside it; the system prompt doesn't change
+  (lore caching holds, safety rules stay last). Never the interpreter, the
+  classifiers, or the facts the output checks trust.
+- **Approval:** by a hash of the exact profile line, so every write path and
+  every edit is covered; never waited for — an unchecked or refused bio leaves
+  the traits alone in use, and an unchecked one is screened in the background
+  (or right after saving). Free checks first, then every classifier under
+  `PROFILE_POLICY`; 10 screens per player per day; a refusal alerts the mods
+  without the text and doesn't count toward the server pause.
+- **Visibility:** bios were private until now (the sheet is a private reply);
+  the bio field and the sheet now say the narrator may use it in public lines.
+
 ## Step 3 — `/do` interpreter, safe actions
 
 **Built and merged (2026-12-12).** Code in `src/ai/do/`

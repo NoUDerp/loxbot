@@ -64,6 +64,8 @@ export interface PlayerRow {
   origin: string | null;
   demeanor: string | null;
   portrait_url: string | null;
+  /** The narrator's approval of the profile, as JSON (src/ai/profile.ts). */
+  profile_screen: string | null;
 }
 
 export interface TransitRow {

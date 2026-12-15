@@ -9,6 +9,7 @@ import { refreshPresence } from '../discord/presenceDisplay.js';
 import { recordDiscovery } from '../world/discovery.js';
 import { startingPlacement } from '../world/prison.js';
 import { profileTextProblem } from '../ai/safety/blocklist.js';
+import { CHARACTER_NAME_MAX, characterNameProblem } from '../world/character.js';
 import type { Command, Db } from '../types.js';
 
 export function registerCharacter(
@@ -29,7 +30,7 @@ export function registerCharacter(
   if (!speciesExists(db, input.species)) {
     return { ok: false, message: `Unknown species "${input.species}".` };
   }
-  const nameProblem = profileTextProblem(db, input.name);
+  const nameProblem = characterNameProblem(db, input.name);
   if (nameProblem) return { ok: false, message: `That name ${nameProblem}. Please choose another.` };
   const bioProblem = input.profile?.bio ? profileTextProblem(db, input.profile.bio) : null;
   if (bioProblem) return { ok: false, message: `Your bio ${bioProblem}. Please change it.` };
@@ -61,7 +62,7 @@ const register: Command = {
   data: new SlashCommandBuilder()
     .setName('register')
     .setDescription('Create your character and enter the world.')
-    .addStringOption((o) => o.setName('name').setDescription('Your character name').setRequired(true))
+    .addStringOption((o) => o.setName('name').setDescription('Your character name').setRequired(true).setMaxLength(CHARACTER_NAME_MAX))
     .addStringOption((o) => o.setName('species').setDescription('Your species').setRequired(true).setAutocomplete(true)),
   async execute(interaction) {
     const db = getDb(interaction.guildId!);

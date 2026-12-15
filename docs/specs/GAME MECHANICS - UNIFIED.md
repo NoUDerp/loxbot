@@ -70,7 +70,8 @@ location you currently occupy.
   Past any limit, lines simply post plain. A GM can take one player out of AI
   narration entirely with `/gm player ai-block`. Running `/gm config narration`
   with no options shows status, including today's bot-wide spend. The bot
-  operator picks the model (any model on OpenRouter). Character and place names are sent to
+  operator picks the model (any model on OpenRouter). Character and place names,
+  character profiles (below), `/do` text and any lore are sent to
   OpenRouter and the model's provider while narration is on — only to providers
   that don't keep or train on what they're sent.
 - **Content safety.** Everything the AI writes is checked before anyone sees it:
@@ -84,7 +85,8 @@ location you currently occupy.
   too vividly) is replaced the same way, but isn't reported to the mods and
   doesn't count toward the pause.
   - **Names and bios** can't contain blocklisted words (registration and the
-    `/character` Edit refuse them).
+    `/character` Edit refuse them). A name is at most 32 characters (it is
+    also your server nickname).
   - **🚩 Report:** react 🚩 to any message the bot wrote and the mods get a link to
     it in the mod-feed (the 🚩 is removed again, so reporting stays discreet).
   - **The log:** every AI exchange is kept for 30 days, readable by GMs, as the
@@ -101,6 +103,46 @@ location you currently occupy.
     refusal names the section to fix. `/ai lore template` gives a starter file
     with suggested headings; `show` sends the saved lore back; `clear`
     removes it. The mod-feed hears of every save and clear.
+  - **Character profiles.** The Curious knows the characters it describes: the
+    acting character's pronouns, species, background (origin), demeanor and the
+    first ~600 characters of their bio — and, in a `/do`, those of up to two
+    characters present that the action names ("hug Vael"). It uses them for
+    looks, manner and pronouns only: nothing in a bio happens, gives anyone
+    anything, or decides what another character does or feels, and a character
+    described as under 18 is never part of anything romantic. A bio can't claim
+    a romance with another character, give real-life details about its player,
+    or claim to be staff. In a `/do`, another character comes in only when the
+    player names them — in any casing, and with small typos ("hug mria"); a
+    name that is also an everyday word ("Will") needs its capital. A bio is
+    safety-checked before the narrator uses it (when it's saved, or the first
+    time it's needed; at most 10 checks per player a day); until then, or if it
+    fails, the narrator uses the traits alone. A failed bio tells the mod-feed
+    (never the text) but doesn't count toward the server's AI pause. A bio
+    can't use the narrator's own labels followed by a colon ("Event line:",
+    "Required strings:", anywhere; "What happened:", "Weather:" or "Setting:"
+    where a label would stand — the start of the bio, a line or a sentence —
+    so "works in any weather: rain or snow" is fine), or
+    lay itself out as events and outcomes: those are refused (the first for
+    free, with no safety check). The `/character` sheet's **Narrator** line
+    says where a profile stands.
+  - **Young characters.** Characters of any age are allowed. A profile that
+    says its character is under 18 ("Twelve years old", "a 15-year-old",
+    "Fifteen, apprenticed…", "a teenager", "still a kid") marks them young,
+    whatever its safety check said ("has a 5-year-old daughter", "her teenage
+    son", "when she was twelve" and heights like "is 6 feet" don't count). A
+    `/do` with a romantic word (kiss, wink, flirt, cuddle, a date, holding
+    hands, marry…) that might involve a young character — a word that could
+    be their name, even one another character shares, or a young character
+    naming anyone — is refused with "That isn't something that can happen
+    here.", before any AI is asked, and without telling the mods (it may be
+    innocent). Whenever a young character is **present**, named or not ("tell
+    her she looks lovely"), the game tells the AI that reads the action, the
+    narrator and the safety check who is under 18: anything romantic toward
+    them is refused or not posted, while friendly gestures (a hug goodbye, a
+    wave) and adults' own flirting go ahead. It is a word check: an unusual
+    wording can slip past the free refusal (the AIs are still told), and it
+    errs toward young (a profile giving the player's age, or "drinks only
+    12-year-old whisky", reads as young), which only ever refuses romance.
 - **`/do` — say what your character does.** With narration on, a player can type
   an action in their own words (`/do text: heading over to the refinery to check on
   the smelters`, up to 300 characters, any language). The AI picks **one** of the
@@ -155,7 +197,8 @@ location you currently occupy.
   history stays coherent. **Species is locked** after registration.
 - **`/character`** shows your character sheet (portrait, species, traits, bio,
   credits, location) with an **Edit** button to change your name, bio, and
-  portrait anytime. (`/register name species` remains as a bare-bones fallback:
+  portrait anytime. While AI narration runs, a **Narrator** line says whether
+  the narrator draws on your profile (see *Character profiles*). (`/register name species` remains as a bare-bones fallback:
   it grants the starter but collects no bio/traits and sets no nickname.)
 - Leaving the Discord server **retires** your character and cancels any move in
   progress. If you rejoin and register again it's a **fresh character** — your
