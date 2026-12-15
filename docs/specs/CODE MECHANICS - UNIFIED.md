@@ -978,7 +978,7 @@ counts as a failed check.
     (low: "Write plainly…"; high: "Write vividly…, a touch of the setting [or
     the lore], within the same length"); no length limit changes. `/do` only:
     "in <Language>" plus a rule keeping every name and required word in
-    English, untranslated. Line narration is always English. No user-message
+    English and in Latin letters, untranslated and untransliterated. Line narration is always English. No user-message
     label is added (profiles' `PROMPT_LABELS` unchanged).
   - **Interpreter:** `doTools(scene, { language })` adds an optional `language`
     enum (`LANGUAGES`) to `move`, `pick_up`, `drop`, `consume`, `hunt`,

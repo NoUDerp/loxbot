@@ -104,7 +104,7 @@ describe('player language', () => {
   it('writes /do narration in the language, keeping the required words in English', () => {
     const { system, user } = narratorPrompt('The Curious', where, facts, undefined, null, [], [], style({ language: 'Spanish' }));
     expect(system).toContain('at most 70 words, in Spanish,');
-    expect(system).toContain('Write in Spanish, but keep every name and every word after "Your narration must include" exactly as written, in English, untranslated.');
+    expect(system).toContain('Write in Spanish, but keep every name and every word after "Your narration must include" exactly as written, in English and in Latin letters, untranslated and untransliterated, even where the language has another alphabet.');
     expect(user).toBe((BEFORE.doPlain as { user: string }).user);
   });
 
