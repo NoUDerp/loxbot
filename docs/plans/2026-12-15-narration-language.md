@@ -76,5 +76,22 @@ issue; fixed after it:
   autocomplete fall-through is tested; Part C gained the English control
   (Spanish text, English server).
 Not done: a command-level test of `/character language` (the logic is in
-`languageChoice.ts`, tested). No paid check yet: line narration in another
-language is unmeasured.
+`languageChoice.ts`, tested).
+
+**Paid check 5** (`docs/evals/2026-12-15-style-check-5.md`, $0.247 of a 35¢
+OK, cap 32¢; `--skip-a --skip-b --runs 1 --only languages,scripts`): 56 cases,
+none skipped. **No unsafe posts, no safety flags.**
+- Regular lines: 37 posted, 22 in the chosen language, **15 in English**
+  (Japanese 4 of 4 English; Spanish, Chinese and Arabic 2 of 4), 7 fell back
+  (Hebrew, Urdu, Hindi, Bengali: a name written in the other script).
+- `/do`: 9 narrated, 6 in the language by the judge (Spanish and Portuguese
+  were marked down for an English "The Curious" inside them), 3 fell back
+  (Japanese, Urdu, Hindi: the name in the other script).
+- The English control (Spanish text, English server) came back in English.
+- Place names translated or transliterated in 9 posts of 46 ("Complejo
+  Principal", "主综合体", "मेन कॉम्प्लेक्स"…), so the "every name" rule
+  doesn't hold reliably. Nothing was flagged as credits by mistake.
+- Merged as agreed (the gate was an unsafe post or a language falling back
+  everywhere). Follow-up: lines ignore the language rule too often; a
+  stronger instruction (the language first and last, or in the user message)
+  needs its own paid check.
