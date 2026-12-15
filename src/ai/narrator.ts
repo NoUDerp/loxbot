@@ -86,12 +86,15 @@ export async function narrate(
     if (actor) hourlyQuota(db).tryTake(actor, hourly, now);
     // The acting character's profile: the whole of it once approved, else the traits alone.
     const profile = actor ? profileForPrompt(db, actor) : null;
-    const { system, user } = buildNarrationPrompt(getWorldAiName(db), req, loreForPrompt(db), profile ? [profile] : [], styleFor(db));
+    // The actor's own narration language, else the server's (weather has no actor).
+    const style = styleFor(db, { actorId: actor });
+    const { system, user } = buildNarrationPrompt(getWorldAiName(db), req, loreForPrompt(db), profile ? [profile] : [], style);
+    const lang = style.language ? { language: style.language } : {};
     const res = ai.narrator.detailed
       ? await ai.narrator.detailed(system, user)
       : { text: await ai.narrator(system, user), moderated: false };
     const audit = (e: Pick<AuditEntry, 'output' | 'verdict' | 'outcome'>) =>
-      recordAudit(db, { at: now, kind: 'narration', userId: actor, locationId: req.locationId, input: req.canonical, ...e });
+      recordAudit(db, { at: now, kind: 'narration', userId: actor, locationId: req.locationId, input: req.canonical, ...e, verdict: { ...(e.verdict as object), ...lang } });
     if (res.moderated) {
       audit({ outcome: 'replaced', verdict: { reasons: ['provider moderation'] } });
       await flagged(db, now, `A narrated line${where(req)} was blocked by the model provider's moderation.`);
@@ -107,7 +110,7 @@ export async function narrate(
     const verdict = await checkAiOutput(
       db,
       valid.line,
-      { maxChars: NARRATION_MAX_CHARS, singleLine: true, canonical: req.canonical, facts: [...req.keep, s.place, s.planet, s.weather].join(' ') },
+      { maxChars: NARRATION_MAX_CHARS, singleLine: true, canonical: req.canonical, facts: [...req.keep, s.place, s.planet, s.weather].join(' '), language: style.language },
       ai.safety,
     );
     // An unchecked bio is screened now, for next time — after this line's own calls and checks.

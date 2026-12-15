@@ -93,7 +93,7 @@ location you currently occupy.
     record if something is ever reported.
   - **`/ai`** (GMs): `status`, `audit [player] [count]`, `blocklist
     add|remove|list`, `resume`, `lore set|show|clear|template`, `voice
-    set|show|clear`, `style [creativity] [player-language]`.
+    set|show|clear`, `style [creativity] [language]`.
   - **World lore.** A GM can upload a lore file (`/ai lore set`, a `.md` or
     `.txt` up to 16,000 characters): the world's history, planets, places,
     peoples, customs and words. The Curious draws on it when it narrates, to
@@ -118,20 +118,28 @@ location you currently occupy.
     toward the AI pause. `show` sends it back; `clear` returns
     to the built-in voice. `/ai style creativity:low|medium|high` (default
     medium) changes only how plain or vivid the description is — never a
-    length, never a fact. `/ai style player-language:true` (default off)
-    writes each `/do`'s narration in the language the player wrote in, picked
-    by the AI that reads the `/do` from a fixed list of 45 languages (not
-    Persian or Russian; a language not on the list gets English); names and
-    the game's words (items, creatures, places, weather) stay in English, and
-    everything else — movement, weather and hunt lines, questions, refusals,
-    the game's own lines — stays English; names stay in Latin letters even in
-    a language with another alphabet (the narrator is told to; where it writes
-    a name in the other alphabet anyway, as it did once each in Hebrew and
+    length, never a fact. **Narration language** — chosen, never guessed:
+    `/ai style language:<name>` sets the server's (default English) and a
+    player's own `/character language:<name>` (or "server default") wins for
+    narration about them; players may choose on any server, unannounced. Both
+    pick from a fixed list of 45 languages (autocomplete; not Persian or
+    Russian; anything else is refused). It covers all AI narration: a `/do`,
+    a move, an arrival, a departure and a hunt line follow the acting
+    character; weather follows the server (paid check 5: regular lines came
+    out in the language 22 times in 37, English the rest; place names were
+    translated in 9 posts of 46). Names and the game's words (items,
+    creatures, places, weather) stay in English, and so do the game's own
+    lines, `-#` facts, questions, refusals and every fallback line; names stay
+    in Latin letters even in a language with another alphabet (the narrator
+    is told to; where it writes a name in the other alphabet anyway, as it did
+    once each in Hebrew and
     Bengali, that `/do` gets the plain English line). Every style change is posted to the
     mod-feed. Behind the voice check, every narration (any server, any style)
     falls back to the game's plain line, without a safety flag, if it insults
-    someone ("idiot", "moron", "loser", "dumb"…) or mentions credits the event didn't
-    have, unless the player's own words brought them in; and the narrators
+    someone in English ("idiot", "moron", "loser", "dumb"…; the list is
+    English only, so in another language the voice check and the safety AIs
+    carry it alone) or mentions credits the event didn't have (in English and
+    common words for them in many listed languages, not all), unless the player's own words brought them in; and the narrators
     are told to ignore any part of a voice that would insult or demean anyone
     (gentle in-world teasing is fine), hint at anything sexual, or give
     anyone anything.
@@ -230,7 +238,9 @@ location you currently occupy.
 - **`/character`** shows your character sheet (portrait, species, traits, bio,
   credits, location) with an **Edit** button to change your name, bio, and
   portrait anytime. While AI narration runs, a **Narrator** line says whether
-  the narrator draws on your profile (see *Character profiles*). (`/register name species` remains as a bare-bones fallback:
+  the narrator draws on your profile (see *Character profiles*), and a line
+  above the sheet says which narration language is in use (yours or the
+  server's); `/character language:` changes it (see *Narration language*). (`/register name species` remains as a bare-bones fallback:
   it grants the starter but collects no bio/traits and sets no nickname.)
 - Leaving the Discord server **retires** your character and cancels any move in
   progress. If you rejoin and register again it's a **fresh character** — your
@@ -646,7 +656,7 @@ their `/character` sheet (**Post as <name>**; press again to stop).
 | Command | Effect |
 |---|---|
 | (Begin Orientation button) | Run the orientation wizard to create your character |
-| `/character` | View your character sheet; Edit name/bio/portrait; with character posts on, **Post as <name>** |
+| `/character [language]` | View your character sheet; Edit name/bio/portrait; with character posts on, **Post as <name>**; `language:` your own narration language (or server default) |
 | (right-click a message → Apps) | **Who posted this?**, **Edit character post**, **Delete character post** |
 | `/register name species` | Fallback character creation (no bio/traits/nickname) |
 | `/do text:<…>` | Say what your character does in your own words; the AI picks a safe action and narrates it (when narration is on) |
@@ -681,7 +691,7 @@ their `/character` sheet (**Post as <name>**; press again to stop).
 | `/gm species` | `add`, `remove` |
 | `/gm travel` | `seconds` (default walk time for edges without an explicit walk time) |
 | `/gm player` | `move`, `release`, `restore`, `backup`, `kill`, `grant`, `set-wanted`, `clear-wanted`, `clear-portrait`, `ai-block` |
-| `/ai` (own command) | `status`, `audit [player] [count]`, `blocklist add\|remove\|list`, `resume`, `lore set\|show\|clear\|template`, `voice set\|show\|clear`, `style [creativity] [player-language]` — content safety, world lore, narrator voice and style |
+| `/ai` (own command) | `status`, `audit [player] [count]`, `blocklist add\|remove\|list`, `resume`, `lore set\|show\|clear\|template`, `voice set\|show\|clear`, `style [creativity] [language]` — content safety, world lore, narrator voice and style |
 | `/gm condition` | `add`, `remove` |
 | `/gm biome` | `add`, `remove`, `condition`, `transition` |
 | `/gm planet` | `climate` |

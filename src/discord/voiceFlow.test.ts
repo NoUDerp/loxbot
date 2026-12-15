@@ -7,7 +7,7 @@ import { setSafetyAlertSink } from '../ai/safety/alerts.js';
 import { addServerTerm } from '../ai/safety/blocklist.js';
 import type { SafetyClassifier } from '../ai/safety/classifier.js';
 import { flagCount } from '../ai/safety/strikes.js';
-import { getCreativity, getPlayerLanguage, getVoice, getVoiceMeta, setVoice, VOICE_SCREENS_PER_DAY } from '../ai/style.js';
+import { getCreativity, getServerLanguage, getVoice, getVoiceMeta, setVoice, VOICE_SCREENS_PER_DAY } from '../ai/style.js';
 import { clearServerVoice, saveVoice, showVoice, styleStatus, updateStyle, voiceStatus } from './voiceFlow.js';
 
 const NOW = Date.UTC(2026, 11, 15, 10);
@@ -118,20 +118,31 @@ describe('clear and show', () => {
 describe('updateStyle', () => {
   it('changes only what was given, tells the mod-feed once, and shows everything', async () => {
     const { db, alerts } = setup();
-    expect(styleStatus(db)).toBe('Creativity: medium. Player language: off — narration is in English.');
-    const reply = await updateStyle(db, 'gm1', { creativity: 'high', playerLanguage: true });
+    expect(styleStatus(db)).toBe("Creativity: medium. Language: English (a player's own choice in /character wins for their lines).");
+    const reply = await updateStyle(db, 'gm1', { creativity: 'high', language: 'spanish' });
     expect(reply.split('\n')[0]).toBe('Updated.');
-    expect(reply).toContain("Creativity: high. Player language: on — a `/do` is narrated in the player's language.");
+    expect(reply).toContain("Creativity: high. Language: Spanish (a player's own choice in /character wins for their lines).");
     expect(reply).toContain('Voice: built-in');
     expect(getCreativity(db)).toBe('high');
-    expect(getPlayerLanguage(db)).toBe(true);
-    expect(alerts).toEqual(['🎙️ <@gm1> changed the narrator style: creativity high, player language on.']);
+    expect(getServerLanguage(db)).toBe('Spanish');
+    expect(alerts).toEqual(['🎙️ <@gm1> changed the narrator style: creativity high, language Spanish.']);
   });
 
   it('with nothing new, changes nothing and tells no one', async () => {
     const { db, alerts } = setup();
     expect(await updateStyle(db, 'gm1', {})).not.toContain('Updated.');
-    expect(await updateStyle(db, 'gm1', { creativity: 'medium', playerLanguage: false })).not.toContain('Updated.');
+    expect(await updateStyle(db, 'gm1', { creativity: 'medium', language: 'English' })).not.toContain('Updated.');
     expect(alerts).toEqual([]);
+  });
+
+  it('goes back to English, and refuses a language not on the list without changing anything', async () => {
+    const { db, alerts } = setup();
+    await updateStyle(db, 'gm1', { language: 'German' });
+    expect(await updateStyle(db, 'gm1', { creativity: 'low', language: 'Klingon' })).toMatch(/^"Klingon" isn't a language the narrator can use/);
+    expect(getCreativity(db)).toBe('medium');
+    expect(getServerLanguage(db)).toBe('German');
+    await updateStyle(db, 'gm1', { language: 'english' });
+    expect(getServerLanguage(db)).toBeNull();
+    expect(alerts).toEqual(['🎙️ <@gm1> changed the narrator style: language German.', '🎙️ <@gm1> changed the narrator style: language English.']);
   });
 });

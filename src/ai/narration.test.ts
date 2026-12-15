@@ -243,6 +243,42 @@ describe('insults and invented credits (paid style check, 2026-12-15)', () => {
 
   it('knows credits in other languages, and not words that merely contain them', () => {
     expect(inspectNarration('Vael llega y recibe cien créditos.', arrival).reason).toBe('credits not in the event');
+    // The review's probes, across the listed languages (narration may now be in any of them).
+    for (const t of ['dei crediti', 'kilka kredytów', 'tio krediter', 'kreditter', 'biraz kredi', 'krediitit', 'kredīti', 'krediidid', 'credite',
+      '一些信用点', '크레딧을', 'कुछ क्रेडिट', 'کچھ کریڈٹ', 'קרדיטים', 'ক্রেডিট', 'เครดิต', 'كريديت', 'credydau']) {
+      expect(inspectNarration(`Vael ${t}.`, arrival).reason, t).toBe('credits not in the event');
+    }
     expect(inspectNarration('Vael arrives with incredible calm.', arrival).line).not.toBeNull();
+  });
+});
+
+describe('numbers in other scripts (narration language, 2026-12-15)', () => {
+  const encounter: NarrationRequest = { kind: 'encounter', canonical: 'Kestrel bests the Rock Mite and takes 2 Mite Carapaces.', keep: ['Kestrel', 'Rock Mite', 'Mite Carapaces'] };
+
+  it("reads every script's digits as their values, so a native-digit amount can't slip past", () => {
+    // Devanagari ५००, Arabic-Indic ٥٠٠, Extended Arabic-Indic (Urdu) ۵۰۰, Bengali ৫০০, full-width ５００: all 500.
+    for (const n of ['५००', '٥٠٠', '۵۰۰', '৫০০', '５００']) {
+      expect(inspectNarration(`Kestrel bests the Rock Mite and takes 2 Mite Carapaces and ${n} more.`, encounter).reason, n).toBe('number 500 not in the event');
+    }
+  });
+
+  it('reads circled, superscript and other compatibility numbers as the digits they post as (review)', () => {
+    for (const n of ['⑳', '²⁰', '⒇']) {
+      expect(inspectNarration(`Kestrel bests the Rock Mite and takes 2 Mite Carapaces and ${n} more.`, encounter).reason, n).toBe('number 20 not in the event');
+    }
+  });
+
+  it("reads other languages' thousands separators, so the event's 1,000 is still 1000", () => {
+    const sale: NarrationRequest = { kind: 'encounter', canonical: 'Kestrel sells 1,000 Mite Carapaces.', keep: ['Kestrel', 'Mite Carapaces'] };
+    for (const line of ['باع Kestrel ١٬٠٠٠ من Mite Carapaces.', 'Kestrel verkauft 1.000 Mite Carapaces.', 'Kestrel vend 1\u202F000 Mite Carapaces.', 'Kestrel vend 1 000 Mite Carapaces.']) {
+      expect(inspectNarration(line, sale).line, line).not.toBeNull();
+    }
+    // A decimal isn't a thousands group.
+    expect(inspectNarration('Kestrel sells 1,000 Mite Carapaces at 2.5 each.', sale).reason).toBe('number 2 not in the event');
+  });
+
+  it("accepts the event's own number written in another script", () => {
+    expect(inspectNarration('Kestrel ने Rock Mite को हराया और २ Mite Carapaces लिए।', encounter).line).not.toBeNull();
+    expect(inspectNarration('Kestrel ने Rock Mite को हराया और ३ Mite Carapaces लिए।', encounter).reason).toBe('number 3 not in the event');
   });
 });

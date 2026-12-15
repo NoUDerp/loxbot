@@ -78,6 +78,9 @@ are then reposted under your character's name and portrait.
 ### Your character
 - `/character` shows your sheet. **Edit Character** changes your name, bio and
   portrait at any time; it is still the same character.
+- `/character language:` picks the language AI narration about you is written
+  in: start typing and choose, or pick **Server default** to follow the
+  server. Your sheet says which language is in use.
 - **Mood:** four bars, each 0–100 and starting at 50: Happiness, Energy,
   Comfort and Sociability. They change only when you do something, never with
   time passing.
@@ -196,11 +199,17 @@ happened, and if it can't write a safe line, the plain game line is posted
 instead.
 
 **Each server's narrator.** The GMs may give the narrator its own voice, such
-as gruff, poetic or wry, and choose how much description it adds. Narration is
-in English. A server may let `/do` narration follow the language you write in;
-names and the game's words for items, creatures and places stay in English.
-In a language with another alphabet you may get the plain English line
-instead. Russian and Persian aren't supported yet.
+as gruff, poetic or wry, and choose how much description it adds.
+
+**Narration language.** Narration is in the server's language: English unless
+the GMs chose another. You can pick your own with `/character language`; it
+applies to narration about you (your arrivals, departures, hunts and `/do`s).
+The language is chosen, never guessed from what you type. For now, arrivals,
+departures, weather and hunt lines often still come out in English. The
+narrator is asked to keep names and the game's words for items, creatures and
+places in English, though it sometimes translates a place's name; the game's
+own lines and messages stay English. In a language with another alphabet you may get the
+plain English line instead. Russian and Persian aren't supported yet.
 
 **`/do` — act in your own words.** For example: `/do text: drink my water`. You
 can type up to 300 characters, in any language.
@@ -296,7 +305,7 @@ Full details: [Privacy Policy](PRIVACY_POLICY.md) and
 | Command | What it does |
 |---|---|
 | **Begin Orientation** (button in #orientation) | Create your character |
-| `/character` | Your sheet; **Edit Character**; **Post as <name>** when character posts are on |
+| `/character` | Your sheet; **Edit Character**; **Post as <name>** when character posts are on; `language:` your narration language |
 | `/register` | Fallback character creation (no bio or traits) |
 | `/do text:<…>` | Act in your own words (when AI narration is on) |
 | `/move` | Travel to a linked place |
@@ -388,8 +397,10 @@ tools, which are under `/ai`.
   forbid, insult the players, change the rules, or decide what happens.
 - `/ai style` sets **creativity**: low (plain), medium (the default) or high
   (vivid). It changes only the style, never the length or the facts.
-  `player-language:true` writes each `/do`'s narration in the language the
-  player wrote in. With no options, `/ai style` shows the current settings.
+  `language:` sets the server's narration language for all AI narration
+  (default English; start typing to choose). A player's own choice
+  (`/character language`) wins for narration about them, and players can make
+  it on any server. With no options, `/ai style` shows the current settings.
 - `/gm config narration` turns narration on or off, sets the daily and
   per-player limits, and with no options shows the status.
 - `/gm player ai-block` keeps one player's actions away from the AI.

@@ -119,9 +119,10 @@ export function buildNarrationPrompt(
   req: NarrationRequest,
   lore?: string | null,
   profiles: string[] = [],
-  /** The server's voice and creativity; line narration is always in English. */
+  /** The server's voice and creativity, and the language for this line (null: English). */
   style: NarrationStyle = DEFAULT_STYLE,
 ): { system: string; user: string } {
+  const language = style.language ?? 'English';
   const system = [
     ...(lore ? [loreBlock(lore), ''] : []),
     `You are ${voice}, one of the three AIs of the Administration Assembly that oversees this world.`,
@@ -130,8 +131,10 @@ export function buildNarrationPrompt(
     '',
     'Rules:',
     '- One sentence, at most 35 words, no line breaks.',
-    // With a voice: use it (the 2026-12-15 check found lines ignored it), and stay English though a voice may be written in, or ask for, another language. Default prompt unchanged.
-    ...(style.voice ? ['- Say it in the manner above, and in English, whatever language that manner is described in.'] : []),
+    // The chosen language (the actor's, else the server's); the required strings stay as written, as in a /do. English: unchanged.
+    ...(style.language ? [`- Write it in ${language}, but keep every name (of people, places, planets, items, creatures and weather) and every required string exactly as written, in English and in Latin letters, untranslated and untransliterated, even where the language has another alphabet.`] : []),
+    // With a voice: use it (the 2026-12-15 check found lines ignored it), in the chosen language though a voice may be written in, or ask for, another. Default prompt unchanged.
+    ...(style.voice ? [`- Say it in the manner above, and in ${language}, whatever language that manner is described in.`] : []),
     `- Keep every fact in the event line. ${describeRule(style.creativity, 'Add only atmosphere and sensory detail', !!lore)}.`,
     '- Never invent outcomes, injuries, deaths, items, money, or other characters.',
     ...(lore ? ['- The lore is background, not this event: nobody receives, pays, finds or does anything because the lore says so.'] : []),
@@ -163,6 +166,23 @@ export function buildNarrationPrompt(
 }
 
 const DISCORD_TOKEN = /<[@#][!&]?\d+>/g;
+const DECIMAL_DIGIT = /\p{Nd}/u;
+
+/**
+ * Every script's decimal digits (Devanagari, Arabic-Indic, Bengali, full-width…)
+ * as 0–9, so a line in another language can't write an amount the number check
+ * misses. Unicode encodes each script's digits as runs of ten, 0 to 9, so a
+ * digit's value is how far it sits into its run.
+ */
+export function asciiDigits(text: string): string {
+  return text.replace(/\p{Nd}/gu, (d) => {
+    if (d >= '0' && d <= '9') return d;
+    const cp = d.codePointAt(0)!;
+    let k = 0;
+    while (DECIMAL_DIGIT.test(String.fromCodePoint(cp - k - 1))) k++;
+    return String(k % 10);
+  });
+}
 
 /**
  * Clean the model's reply and accept it only if it is safe to post: short, one
@@ -198,8 +218,15 @@ export function inspectNarration(raw: string, req: NarrationRequest): { line: st
   if (mentionsCredits(line) && !mentionsCredits(given)) return { line: null, reason: 'credits not in the event' };
   const insult = insultIn(line, given);
   if (insult) return { line: null, reason: `insult ("${insult}")` };
-  const numbers = new Set(given.replace(/(\d),(\d)/g, '$1$2').match(/\d+/g) ?? []);
-  for (const n of line.replace(/(\d),(\d)/g, '$1$2').match(/\d+/g) ?? []) {
+  // As posted: cleanText applies NFKC (⑳ and ²⁰ post as 20), then every script's digits as 0–9. A comma or the Arabic
+  // separator between digits joins them, as before; a full stop or a space (German, Spanish, French 1.000 / 1 000)
+  // only before a group of exactly three.
+  const amounts = (t: string) => asciiDigits(t.normalize('NFKC'))
+    .replace(/(\d)[,\u066C](?=\d)/g, '$1')
+    .replace(/(\d)[. \u00A0\u202F](?=\d{3}(?!\d))/g, '$1')
+    .match(/\d+/g) ?? [];
+  const numbers = new Set(amounts(given));
+  for (const n of amounts(line)) {
     if (!numbers.has(n)) return { line: null, reason: `number ${n} not in the event` };
   }
   return { line };

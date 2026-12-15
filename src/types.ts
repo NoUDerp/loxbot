@@ -82,6 +82,8 @@ export interface PlayerRow {
   profile_screen: string | null;
   /** 1 when the player's messages in game channels are reposted as their character (src/world/characterPosts.ts). */
   post_as_character: 0 | 1;
+  /** The player's own narration language (a listed name, English included); null: the server's. */
+  narration_language: string | null;
 }
 
 export interface TransitRow {
@@ -103,7 +105,7 @@ export type NarrationKind = 'arrival' | 'departure' | 'weather' | 'encounter';
 export interface NarrationHint {
   kind: NarrationKind;
   keep: string[];
-  /** The Discord user whose action caused the line, for per-player AI limits. None for weather. */
+  /** The Discord user whose action caused the line: per-player AI limits, their profile and their narration language. None for weather. */
   actorId?: string;
 }
 

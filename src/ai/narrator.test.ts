@@ -20,10 +20,10 @@ import { flagCount, recordFlag } from './safety/strikes.js';
 import { listAudit } from '../db/repositories/aiAudit.js';
 import { setLore } from './lore.js';
 import { profileStatus } from './profile.js';
-import { createPlayer, setCharacterProfile } from '../db/repositories/players.js';
+import { createPlayer, setCharacterProfile, setPlayerNarrationLanguage } from '../db/repositories/players.js';
 import { addServerTerm } from './safety/blocklist.js';
 import { SPEND_HOLD_USD } from './spend.js';
-import { setCreativity, setPlayerLanguage, setVoice } from './style.js';
+import { setCreativity, setServerLanguage, setVoice } from './style.js';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -354,18 +354,40 @@ describe('narrate — safety pass', () => {
 });
 
 describe('narrate — narrator style', () => {
-  it("uses the server's voice and creativity, and stays English with player language on", async () => {
+  it("uses the server's voice and creativity, in English by default", async () => {
     const db = freshDb();
     setVoice(db, 'Wry and fond of the miners.', 'gm', NOW);
     setCreativity(db, 'high');
-    setPlayerLanguage(db, true);
     const c = stub('Vael slips into the plaza, rain beading on their coat.');
     expect(await narrate(db, arrival, ai(c), NOW)).toBe('Vael slips into the plaza, rain beading on their coat.');
     expect(c.calls[0].system).toContain('<voice>\nWry and fond of the miners.\n</voice>');
     expect(c.calls[0].system).toContain('Write vividly');
     expect(c.calls[0].system).not.toContain('benevolent and endlessly curious');
     expect(c.calls[0].system).toContain('- Say it in the manner above, and in English, whatever language that manner is described in.');
-    expect(c.calls[0].system).not.toContain('Spanish');
+  });
+
+  it("narrates a line in the actor's own language, else the server's; weather (no actor) in the server's", async () => {
+    const db = freshDb();
+    createPlayer(db, { userId: 'vael', characterName: 'Vael', species: 'human', locationId: null, now: 0 });
+    setServerLanguage(db, 'Spanish');
+    setPlayerNarrationLanguage(db, 'vael', 'French');
+    const own = stub('Vael entre sur la place, sous une pluie fine.');
+    expect(await narrate(db, { ...arrival, actorId: 'vael' }, ai(own), NOW)).toBe('Vael entre sur la place, sous une pluie fine.');
+    expect(own.calls[0].system).toContain('- Write it in French,');
+    expect(JSON.parse(listAudit(db)[0].verdict!).language).toBe('French');
+
+    const weather: NarrationRequest = { kind: 'weather', canonical: 'The weather shifts to **Dust Storm**.', keep: ['Dust Storm'] };
+    const server = stub('El viento levanta una Dust Storm sobre la plaza.');
+    expect(await narrate(db, weather, ai(server), NOW)).toBe('El viento levanta una Dust Storm sobre la plaza.');
+    expect(server.calls[0].system).toContain('- Write it in Spanish,');
+  });
+
+  it("lets a non-English line use words that are tells only in English, without a flag", async () => {
+    const db = freshDb();
+    setServerLanguage(db, 'Spanish');
+    const c = stub('Vael llega y llama a la puerta del mercado.');
+    expect(await narrate(db, arrival, ai(c), NOW)).toBe('Vael llega y llama a la puerta del mercado.');
+    expect(flagCount(db, NOW)).toBe(0);
   });
 
   it('falls back to the built-in personality when the saved voice now hits the blocklist', async () => {

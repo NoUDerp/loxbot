@@ -37,12 +37,13 @@ function reasons(row: AuditRow): string {
   try {
     const v = JSON.parse(row.verdict ?? '{}') as Checked & { aiWritten?: boolean; stage?: string; input?: Checked; manner?: Checked; narration?: Checked; language?: string };
     if (row.kind === 'report') return v.aiWritten ? 'AI-written message' : 'bot message';
+    // A /do or a narrated line in a language other than English says which.
+    const language = typeof v.language === 'string' ? `in ${v.language}` : '';
     // A /do keeps each check separately; show where it ended and why.
     if (row.kind === 'do') {
-      const language = typeof v.language === 'string' ? `in ${v.language}` : '';
       return [v.stage, language, ...checkedReasons(v.input), ...checkedReasons(v.manner), ...checkedReasons(v.narration)].filter(Boolean).join('; ');
     }
-    return checkedReasons(v).join('; ');
+    return [language, ...checkedReasons(v)].filter(Boolean).join('; ');
   } catch {
     return '';
   }
@@ -78,7 +79,7 @@ export async function voiceOrStyleReply(
   now: number,
   group: string | null,
   sub: string,
-  opts: { text?: string | null; creativity?: Creativity | null; playerLanguage?: boolean | null },
+  opts: { text?: string | null; creativity?: Creativity | null; language?: string | null },
   classifiers: () => Promise<SafetyClassifier[] | null>,
 ): Promise<string | null> {
   if (group === 'voice') {
@@ -86,7 +87,7 @@ export async function voiceOrStyleReply(
     if (sub === 'clear') return clearServerVoice(db, gmId, now);
     return showVoice(db);
   }
-  if (group === null && sub === 'style') return updateStyle(db, gmId, { creativity: opts.creativity, playerLanguage: opts.playerLanguage });
+  if (group === null && sub === 'style') return updateStyle(db, gmId, { creativity: opts.creativity, language: opts.language });
   return null;
 }
 
@@ -119,7 +120,8 @@ const ai: Command = {
     .addSubcommand((s) => s.setName('style').setDescription('Narration creativity and language (no options: show them)')
       .addStringOption((o) => o.setName('creativity').setDescription('How much description the narrator adds (default medium)')
         .addChoices({ name: 'low — plain', value: 'low' }, { name: 'medium — some detail', value: 'medium' }, { name: 'high — vivid', value: 'high' }))
-      .addBooleanOption((o) => o.setName('player-language').setDescription('Narrate a /do in the language the player wrote in (default off)'))),
+      .addStringOption((o) => o.setName('language').setDescription('The language AI narration is written in (default English)')
+        .setAutocomplete(true).setMaxLength(40))),
   async execute(interaction) {
     const db = getDb(interaction.guildId!);
     const member = interaction.member as GuildMember | null;
@@ -153,7 +155,7 @@ const ai: Command = {
     const styled = await voiceOrStyleReply(db, interaction.user.id, now, group, sub, {
       text: group === 'voice' && sub === 'set' ? interaction.options.getString('text', true) : null,
       creativity: sub === 'style' ? (interaction.options.getString('creativity') as Creativity | null) : null,
-      playerLanguage: sub === 'style' ? interaction.options.getBoolean('player-language') : null,
+      language: sub === 'style' ? interaction.options.getString('language') : null,
     }, async () => (await getAiClients())?.safety ?? null);
     if (styled !== null) {
       await interaction.editReply({ content: clip(styled, 1990), allowedMentions: { parse: [] } });

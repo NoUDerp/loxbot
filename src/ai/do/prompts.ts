@@ -70,7 +70,7 @@ export function narratorPrompt(
   profiles: string[] = [],
   /** Characters here whose profiles say they are under 18. */
   young: string[] = [],
-  /** The server's voice and creativity, and the player's language (null: English). */
+  /** The server's voice and creativity, and the narration language chosen for this player (null: English). */
   style: NarrationStyle = DEFAULT_STYLE,
 ): { system: string; user: string } {
   const language = style.language ?? 'English';

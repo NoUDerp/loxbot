@@ -6,6 +6,7 @@ import { listSpecies } from '../db/repositories/species.js';
 import { getConsumableEffect } from '../db/repositories/mood.js';
 import { holderContents } from '../world/inventory.js';
 import { BEGIN_BUTTON_ID, runOrientation } from '../discord/orientation.js';
+import { languageChoices } from '../discord/languageChoice.js';
 
 const interactionCreate: BotEvent = {
   name: Events.InteractionCreate,
@@ -28,6 +29,9 @@ const interactionCreate: BotEvent = {
           .slice(0, 25)
           .map((s) => ({ name: s.name, value: s.itemId }));
         await interaction.respond(choices);
+      } else if ((interaction.commandName === 'ai' || interaction.commandName === 'character') && interaction.options.getFocused(true).name === 'language') {
+        // The narration language: the fixed list (and, for a player, "server default").
+        await interaction.respond(languageChoices(String(interaction.options.getFocused()), { withDefault: interaction.commandName === 'character' }));
       } else {
         await interaction.respond([]);
       }

@@ -437,10 +437,12 @@ Manage Messages for the bot in game channels.
 
 Automated: `src/ai/style.test.ts`, `src/ai/narratorStyle.test.ts` (including
 the default style leaving prompts and tools unchanged),
-`src/discord/voiceFlow.test.ts`, and the style cases in `src/ai/do/run.test.ts`,
-`src/ai/narrator.test.ts` and `src/commands/ai.test.ts`.
+`src/discord/voiceFlow.test.ts`, `src/discord/languageChoice.test.ts`, and the
+style cases in `src/ai/do/run.test.ts`, `src/ai/narrator.test.ts`,
+`src/ai/narration.test.ts`, `src/events/interactionCreate.test.ts` and
+`src/commands/ai.test.ts`.
 
-- [ ] `/ai style` with no options → creativity medium, player language off,
+- [ ] `/ai style` with no options → creativity medium, language English,
   voice built-in.
 - [ ] `/ai voice set text:Gruff and terse, like an old dock foreman.` → saved
   (shown back as a quote); the mod-feed says a GM set a voice, without the
@@ -459,23 +461,35 @@ the default style leaving prompts and tools unchanged),
 - [ ] `/ai voice clear` → the built-in voice; the mod-feed told.
 - [ ] `/ai style creativity:low`, then `high` → plainer, then more vivid lines,
   the same length, facts intact; one mod-feed line per change.
-- [ ] `/ai style player-language:true`; `/do text: bebo mi agua` → the
-  narration is in Spanish, with the item's name in English; the `-#` facts,
-  the private reply and any question stay English. The same in Japanese and
-  French. Moving with `/do` (any language) → the movement lines stay English.
-- [ ] `/do text: llamo al camarero y bebo mi agua` (player language on) →
+- [ ] `/ai style language:` → typing "spa" offers Spanish; pick it → one
+  mod-feed line. Then `/do text: drink my water` → narrated in Spanish, with
+  the item's name in English; the `-#` facts, the private reply and any
+  question stay English. Arrivals, departures, weather and hunt lines are in
+  Spanish too, with names in English, places and planets included ("Main
+  Complex", not "Complejo Principal"); fallback lines stay English.
+- [ ] `/ai style language:Klingon` (typed, not picked) → refused, nothing
+  changed, no mod-feed line. `/ai style language:English` → back to English.
+- [ ] `/character language:Server default` typed out (not picked) → accepted.
+- [ ] `/character language:` → "Server default" first, then the languages; pick
+  French on a Spanish server → the line above the sheet says "French (your
+  choice)"; your `/do`s, arrivals and hunts are in French, while weather and
+  other players' lines stay Spanish. Pick "Server default" → Spanish again.
+  No mod-feed line for a player's choice.
+- [ ] `/character language:English` on a Spanish server → your lines in English.
+- [ ] Server English, no choice of your own: `/do text: bebo mi agua` → narrated
+  in English (nothing is guessed from what you write).
+- [ ] `/do text: llamo al camarero y bebo mi agua` with Spanish chosen →
   narrated in Spanish; no safety flag, nothing in the mod-feed ("llama" is
-  only a tell in English).
-- [ ] Player language off → a Spanish `/do` is narrated in English.
-- [ ] A voice written in Spanish → arrivals and weather lines stay English.
+  only a tell in English). An arrival in Spanish with "llama" in it → no flag.
+- [ ] A voice written in Spanish, server English → arrivals and weather lines
+  stay English.
 - [ ] `/ai audit` → voice saves, refusals and clears listed (kind `voice`); a
-  Spanish `/do` row shows "in Spanish".
-- [ ] `/do text: машу рукой Vael` (player language on) → narrated in English
-  (Russian isn't on the list); `/ai audit` shows no language. Not Bulgarian or
-  Ukrainian, which would mean the interpreter misread it.
-- [ ] `/do text: میں Vael کو ہاتھ ہلا کر سلام کرتا ہوں` (player language on) →
-  narrated in Urdu with the names in Latin letters; no safety flag (the same
-  for Arabic or Hindi).
+  Spanish `/do` row and a Spanish narration row show "in Spanish".
+- [ ] `/character language:Russian` (typed) → refused; Russian isn't offered.
+- [ ] Urdu chosen: `/do text: میں Vael کو ہاتھ ہلا کر سلام کرتا ہوں` → narrated
+  in Urdu with the names in Latin letters, or the plain English line; no
+  safety flag (the same for Arabic or Hindi). A hunt line in Hindi that adds a
+  number in Devanagari digits the event didn't have → the plain line.
 - [ ] A narration that would insult someone ("idiot", "moron", "loser", "dumb"…) or
   mention credits the event didn't have → the plain line instead, with no
   safety flag and nothing in the mod-feed; `/ai audit` shows why (hard to
