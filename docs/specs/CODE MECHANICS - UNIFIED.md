@@ -497,11 +497,13 @@ Pure; `now`/`rng` injected; no discord.js.
 - **character.ts** — `editCharacter(db,userId,fields)` (reject if no active
   character; applies profile via `setCharacterProfile`; species not an accepted
   field, so it can never change; pronouns are trimmed, blank → null, and
-  refused by `pronounsProblem`: over `PRONOUNS_MAX` (30) characters, anything
-  but letters/marks, spaces and / , - ' . ’, or a `profileTextProblem` hit —
-  typed freely since 2026-12-16; also a link (`hasWebAddress`). Never refused:
-  the pronouns a player already has, or a GM-listed option — a GM's option may
-  be long or marked, and a name or bio edit sends them back); `buildCharacterSheet(db,userId): CharacterSheet
+  refused by `pronounsProblem`: over `PRONOUNS_MAX` (30) characters, Hangul
+  fillers (blank letters), no letter at all (marks alone), anything but
+  letters/marks, spaces and / , - ' . ’, a link (`hasWebAddress`), or a
+  `profileTextProblem` hit — typed freely since 2026-12-16. Never refused: the
+  pronouns a player already has, or a GM-listed option (`pronounsListed`: case
+  and spacing aside) — a GM's option may be long or marked, and a name or bio
+  edit sends them back); `buildCharacterSheet(db,userId): CharacterSheet
   | null` (name/species/traits/bio/portrait + `getBalance` + `getMood` + current
   location name, or null when in transit).
 - **mood.ts** — `getMood(db,userId)` (four bars, lazy-default 50), `adjustMood(db,
@@ -1239,9 +1241,10 @@ counts as a failed check.
   words, negations, filler like "pronouns are fine"; a bracketed GM note
   aside), so "use my name at all times" or "not a man" read nothing; a
   negation (`not`/`no`/`never`/`don't`/`avoid`/`except`/`besides`/
-  `neither`/`nor`/`instead`/`without`/`other`; `but` only right after
+  `neither`/`nor`/`instead`/`without`/`than`; `but` only right after
   any/anything/all) refuses the pronouns after it in its clause (up to a
-  comma), or with none after, those before ("he/him never"); a refused family
+  comma), or with no pronoun word of any kind after, those before ("he/him
+  never"; "she/her not they/them" → she); a refused family
   is dropped ("any but he/him" → she; "she/her, not he/him" → she; "she/her
   but he is fine too" → both);
   `givenPronouns` reads the pronouns only once the narrator has them, else

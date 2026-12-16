@@ -48,7 +48,7 @@ const OPTION_WORDS = new Map<string, PronounFamily[]>([
  * after, those before ("he/him never"). "But" only after "any" ("any but he";
  * "she/her but he is fine too" refuses nothing).
  */
-const NEGATIONS = new Set(['not', 'no', 'never', 'don', 'avoid', 'except', 'besides', 'neither', 'nor', 'instead', 'without', 'other']);
+const NEGATIONS = new Set(['not', 'no', 'never', 'don', 'avoid', 'except', 'besides', 'neither', 'nor', 'instead', 'without', 'than']);
 const ANY_WORDS = new Set(['any', 'anything', 'all']);
 /** Words around pronouns that say nothing of their own: "any pronouns are fine", "don't use he". */
 const FILLER = new Set([
@@ -82,7 +82,9 @@ export function pronounFamilies(pronouns: string | null | undefined): Set<Pronou
     const at = ws.findIndex((w, i) => NEGATIONS.has(w) || (w === 'but' && i > 0 && ANY_WORDS.has(ws[i - 1])));
     const before = (at < 0 ? ws : ws.slice(0, at)).flatMap(familiesOf);
     const after = at < 0 ? [] : ws.slice(at + 1).flatMap(familiesOf);
-    for (const f of before) (at >= 0 && !after.length ? refused : allowed).add(f);
+    // Nothing after it to turn down — no pronoun word of any kind ("she/her not they/them" has one) — so it turns down what came before.
+    const nothingAfter = at >= 0 && !ws.slice(at + 1).some((w) => FAMILY.has(w) || OTHER_PRONOUN_WORDS.has(w) || (options && OPTION_WORDS.has(w)));
+    for (const f of before) (nothingAfter ? refused : allowed).add(f);
     for (const f of after) refused.add(f);
   }
   return new Set([...allowed].filter((f) => !refused.has(f)));

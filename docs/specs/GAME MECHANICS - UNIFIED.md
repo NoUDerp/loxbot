@@ -278,7 +278,9 @@ location you currently occupy.
   has a free **Pronouns** box, prefilled: any pronouns, in any script, up to
   30 characters of letters, spaces and / , - ' . and the word checks names
   get, no links; an empty box means none (the narrator then uses the name or
-  they/them). Orientation's form has the same box (2026-12-16), starting
+  they/them). The narrator's rule is unchanged: never he/she unless the
+  pronouns give them, otherwise the name or they/them — it isn't told to use
+  other pronouns such as xe/xem, though it sees them. Orientation's form has the same box (2026-12-16), starting
   from the menu's pick. The GM's pronoun list is only orientation's quick
   picks; what a
   player already has, or picks from that list, is always accepted (case

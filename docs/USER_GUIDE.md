@@ -89,8 +89,9 @@ are then reposted under your character's name and portrait.
   they/them, xe/xem, fae/faer, "any but he"…) and the orientation list's are
   given to the narrator straight away; anything else you write is
   safety-checked like a bio first (the **Narrator** line on your sheet says
-  when). The narrator is told to use them, though it may still slip on less
-  common ones.
+  when). The narrator never calls your character he or she unless your
+  pronouns say so; otherwise it uses your name or they/them (it may not use
+  pronouns like xe/xem itself).
 - `/character language:` picks the language AI narration about you is written
   in: start typing and choose, or pick **Server default** to follow the
   server. Your sheet says which language is in use.

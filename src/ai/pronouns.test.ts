@@ -78,6 +78,10 @@ describe('pronounFamilies', () => {
     expect([...pronounFamilies('any other than he')]).not.toContain('he');
     expect([...pronounFamilies('he/him but any is fine')].sort()).toEqual(['he', 'she']);
     expect([...pronounFamilies('she/her but he is fine too')].sort()).toEqual(['he', 'she']);
+    // Pronouns after the "not" are what it turns down, he/she or not (advisor).
+    expect([...pronounFamilies('she/her not they/them')]).toEqual(['she']);
+    expect([...pronounFamilies('she/they/other')]).toEqual(['she']);
+    expect([...pronounFamilies('they rather than he')]).toEqual([]);
   });
 });
 
