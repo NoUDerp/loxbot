@@ -248,6 +248,9 @@ describes: pronouns, species, background, demeanor and the start of the bio
 (about 600 characters).
 - It uses this for looks, manner and pronouns only. A bio never changes what
   happens in the game.
+- **No pronouns set?** The narrator uses your character's name, or they/them,
+  never "he" or "she". If an English narration slips, the plain line is posted
+  instead. Set your pronouns on your `/character` sheet to have them used.
 - Your bio is safety-checked before the narrator uses it. The **Narrator**
   line on your `/character` sheet says whether it is in use.
 - Your bio can't contain lines that look like the narrator's own instructions,

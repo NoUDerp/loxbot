@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { pronounFamilies, type PronounFamily } from './pronouns.js';
 import { getCharacterProfile, getPlayer, getProfileScreen, setProfileScreen } from '../db/repositories/players.js';
 import { recordAudit } from '../db/repositories/aiAudit.js';
 import type { Db } from '../types.js';
@@ -271,6 +272,19 @@ export function profileForPrompt(db: Db, userId: string): string | null {
   const status = profileStatus(db, userId);
   if (status.state === 'none') return null;
   return status.state === 'approved' ? status.line : status.traits;
+}
+
+/**
+ * The he/she pronoun families of these characters, as far as the narrator is
+ * told them: only where their profile reaches the prompt with its pronouns.
+ */
+export function givenPronouns(db: Db, userIds: string[]): Set<PronounFamily> {
+  const out = new Set<PronounFamily>();
+  for (const id of userIds) {
+    if (!profileForPrompt(db, id)?.includes('pronouns:')) continue;
+    for (const f of pronounFamilies(getCharacterProfile(db, id)?.pronouns)) out.add(f);
+  }
+  return out;
 }
 
 /**

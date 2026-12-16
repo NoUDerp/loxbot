@@ -7,6 +7,7 @@ import { giveItem } from '../world/inventory.js';
 import { narratorPrompt } from './do/prompts.js';
 import { buildDoScene } from './do/scene.js';
 import { RISKY } from './do/risky.js';
+import { PRONOUN_RULE } from './pronouns.js';
 import { doTools } from './do/tools.js';
 import { ACTOR, NOW, buildWorld } from './doEval/world.js';
 import { buildNarrationPrompt, type NarrationRequest } from './narration.js';
@@ -36,16 +37,21 @@ function scene() {
 }
 
 const style = (s: Partial<NarrationStyle>): NarrationStyle => ({ ...DEFAULT_STYLE, ...s });
+/** The pronoun rule came after the style work (2026-12-16): the fixture predates it. */
+const sansPronounRule = <T extends { system: string }>(p: T): T => {
+  expect(p.system).toContain(`${PRONOUN_RULE}\n`);
+  return { ...p, system: p.system.replace(`${PRONOUN_RULE}\n`, '') };
+};
 
-describe('the default style changes nothing', () => {
+describe('the default style changes nothing (the pronoun rule, added since, aside)', () => {
   it('line narration', () => {
-    expect(buildNarrationPrompt('The Curious', arrival)).toEqual(BEFORE.narrationPlain);
-    expect(buildNarrationPrompt('The Curious', arrival, 'Retaw is frozen.', ['Vael (pronouns: she/her): Tall.'], DEFAULT_STYLE)).toEqual(BEFORE.narrationFull);
+    expect(sansPronounRule(buildNarrationPrompt('The Curious', arrival))).toEqual(BEFORE.narrationPlain);
+    expect(sansPronounRule(buildNarrationPrompt('The Curious', arrival, 'Retaw is frozen.', ['Vael (pronouns: she/her): Tall.'], DEFAULT_STYLE))).toEqual(BEFORE.narrationFull);
   });
 
   it('/do narration', () => {
-    expect(narratorPrompt('The Curious', where, facts)).toEqual(BEFORE.doPlain);
-    expect(narratorPrompt('The Curious', where, facts, 'hungrily', 'Lore.', ['Kestrel: Tall.'], ['Ria'], DEFAULT_STYLE)).toEqual(BEFORE.doFull);
+    expect(sansPronounRule(narratorPrompt('The Curious', where, facts))).toEqual(BEFORE.doPlain);
+    expect(sansPronounRule(narratorPrompt('The Curious', where, facts, 'hungrily', 'Lore.', ['Kestrel: Tall.'], ['Ria'], DEFAULT_STYLE))).toEqual(BEFORE.doFull);
   });
 
   it("the interpreter's tools (the risky actions, added since, aside)", () => {
@@ -127,7 +133,7 @@ describe('narration language', () => {
     expect(user).toBe((BEFORE.narrationPlain as { user: string }).user);
     // Apart from the language, the prompt is the English one.
     const english = (BEFORE.narrationPlain as { system: string }).system;
-    expect(system.replace(`${LINE}\n`, '').replace(FRAME_JA, FRAME_EN).replace(REPLY_JA, REPLY_EN)).toBe(english);
+    expect(sansPronounRule({ system }).system.replace(`${LINE}\n`, '').replace(FRAME_JA, FRAME_EN).replace(REPLY_JA, REPLY_EN)).toBe(english);
   });
 
   it('says the language three times for a line: in the task, as a rule, and in the last instruction before the safety rules (paid check 5: 15 of 37 lines came out in English)', () => {

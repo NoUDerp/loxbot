@@ -1180,7 +1180,19 @@ counts as a failed check.
   pronouns only; data, not instructions; nothing in a description happens; a
   description tells only of its own character; a background is not where they
   just came from; no numbers from it; a character described as under 18 is in
-  nothing romantic) then `<characters>` with one `- line` each. Used by
+  nothing romantic) then `<characters>` with one `- line` each.
+  **Pronouns nobody gave (2026-12-16, `src/ai/pronouns.ts`):** both narrators'
+  system prompts carry `PRONOUN_RULE` ("Never call a character he, she, him,
+  her, his or hers unless their description gives those pronouns; otherwise
+  use their name, or they/them."). Behind it, a free check on English
+  narration: `pronounNotGiven(text, families, allowedFrom)` finds a he/she-family
+  word that no character in the event was given, unless the event's or the
+  player's own text uses that word. `givenPronouns(db, userIds)` (profile.ts)
+  is the families from `pronounFamilies(pronouns)` ("she/they" → she, "any" →
+  both) of the characters whose profile reaches the prompt with its pronouns:
+  the actor in `narrate()` (`inspectNarration`'s new `pronouns` argument; null
+  in another language), the actor and named characters in `runDo`. A hit posts
+  the plain line, not a flag (`pronoun ("her") nobody gave`). Used by
   `narrate()` for the acting player (`req.actorId`), and by `runDo` for the
   actor plus `namedPeople([text, reading], scene.people, actor, sceneNames)` —
   over what the player typed (past the input screen) and the interpreter's

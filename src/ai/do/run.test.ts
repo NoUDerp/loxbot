@@ -17,6 +17,7 @@ import { GORE_LABEL, parseVerdict, type SafetyClassifier } from '../safety/class
 import { onlyGore } from '../safety/guard.js';
 import { flagCount, strikeCount } from '../safety/strikes.js';
 import type { DoOutcome, RunnableAction } from './execute.js';
+import { PRONOUN_RULE } from '../pronouns.js';
 import { TEMPLATES } from './prompts.js';
 import { runDo, type RunDoDeps } from './run.js';
 import { buildDoScene } from './scene.js';
@@ -599,5 +600,41 @@ describe('runDo — insults and invented credits (paid style check, 2026-12-15)'
       outcome: { ok: true, narration: { facts: ['Kestrel mutters that Vael is an idiot and counts their credits.', 'This is roleplay: nothing changes in the game.'], keep: ['Kestrel'] }, fallbackLine: '*Kestrel mutters.*', privateReply: 'Done.' },
     });
     expect(await runDo(deps)).toMatchObject({ stage: 'narrated', publicPost: said });
+  });
+});
+
+describe('runDo — pronouns nobody gave (2026-12-16)', () => {
+  it('posts the plain line when the narration calls a character he or she that no description named so', async () => {
+    const { deps, audit } = setup({ narrator: narrator('Kestrel drinks a Water Flask, wiping her mouth.').c });
+    const r = await runDo(deps);
+    expect(r.stage).toBe('fallback');
+    expect(JSON.parse(audit().verdict!).narration.reasons).toEqual(['pronoun ("her") nobody gave']);
+  });
+
+  it("allows the actor's own pronouns, and the player's words", async () => {
+    const own = setup({ narrator: narrator('Kestrel drinks a Water Flask, wiping her mouth.').c });
+    setCharacterProfile(own.db, ACTOR, { pronouns: 'she/her' });
+    const r1 = await runDo(own.deps);
+    expect(r1.stage, own.audit().verdict!).toBe('narrated');
+    const said = setup({
+      text: 'tell Doran his ship is a junk heap',
+      interpreter: interpreter('roleplay', { summary: 'tells Doran his ship is a flying junk heap' }).c,
+      narrator: narrator('Kestrel tells Doran that his ship is a flying junk heap.').c,
+      outcome: {
+        ok: true,
+        narration: { facts: ['Kestrel tells Doran his ship is a flying junk heap.', 'This is roleplay: nothing changes in the game.'], keep: ['Kestrel'] },
+        fallbackLine: '*Kestrel tells Doran his ship is a flying junk heap.*',
+        privateReply: 'Done.',
+      },
+    });
+    const r2 = await runDo(said.deps);
+    expect(r2.stage, said.audit().verdict!).toBe('narrated');
+  });
+
+  it('tells the /do narrator the rule', async () => {
+    const seen = narrator('Kestrel drinks a Water Flask.');
+    const { deps } = setup({ narrator: seen.c });
+    await runDo(deps);
+    expect(seen.seen[0].system).toContain(PRONOUN_RULE);
   });
 });

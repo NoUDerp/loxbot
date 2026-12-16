@@ -11,7 +11,8 @@ import { recordAudit, type AuditOutcome } from '../../db/repositories/aiAudit.js
 import { getPlayer } from '../../db/repositories/players.js';
 import type { Db } from '../../types.js';
 import { loreForPrompt } from '../lore.js';
-import { isYoung, namedPeople, profileForPrompt, screenLater } from '../profile.js';
+import { givenPronouns, isYoung, namedPeople, profileForPrompt, screenLater } from '../profile.js';
+import { pronounNotGiven } from '../pronouns.js';
 import { numberNotIn } from '../narration.js';
 import { styleFor } from '../style.js';
 import type { Completer } from '../llmClient.js';
@@ -291,6 +292,9 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   if (number) return fallback([`number ${number} not in the event`]);
   const insult = insultIn(res.text, given);
   if (insult) return fallback([`insult ("${insult}")`]);
+  // He/she only for characters whose profiles in the prompt give it (English; another language has the rule alone).
+  const pronoun = style.language ? null : pronounNotGiven(res.text, givenPronouns(db, ids), given);
+  if (pronoun) return fallback([`pronoun ("${pronoun}") nobody gave`]);
   const v = await checkAiOutput(
     db,
     res.text,

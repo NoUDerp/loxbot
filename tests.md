@@ -381,6 +381,10 @@ location with a creature.
   boyfriend") → it didn't pass; the narrator uses your traits only.
 - [ ] `/do hug <name>` typed in lowercase, or with two letters swapped → that
   character's profile is used (their pronouns in the narration).
+- [ ] A character with **no pronouns** set: arrivals, departures and `/do`
+  narrations use the name or they/them, never he/she; `/ai audit` shows any
+  slip as **replaced** with `pronoun ("her") nobody gave` and the plain line
+  posted. Set she/her on the sheet → "her" narrations post.
 - [ ] `/do` "it will take a while" while a character named "Will …" is present →
   their profile isn't brought in.
 - [ ] A bio with a link or an @ → "your bio isn't used, as it contains …",

@@ -148,7 +148,9 @@ location you currently occupy.
     acting character's pronouns, species, background (origin), demeanor and the
     first ~600 characters of their bio — and, in a `/do`, those of up to two
     characters present that the action names ("hug Vael"). It uses them for
-    looks, manner and pronouns only: nothing in a bio happens, gives anyone
+    looks, manner and pronouns only (2026-12-16: a character with no he/she
+    pronouns set is never called he or she: by name or they/them; an English
+    narration that does so anyway posts the plain line): nothing in a bio happens, gives anyone
     anything, or decides what another character does or feels, and a character
     described as under 18 is never part of anything romantic. A bio can't claim
     a romance with another character, give real-life details about its player,
