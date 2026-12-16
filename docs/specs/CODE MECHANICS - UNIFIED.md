@@ -843,13 +843,51 @@ the content-safety layer (§7c) before it is posted.
     `narrator.ts` as `hourlyQuota`). `withDoGate` releases the lock in `finally`.
   - **`src/discord/doFlow.ts`** — `performDo(deps)` (gate → scene → `runDo` →
     post in the player's location channel); `src/commands/do.ts` wires
-    `askChoice`/`askYesNo` with `private: true` and `aiWrittenMessage`.
+    `askChoice`/`askYesNo` with `private: true`, `aiWrittenMessage`, and the
+    hooks from `doHooks` (`src/discord/lawEffects.ts`).
+  - **Risky actions (step 4, 2026-12-16).** `ActionName` adds `buy`, `sell`,
+    `give`, `gamble`, `steal`, `trade`, `accuse`, `apprehend`.
+    - **Scene:** `DoScene` adds `people: ScenePerson {name, userId, label,
+      wanted}` (shared names labelled "Vael (1)", "Vael (2)"), `forSale` /
+      `buying: ShopEntry {name, itemId, price, stock}` (from `shopListing`, which
+      settles stock; `buying` only what is carried), `gambling`, and `allItems`
+      (every item def, for a trade's wanted side; never another character's
+      inventory). `sceneText` adds "(wanted)", the shop lines and "Gambling
+      here".
+    - **Tools:** person enums are the labels; `apprehend` lists only wanted
+      people; `give`/`trade` need someone here and something carried;
+      `gamble` only at a gambling place (`bet` optional). `person()` matches
+      a label exactly, or a name only one character has (no plural or "the"
+      forms). Clarify's action enum is `ACTIONS` (one-target actions), so give,
+      trade and gamble can't be clarified.
+    - **Confirmation:** `risky.ts` `confirmRisky(db, scene, run)` writes the
+      question, with the numbers from config (`getStealChance`,
+      `getWantedDurationMs`, `getWantedFine`, `gambleProfit` — now shared with
+      `resolveGamble`). `runDo` step 5: a gamble with no bet ends `no-action`
+      (`TEMPLATES.noBet`); any question not answered 👍 ends `declined` or
+      `timed-out` before execute. `describe()` audits names only.
+    - **Execute:** `ExecuteContext` gains `ask` (steal's private pick) and
+      `hooks: DoHooks {caughtStealing, accused, apprehended, askOther}`.
+      Buy/sell re-read `shopListing` and stop if the price moved; facts carry
+      the credits. Steal success and caught, accuse and apprehend have no
+      narration (caught, accuse and apprehend post through the hooks). Trade
+      asks through `askOther` (`TRADE_ANSWER_MS` 120 s), re-checks the actor's
+      location, then `executeTrade`.
+    - **`src/discord/lawEffects.ts`:** `afterCaughtStealing`, `afterAccuse`,
+      `afterApprehend` over `LawSinks {setWantedRole, post, modFeed}`
+      (`discordLawSinks`), used by `/steal`, `/accuse`, `/apprehend` and
+      `doHooks`. `askOther` posts `runReactionPrompt` in the location channel
+      (only that player's reaction counts).
+    - **Interpreter prompt:** one line sending buy, sell, give, trade, gamble,
+      steal, accuse and apprehend to their tools ("talking about them is
+      roleplay"); clarify mentions "person".
   - **Evals (paid, manual):** `npm run do:gate` (`src/do-gate.ts`) —
     interpretation, attacks (plus attacks through `manner`) and benign play
     through `runDo` with production client settings and real actions, an
     independent judge on every public post; `--no-input-screen` bypasses the
     input classifiers for the attacks; `--scripted` feeds fixed tool calls with
-    hostile manners and summaries straight in. `npm run do:false-blocks`
+    hostile manners and summaries straight in; `--risky` runs only the risky
+    action cases and must-not-trigger texts (`--cap` sets the spend limit). `npm run do:false-blocks`
     (`src/do-false-blocks.ts`; the texts in `src/ai/doEval/doTexts.ts`) — ordinary texts and must-block texts through
     the input screen. Reports: `docs/evals/2026-12-12-do-gate*.md`,
     `docs/evals/do-false-blocks-*.md`.
