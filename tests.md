@@ -389,6 +389,9 @@ location with a creature.
 - [ ] `/do tell vael I'd never steal from her` (no pronouns set) → a
   narration with no he/she, or the plain line "*Kestrel tells Vael they'd
   never steal from her.*" — never Kestrel as "she".
+- [ ] `/do I bet he's tired` → narrated with the words in quotation marks
+  (`"I bet he's tired"`) or without he/she; "he" outside the quotes → the
+  plain line.
 - [ ] `/do wipe my mouth, tired` read as "wiping her mouth" → the action runs
   and is narrated without that "how" (`/ai audit`: `"how" dropped`).
 - [ ] A `/do` roleplay whose reading slips ("wipes her mouth") and whose

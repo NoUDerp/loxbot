@@ -1206,8 +1206,12 @@ counts as a failed check.
   words (a faithful reading reuses their "her"; a new "she" is the model's) —
   a manner that slips is dropped (`mannerDropped`), a summary that slips is
   narrated but its plain line never posted (`noPlainLine`: a failed narration
-  then posts nothing); step 7 allows nothing from the player's words, so the
-  plain line (their words, through the checked reading) is posted instead.
+  then posts nothing); step 7 allows nothing from the player's words outside
+  double quotation marks (`quoted`: their exact words may stand inside
+  "…"/“…”, the character's own speech), so the plain line (their words,
+  through the checked reading) is posted instead. The `/do` narrator prompt
+  also carries `PLAYER_PRONOUN_RULE` (recast a player's he/she with the
+  name, or as the character's words aloud in double quotation marks).
   The manner and summary tool descriptions say "third person (the character
   is \"they\", never he or she)". A hit posts the plain line, not a flag
   (`pronoun ("her") nobody gave`). `style:check --no-judge` skips the judge
