@@ -21,7 +21,7 @@ import { setCharacterNickname } from './identity.js';
 import { buildCharacterSheet } from '../world/character.js';
 import { characterEmbed } from './characterSheet.js';
 import { checkProfileAfterSave, narratorNote } from './profileCheck.js';
-import { START_OVER_COOLDOWN_MS, startOver, startOverProblem, type StartOverResult } from '../world/startOver.js';
+import { startOver, startOverProblem, type StartOverResult } from '../world/startOver.js';
 
 export const BEGIN_BUTTON_ID = 'orientation:begin';
 
@@ -56,12 +56,10 @@ export async function postOrientationButton(client: Client, db: Db, channelId: s
 }
 
 function startOverText(name: string): string {
-  const days = START_OVER_COOLDOWN_MS / (24 * 60 * 60 * 1000);
   return `You already have a character, **${name}**.\n\n`
     + `**Start over from scratch?** ${name} will be deleted for good: their money, items, places found, rooms and profile. `
     + 'Your new character starts fresh, with the usual starting money. Posts already made stay where they are.\n\n'
-    + `${name} stays until you finish the new character's form, so if you stop partway, nothing changes. `
-    + `Once you've started over, you can't do it again for ${days} days.`;
+    + `${name} stays until you finish the new character's form, so if you stop partway, nothing changes.`;
 }
 
 const RULES_TEXT =

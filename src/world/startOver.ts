@@ -12,9 +12,6 @@ import { isWanted } from './law.js';
  * partway (or a refused name) changes nothing.
  */
 
-/** How long a character must exist before its player can start over: the starter money isn't free to farm. */
-export const START_OVER_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
-
 /** Tables a fresh start clears for the player. */
 export const WIPED_TABLES = [
   'players', // deleted and made again: name, species, profile, money, place, screen record
@@ -40,10 +37,7 @@ export function startOverProblem(db: Db, userId: string, now: number): string | 
   if (findPassengerRoute(db, userId)) return "you're aboard a flight; start over once it lands";
   if (player.imprisoned === 1) return "you're held in a cell; start over once you're released";
   if (isWanted(db, userId, now)) return "you're wanted; start over once that's settled";
-  if (now - player.created_at < START_OVER_COOLDOWN_MS) {
-    const days = Math.ceil((player.created_at + START_OVER_COOLDOWN_MS - now) / (24 * 60 * 60 * 1000));
-    return `a character can start over 7 days after it was made (${days} more day${days === 1 ? '' : 's'})`;
-  }
+  // No wait between start-overs (the user's call, 2026-12-16).
   return null;
 }
 

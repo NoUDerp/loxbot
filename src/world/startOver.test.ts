@@ -9,10 +9,10 @@ import { createTransit } from '../db/repositories/transits.js';
 import { addPassenger, createFlight } from '../db/repositories/flights.js';
 import { upsertWanted } from '../db/repositories/wanted.js';
 import { registerCharacter } from '../commands/register.js';
-import { KEPT_TABLES, START_OVER_COOLDOWN_MS, WIPED_TABLES, startOver, startOverProblem } from './startOver.js';
+import { KEPT_TABLES, WIPED_TABLES, startOver, startOverProblem } from './startOver.js';
 
 const DAY = 24 * 60 * 60 * 1000;
-const LATER = 1 + START_OVER_COOLDOWN_MS;
+const LATER = 1000;
 
 function world() {
   const db = new Database(':memory:');
@@ -90,11 +90,12 @@ describe('startOver — what a fresh start clears', () => {
   });
 });
 
-describe('startOverProblem — no escape and no free money', () => {
-  it('lets a settled character start over once the cooldown has passed', () => {
+describe('startOverProblem — no escaping the law', () => {
+  it('lets a settled character start over at any time, even just after being made (no wait: the user\'s call)', () => {
     const db = world();
-    expect(startOverProblem(db, 'u1', LATER)).toBeNull();
-    expect(startOverProblem(db, 'u1', LATER - 1)).toMatch(/7 days/);
+    expect(startOverProblem(db, 'u1', 2)).toBeNull();
+    expect(startOver(db, { ...fresh, now: 2 }, () => 0).ok).toBe(true);
+    expect(startOverProblem(db, 'u1', 3)).toBeNull();
     expect(startOverProblem(db, 'nobody', LATER)).toMatch(/no character/);
   });
 
@@ -113,11 +114,11 @@ describe('startOverProblem — no escape and no free money', () => {
     }
   });
 
-  it('a character made again after leaving the server counts its 7 days from then (review)', () => {
+  it('a character made again after leaving the server is dated from then (review)', () => {
     const db = world();
     db.prepare("UPDATE players SET state = 'retired' WHERE user_id = 'u1'").run();
     expect(registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: LATER }, () => 0).ok).toBe(true);
-    expect(startOverProblem(db, 'u1', LATER + 1)).toMatch(/7 days/);
+    expect(getPlayer(db, 'u1')?.created_at).toBe(LATER);
   });
 
   it('a wanted mark that has run out does not count', () => {

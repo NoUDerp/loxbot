@@ -1548,9 +1548,9 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   After the save, Discord steps (grantView included) are best-effort, and
   run even if deferring the form's answer fails. `createPlayer` resets
   `created_at` when it reuses a retired row.
-- **world/startOver.ts** (2026-12-16) — `START_OVER_COOLDOWN_MS` (7 days from
-  `created_at`), `startOverProblem(db,userId,now)` (no active character,
-  `getTransit`, `findPassengerRoute`, imprisoned, `isWanted`, cooldown),
+- **world/startOver.ts** (2026-12-16) — `startOverProblem(db,userId,now)`
+  (no active character, `getTransit`, `findPassengerRoute`, imprisoned,
+  `isWanted`; no wait between start-overs),
   `startOver(db,input,rng)`: one `db.transaction` re-checks the problem,
   deletes the player's rows in `WIPED_TABLES` (players row, player-held
   stacks and instances, discoveries, mining session, mood, owned rooms with

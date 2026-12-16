@@ -6,8 +6,7 @@ import { addSpecies } from '../db/repositories/species.js';
 import { getOrientationButton, setSpawnLocationId } from '../db/repositories/config.js';
 import { upsertLocation } from '../db/repositories/locations.js';
 import { registerCharacter } from '../commands/register.js';
-import { addBalance, getBalance, getPlayer } from '../db/repositories/players.js';
-import { START_OVER_COOLDOWN_MS } from '../world/startOver.js';
+import { addBalance, getBalance, getPlayer, setImprisoned } from '../db/repositories/players.js';
 
 let db: Database.Database;
 vi.mock('../db/connection.js', () => ({ getDb: () => db }));
@@ -87,7 +86,7 @@ describe('runOrientation — a player who already has a character', () => {
   }
 
   it('is asked to confirm before starting over, and keeping changes nothing', async () => {
-    registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: Date.now() - START_OVER_COOLDOWN_MS - 1 }, () => 0);
+    registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: Date.now() }, () => 0);
     const { interaction, update, run } = pressBegin('orientation:keep');
     await run();
     const ask = (interaction.reply.mock.calls[0] as unknown as [{ content: string; components: { toJSON(): { components: { custom_id: string; label: string; style: number }[] } }[] }])[0];
@@ -99,24 +98,25 @@ describe('runOrientation — a player who already has a character', () => {
   });
 
   it('a prompt left unanswered changes nothing', async () => {
-    registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: Date.now() - START_OVER_COOLDOWN_MS - 1 }, () => 0);
+    registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: Date.now() }, () => 0);
     const { interaction, run } = pressBegin(null);
     await run();
     expect(interaction.editReply).toHaveBeenCalledWith({ content: 'You keep **Loxen**. Nothing changed.', components: [] });
   });
 
-  it('is told why when starting over is not allowed yet, with no prompt', async () => {
+  it('is told why when starting over is not allowed now, with no prompt', async () => {
     registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: Date.now() }, () => 0);
+    setImprisoned(db, 'u1', true, 'theft');
     const { interaction, run } = pressBegin('orientation:start-over');
     await run();
     expect(interaction.reply).toHaveBeenCalledTimes(1);
     expect((interaction.reply.mock.calls[0] as unknown as [{ content: string }])[0].content)
-      .toMatch(/^You already have a character, \*\*Loxen\*\*\. You can't start over from scratch right now: a character can start over 7 days after it was made \(7 more days\)\.$/);
+      .toBe("You already have a character, **Loxen**. You can't start over from scratch right now: you're held in a cell; start over once you're released.");
     expect(interaction.fetchReply).not.toHaveBeenCalled();
   });
 
   it('confirming moves the same message on to the rules, and the character stays until the form is sent', async () => {
-    registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: Date.now() - START_OVER_COOLDOWN_MS - 1 }, () => 0);
+    registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: Date.now() }, () => 0);
     const { interaction, update, run } = pressBegin('orientation:start-over');
     await run();
     expect(update).toHaveBeenCalledTimes(1);
@@ -136,7 +136,7 @@ describe('runOrientation — starting over, all the way through', () => {
   it('deletes the old character at the save, answers the form first, and tidies Discord after', async () => {
     addSpecies(db, 'corvid');
     upsertLocation(db, { id: 'far', planet: 'abrogate', place: 'market', name: 'abrogate-market', now: 1 });
-    registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: Date.now() - START_OVER_COOLDOWN_MS - 1 }, () => 0);
+    registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: Date.now() }, () => 0);
     db.prepare("UPDATE players SET current_location_id = 'far' WHERE user_id = 'u1'").run();
     addBalance(db, 'u1', 5000);
     db.prepare("INSERT INTO rooms VALUES ('t1','far','u1','Den',0), ('t2','spawn','u2','Nest',1)").run();

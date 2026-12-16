@@ -289,12 +289,11 @@ location you currently occupy.
   character-post records, the theft log, accusations, the drip-earnings
   window, corpses (world objects; their label shows the player's current
   character name), and an expired wanted mark. Refused while travelling,
-  aboard a flight, held in a cell or wanted, or within **7 days** of the
-  character being made (a character made again after leaving the server
-  counts from then); checked when the button is pressed and again when the
-  form is sent. The wait slows farming the starter money but doesn't stop it:
-  items dropped or given away first aren't deleted, and leaving and rejoining
-  also resets money to 1,000 with no wait.
+  aboard a flight, held in a cell or wanted; checked when the button is
+  pressed and again when the form is sent. There is **no wait** between
+  start-overs (the user's call: leaving and rejoining already resets money to
+  1,000 with none, and species can't be edited). So a player can farm the
+  starter money by dropping or giving away items first; GMs watch for it.
 - **Pronouns are open-ended (2026-12-16).** `/character` → **Edit Character**
   has a free **Pronouns** box, prefilled: any pronouns, in any script, up to
   30 characters of letters, spaces and / , - ' . and the word checks names

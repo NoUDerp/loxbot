@@ -115,7 +115,6 @@ are then reposted under your character's name and portrait.
   stay. The new one starts with 1,000 credits.
   - You can't start over while travelling, aboard a flight, held in a cell or
     wanted.
-  - You can't start over until a character is 7 days old.
 - `/register name:<name> species:<species>` is a bare-bones fallback for
   creating a character, with no bio or traits. Use orientation if you can.
 

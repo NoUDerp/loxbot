@@ -19,19 +19,18 @@ so a GM who set the channel afterwards saw no button.
    changes nothing. What is wiped and what is kept is listed in
    `WIPED_TABLES` / `KEPT_TABLES`; a test fails if a table naming a player
    is in neither.
-4. Refused while travelling, aboard a flight, held in a cell or wanted, or
-   within 7 days of the character being made; checked at the press and again
-   at the save.
+4. Refused while travelling, aboard a flight, held in a cell or wanted;
+   checked at the press and again at the save.
 5. After the save the form is answered at once (Discord allows 3 seconds);
    revoking the old place, refreshing presence and deleting old room threads
    follow, best-effort. A later error says the character was made.
 
 ## Decisions to confirm
 
-- **7-day wait** (`START_OVER_COOLDOWN_MS`): stops farming the starter
-  1,000, but also stops a new player who picked the wrong species (species
-  can't be edited). Leaving and rejoining already gives a fresh 1,000 with
-  no wait and keeps items, so the wait mostly stops honest players.
+- **7-day wait**: built, then dropped at the user's call ("drop the wait").
+  It slowed farming the starter 1,000 but also stopped a new player who
+  picked the wrong species, and leaving and rejoining already gives a fresh
+  1,000 with no wait.
 - Unique carried items are destroyed, not dropped.
 - Corpses, moderation records, the drip limit and the narration language
   are kept.
