@@ -1,5 +1,7 @@
 import { getLocation } from '../db/repositories/locations.js';
 import { profileTextProblem } from '../ai/safety/blocklist.js';
+import { hasWebAddress } from '../ai/lore.js';
+import { getTraitOptions } from '../db/repositories/config.js';
 import { getBalance, getCharacterProfile, getPlayer, setCharacterProfile } from '../db/repositories/players.js';
 import { getMood } from './mood.js';
 import type { CharacterSheet, Db } from '../types.js';
@@ -29,6 +31,7 @@ const PRONOUNS_SHAPE = /^[\p{L}\p{M}\s/,.'’-]+$/u;
 export function pronounsProblem(db: Db, pronouns: string): string | null {
   if (Array.from(pronouns).length > PRONOUNS_MAX) return `are longer than ${PRONOUNS_MAX} characters`;
   if (!PRONOUNS_SHAPE.test(pronouns)) return "may only use letters, spaces and / , - ' .";
+  if (hasWebAddress(pronouns)) return 'may not contain a link';
   return profileTextProblem(db, pronouns)?.replace(/^contains/, 'include') ?? null;
 }
 
@@ -47,7 +50,10 @@ export function editCharacter(
   if (bioProblem) return { ok: false, reason: `Your bio ${bioProblem}. Nothing was changed.` };
   // Pronouns are typed freely; blank means unspecified.
   const pronouns = fields.pronouns === undefined ? undefined : fields.pronouns?.trim() || null;
-  const pronounsBad = pronouns ? pronounsProblem(db, pronouns) : null;
+  // What a player already has, or picks from the GM's list, is never refused: a GM's option may be long or
+  // marked ("she/her (fem)"), and a name or bio edit sends the pronouns back unchanged.
+  const keeps = (p: string) => p === (getCharacterProfile(db, userId)?.pronouns ?? null) || getTraitOptions(db, 'pronouns').includes(p);
+  const pronounsBad = pronouns && !keeps(pronouns) ? pronounsProblem(db, pronouns) : null;
   if (pronounsBad) return { ok: false, reason: `Your pronouns ${pronounsBad}. Nothing was changed.` };
   setCharacterProfile(db, userId, { ...fields, pronouns }); // species is not an accepted field → can never change
   return { ok: true };

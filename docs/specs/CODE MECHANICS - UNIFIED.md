@@ -499,7 +499,9 @@ Pure; `now`/`rng` injected; no discord.js.
   field, so it can never change; pronouns are trimmed, blank → null, and
   refused by `pronounsProblem`: over `PRONOUNS_MAX` (30) characters, anything
   but letters/marks, spaces and / , - ' . ’, or a `profileTextProblem` hit —
-  typed freely since 2026-12-16, so checked like a name); `buildCharacterSheet(db,userId): CharacterSheet
+  typed freely since 2026-12-16; also a link (`hasWebAddress`). Never refused:
+  the pronouns a player already has, or a GM-listed option — a GM's option may
+  be long or marked, and a name or bio edit sends them back); `buildCharacterSheet(db,userId): CharacterSheet
   | null` (name/species/traits/bio/portrait + `getBalance` + `getMood` + current
   location name, or null when in transit).
 - **mood.ts** — `getMood(db,userId)` (four bars, lazy-default 50), `adjustMood(db,
@@ -1167,7 +1169,11 @@ counts as a failed check.
   also refuses a bio laid out as the game's own text (events, outcomes, words
   the narration must include) or saying what happens now. Every state but `approved` carries `traits` — the line
   without the bio, if it passes the free checks — which `profileForPrompt` uses
-  meanwhile, so pronouns work from the first line. `screenProfile(db, userId,
+  meanwhile, so pronouns work from the first line. Typed pronouns (2026-12-16; `typedPronouns`: set and not in
+  `getTraitOptions(db,'pronouns')`) are screened like a bio: with them the
+  line needs the classifiers even without a bio, and the traits fallback
+  leaves them out until it passes. `profileNote` names what waits or failed:
+  "your bio", "your pronouns" or "your bio and pronouns". `screenProfile(db, userId,
   classifiers, now)` screens an unchecked line under `PROFILE_POLICY`: at most
   `PROFILE_SCREENS_PER_DAY` (10) per player per UTC day, the same line screened
   once at a time (in-flight map); an outage leaves it unchecked; a refusal is
@@ -1218,10 +1224,12 @@ counts as a failed check.
   gives (even one the player typed) sets `noPlainLine` (review: "nod at
   her" read as "wipes her mouth and nods at her" posted Kestrel as "her");
   a manner keeps the exact-word allowance, as it only feeds the narrator.
-  `pronounFamilies` also reads GM option words, as the whole value only
-  (`any`/`all`/`any pronouns`/`all pronouns` → both, `female`/`feminine`/
-  `woman` → she, `male`/`masculine`/`man` → he; typed pronouns like "use my
-  name at all times" read nothing);
+  `pronounFamilies` also reads whole values (`any`, `all`, `any pronouns`,
+  `any/all`, `any is fine`… → both; `female`, `female pronouns`, `feminine`,
+  `woman`, `girl` → she; `male`… `boy` → he; typed text like "use my name at
+  all times" reads nothing) and a negation (`not`/`no`/`never`/`don't`/
+  `avoid`) turns down the pronouns after it up to the next comma ("she/her,
+  not he/him" → she);
   `givenPronouns` reads the bio's he/she only with no pronouns trait set.
   `withoutNames` skips names that are pronoun words ("He") and removes
   longer names first. The check runs in another language only when

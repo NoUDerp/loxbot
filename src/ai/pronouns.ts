@@ -30,23 +30,29 @@ function quotedSpans(text: string): [number, number][] {
 }
 
 /**
- * Options a GM might list that aren't pronouns themselves — read only as the
- * whole option: pronouns are typed freely too, and "use my name at all times"
- * or "not a man" mean nothing of the kind.
+ * Whole values that aren't pronouns themselves: a GM's option, or a common way
+ * of writing them. Read only as the whole value: pronouns are typed freely
+ * too, and "use my name at all times" or "not a man" mean nothing of the kind.
  */
 const OPTION_WORDS = new Map<string, PronounFamily[]>([
-  ['any', ['she', 'he']], ['all', ['she', 'he']], ['any pronouns', ['she', 'he']], ['all pronouns', ['she', 'he']],
-  ['female', ['she']], ['feminine', ['she']], ['woman', ['she']],
-  ['male', ['he']], ['masculine', ['he']], ['man', ['he']],
+  ...['any', 'all', 'any pronouns', 'all pronouns', 'any all', 'any is fine', 'any are fine'].map((k): [string, PronounFamily[]] => [k, ['she', 'he']]),
+  ...['female', 'female pronouns', 'feminine', 'woman', 'girl'].map((k): [string, PronounFamily[]] => [k, ['she']]),
+  ...['male', 'male pronouns', 'masculine', 'man', 'boy'].map((k): [string, PronounFamily[]] => [k, ['he']]),
 ]);
+/** Words that turn the pronouns after them down, up to the next comma: "she/her, not he/him". */
+const NEGATIONS = new Set(['not', 'no', 'never', 'don', 'avoid']);
 
-/** The he/she families in a character's pronouns ("she/they" → she; "xe/xem" → none; the option "any" → both; "female" → she). */
+/** The he/she families in a character's pronouns ("she/they" → she; "xe/xem" → none; "any" → both; "female" → she; "not he/him" → none). */
 export function pronounFamilies(pronouns: string | null | undefined): Set<PronounFamily> {
-  const words = (pronouns ?? '').toLowerCase().match(/[a-z]+/g) ?? [];
-  const out = new Set<PronounFamily>(OPTION_WORDS.get(words.join(' ')) ?? []);
-  for (const w of words) {
-    const f = FAMILY.get(w);
-    if (f) out.add(f);
+  const text = (pronouns ?? '').toLowerCase();
+  const out = new Set<PronounFamily>(OPTION_WORDS.get((text.match(/[a-z]+/g) ?? []).join(' ')) ?? []);
+  for (const clause of text.split(/[,;]/)) {
+    let negated = false;
+    for (const w of clause.match(/[a-z]+/g) ?? []) {
+      if (NEGATIONS.has(w)) negated = true;
+      const f = FAMILY.get(w);
+      if (f && !negated) out.add(f);
+    }
   }
   return out;
 }

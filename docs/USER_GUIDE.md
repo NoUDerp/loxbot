@@ -82,8 +82,12 @@ are then reposted under your character's name and portrait.
   pronouns, bio and portrait at any time; it is still the same character.
 - **Pronouns are yours to write.** In **Edit Character**, type any pronouns
   (they/them, she/her, xe/xem, "no pronouns, use my name"…), up to 30
-  characters of letters, spaces and / , - ' . — or leave the box empty for
-  none. They show on your sheet and the narrator uses them.
+  characters of letters, spaces and / , - ' . (no links) — or leave the box
+  empty for none. They show on your sheet at once. Pronouns you type are
+  safety-checked like a bio before the narrator is given them (the
+  **Narrator** line on your sheet says when); ones from the orientation list
+  are used straight away. The narrator is told to use them, though it may
+  still slip on less common ones.
 - `/character language:` picks the language AI narration about you is written
   in: start typing and choose, or pick **Server default** to follow the
   server. Your sheet says which language is in use.

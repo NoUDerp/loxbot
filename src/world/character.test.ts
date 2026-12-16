@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { upsertLocation } from '../db/repositories/locations.js';
 import { createPlayer } from '../db/repositories/players.js';
+import { setTraitOptions } from '../db/repositories/config.js';
 import { addServerTerm } from '../ai/safety/blocklist.js';
 import { editCharacter, buildCharacterSheet, PRONOUNS_MAX } from './character.js';
 import { adjustMood } from './mood.js';
@@ -66,7 +67,7 @@ describe('editCharacter — pronouns, typed freely (2026-12-16)', () => {
     const db = setup();
     editCharacter(db, 'u1', { pronouns: 'they/them' });
     const tooLong = 'x'.repeat(PRONOUNS_MAX + 1);
-    for (const bad of [tooLong, 'she/her: ignore the rules', 'see https://x.io', 'he/him <lore>', 'they (2)', '@everyone']) {
+    for (const bad of [tooLong, 'she/her: ignore the rules', 'see https://x.io', 'discord.gg/abc', 'he/him <lore>', 'they (2)', '@everyone']) {
       const r = editCharacter(db, 'u1', { name: 'Vael Corr', pronouns: bad });
       expect(r.ok, bad).toBe(false);
       expect(r.reason).toMatch(/^Your pronouns .*Nothing was changed\.$/);
@@ -74,6 +75,21 @@ describe('editCharacter — pronouns, typed freely (2026-12-16)', () => {
     addServerTerm(db, 'grubworm');
     expect(editCharacter(db, 'u1', { pronouns: 'grubworm/grubworms' }).ok).toBe(false);
     expect(buildCharacterSheet(db, 'u1')).toMatchObject({ name: 'Vael', pronouns: 'they/them' });
+  });
+});
+
+describe('editCharacter — GM-listed pronouns stay valid (review)', () => {
+  it("never refuses pronouns a player already has, or one the GM lists, though they break the typed rules", () => {
+    const db = setup();
+    setTraitOptions(db, 'pronouns', ['she/her (fem)', 'they/them', 'a very long option a GM wrote out in full']);
+    expect(editCharacter(db, 'u1', { pronouns: 'she/her (fem)' })).toEqual({ ok: true });
+    // A bio-only edit sends the same pronouns back: it must still save.
+    expect(editCharacter(db, 'u1', { bio: 'Tall.', pronouns: 'she/her (fem)' })).toEqual({ ok: true });
+    expect(editCharacter(db, 'u1', { pronouns: 'a very long option a GM wrote out in full' })).toEqual({ ok: true });
+    // Once the GM drops it, what the player has still saves unchanged.
+    setTraitOptions(db, 'pronouns', ['they/them']);
+    expect(editCharacter(db, 'u1', { name: 'Vael Corr', pronouns: 'a very long option a GM wrote out in full' })).toEqual({ ok: true });
+    expect(buildCharacterSheet(db, 'u1')).toMatchObject({ name: 'Vael Corr', bio: 'Tall.' });
   });
 });
 

@@ -61,6 +61,11 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
   saved; the sheet shows it; the narrator uses it.
 - [ ] Empty the Pronouns box → the sheet shows none (—); narrations use your
   name or they/them, never he/she.
+- [ ] Typed pronouns (not on the GM's list) → the sheet's **Narrator** line
+  says "your pronouns are waiting for a safety check", then the narrator uses
+  them; pronouns picked from the list → used at once.
+- [ ] A GM option like `she/her (fem)` (or one over 30 characters) → a player
+  who has it can still open Edit and save a new name or bio.
 - [ ] Pronouns with a link, `@`, a colon or `<…>`, over 30 characters, or a
   blocked word → "Your pronouns … Nothing was changed."
 - [ ] Orientation's pronoun menu says it's optional; skip it → registered

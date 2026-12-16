@@ -276,8 +276,11 @@ location you currently occupy.
 - **Pronouns are open-ended (2026-12-16).** `/character` → **Edit Character**
   has a free **Pronouns** box, prefilled: any pronouns, in any script, up to
   30 characters of letters, spaces and / , - ' . and the word checks names
-  get; an empty box means none (the narrator then uses the name or
-  they/them). The GM's pronoun list is only what orientation offers.
+  get, no links; an empty box means none (the narrator then uses the name or
+  they/them). The GM's pronoun list is only what orientation offers; what a
+  player already has, or picks from that list, is always accepted. Typed
+  pronouns (not on the list) are safety-checked like a bio before the
+  narrator gets them; until they pass, it sees the profile without them.
 - On finishing you're created at the starting location, granted a **1000-credit
   starter**, and the bot sets your **server nickname** to your character name
   (best-effort — it silently skips if it lacks permission or you're the server

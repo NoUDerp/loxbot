@@ -35,6 +35,17 @@ describe('pronounFamilies', () => {
     expect([...pronounFamilies('xe/xem')]).toEqual([]);
     expect([...pronounFamilies('fae/she')]).toEqual(['she']);
   });
+
+  it('reads the common ways of writing them, and a "not" (review)', () => {
+    expect([...pronounFamilies('female pronouns')]).toEqual(['she']);
+    expect([...pronounFamilies('girl')]).toEqual(['she']);
+    expect([...pronounFamilies('boy')]).toEqual(['he']);
+    expect([...pronounFamilies('any/all')].sort()).toEqual(['he', 'she']);
+    expect([...pronounFamilies('any is fine')].sort()).toEqual(['he', 'she']);
+    expect([...pronounFamilies('not she/her')]).toEqual([]);
+    expect([...pronounFamilies('she/her, not he/him')]).toEqual(['she']);
+    expect([...pronounFamilies('they/them, no he')]).toEqual([]);
+  });
 });
 
 describe('pronounNotGiven', () => {

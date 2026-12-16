@@ -16,14 +16,18 @@ unspecified or non-binary option".
   prefilled: any pronouns, in any script ("xe/xem", "él/elle", "no pronouns,
   use my name"). An empty box means none (unspecified): the narrator then
   uses the name or they/them. Free text, not a menu, so nothing is closed.
-- Typed pronouns reach the narrator's prompt the way a name does, so they get
-  a name's checks (`profileTextProblem`) plus a short cap (30 characters) and a
-  narrow shape: letters/marks, spaces and / , - ' . ’ — no links, mentions,
-  colons or tags. With a bio, a change re-screens the profile (its line,
-  pronouns included, is what the classifiers fingerprint); without one, the
-  traits line is used as it is, like a name.
-- `pronounFamilies` (the narrator pronoun check) reads GM option words like
-  "any" or "female" only as the whole value, so typed text like "use my name
+- Typed pronouns get a name's word checks (`profileTextProblem`) plus a short
+  cap (30 characters), a narrow shape (letters/marks, spaces and / , - ' . ’)
+  and no links. Pronouns a player already has, or picks from the GM's list,
+  are never refused (a GM's option may be long or marked, and a name or bio
+  edit sends them back unchanged); the box is never capped below them.
+- Typed pronouns (not on the GM's list) are **screened like a bio** before the
+  narrator gets them (review: 30 letters are room for an instruction, which is
+  why lore and voices are screened). Until they pass, the narrator sees the
+  profile without them; the sheet's Narrator line says what waits or failed.
+- `pronounFamilies` (the narrator pronoun check) reads whole values like
+  "any", "any/all", "female pronouns" or "girl", and a "not"/"no" up to the
+  next comma ("she/her, not he/him" → she), so typed text like "use my name
   at all times" or "not a man" means nothing to it.
 - Orientation keeps the GM's menu; its placeholder now says it's optional and
   that any pronouns can be typed later.
@@ -39,5 +43,7 @@ unspecified or non-binary option".
   (whole-value option words). Tests: `character.test.ts`,
   `characterEdit.test.ts`, `pronouns.test.ts`.
 - Docs: USER_GUIDE, both unified docs, `tests.md`.
+- Review (advisor): GM options that break the typed rules, unscreened typed
+  pronouns, common forms the check couldn't read, links — all fixed above.
 - Not tried in Discord: the bot isn't started here. The form is the same
   kind as before, with one more text box (4 of Discord's 5).

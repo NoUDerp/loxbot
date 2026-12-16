@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { pronounFamilies, wordFamilies, type PronounFamily } from './pronouns.js';
 import { getCharacterProfile, getPlayer, getProfileScreen, setProfileScreen } from '../db/repositories/players.js';
+import { getTraitOptions } from '../db/repositories/config.js';
 import { recordAudit } from '../db/repositories/aiAudit.js';
 import type { Db } from '../types.js';
 import { hasWebAddress, PROMPT_MARKERS, stripMarkers } from './lore.js';
@@ -195,19 +196,28 @@ function readRecord(db: Db, userId: string): ScreenRecord {
 
 const writeRecord = (db: Db, userId: string, r: ScreenRecord) => setProfileScreen(db, userId, JSON.stringify(r));
 
+/**
+ * Pronouns a player typed rather than picked from the GM's list (2026-12-16:
+ * pronouns are open-ended). Like a bio, they reach the narrator only once the
+ * classifiers pass them: 30 letters are room enough for an instruction.
+ */
+const typedPronouns = (db: Db, pronouns: string | null | undefined): boolean => !!pronouns && !getTraitOptions(db, 'pronouns').includes(pronouns);
+
 /** Where a player's profile stands with the narrator right now. */
 export function profileStatus(db: Db, userId: string): ProfileStatus {
   const fields = fieldsFor(db, userId);
   const line = fields && profileLine(fields);
   if (!fields || !line) return { state: 'none' };
-  const traitsLine = profileLine({ ...fields, bio: null });
+  const typed = typedPronouns(db, fields.pronouns);
+  // The traits the narrator falls back on: never a bio, nor pronouns that wait for (or failed) the screen.
+  const traitsLine = profileLine({ ...fields, bio: null, ...(typed ? { pronouns: null } : {}) });
   const traits = traitsLine && !freeProblem(db, traitsLine, false) ? traitsLine : null;
   const excerpt = fields.bio ? bioExcerpt(fields.bio) : '';
   // The whole line too: a blocked phrase could run from the traits into the bio.
   const problem = (excerpt && freeProblem(db, excerpt, true)) || freeProblem(db, line, false);
   if (problem) return { state: 'not-used', reason: problem, traits };
-  // Without a bio, the line is the traits: nothing in it for a classifier to judge.
-  if (!fields.bio || !bioExcerpt(fields.bio)) return { state: 'approved', line };
+  // Without a bio or typed pronouns, the line is GM-listed traits: nothing in it for a classifier to judge.
+  if (!excerpt && !typed) return { state: 'approved', line };
   const rec = readRecord(db, userId);
   if (rec.hash !== hashOf(line)) return { state: 'unchecked', line, traits };
   return rec.ok ? { state: 'approved', line } : { state: 'refused', line, traits };
@@ -313,14 +323,20 @@ const screensUsedUp = (db: Db, userId: string, now: number) => {
 export function profileNote(db: Db, userId: string, now: number = Date.now()): string | null {
   if (isAiBlocked(db, userId)) return "The narrator doesn't use your profile.";
   const s = profileStatus(db, userId);
+  // What the screen is about: the bio, typed pronouns, or both.
+  const f = fieldsFor(db, userId);
+  const bio = !!(f?.bio && bioExcerpt(f.bio));
+  const pronouns = typedPronouns(db, f?.pronouns);
+  const what = bio && pronouns ? 'bio and pronouns' : pronouns ? 'pronouns' : 'bio';
+  const plural = what !== 'bio';
   switch (s.state) {
     case 'none': return null;
     case 'approved': return 'The narrator draws on your profile in public lines.';
     case 'unchecked':
       return screensUsedUp(db, userId, now)
-        ? "The narrator draws on your traits; today's safety checks for your bio are used up, so it will be checked after 00:00 UTC."
-        : 'The narrator draws on your traits; your bio is waiting for a safety check.';
-    case 'refused': return "The narrator draws on your traits only: your bio didn't pass the safety check. Edit it to try again.";
+        ? `The narrator draws on your traits; today's safety checks for your ${what} are used up, so ${plural ? 'they' : 'it'} will be checked after 00:00 UTC.`
+        : `The narrator draws on your traits; your ${what} ${plural ? 'are' : 'is'} waiting for a safety check.`;
+    case 'refused': return `The narrator draws on your traits only: your ${what} didn't pass the safety check. Edit ${plural ? 'them' : 'it'} to try again.`;
     case 'not-used':
       return s.traits ? `The narrator draws on your traits only: your bio isn't used, as ${s.reason}.` : `The narrator doesn't use your profile: ${s.reason}.`;
   }

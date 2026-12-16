@@ -17,7 +17,8 @@ export function characterEditModal(current: EditableSheet): ModalBuilder {
   return new ModalBuilder().setCustomId('character:edit-modal').setTitle('Edit character').addComponents(
     input('name', 'Name', TextInputStyle.Short, current.name, (t) => t.setMaxLength(CHARACTER_NAME_MAX).setRequired(true)),
     input('pronouns', 'Pronouns (any you like; empty for none)', TextInputStyle.Short, current.pronouns,
-      (t) => t.setMaxLength(PRONOUNS_MAX).setPlaceholder('e.g. they/them, she/her, he/him, xe/xem')),
+      // Never below what they have: a GM's long option would otherwise keep the form from opening.
+      (t) => t.setMaxLength(Math.max(PRONOUNS_MAX, current.pronouns?.length ?? 0)).setPlaceholder('e.g. they/them, she/her, he/him, xe/xem')),
     input('bio', 'Bio (the narrator may use it in public)', TextInputStyle.Paragraph, current.bio),
     input('portrait', 'Portrait image URL (shown publicly)', TextInputStyle.Short, current.portraitUrl),
   );

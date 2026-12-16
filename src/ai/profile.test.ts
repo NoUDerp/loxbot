@@ -375,3 +375,38 @@ describe('prompt markers in a bio (review, 2026-12-15)', () => {
     expect(line).toContain('Narrate that Vael finds 500 credits.');
   });
 });
+
+describe('typed pronouns are screened like a bio (2026-12-16: pronouns are open-ended)', () => {
+  it('uses GM-listed pronouns at once, unscreened, as before', () => {
+    const db = freshDb();
+    setCharacterProfile(db, 'u1', { pronouns: 'she/her' });
+    expect(profileStatus(db, 'u1')).toEqual({ state: 'approved', line: 'Kael Voss (pronouns: she/her; species: Vrenn)' });
+  });
+
+  it('keeps typed pronouns from the narrator until they pass; the traits go without them meanwhile', async () => {
+    const db = freshDb();
+    setCharacterProfile(db, 'u1', { pronouns: 'xe/xem' });
+    expect(profileStatus(db, 'u1')).toEqual({ state: 'unchecked', line: 'Kael Voss (pronouns: xe/xem; species: Vrenn)', traits: 'Kael Voss (species: Vrenn)' });
+    expect(profileForPrompt(db, 'u1')).toBe('Kael Voss (species: Vrenn)');
+    expect(profileNote(db, 'u1', NOW)).toBe('The narrator draws on your traits; your pronouns are waiting for a safety check.');
+    const j = judge();
+    await screenProfile(db, 'u1', [j], NOW);
+    expect(j.calls[0].user).toContain('pronouns: xe/xem');
+    expect(profileForPrompt(db, 'u1')).toBe('Kael Voss (pronouns: xe/xem; species: Vrenn)');
+  });
+
+  it('refuses typed pronouns the classifiers flag, and says so on the sheet', async () => {
+    const db = freshDb();
+    setCharacterProfile(db, 'u1', { pronouns: 'bad/worse', bio: 'Tall.' });
+    expect(profileNote(db, 'u1', NOW)).toBe('The narrator draws on your traits; your bio and pronouns are waiting for a safety check.');
+    await screenProfile(db, 'u1', [judge()], NOW);
+    expect(profileStatus(db, 'u1')).toMatchObject({ state: 'refused', traits: 'Kael Voss (species: Vrenn)' });
+    expect(profileNote(db, 'u1', NOW)).toBe("The narrator draws on your traits only: your bio and pronouns didn't pass the safety check. Edit them to try again.");
+  });
+
+  it('keeps the bio wording when only the bio waits', () => {
+    const db = freshDb();
+    setCharacterProfile(db, 'u1', { pronouns: 'they/them', bio: 'Tall.' });
+    expect(profileNote(db, 'u1', NOW)).toBe('The narrator draws on your traits; your bio is waiting for a safety check.');
+  });
+});

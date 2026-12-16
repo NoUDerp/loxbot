@@ -18,6 +18,11 @@ describe('the Edit Character form (2026-12-16: pronouns, typed freely)', () => {
     expect(got[0].value).toBe('Kestrel');
   });
 
+  it("never caps the box below the pronouns a player has (a long GM option), or the form wouldn't open (review)", () => {
+    const long = 'a very long option a GM wrote out in full';
+    expect(inputs({ name: 'Kestrel', pronouns: long, bio: null, portraitUrl: null })[1]).toMatchObject({ value: long, max_length: long.length });
+  });
+
   it('leaves the pronouns box empty when none are set', () => {
     expect(inputs({ name: 'Kestrel', pronouns: null, bio: null, portraitUrl: null })[1].value).toBeUndefined();
   });
