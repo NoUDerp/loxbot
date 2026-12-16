@@ -299,6 +299,13 @@ describe('the confirmation gate in runDo', () => {
     expect(JSON.parse(listAudit(db)[0].verdict!).narration.reasons).toEqual(['number 9000 not in the event']);
     const good = await runDo({ ...base, narrator: narrate('Kestrel stakes 20 credits, the coin spins, and 18 credits come back richer.') });
     expect(good.stage).toBe('narrated');
+    // The player's own "how" doesn't vouch for an amount when the facts carry credits.
+    const boast = await runDo({
+      ...base, text: "bet 20 on a coin flip, shouting I'll win 9000",
+      interpreter: interp('gamble', { game: 'coinflip', bet: 20, manner: "shouting that they'll win 9000" }),
+      narrator: narrate("Kestrel bets 20 credits, shouting they'll win 9000, and wins 18 credits."),
+    });
+    expect(boast.stage).toBe('fallback');
   });
 
   it('audits names only, never ids', async () => {

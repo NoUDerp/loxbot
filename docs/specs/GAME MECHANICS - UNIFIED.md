@@ -225,7 +225,8 @@ location you currently occupy.
       the same way; apprehending works only on someone wanted.
     - Buying, selling, giving, gambling and trades are narrated in the channel
       with the credits (a narration with any amount the event didn't have is
-      replaced by the plain line); the commands stay private. Only whole items
+      replaced by the plain line). `/sell`, `/give` and `/play` stay private;
+      `/buy` asks in the channel but replies privately. Only whole items
       can be bought: a shop restocking shows what is fully back. Two characters with one name
       are told apart as "Vael (1)", "Vael (2)".
   - **Limits:** one `/do` at a time, then a 15-second pause; each `/do` uses one

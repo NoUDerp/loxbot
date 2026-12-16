@@ -284,8 +284,10 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const given = [...facts.keep, ...facts.facts, scene.place, scene.planet, manner ?? ''].join(' ');
   // Behind the voice and lore screens, for free: no money the event didn't have, no insults. A plain line, not a flag.
   if (mentionsCredits(res.text) && !mentionsCredits(given)) return fallback(['credits not in the event']);
-  // Now that buys, sales and bets carry credits, the amounts themselves must be the event's (review, 2026-12-16).
-  const number = numberNotIn(res.text, given);
+  // Now that buys, sales and bets carry credits, the amounts themselves must be the event's (review, 2026-12-16) —
+  // and then the facts alone vouch for numbers, not the player's "how" ("shouting I'll win 9000").
+  const forNumbers = facts.facts.some(mentionsCredits) ? [...facts.keep, ...facts.facts, scene.place, scene.planet].join(' ') : given;
+  const number = numberNotIn(res.text, forNumbers);
   if (number) return fallback([`number ${number} not in the event`]);
   const insult = insultIn(res.text, given);
   if (insult) return fallback([`insult ("${insult}")`]);

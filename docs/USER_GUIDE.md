@@ -229,8 +229,9 @@ can type up to 300 characters, in any language.
   minute. Talking about one ("I joke that Doran should be arrested") is just
   roleplay.
 - **What others see.** Buying, selling, giving, gambling and trades are
-  narrated in the channel, credits included; use `/buy`, `/sell`, `/give` or
-  `/play` to keep them private. A successful theft is never posted: you pick
+  narrated in the channel, credits included. `/sell`, `/give` and `/play`
+  answer only you (`/buy` shows its list in the channel, but the purchase
+  itself stays private). A successful theft is never posted: you pick
   what to take from a private list. Getting caught, an accusation and an
   apprehension are announced, as with the commands.
 - **Trades** ask the other player in the channel, with a ping, and they have
