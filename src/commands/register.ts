@@ -9,7 +9,7 @@ import { refreshPresence } from '../discord/presenceDisplay.js';
 import { recordDiscovery } from '../world/discovery.js';
 import { startingPlacement } from '../world/prison.js';
 import { profileTextProblem } from '../ai/safety/blocklist.js';
-import { CHARACTER_NAME_MAX, characterNameProblem } from '../world/character.js';
+import { CHARACTER_NAME_MAX, characterNameProblem, pronounsListed, pronounsProblem } from '../world/character.js';
 import type { Command, Db } from '../types.js';
 
 export function registerCharacter(
@@ -34,6 +34,10 @@ export function registerCharacter(
   if (nameProblem) return { ok: false, message: `That name ${nameProblem}. Please choose another.` };
   const bioProblem = input.profile?.bio ? profileTextProblem(db, input.profile.bio) : null;
   if (bioProblem) return { ok: false, message: `Your bio ${bioProblem}. Please change it.` };
+  // Pronouns are typed freely in orientation's form (2026-12-16): a GM-listed option always stands.
+  const pronouns = input.profile?.pronouns === undefined ? undefined : input.profile.pronouns?.trim() || null;
+  const pronounsBad = pronouns && !pronounsListed(db, pronouns) ? pronounsProblem(db, pronouns) : null;
+  if (pronounsBad) return { ok: false, message: `Your pronouns ${pronounsBad}. Please change them.` };
   const placement = startingPlacement(db, rng);
   if (!placement) {
     return { ok: false, message: 'No starting location is configured. Ask a GM to set one.' };
@@ -47,7 +51,7 @@ export function registerCharacter(
     now: input.now,
   });
   if (input.profile) {
-    setCharacterProfile(db, input.userId, input.profile);
+    setCharacterProfile(db, input.userId, { ...input.profile, pronouns });
   }
   setBalance(db, input.userId, getStarterBalance(db));
   upsertMood(db, input.userId, { happiness: 50, energy: 50, comfort: 50, sociability: 50 });

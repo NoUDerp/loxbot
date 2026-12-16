@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { addSpecies } from '../db/repositories/species.js';
-import { setSpawnLocationId, setPrisonPlanet, addPrisonCell } from '../db/repositories/config.js';
+import { setSpawnLocationId, setPrisonPlanet, addPrisonCell, setTraitOptions } from '../db/repositories/config.js';
 import { upsertLocation, retireLocation } from '../db/repositories/locations.js';
 import { getPlayer, getBalance, getCharacterProfile, retirePlayer, addBalance } from '../db/repositories/players.js';
 import { getLastPlayAt } from '../db/repositories/mood.js';
@@ -80,6 +80,29 @@ describe('registerCharacter', () => {
     const res = registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: 1 }, () => 0);
     expect(res).toMatchObject({ ok: true, spawnId: 'cell', imprisoned: true });
     expect(getPlayer(db, 'u1')).toMatchObject({ current_location_id: 'cell', imprisoned: 1 });
+  });
+});
+
+describe('registerCharacter — pronouns typed in orientation (2026-12-16)', () => {
+  const reg = (db: ReturnType<typeof world>, pronouns: string | null) =>
+    registerCharacter(db, { userId: 'u1', name: 'Vael', species: 'vulpine', now: 1, profile: { pronouns } }, () => 0);
+
+  it('takes any pronouns typed, trimmed, and none for a blank box', () => {
+    const db = world();
+    expect(reg(db, '  xe/xem ').ok).toBe(true);
+    expect(getCharacterProfile(db, 'u1')!.pronouns).toBe('xe/xem');
+    const blank = world();
+    expect(reg(blank, '   ').ok).toBe(true);
+    expect(getCharacterProfile(blank, 'u1')!.pronouns).toBeNull();
+  });
+
+  it('refuses typed pronouns that break the rules, creating nothing — but never a GM-listed option', () => {
+    const db = world();
+    const r = reg(db, 'see discord.gg/abc');
+    expect(r).toMatchObject({ ok: false, message: 'Your pronouns may not contain a link. Please change them.' });
+    expect(getPlayer(db, 'u1')).toBeUndefined();
+    setTraitOptions(db, 'pronouns', ['she/her (fem)']);
+    expect(reg(db, 'she/her (fem)').ok).toBe(true);
   });
 });
 

@@ -496,7 +496,14 @@ Pure; `now`/`rng` injected; no discord.js.
   `getNeighbors`, idempotent).
 - **character.ts** — `editCharacter(db,userId,fields)` (reject if no active
   character; applies profile via `setCharacterProfile`; species not an accepted
-  field, so it can never change); `buildCharacterSheet(db,userId): CharacterSheet
+  field, so it can never change; pronouns are trimmed, blank → null, and
+  refused by `pronounsProblem`: over `PRONOUNS_MAX` (30) characters, Hangul
+  fillers (blank letters), no letter at all (marks alone), anything but
+  letters/marks, spaces and / , - ' . ’, a link (`hasWebAddress`), or a
+  `profileTextProblem` hit — typed freely since 2026-12-16. Never refused: the
+  pronouns a player already has, or a GM-listed option (`pronounsListed`: case
+  and spacing aside) — a GM's option may be long or marked, and a name or bio
+  edit sends them back); `buildCharacterSheet(db,userId): CharacterSheet
   | null` (name/species/traits/bio/portrait + `getBalance` + `getMood` + current
   location name, or null when in transit).
 - **mood.ts** — `getMood(db,userId)` (four bars, lazy-default 50), `adjustMood(db,
@@ -987,8 +994,9 @@ counts as a failed check.
   (reporter, jump link, whether the audit shows it was AI-written — never the
   text) and an audit row (kind `report`), and removes the reporter's 🚩. Limited
   to 5 reports per reporter per hour, one per message.
-- **Names and bios:** `registerCharacter` and `editCharacter` refuse text that
-  `profileTextProblem` flags, before saving anything; names go through
+- **Names, pronouns and bios:** `registerCharacter` and `editCharacter` refuse
+  text that `profileTextProblem` flags, before saving anything (typed pronouns
+  also `pronounsProblem`, above); names go through
   `characterNameProblem` (`src/world/character.ts`): not empty, at most
   `CHARACTER_NAME_MAX` (32, Discord's nickname limit; counted in characters),
   and `profileTextProblem`. The name inputs (`/register`, the orientation and
@@ -1163,7 +1171,20 @@ counts as a failed check.
   also refuses a bio laid out as the game's own text (events, outcomes, words
   the narration must include) or saying what happens now. Every state but `approved` carries `traits` — the line
   without the bio, if it passes the free checks — which `profileForPrompt` uses
-  meanwhile, so pronouns work from the first line. `screenProfile(db, userId,
+  meanwhile, so pronouns work from the first line. Typed pronouns (2026-12-16; `typedPronouns`: set, not
+  `pronounsListed` (the GM's options, case and spacing aside) and not
+  `plainPronouns` (only pronoun words, any/all/anything, pronoun(s) and
+  not/no/but/except, e.g. "xe/xem", "any but he"; no filler or girl/man, so
+  "good girl" is screened)) are
+  treated like a bio: `freeProblem(…, true)` (out-of-character tells, prompt
+  labels) → 'not-used'; otherwise the line needs the classifiers even without
+  a bio, and the traits fallback leaves them out until it passes. 'not-used'
+  carries `part` ('bio' | 'pronouns' | 'bio and pronouns', plus
+  `pronounsReason` when both fail on their own), and `profileNote`
+  names what waits or failed ("your pronouns will be checked once it's
+  changed" when a bad bio holds them back; "bio or pronouns" for a refusal,
+  since the classifier judges the line whole). `isYoung` reads the pronouns
+  too. `screenProfile(db, userId,
   classifiers, now)` screens an unchecked line under `PROFILE_POLICY`: at most
   `PROFILE_SCREENS_PER_DAY` (10) per player per UTC day, the same line screened
   once at a time (in-flight map); an outage leaves it unchecked; a refusal is
@@ -1182,9 +1203,15 @@ counts as a failed check.
   just came from; no numbers from it; a character described as under 18 is in
   nothing romantic) then `<characters>` with one `- line` each.
   **Pronouns nobody gave (2026-12-16, `src/ai/pronouns.ts`):** both narrators'
-  system prompts carry `PRONOUN_RULE` ("Never call a character he, she, him,
-  her, his or hers unless their description gives those pronouns; otherwise
-  use their name, or they/them."). Behind it, a free check on English
+  system prompts carry `PRONOUN_RULE` ("Call each character by name; for a
+  pronoun, use the ones their description gives, whatever they are. Never
+  call a character he, she, him, her, his or hers unless their description
+  gives those pronouns; with none given, use their name, or they/them." —
+  since 2026-12-16; before, it ended "otherwise use their name, or
+  they/them", which told a xe/xem character's narrator to say "they". No
+  examples in it: "(xe/xem, fae/faer…)" had a character with no pronouns
+  called "xe"; and the name first: opening on pronouns, more lines left the
+  name out). Behind it, a free check on English
   narration: `pronounNotGiven(text, families, allowedFrom, names)` finds a
   he/she word whose family no character in the event was given and that
   `allowedFrom` doesn't use word for word; `names` (game-written: items,
@@ -1214,9 +1241,20 @@ counts as a failed check.
   gives (even one the player typed) sets `noPlainLine` (review: "nod at
   her" read as "wipes her mouth and nods at her" posted Kestrel as "her");
   a manner keeps the exact-word allowance, as it only feeds the narrator.
-  `pronounFamilies` also reads GM option words (`any`/`all` → both,
-  `female`/`feminine`/`woman` → she, `male`/`masculine`/`man` → he);
-  `givenPronouns` reads the bio's he/she only with no pronouns trait set.
+  `pronounFamilies` also reads option words (`any`, `anything`, `all` →
+  both; `female`, `feminine`, `woman`, `girl` → she; `male`… `boy` → he) when
+  every word is about pronouns (pronoun words incl. they/xe/fae/ey…, option
+  words, negations, filler like "pronouns are fine"; a bracketed GM note
+  aside), so "use my name at all times" or "not a man" read nothing; a
+  negation (`not`/`no`/`never`/`don't`/`avoid`/`except`/`besides`/
+  `neither`/`nor`/`instead`/`without`/`than`; `but` only right after
+  any/anything/all) refuses the pronouns after it in its clause (up to a
+  comma), or with no pronoun word of any kind after, those before ("he/him
+  never"; "she/her not they/them" → she); a refused family
+  is dropped ("any but he/him" → she; "she/her, not he/him" → she; "she/her
+  but he is fine too" → both);
+  `givenPronouns` reads the pronouns only once the narrator has them, else
+  the approved bio's he/she (never the name).
   `withoutNames` skips names that are pronoun words ("He") and removes
   longer names first. The check runs in another language only when
   `looksEnglish(text, names)` (≥ 3 of the/and/with/their/they/them/of/is/
@@ -1229,6 +1267,15 @@ counts as a failed check.
   (the report says "not judged") and the report shows a dropped "how". `do:gate` reports, per engine, the
   plain lines and nothing-posted outcomes (and how many over pronouns) and
   the dropped "how"s, and the risky table has a "Why not narrated" column.
+  **Paid check `npm run pronoun:check`** (`src/pronoun-check.ts`, 2026-12-16):
+  every character gets the same pronouns per case (none, they/them, she/her,
+  xe/xem, fae/faer); three regular lines × `--runs` (3) and two `/do`s ×
+  `--do-runs` (2) through `narrate`/`runDo` on the default engine, no judge;
+  each narration is read by word outside double quotes as given / they only /
+  no pronoun / other, and a plain line shows its reasons and what the model
+  wrote. `--sets`, `--lines-only`, `--label`, `--cap` (default $0.10; in-flight
+  calls count a hold in the ledger, so the guard runs high), `--dry`. About
+  0.012¢ a line and 0.05¢ a `/do`. Writes `docs/evals/<date>-pronoun-check.md`.
   `profilesBlock` is used by `narrate()` for the acting player
   (`req.actorId`), and by `runDo` for the actor, the action's other party
   (give, trade, steal, accuse, apprehend: `involved()`, named or not), plus
@@ -1466,12 +1513,21 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   Begin button in the configured `orientation_channel_id`), and
   `runOrientation(interaction)` — the ephemeral wizard: rules → age → four
   string-selects (species + traits, each capped at Discord's 25 options) →
-  Continue → modal (name/bio/portrait) → `registerCharacter` → grantView +
+  Continue → modal (`orientationModal(pick)`: name/pronouns/bio/portrait, the
+  pronouns box starting from the menu's pick; read with `editedFields`) →
+  `registerCharacter` → grantView +
   `recordDiscovery` + `refreshPresence` + `setCharacterNickname` → sheet embed.
   Timeout-guarded; post-submit errors reply honestly (not disguised as timeouts).
 - **characterSheet.ts** — `characterEmbed(sheet)`: the shared `CharacterSheet`
   embed (includes the mood bars), reused by `/character` and the orientation
   success reply.
+- **characterEdit.ts** (2026-12-16) — `orientationModal(pick?)`: orientation's
+  form, the same questions (custom id `orientation:modal`), pronouns prefilled
+  with the menu's pick; `characterEditModal(sheet)`: the
+  `/character` Edit form (name, pronouns, bio, portrait; prefilled; pronouns a
+  free Short input, not required, `PRONOUNS_MAX`, placeholder
+  "e.g. they/them, she/her, he/him, xe/xem"); `editedFields(get)`: the answers
+  as `editCharacter` fields, an empty pronouns box → null (unspecified).
 - **consumeFlow.ts / playFlow.ts** — `runConsume(interaction, 'eat'|'drink')` and
   `runPlay(interaction, activity)`: resolve the guild DB, call `consumeForMood`/
   `playAction`, and reply with the mood change (or the cooldown / reject reason).
@@ -1534,7 +1590,8 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `steal`, `trade`, `wanted`, `weather`
   (no `/board` — shuttle boarding is by reaction). `register` still exists as a
   fallback but its `registerCharacter(db,{...,profile?},rng)` now also stores the
-  profile, `setBalance`s the starter, and resets mood; the orientation wizard is
+  profile (typed pronouns trimmed, blank → null, and refused by
+  `pronounsProblem` unless GM-listed, 2026-12-16), `setBalance`s the starter, and resets mood; the orientation wizard is
   the primary path. `character` shows the sheet + Edit modal. `eat`/`drink`
   consume an item for its mood effect. `play` is a **subcommand group**:
   `rest`/`socialize`/`game` raise mood (via `runPlay`), while `coinflip`/`dice`

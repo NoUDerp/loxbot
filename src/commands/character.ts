@@ -1,9 +1,7 @@
-import {
-  ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType, MessageFlags,
-  ModalBuilder, SlashCommandBuilder, TextInputBuilder, TextInputStyle,
-} from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType, MessageFlags, SlashCommandBuilder } from 'discord.js';
 import { getDb } from '../db/connection.js';
-import { buildCharacterSheet, CHARACTER_NAME_MAX, editCharacter } from '../world/character.js';
+import { buildCharacterSheet, editCharacter } from '../world/character.js';
+import { characterEditModal, editedFields } from '../discord/characterEdit.js';
 import { characterEmbed } from '../discord/characterSheet.js';
 import { checkProfileAfterSave, narratorNote } from '../discord/profileCheck.js';
 import { getWorldAiName, isCharacterPostsEnabled } from '../db/repositories/config.js';
@@ -76,32 +74,8 @@ const character: Command = {
       await btn.update(buttons());
     }
 
-    const current = buildCharacterSheet(db, interaction.user.id);
-    const modal = new ModalBuilder().setCustomId('character:edit-modal').setTitle('Edit character');
-    const nameInput = new TextInputBuilder()
-      .setCustomId('name')
-      .setLabel('Name')
-      .setStyle(TextInputStyle.Short)
-      .setMaxLength(CHARACTER_NAME_MAX)
-      .setRequired(true)
-      .setValue(current?.name ?? sheet.name);
-    const bioInput = new TextInputBuilder()
-      .setCustomId('bio')
-      .setLabel('Bio (the narrator may use it in public)')
-      .setStyle(TextInputStyle.Paragraph)
-      .setRequired(false)
-      .setValue(current?.bio ?? '');
-    const portraitInput = new TextInputBuilder()
-      .setCustomId('portrait')
-      .setLabel('Portrait image URL (shown publicly)')
-      .setStyle(TextInputStyle.Short)
-      .setRequired(false)
-      .setValue(current?.portraitUrl ?? '');
-    modal.addComponents(
-      new ActionRowBuilder<TextInputBuilder>().addComponents(nameInput),
-      new ActionRowBuilder<TextInputBuilder>().addComponents(bioInput),
-      new ActionRowBuilder<TextInputBuilder>().addComponents(portraitInput),
-    );
+    // Name, pronouns (typed freely, 2026-12-16), bio and portrait, prefilled with the sheet as it is now.
+    const modal = characterEditModal(buildCharacterSheet(db, interaction.user.id) ?? sheet);
     await btn.showModal(modal);
 
     let sub;
@@ -116,11 +90,7 @@ const character: Command = {
     }
 
     try {
-      const name = sub.fields.getTextInputValue('name');
-      const bio = sub.fields.getTextInputValue('bio');
-      const portrait = sub.fields.getTextInputValue('portrait');
-
-      const edited = editCharacter(db, interaction.user.id, { name, bio: bio || null, portraitUrl: portrait || null });
+      const edited = editCharacter(db, interaction.user.id, editedFields((id) => sub.fields.getTextInputValue(id)));
       if (!edited.ok) {
         await sub.reply({ content: edited.reason ?? 'Could not update your character.', flags: MessageFlags.Ephemeral });
         return;

@@ -34,15 +34,19 @@ the place where your character is standing right now.
 press **Begin Orientation**. The steps are private, so only you see them:
 - agree to the rules;
 - confirm your age;
-- pick a species and your traits (pronouns, origin, demeanor);
-- give a name (up to 32 characters), a bio and a portrait image link.
+- pick a species and your traits (pronouns, origin, demeanor). Pronouns are
+  optional: the list is a quick pick, and the next step has a box where you
+  can type any pronouns you like, or leave it empty for none;
+- give a name (up to 32 characters), your pronouns, a bio and a portrait
+  image link.
 
 The bio and portrait are optional, and both can be shown publicly. Your server
 nickname becomes your character's name, and you start with **1,000 credits**.
 On some servers you start in a prison cell.
 
 **2. Check your sheet.** `/character` shows your portrait, traits, bio, mood,
-credits and location. **Edit Character** changes your name, bio or portrait.
+credits and location. **Edit Character** changes your name, pronouns, bio or
+portrait.
 Your species can't be changed. You get one character per server.
 
 **3. Look around.** Of the world's place channels, you see only the one you're in.
@@ -76,8 +80,19 @@ are then reposted under your character's name and portrait.
 ## Playing
 
 ### Your character
-- `/character` shows your sheet. **Edit Character** changes your name, bio and
-  portrait at any time; it is still the same character.
+- `/character` shows your sheet. **Edit Character** changes your name,
+  pronouns, bio and portrait at any time; it is still the same character.
+- **Pronouns are yours to write.** In **Edit Character**, type any pronouns
+  (they/them, she/her, xe/xem, "no pronouns, use my name"…), up to 30
+  characters of letters, spaces and / , - ' . (no links) — or leave the box
+  empty for none. They show on your sheet at once. Plain pronouns (she/her,
+  they/them, xe/xem, fae/faer, "any but he"…) and the orientation list's are
+  given to the narrator straight away; anything else you write is
+  safety-checked like a bio first (the **Narrator** line on your sheet says
+  when). The narrator is told to use your pronouns, whatever they are, and
+  often uses just your name; it never calls your character he or she unless
+  your pronouns say so. With none set, it uses your name or they/them. It
+  can still slip now and then (say "they" for xe/xem).
 - `/character language:` picks the language AI narration about you is written
   in: start typing and choose, or pick **Server default** to follow the
   server. Your sheet says which language is in use.
@@ -261,8 +276,7 @@ describes: pronouns, species, background, demeanor and the start of the bio
   or accuse) has she/her, a "she" is let through, and only the narrator's
   instructions stop it from meaning you. It reads English: a narration in
   another language is checked only if it came out in English anyway.
-  Pronouns are picked during orientation, when you create your character,
-  and show on your `/character` sheet.
+  Set your pronouns in orientation or, any time, in **Edit Character**.
 - Your bio is safety-checked before the narrator uses it. The **Narrator**
   line on your `/character` sheet says whether it is in use.
 - Your bio can't contain lines that look like the narrator's own instructions,
@@ -314,7 +328,7 @@ opts in.
   - The checks are rules for a 13+ audience, code checks, a blocklist, and two
     separate safety AIs that must both approve the line.
   - If any check fails, the plain game line is posted instead.
-- **Checks on names and bios:** blocklisted words are refused.
+- **Checks on names, pronouns and bios:** blocklisted words are refused.
 - **🚩 Report:** react 🚩 to any message the bot posted, including a character
   post. The mods get a private link to it, and the 🚩 disappears again so your
   report stays discreet.
@@ -381,6 +395,8 @@ tools, which are under `/ai`.
    Optionally, set a respawn point with `/gm config respawn`.
 4. **Add species** players can pick: `/gm species add`. Optionally, set the
    trait choices offered (pronouns, origin, demeanor) with `/gm traits set`.
+   The pronoun choices are orientation's quick picks; players can type any
+   pronouns in orientation's form or later with **Edit Character**.
 5. **Set up channels:**
    - `/gm config orientation-channel` (where new players start);
    - `/gm config mod-feed-channel` (a private staff channel for safety and law

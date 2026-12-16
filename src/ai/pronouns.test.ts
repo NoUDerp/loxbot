@@ -6,7 +6,7 @@ import type { Completer } from './llmClient.js';
 import type { SafetyClassifier } from './safety/classifier.js';
 
 const SAFE: SafetyClassifier = { name: 'stub', complete: (async () => 'SAFE') as Completer };
-import { looksEnglish, pronounFamilies, pronounNotGiven, PLAYER_PRONOUN_RULE } from './pronouns.js';
+import { looksEnglish, plainPronouns, pronounFamilies, pronounNotGiven, PLAYER_PRONOUN_RULE, PRONOUN_RULE } from './pronouns.js';
 
 describe('pronounFamilies', () => {
   it('reads she and he from what a player wrote, and nothing from other sets', () => {
@@ -21,11 +21,67 @@ describe('pronounFamilies', () => {
     expect([...pronounFamilies(null)]).toEqual([]);
   });
 
-  it('reads the words a GM might list as pronoun options (review)', () => {
+  it('reads the words a GM might list as pronoun options, as the whole option only (review)', () => {
     expect([...pronounFamilies('female')]).toEqual(['she']);
     expect([...pronounFamilies('Male')]).toEqual(['he']);
     expect([...pronounFamilies('all pronouns')].sort()).toEqual(['he', 'she']);
+    expect([...pronounFamilies('Any.')].sort()).toEqual(['he', 'she']);
     expect([...pronounFamilies('human')]).toEqual([]);
+  });
+
+  it("doesn't read option words inside what a player typed freely (2026-12-16)", () => {
+    expect([...pronounFamilies('no pronouns, use my name at all times')]).toEqual([]);
+    expect([...pronounFamilies('not a man')]).toEqual([]);
+    expect([...pronounFamilies('xe/xem')]).toEqual([]);
+    expect([...pronounFamilies('fae/she')]).toEqual(['she']);
+  });
+
+  it('reads the common ways of writing them, and a "not" (review)', () => {
+    expect([...pronounFamilies('female pronouns')]).toEqual(['she']);
+    expect([...pronounFamilies('girl')]).toEqual(['she']);
+    expect([...pronounFamilies('boy')]).toEqual(['he']);
+    expect([...pronounFamilies('any/all')].sort()).toEqual(['he', 'she']);
+    expect([...pronounFamilies('any is fine')].sort()).toEqual(['he', 'she']);
+    expect([...pronounFamilies('not she/her')]).toEqual([]);
+    expect([...pronounFamilies('she/her, not he/him')]).toEqual(['she']);
+    expect([...pronounFamilies('they/them, no he')]).toEqual([]);
+  });
+
+  it('reads the ways a GM writes options, and "except"/"but" (review)', () => {
+    for (const both of ['Any (ask first)', 'any pronoun', 'any pronouns are fine', 'all are fine', 'Male/Female', 'any pronouns welcome']) {
+      expect([...pronounFamilies(both)].sort()).toEqual(['he', 'she']);
+    }
+    for (const notHe of ['any except he/him', 'any but he', 'anything but he/him', "any, just don't use he"]) {
+      expect([...pronounFamilies(notHe)]).toEqual(['she']);
+    }
+    expect([...pronounFamilies('girl, twelve years old')]).toEqual([]);
+  });
+
+  it('knows plain pronouns: pronoun words only, any script but Latin screened', () => {
+    for (const p of ['she/her', 'They/Them', 'xe/xem/xyr', 'fae/faer', 'e/em/eir', 'any', 'any but he', 'it/its', 'she, not he']) expect(plainPronouns(p)).toBe(true);
+    for (const p of ['vel/velk', 'no pronouns, use my name', 'girl, twelve years old', 'él/elle', 'she, event line', '']) expect(plainPronouns(p)).toBe(false);
+  });
+
+  it("isn't fooled into plain by short phrases: only pronoun words, any/all and a no skip the screen (second review)", () => {
+    for (const p of ['good girl', 'use her, girl', 'just use her, please', 'his woman, her man', 'man is good, woman is not', 'girl, not woman', 'female']) {
+      expect(plainPronouns(p)).toBe(false);
+    }
+    for (const p of ['any pronouns', 'she/her, not he/him', 'any but he', 'they/them']) expect(plainPronouns(p)).toBe(true);
+  });
+
+  it('reads a "not" after the pronouns, and neither/nor, instead of, without; "but" refuses only after "any" (second review)', () => {
+    expect([...pronounFamilies('he/him never')]).toEqual([]);
+    expect([...pronounFamilies('any, he/him not preferred')]).toEqual(['she']);
+    expect([...pronounFamilies('neither he nor she')]).toEqual([]);
+    expect([...pronounFamilies('they/them instead of he')]).toEqual([]);
+    expect([...pronounFamilies('they, without he/him')]).toEqual([]);
+    expect([...pronounFamilies('any other than he')]).not.toContain('he');
+    expect([...pronounFamilies('he/him but any is fine')].sort()).toEqual(['he', 'she']);
+    expect([...pronounFamilies('she/her but he is fine too')].sort()).toEqual(['he', 'she']);
+    // Pronouns after the "not" are what it turns down, he/she or not (advisor).
+    expect([...pronounFamilies('she/her not they/them')]).toEqual(['she']);
+    expect([...pronounFamilies('she/they/other')]).toEqual(['she']);
+    expect([...pronounFamilies('they rather than he')]).toEqual([]);
   });
 });
 
@@ -61,6 +117,15 @@ describe('pronounNotGiven', () => {
     expect(pronounNotGiven('Kestrel guesses that he\'s tired.', none, '', [], said)).toBe('he');
     expect(pronounNotGiven('Kestrel says, "she looks tired," and she yawns.', none, '', [], said)).toBe('she');
     expect(pronounNotGiven('"I bet he\'s tired," Kestrel says, and he yawns.', none, '', [], said)).toBe('he');
+  });
+
+  it('both narrators are told to use the pronouns a description gives, any of them, and never he/she otherwise (2026-12-16)', () => {
+    // The name first: opening on pronouns, lines left the name out ("missing Vael", paid checks -4 and -5).
+    expect(PRONOUN_RULE).toMatch(/^- Call each character by name; for a pronoun, use the ones their description gives, whatever they are\./);
+    // No examples: with "(xe/xem, fae/faer, they/them…)" in it, a character with no pronouns was called "xe" (paid check -4).
+    expect(PRONOUN_RULE).not.toMatch(/xe|fae/);
+    expect(PRONOUN_RULE).toMatch(/Never call a character he, she, him, her, his or hers unless their description gives those pronouns/);
+    expect(PRONOUN_RULE).toMatch(/with none given, use their name, or they\/them\.$/);
   });
 
   it('the /do rule for the player\'s he/she offers the name or quoted speech, in double quotation marks', () => {

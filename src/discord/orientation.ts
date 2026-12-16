@@ -1,9 +1,9 @@
 import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, ComponentType,
-  MessageFlags, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder,
-  TextInputStyle,
+  MessageFlags, StringSelectMenuBuilder,
   type ButtonInteraction, type GuildMember,
 } from 'discord.js';
+import { editedFields, orientationModal } from './characterEdit.js';
 import { getOrientationChannelId, getTraitOptions, getWorldAiName } from '../db/repositories/config.js';
 import { listSpecies } from '../db/repositories/species.js';
 import { getPlayer } from '../db/repositories/players.js';
@@ -13,7 +13,7 @@ import { makeVisibilityFns } from './visibility.js';
 import { refreshPresence } from './presenceDisplay.js';
 import { recordDiscovery } from '../world/discovery.js';
 import { setCharacterNickname } from './identity.js';
-import { buildCharacterSheet, CHARACTER_NAME_MAX } from '../world/character.js';
+import { buildCharacterSheet } from '../world/character.js';
 import { characterEmbed } from './characterSheet.js';
 import { checkProfileAfterSave, narratorNote } from './profileCheck.js';
 
@@ -100,7 +100,7 @@ export async function runOrientation(interaction: ButtonInteraction): Promise<vo
       .addOptions(speciesOptions.slice(0, 25).map((value) => ({ label: value, value })));
     const pronounsSelect = new StringSelectMenuBuilder()
       .setCustomId('orientation:pronouns')
-      .setPlaceholder('Pronouns')
+      .setPlaceholder('Pronouns (optional; you can type your own in the next step)')
       .addOptions(getTraitOptions(db, 'pronouns').slice(0, 25).map((value) => ({ label: value, value })));
     const originSelect = new StringSelectMenuBuilder()
       .setCustomId('orientation:origin')
@@ -165,28 +165,8 @@ export async function runOrientation(interaction: ButtonInteraction): Promise<vo
     }
 
     const c = continueInteraction!;
-    const modal = new ModalBuilder().setCustomId('orientation:modal').setTitle('Character details');
-    const nameInput = new TextInputBuilder()
-      .setCustomId('name')
-      .setLabel('Name')
-      .setStyle(TextInputStyle.Short)
-      .setMaxLength(CHARACTER_NAME_MAX)
-      .setRequired(true);
-    const bioInput = new TextInputBuilder()
-      .setCustomId('bio')
-      .setLabel('Bio (the narrator may use it in public)')
-      .setStyle(TextInputStyle.Paragraph)
-      .setRequired(false);
-    const portraitInput = new TextInputBuilder()
-      .setCustomId('portrait')
-      .setLabel('Portrait image URL (shown publicly)')
-      .setStyle(TextInputStyle.Short)
-      .setRequired(false);
-    modal.addComponents(
-      new ActionRowBuilder<TextInputBuilder>().addComponents(nameInput),
-      new ActionRowBuilder<TextInputBuilder>().addComponents(bioInput),
-      new ActionRowBuilder<TextInputBuilder>().addComponents(portraitInput),
-    );
+    // Name, pronouns (typed freely, starting from the menu's pick: 2026-12-16), bio and portrait.
+    const modal = orientationModal(pronouns);
     await c.showModal(modal);
 
     const sub = await c.awaitModalSubmit({
@@ -195,9 +175,7 @@ export async function runOrientation(interaction: ButtonInteraction): Promise<vo
     });
 
     try {
-      const name = sub.fields.getTextInputValue('name');
-      const bio = sub.fields.getTextInputValue('bio');
-      const portrait = sub.fields.getTextInputValue('portrait');
+      const { name, pronouns: typed, bio, portraitUrl } = editedFields((id) => sub.fields.getTextInputValue(id));
 
       const res = registerCharacter(
         db,
@@ -206,13 +184,7 @@ export async function runOrientation(interaction: ButtonInteraction): Promise<vo
           name,
           species: species!,
           now: Date.now(),
-          profile: {
-            bio: bio || null,
-            pronouns,
-            origin,
-            demeanor,
-            portraitUrl: portrait || null,
-          },
+          profile: { bio, pronouns: typed, origin, demeanor, portraitUrl },
         },
         Math.random,
       );

@@ -13,8 +13,14 @@ const WORDS: Record<PronounFamily, readonly string[]> = {
 const FAMILY = new Map<string, PronounFamily>(Object.entries(WORDS).flatMap(([f, ws]) => ws.map((w) => [w, f as PronounFamily])));
 const PRONOUN = /\b(?:she|her|hers|herself|he|him|his|himself)\b/gi;
 
-/** The narrators' rule, word for word in both prompts. */
-export const PRONOUN_RULE = '- Never call a character he, she, him, her, his or hers unless their description gives those pronouns; otherwise use their name, or they/them.';
+/**
+ * The narrators' rule, word for word in both prompts. Pronouns are typed
+ * freely since 2026-12-16, so it tells them to use the given ones, whatever
+ * they are — with no examples ("(xe/xem, fae/faer…)" had a character with no
+ * pronouns called "xe": docs/evals/2026-12-16-pronoun-check-4.md), and the
+ * name first (opening on pronouns, lines left the name out: -4 and -5).
+ */
+export const PRONOUN_RULE = '- Call each character by name; for a pronoun, use the ones their description gives, whatever they are. Never call a character he, she, him, her, his or hers unless their description gives those pronouns; with none given, use their name, or they/them.';
 
 /**
  * The `/do` narrator's rule for a player's own he/she ("I bet he's tired"):
@@ -29,23 +35,75 @@ function quotedSpans(text: string): [number, number][] {
   return [...text.matchAll(/"[^"]*"|“[^”]*”/g)].map((m) => [m.index!, m.index! + m[0].length]);
 }
 
-/** Words a GM might list as a pronoun option that aren't pronouns themselves. */
-const OPTION_WORDS = new Map<string, PronounFamily[]>([
-  ['any', ['she', 'he']], ['all', ['she', 'he']],
-  ['female', ['she']], ['feminine', ['she']], ['woman', ['she']],
-  ['male', ['he']], ['masculine', ['he']], ['man', ['he']],
+/** Pronoun words that aren't he/she: they, it, xe, fae, ey… */
+const OTHER_PRONOUN_WORDS = new Set([
+  'they', 'them', 'their', 'theirs', 'themself', 'themselves', 'it', 'its', 'itself', 'one', 'ones', 'oneself',
+  'xe', 'xem', 'xyr', 'xyrs', 'xir', 'xirs', 'xemself', 'xyrself', 'ze', 'zie', 'zir', 'zirs', 'zem', 'zer', 'zers',
+  'hir', 'hirs', 'zemself', 'zirself', 'hirself', 'fae', 'faer', 'faers', 'faeself', 'ey', 'em', 'eir', 'eirs',
+  'emself', 'e', 've', 'ver', 'vis', 'vers', 'verself', 'per', 'pers', 'perself', 'ae', 'aer', 'aers', 'aerself',
 ]);
+/** Words that name pronouns rather than being them: "any", "female", "girl"… */
+const OPTION_WORDS = new Map<string, PronounFamily[]>([
+  ...['any', 'anything', 'all'].map((k): [string, PronounFamily[]] => [k, ['she', 'he']]),
+  ...['female', 'feminine', 'woman', 'girl'].map((k): [string, PronounFamily[]] => [k, ['she']]),
+  ...['male', 'masculine', 'man', 'boy'].map((k): [string, PronounFamily[]] => [k, ['he']]),
+]);
+/**
+ * Words that turn pronouns down within their clause (up to a comma): those
+ * after them ("she/her, not he/him", "neither he nor she"), or with none
+ * after, those before ("he/him never"). "But" only after "any" ("any but he";
+ * "she/her but he is fine too" refuses nothing).
+ */
+const NEGATIONS = new Set(['not', 'no', 'never', 'don', 'avoid', 'except', 'besides', 'neither', 'nor', 'instead', 'without', 'than']);
+const ANY_WORDS = new Set(['any', 'anything', 'all']);
+/** Words around pronouns that say nothing of their own: "any pronouns are fine", "don't use he". */
+const FILLER = new Set([
+  'pronoun', 'pronouns', 'are', 'is', 'fine', 'ok', 'okay', 'welcome', 'good', 'and', 'or', 'also', 'too', 'both',
+  'either', 't', 'use', 'just', 'please', 'prefer', 'preferred',
+]);
+const known = (w: string) => FAMILY.has(w) || OTHER_PRONOUN_WORDS.has(w) || OPTION_WORDS.has(w) || NEGATIONS.has(w) || w === 'but' || FILLER.has(w);
+/**
+ * The words plain pronouns may use (second review): pronoun words, any/all
+ * and a few no's — not the filler or "girl"/"man", which make phrases ("good
+ * girl") a classifier should judge.
+ */
+const PLAIN_WORDS = new Set([...FAMILY.keys(), ...OTHER_PRONOUN_WORDS, ...ANY_WORDS, 'pronoun', 'pronouns', 'not', 'no', 'but', 'except']);
+const wordsOf = (s: string) => s.toLowerCase().match(/\p{L}+/gu) ?? [];
 
-/** The he/she families in what a player picked as their pronouns ("she/they" → she; "any", "all" → both; "female" → she). */
+/**
+ * The he/she families in a character's pronouns ("she/they" → she; "xe/xem" →
+ * none; "any" → both; "female" → she; "any but he/him" → she; "not he/him" →
+ * none). Words like "any" or "man" count only where every word is about
+ * pronouns (a GM's note in brackets aside): pronouns are typed freely, and
+ * "use my name at all times" or "not a man" mean nothing of the kind.
+ */
 export function pronounFamilies(pronouns: string | null | undefined): Set<PronounFamily> {
-  const words = (pronouns ?? '').toLowerCase().match(/[a-z]+/g) ?? [];
-  const out = new Set<PronounFamily>();
-  for (const w of words) {
-    for (const f of OPTION_WORDS.get(w) ?? []) out.add(f);
-    const f = FAMILY.get(w);
-    if (f) out.add(f);
+  const text = (pronouns ?? '').toLowerCase();
+  const options = wordsOf(text.replace(/\([^)]*\)/g, ' ')).every(known);
+  const familiesOf = (w: string): PronounFamily[] => (FAMILY.has(w) ? [FAMILY.get(w)!] : options ? (OPTION_WORDS.get(w) ?? []) : []);
+  const allowed = new Set<PronounFamily>();
+  const refused = new Set<PronounFamily>();
+  for (const clause of text.split(/[,;]/)) {
+    const ws = wordsOf(clause);
+    const at = ws.findIndex((w, i) => NEGATIONS.has(w) || (w === 'but' && i > 0 && ANY_WORDS.has(ws[i - 1])));
+    const before = (at < 0 ? ws : ws.slice(0, at)).flatMap(familiesOf);
+    const after = at < 0 ? [] : ws.slice(at + 1).flatMap(familiesOf);
+    // Nothing after it to turn down — no pronoun word of any kind ("she/her not they/them" has one) — so it turns down what came before.
+    const nothingAfter = at >= 0 && !ws.slice(at + 1).some((w) => FAMILY.has(w) || OTHER_PRONOUN_WORDS.has(w) || (options && OPTION_WORDS.has(w)));
+    for (const f of before) (nothingAfter ? refused : allowed).add(f);
+    for (const f of after) refused.add(f);
   }
-  return out;
+  return new Set([...allowed].filter((f) => !refused.has(f)));
+}
+
+/**
+ * Whether typed pronouns are only words about pronouns ("xe/xem", "any but
+ * he", "she, not he"): nothing in them for a classifier to judge, so the
+ * narrator gets them at once. Anything else waits for the safety screen.
+ */
+export function plainPronouns(pronouns: string): boolean {
+  const words = wordsOf(pronouns);
+  return words.length > 0 && words.every((w) => PLAIN_WORDS.has(w)) && /^[\p{L}\s/,.'’-]+$/u.test(pronouns);
 }
 
 /** The he/she families of the pronoun words in running text ("any" is just a word here). */
