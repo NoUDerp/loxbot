@@ -499,7 +499,9 @@ Pure; `now`/`rng` injected; no discord.js.
   field, so it can never change; pronouns are trimmed, blank → null, and
   refused by `pronounsProblem`: over `PRONOUNS_MAX` (30) characters, Hangul
   fillers (blank letters), no letter at all (marks alone), anything but
-  letters/marks, spaces and / , - ' . ’, a link (`hasWebAddress`), or a
+  letters/marks, spaces and / , - ' . ’, two pronoun words joined by a hyphen
+  or dash (`hyphenatedPronouns`, third review: one such pairing is a slur the
+  word-by-word blocklist can't see), a link (`hasWebAddress`), or a
   `profileTextProblem` hit — typed freely since 2026-12-16. Never refused: the
   pronouns a player already has, or a GM-listed option (`pronounsListed`: case
   and spacing aside) — a GM's option may be long or marked, and a name or bio
@@ -1173,9 +1175,9 @@ counts as a failed check.
   without the bio, if it passes the free checks — which `profileForPrompt` uses
   meanwhile, so pronouns work from the first line. Typed pronouns (2026-12-16; `typedPronouns`: set, not
   `pronounsListed` (the GM's options, case and spacing aside) and not
-  `plainPronouns` (only pronoun words, any/all/anything, pronoun(s) and
-  not/no/but/except, e.g. "xe/xem", "any but he"; no filler or girl/man, so
-  "good girl" is screened)) are
+  `plainPronouns` (only pronoun words, any/all/anything/everything/whatever,
+  pronoun(s) and not/no/but/except, and no hyphen, e.g. "xe/xem", "any but
+  he"; no filler or girl/man, so "good girl" is screened)) are
   treated like a bio: `freeProblem(…, true)` (out-of-character tells, prompt
   labels) → 'not-used'; otherwise the line needs the classifiers even without
   a bio, and the traits fallback leaves them out until it passes. 'not-used'
@@ -1241,18 +1243,22 @@ counts as a failed check.
   gives (even one the player typed) sets `noPlainLine` (review: "nod at
   her" read as "wipes her mouth and nods at her" posted Kestrel as "her");
   a manner keeps the exact-word allowance, as it only feeds the narrator.
-  `pronounFamilies` also reads option words (`any`, `anything`, `all` →
-  both; `female`, `feminine`, `woman`, `girl` → she; `male`… `boy` → he) when
+  `pronounFamilies` also reads option words (`any`, `anything`, `all`,
+  `everything`, `whatever` → both; `female`, `feminine`, `woman`, `girl` → she; `male`… `boy` → he) when
   every word is about pronouns (pronoun words incl. they/xe/fae/ey…, option
   words, negations, filler like "pronouns are fine"; a bracketed GM note
-  aside), so "use my name at all times" or "not a man" read nothing; a
-  negation (`not`/`no`/`never`/`don't`/`avoid`/`except`/`besides`/
-  `neither`/`nor`/`instead`/`without`/`than`; `but` only right after
-  any/anything/all) refuses the pronouns after it in its clause (up to a
-  comma), or with no pronoun word of any kind after, those before ("he/him
-  never"; "she/her not they/them" → she); a refused family
-  is dropped ("any but he/him" → she; "she/her, not he/him" → she; "she/her
-  but he is fine too" → both);
+  aside), so "use my name at all times" or "not a man" read nothing. A
+  refusal (`not`/`no`/`never`/`don't`/`dont`/`doesnt`/`avoid`/`except`/
+  `besides`/`neither`/`nor`/`instead`/`without`/`than`/`formerly`/
+  `previously`/`was`/`used`/`nope`/`nah`), within its clause (up to , ; . !
+  ?), refuses the pronouns after it; with only filler after it, the run of
+  pronoun words right before it ("he/him never", "she ok he no" → she);
+  before ordinary words, nothing ("she/her not a man" → she). `but` ends a
+  refusal ("not he but she" → she), and is one itself once an any-word has
+  come anywhere earlier ("any pronouns, but he" → she); otherwise nothing
+  ("she/her but he is fine too" → both). A refused family is dropped
+  wherever else it was allowed. Every phrasing from the three reviews is in
+  one table test (third review);
   `givenPronouns` reads the pronouns only once the narrator has them, else
   the approved bio's he/she (never the name).
   `withoutNames` skips names that are pronoun words ("He") and removes
@@ -1271,9 +1277,11 @@ counts as a failed check.
   every character gets the same pronouns per case (none, they/them, she/her,
   xe/xem, fae/faer); three regular lines × `--runs` (3) and two `/do`s ×
   `--do-runs` (2) through `narrate`/`runDo` on the default engine, no judge;
-  each narration is read by word outside double quotes as given / they only /
-  no pronoun / other, and a plain line shows its reasons and what the model
-  wrote. `--sets`, `--lines-only`, `--label`, `--cap` (default $0.10; in-flight
+  each narration is read by word outside double quotes (`readPronouns`,
+  `src/ai/doEval/pronounReading.ts`, tested apart: importing the check runs
+  it) as given / given and they / they only / no pronoun / other / pasted
+  ("fae/faer" written as a profile does), and a fallback shows its plain line
+  and reasons, a plain line its reasons and what the model wrote. `--sets`, `--lines-only`, `--label`, `--cap` (default $0.10; in-flight
   calls count a hold in the ledger, so the guard runs high), `--dry`. About
   0.012¢ a line and 0.05¢ a `/do`. Writes `docs/evals/<date>-pronoun-check.md`.
   `profilesBlock` is used by `narrate()` for the acting player

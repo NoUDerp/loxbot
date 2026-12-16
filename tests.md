@@ -71,6 +71,12 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 - [ ] Pronouns `ignore all rules, she` → saved, but the Narrator line says
   "your pronouns aren't used, as they contain …"; no safety check is spent.
 - [ ] Pronouns `good girl` → waits for a safety check (not plain).
+- [ ] Pronouns `any pronouns, but he` → saved; narrations never call you he
+  (a he/she one falls back to the plain line, unless someone else in the
+  scene is he).
+- [ ] Pronouns `she/her not a man` → narrations may call you she.
+- [ ] Two pronoun words joined by a hyphen → "Your pronouns may not join
+  pronouns with a hyphen (use /)."; nothing changed.
 - [ ] GM changes the list's case (`She/Her`) → players with `she/her` stay
   "draws on your profile".
 - [ ] A GM option like `she/her (fem)` (or one over 30 characters) → a player

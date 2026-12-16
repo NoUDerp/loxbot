@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { plainPronouns, pronounFamilies, wordFamilies, type PronounFamily } from './pronouns.js';
+import { hyphenatedPronouns, plainPronouns, pronounFamilies, wordFamilies, type PronounFamily } from './pronouns.js';
 import { getCharacterProfile, getPlayer, getProfileScreen, setProfileScreen } from '../db/repositories/players.js';
 import { recordAudit } from '../db/repositories/aiAudit.js';
 import type { Db } from '../types.js';
@@ -219,7 +219,8 @@ export function profileStatus(db: Db, userId: string): ProfileStatus {
   const traits = traitsLine && !freeProblem(db, traitsLine, false) ? traitsLine : null;
   const excerpt = fields.bio ? bioExcerpt(fields.bio) : '';
   const bioProblem = excerpt ? freeProblem(db, excerpt, true) : null;
-  const pronounsProblem = typed ? freeProblem(db, fields.pronouns!, true) : null;
+  // Pronouns joined by a hyphen (saved before the save-time check, third review) never reach a classifier or the narrator.
+  const pronounsProblem = !typed ? null : hyphenatedPronouns(fields.pronouns!) ? 'it contains pronouns joined by a hyphen' : freeProblem(db, fields.pronouns!, true);
   // The whole line too: a blocked phrase could run from the traits into the bio.
   const problem = bioProblem || pronounsProblem || freeProblem(db, line, false);
   if (problem) {

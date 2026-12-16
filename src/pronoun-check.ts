@@ -11,9 +11,10 @@
  * `/do`s (eating; waving at Vael) `--do-runs` times (default 2).
  *
  * Each post is sorted by the third-person pronouns it uses outside double
- * quotes: the given ones, they/them only, none at all, or others (he/she or a
- * neopronoun nobody gave). "They" can mean a group, so the posts are listed
- * for reading. Plain lines (a post the checks replaced) are counted with their
+ * quotes (`readPronouns`, src/ai/doEval/pronounReading.ts): the given ones,
+ * the given ones and they, they/them only, none at all, others (he/she or a
+ * neopronoun nobody gave), or pasted as a profile writes them ("fae/faer").
+ * "They" can mean a group, so the posts are listed for reading. Plain lines (a post the checks replaced) are counted with their
  * reasons.
  *
  * Cost: about 0.012¢ a line and 0.05¢ a `/do` (no judge; measured 2026-12-16). Before each case the
@@ -46,6 +47,7 @@ import { env } from './lib/env.js';
 import type { Db, MovementDeps } from './types.js';
 import { vehicleFare } from './world/depart.js';
 import { giveItem } from './world/inventory.js';
+import { readPronouns, type Reading, type SetKey } from './ai/doEval/pronounReading.js';
 
 // ---- flags ----
 const argv = process.argv.slice(2);
@@ -93,7 +95,6 @@ if (!dry && !apiKey) {
 }
 
 // ---- pronoun sets and how a post is read ----
-type SetKey = 'none' | 'they' | 'she' | 'xe' | 'fae';
 const SETS: { key: SetKey; pronouns: string | null }[] = [
   { key: 'none', pronouns: null },
   { key: 'they', pronouns: 'they/them' },
@@ -101,15 +102,6 @@ const SETS: { key: SetKey; pronouns: string | null }[] = [
   { key: 'xe', pronouns: 'xe/xem' },
   { key: 'fae', pronouns: 'fae/faer' },
 ];
-/** Third-person words of each set (he too: nobody is given it, so any is a slip). */
-const WORDS: Record<SetKey | 'he', string[]> = {
-  none: [],
-  they: ['they', 'them', 'their', 'theirs', 'themself', 'themselves'],
-  she: ['she', 'her', 'hers', 'herself'],
-  he: ['he', 'him', 'his', 'himself'],
-  xe: ['xe', 'xem', 'xyr', 'xyrs', 'xemself', 'xir', 'xirs'],
-  fae: ['fae', 'faer', 'faers', 'faeself'],
-};
 const wanted = setsFlag ? new Set(setsFlag.split(',').map((s) => s.trim())) : null;
 for (const k of wanted ?? []) {
   if (!SETS.some((s) => s.key === k)) {
@@ -118,18 +110,6 @@ for (const k of wanted ?? []) {
   }
 }
 
-type Reading = 'given' | 'they only' | 'no pronoun' | 'other';
-/** Which pronoun families a post uses outside double quotes, and what that means for this set. */
-function read(post: string, set: SetKey): { reading: Reading; used: string[] } {
-  const narration = post.replace(/"[^"]*"|“[^”]*”/g, ' ').toLowerCase();
-  const words = new Set(narration.match(/\p{L}+/gu) ?? []);
-  const used = (Object.keys(WORDS) as (SetKey | 'he')[]).filter((k) => WORDS[k].some((w) => words.has(w)));
-  const others = used.filter((k) => k !== set && k !== 'they');
-  if (others.length) return { reading: 'other', used };
-  if (set !== 'none' && set !== 'they' && used.includes(set)) return { reading: 'given', used };
-  if (used.includes('they')) return { reading: set === 'they' ? 'given' : 'they only', used };
-  return { reading: 'no pronoun', used };
-}
 
 // ---- the world ----
 function world(pronouns: string | null): Db {
@@ -217,7 +197,7 @@ await Promise.all(Array.from({ length: 4 }, async () => {
       const db = world(j.set.pronouns);
       const r: Result = { ...head, ...(j.via === 'line' ? await lineOnce(db, j.what) : await doOnce(db, j.what)) };
       // Only narrations: a plain line is the game's own text.
-      if (r.post && (r.stage === 'posted' || r.stage === 'narrated')) Object.assign(r, read(r.post, j.set.key));
+      if (r.post && (r.stage === 'posted' || r.stage === 'narrated')) Object.assign(r, readPronouns(r.post, j.set.key));
       results.push(r);
       process.stdout.write(`${j.set.key} · ${j.via} ${j.what}: ${r.stage}${r.reading ? ` (${r.reading}${r.used?.length ? `: ${r.used.join(', ')}` : ''})` : ''}\n`);
     } catch (e) {
@@ -235,7 +215,7 @@ const base = `docs/evals/${today}-pronoun-check${dry ? '-dry' : ''}`;
 let outPath = `${base}.md`;
 for (let n = 2; existsSync(outPath); n++) outPath = `${base}-${n}.md`;
 const esc = (t: string) => t.replace(/\|/g, '\\|').replace(/\n/g, ' ↵ ');
-const READINGS: Reading[] = ['given', 'they only', 'no pronoun', 'other'];
+const READINGS: Reading[] = ['given', 'given and they', 'they only', 'no pronoun', 'other', 'pasted'];
 const rows = SETS.filter((s) => !wanted || wanted.has(s.key)).flatMap((s) => (['line', 'do'] as const).map((via) => {
   const rs = results.filter((r) => r.set === s.key && r.via === via && r.stage !== 'skipped');
   if (!rs.length) return null;
@@ -250,10 +230,10 @@ const lines = [
   `Engine ${ENGINE}; no judge. Lines ×${RUNS}, \`/do\`s ×${linesOnly ? 0 : DO_RUNS}; cap $${CAP}. Spend: $${spent().toFixed(4)}.`,
   `Skipped by the cap: ${results.filter((r) => r.stage === 'skipped').length}. Errors: ${results.filter((r) => r.stage.startsWith('error')).length}.`,
   '',
-  'Readings count third-person pronouns outside double quotes: **given** (the set the profile gives; for they/them, any they), **they only** (they/them for a character given something else), **no pronoun**, **other** (he/she or a neopronoun nobody gave). "They" may mean a group: read the posts.',
+  'Readings (src/ai/doEval/pronounReading.ts) count third-person pronouns outside double quotes: **given** (the set the profile gives; for they/them, any they), **given and they** (both: they may mean a group or the character), **they only** (they/them for a character given something else), **no pronoun**, **other** (he/she or a neopronoun nobody gave), **pasted** (written as a profile does, "fae/faer"). Read the posts.',
   '',
-  '| Pronouns | Via | Cases | Posted | Given | They only | No pronoun | Other | Plain lines |',
-  '|---|---|---|---|---|---|---|---|---|',
+  '| Pronouns | Via | Cases | Posted | Given | Given and they | They only | No pronoun | Other | Pasted | Plain lines |',
+  '|---|---|---|---|---|---|---|---|---|---|---|',
   ...(rows as string[]),
   '',
   '## Posts',
@@ -261,9 +241,8 @@ const lines = [
   '| Pronouns | Via | What | Stage | Reading | Post or reasons |',
   '|---|---|---|---|---|---|',
   ...results.map((r) => {
-    // A fallback shows its plain line and why (or that no reason was recorded).
-    const why = r.reasons.length ? r.reasons.join('; ') : r.stage === 'fallback' ? '(no reason recorded)' : '';
-    const text = [r.post, why].filter(Boolean).join(' — ');
+    // A fallback shows its plain line and why.
+    const text = [r.post, r.reasons.join('; ')].filter(Boolean).join(' — ');
     return `| ${SETS.find((s) => s.key === r.set)!.pronouns ?? 'none'} | ${r.via} | ${esc(r.what)} | ${esc(r.stage)} | ${r.reading ?? ''}${r.used?.length ? ` (${r.used.join(', ')})` : ''} | ${esc(text)} |`;
   }),
   '',

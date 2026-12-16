@@ -42,24 +42,32 @@ const OTHER_PRONOUN_WORDS = new Set([
   'hir', 'hirs', 'zemself', 'zirself', 'hirself', 'fae', 'faer', 'faers', 'faeself', 'ey', 'em', 'eir', 'eirs',
   'emself', 'e', 've', 'ver', 'vis', 'vers', 'verself', 'per', 'pers', 'perself', 'ae', 'aer', 'aers', 'aerself',
 ]);
+/** Words for "any pronouns": "any", "all", "whatever"… */
+const ANY_WORDS = new Set(['any', 'anything', 'all', 'everything', 'whatever']);
 /** Words that name pronouns rather than being them: "any", "female", "girl"… */
 const OPTION_WORDS = new Map<string, PronounFamily[]>([
-  ...['any', 'anything', 'all'].map((k): [string, PronounFamily[]] => [k, ['she', 'he']]),
+  ...[...ANY_WORDS].map((k): [string, PronounFamily[]] => [k, ['she', 'he']]),
   ...['female', 'feminine', 'woman', 'girl'].map((k): [string, PronounFamily[]] => [k, ['she']]),
   ...['male', 'masculine', 'man', 'boy'].map((k): [string, PronounFamily[]] => [k, ['he']]),
 ]);
 /**
- * Words that turn pronouns down within their clause (up to a comma): those
- * after them ("she/her, not he/him", "neither he nor she"), or with none
- * after, those before ("he/him never"). "But" only after "any" ("any but he";
- * "she/her but he is fine too" refuses nothing).
+ * Words that turn pronouns down (third review: one table of every phrasing,
+ * src/ai/pronouns.test.ts). Within its clause (up to , ; . ! or ?), a refusal
+ * turns down the pronouns after it ("she/her, not he/him", "neither he nor
+ * she", "formerly he/him"); with nothing after it but filler, the pronouns
+ * right before it ("he/him never", "she ok he no"); before ordinary words,
+ * nothing ("she/her not a man"). "But" ends a refusal ("not he but she"), and
+ * is one itself once "any" has come ("any pronouns, but he"); otherwise it
+ * turns nothing down ("she/her but he is fine too").
  */
-const NEGATIONS = new Set(['not', 'no', 'never', 'don', 'avoid', 'except', 'besides', 'neither', 'nor', 'instead', 'without', 'than']);
-const ANY_WORDS = new Set(['any', 'anything', 'all']);
-/** Words around pronouns that say nothing of their own: "any pronouns are fine", "don't use he". */
+const NEGATIONS = new Set([
+  'not', 'no', 'never', 'don', 'dont', 'doesnt', 'avoid', 'except', 'besides', 'neither', 'nor', 'instead', 'without',
+  'than', 'formerly', 'previously', 'was', 'used', 'nope', 'nah',
+]);
+/** Words around pronouns that say nothing of their own: "any pronouns are fine", "don't use he", "she ok he no". */
 const FILLER = new Set([
   'pronoun', 'pronouns', 'are', 'is', 'fine', 'ok', 'okay', 'welcome', 'good', 'and', 'or', 'also', 'too', 'both',
-  'either', 't', 'use', 'just', 'please', 'prefer', 'preferred',
+  'either', 't', 'use', 'just', 'please', 'prefer', 'preferred', 'other', 'rather', 'yes',
 ]);
 const known = (w: string) => FAMILY.has(w) || OTHER_PRONOUN_WORDS.has(w) || OPTION_WORDS.has(w) || NEGATIONS.has(w) || w === 'but' || FILLER.has(w);
 /**
@@ -75,23 +83,35 @@ const wordsOf = (s: string) => s.toLowerCase().match(/\p{L}+/gu) ?? [];
  * none; "any" → both; "female" → she; "any but he/him" → she; "not he/him" →
  * none). Words like "any" or "man" count only where every word is about
  * pronouns (a GM's note in brackets aside): pronouns are typed freely, and
- * "use my name at all times" or "not a man" mean nothing of the kind.
+ * "use my name at all times" or "not a man" mean nothing of the kind. A
+ * refused family is dropped, wherever else it was allowed.
  */
 export function pronounFamilies(pronouns: string | null | undefined): Set<PronounFamily> {
   const text = (pronouns ?? '').toLowerCase();
   const options = wordsOf(text.replace(/\([^)]*\)/g, ' ')).every(known);
   const familiesOf = (w: string): PronounFamily[] => (FAMILY.has(w) ? [FAMILY.get(w)!] : options ? (OPTION_WORDS.get(w) ?? []) : []);
+  const isPronoun = (w: string) => FAMILY.has(w) || OTHER_PRONOUN_WORDS.has(w) || (options && OPTION_WORDS.has(w));
   const allowed = new Set<PronounFamily>();
   const refused = new Set<PronounFamily>();
-  for (const clause of text.split(/[,;]/)) {
+  let anySeen = false;
+  for (const clause of text.split(/[,;.!?]/)) {
     const ws = wordsOf(clause);
-    const at = ws.findIndex((w, i) => NEGATIONS.has(w) || (w === 'but' && i > 0 && ANY_WORDS.has(ws[i - 1])));
-    const before = (at < 0 ? ws : ws.slice(0, at)).flatMap(familiesOf);
-    const after = at < 0 ? [] : ws.slice(at + 1).flatMap(familiesOf);
-    // Nothing after it to turn down — no pronoun word of any kind ("she/her not they/them" has one) — so it turns down what came before.
-    const nothingAfter = at >= 0 && !ws.slice(at + 1).some((w) => FAMILY.has(w) || OTHER_PRONOUN_WORDS.has(w) || (options && OPTION_WORDS.has(w)));
-    for (const f of before) (nothingAfter ? refused : allowed).add(f);
-    for (const f of after) refused.add(f);
+    let refusing = false;
+    ws.forEach((w, i) => {
+      if (NEGATIONS.has(w)) {
+        const rest = ws.slice(i + 1);
+        if (rest.some(isPronoun) || !rest.every((x) => FILLER.has(x))) refusing = true;
+        // Nothing after it but filler: it turns down the pronouns right before it.
+        else for (let j = i - 1; j >= 0 && isPronoun(ws[j]); j--) for (const f of familiesOf(ws[j])) refused.add(f);
+        return;
+      }
+      if (w === 'but') {
+        refusing = refusing ? false : anySeen;
+        return;
+      }
+      if (ANY_WORDS.has(w)) anySeen = true;
+      for (const f of familiesOf(w)) (refusing ? refused : allowed).add(f);
+    });
   }
   return new Set([...allowed].filter((f) => !refused.has(f)));
 }
@@ -99,11 +119,19 @@ export function pronounFamilies(pronouns: string | null | undefined): Set<Pronou
 /**
  * Whether typed pronouns are only words about pronouns ("xe/xem", "any but
  * he", "she, not he"): nothing in them for a classifier to judge, so the
- * narrator gets them at once. Anything else waits for the safety screen.
+ * narrator gets them at once. Anything else waits for the safety screen —
+ * including anything with a hyphen (third review: pronouns joined by one can
+ * make a slur; `hyphenatedPronouns` refuses those outright).
  */
 export function plainPronouns(pronouns: string): boolean {
   const words = wordsOf(pronouns);
-  return words.length > 0 && words.every((w) => PLAIN_WORDS.has(w)) && /^[\p{L}\s/,.'’-]+$/u.test(pronouns);
+  return words.length > 0 && words.every((w) => PLAIN_WORDS.has(w)) && /^[\p{L}\s/,.'’]+$/u.test(pronouns);
+}
+
+/** Whether two pronoun words are joined by a hyphen or dash (third review: one such pairing is a slur); "/" is how pronouns are joined. */
+export function hyphenatedPronouns(text: string): boolean {
+  const isWord = (w: string) => FAMILY.has(w) || OTHER_PRONOUN_WORDS.has(w);
+  return [...text.toLowerCase().matchAll(/(\p{L}+)\s*[-‐‑‒–—]\s*(?=(\p{L}+))/gu)].some((m) => isWord(m[1]) && isWord(m[2]));
 }
 
 /** The he/she families of the pronoun words in running text ("any" is just a word here). */

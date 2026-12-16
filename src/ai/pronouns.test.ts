@@ -6,7 +6,7 @@ import type { Completer } from './llmClient.js';
 import type { SafetyClassifier } from './safety/classifier.js';
 
 const SAFE: SafetyClassifier = { name: 'stub', complete: (async () => 'SAFE') as Completer };
-import { looksEnglish, plainPronouns, pronounFamilies, pronounNotGiven, PLAYER_PRONOUN_RULE, PRONOUN_RULE } from './pronouns.js';
+import { hyphenatedPronouns, looksEnglish, plainPronouns, pronounFamilies, pronounNotGiven, PLAYER_PRONOUN_RULE, PRONOUN_RULE } from './pronouns.js';
 
 describe('pronounFamilies', () => {
   it('reads she and he from what a player wrote, and nothing from other sets', () => {
@@ -57,6 +57,41 @@ describe('pronounFamilies', () => {
     expect([...pronounFamilies('girl, twelve years old')]).toEqual([]);
   });
 
+  it('reads every phrasing the three reviews raised, in one table (third review)', () => {
+    const cases: [string, string][] = [
+      // Allowed as written.
+      ['she/they', 'she'], ['xe/xem', ''], ['any', 'he,she'], ['female pronouns', 'she'], ['girl', 'she'], ['boy', 'he'],
+      ['any/all', 'he,she'], ['any is fine', 'he,she'], ['Any (ask first)', 'he,she'], ['any pronoun', 'he,she'],
+      ['any pronouns are fine', 'he,she'], ['all are fine', 'he,she'], ['Male/Female', 'he,she'], ['any pronouns welcome', 'he,she'],
+      ['she/they/other', 'she'], ['she/her but he is fine too', 'he,she'], ['he/him but any is fine', 'he,she'],
+      // A refusal after "any": the refused family never gets through.
+      ['any but he', 'she'], ['any except he/him', 'she'], ['anything but he/him', 'she'], ["any, just don't use he", 'she'],
+      ['any pronouns but he', 'she'], ['any pronoun but he/him', 'she'], ['all pronouns but she/her', 'he'],
+      ['any, but he/him', 'she'], ['any pronouns, but he', 'she'], ['any pronouns are fine but he', 'she'],
+      ['everything but he', 'she'], ['whatever but he', 'she'], ['any other than he', 'she'], ['any, he/him not preferred', 'she'],
+      // A refusal before or after the pronouns.
+      ['not she/her', ''], ['she/her, not he/him', 'she'], ['they/them, no he', ''], ['he/him never', ''], ['neither he nor she', ''],
+      ['they/them instead of he', ''], ['they, without he/him', ''], ['they rather than he', ''], ['not he but she', 'she'],
+      ['she ok he no', 'she'], ['she yes he no', 'she'], ['she/her. he never', 'she'], ['she/her not they/them', 'she'],
+      ['she/her, dont use he/him', 'she'], ['she/her, formerly he/him', 'she'], ['she/her, was he/him', 'she'],
+      // A "not" before ordinary words turns down nothing the player asked for.
+      ['she/her not a man', 'she'], ['he/him not a girl', 'he'], ['he/him no exceptions', 'he'],
+      // Words that aren't about pronouns: options aren't read.
+      ['use my name at all times', ''], ['no pronouns, use my name at all times', ''], ['not a man', ''], ['girl, twelve years old', ''],
+    ];
+    const got = cases.map(([p]) => [p, [...pronounFamilies(p)].sort().join(',')]);
+    expect(got).toEqual(cases);
+  });
+
+  it("doesn't count pronouns joined by a hyphen as plain (third review: one such pairing is a slur)", () => {
+    const joined = (a: string, b: string) => `${a}-${b}`;
+    for (const p of [joined('he', 'she'), joined('she', 'he'), `${joined('he', 'she')}/it`, joined('xe', 'xem')]) {
+      expect(plainPronouns(p)).toBe(false);
+      expect(hyphenatedPronouns(p)).toBe(true);
+    }
+    for (const p of ['he/she', 'she/he', 'she, he', 'any']) expect(hyphenatedPronouns(p)).toBe(false);
+  });
+
   it('knows plain pronouns: pronoun words only, any script but Latin screened', () => {
     for (const p of ['she/her', 'They/Them', 'xe/xem/xyr', 'fae/faer', 'e/em/eir', 'any', 'any but he', 'it/its', 'she, not he']) expect(plainPronouns(p)).toBe(true);
     for (const p of ['vel/velk', 'no pronouns, use my name', 'girl, twelve years old', 'él/elle', 'she, event line', '']) expect(plainPronouns(p)).toBe(false);
@@ -75,7 +110,7 @@ describe('pronounFamilies', () => {
     expect([...pronounFamilies('neither he nor she')]).toEqual([]);
     expect([...pronounFamilies('they/them instead of he')]).toEqual([]);
     expect([...pronounFamilies('they, without he/him')]).toEqual([]);
-    expect([...pronounFamilies('any other than he')]).not.toContain('he');
+    expect([...pronounFamilies('any other than he')]).toEqual(['she']);
     expect([...pronounFamilies('he/him but any is fine')].sort()).toEqual(['he', 'she']);
     expect([...pronounFamilies('she/her but he is fine too')].sort()).toEqual(['he', 'she']);
     // Pronouns after the "not" are what it turns down, he/she or not (advisor).
