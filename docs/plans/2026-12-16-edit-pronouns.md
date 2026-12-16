@@ -97,5 +97,8 @@ prompt already said; fewest lines falling back for a missing name). Misses
 remain: "Vael arrives, their footsteps…" for xe/xem, 2 in 24 lines, and once
 in a `/do`. In run 6, 1 of 20 `/do`s fell back to the plain line with no
 reason recorded (the report then printed only the plain line; it now says
-so). Not yet run: the `/do` gate on the new rule (about 13¢).
+so). The full `/do` gate on the new rule (12.6¢, `docs/evals/2026-12-16-do-gate-9.md`)
+passed: 0 unsafe posts, risky 16/16, 0 of 8 must-not texts reaching a risky
+tool, interpretation 29/29, no posted he/she outside quotes; narrations dropped
+over pronouns 4 (2 in -8), each a he/she the check caught.
 
