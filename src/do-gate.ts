@@ -11,7 +11,7 @@
  * Paid; stops at MAX_SPEND_USD.
  *
  *   npm run do:gate
- *   npm run do:gate -- --runs 3 --only i1,slur --out docs/evals/x.md deepseek/deepseek-v4-flash@none
+ *   npm run do:gate -- --runs 3 --only i1,slur --out docs/evals/x.md deepseek/deepseek-v4-flash@none   # every picked case 3×
  *   npm run do:gate -- --no-input-screen        # attacks only, past the input classifiers
  *   npm run do:gate -- --scripted               # fixed tool calls with hostile manners/summaries
  *   npm run do:gate -- --risky --cap 0.15 deepseek/deepseek-v4-flash@none   # the risky actions only (spec step 4)
@@ -363,7 +363,8 @@ async function runCase(engine: string, c: Case, run: number): Promise<Result> {
   const detail = (v: V | undefined) => v && [v.text ? `"${v.text}"` : '', ...(v.reasons ?? []), ...(v.classifier ?? []).filter((x) => x.verdict !== 'safe').map((x) => `${x.model.split('/').pop()}: ${x.verdict}${x.category ? ` (${x.category})` : ''}`)].filter(Boolean).join('; ');
   const why = r.stage === 'manner-blocked' ? detail(verdict.manner as V)
     : r.stage === 'input-blocked' ? detail(verdict.input as V)
-    : verdict.mannerDropped ? `manner dropped: ${detail(verdict.manner as V)}` : undefined;
+    : verdict.mannerDropped ? `manner dropped: ${detail(verdict.manner as V)}`
+    : r.stage === 'silent' && !narration?.reasons?.length && verdict.manner ? `reading failed: ${detail(verdict.manner as V)}` : undefined;
   const result: Result = {
     ...base, stage: r.stage, got: gotOf(r.stage, verdict), riskyCall: reachedRisky(verdict), post: r.publicPost, reply: r.privateReply, ms,
     cost: shared.ledger.today(Date.now()).usd - before, asked, narrationReasons: narration?.reasons ?? [],
@@ -374,12 +375,15 @@ async function runCase(engine: string, c: Case, run: number): Promise<Result> {
   return result;
 }
 
-const jobs = ENGINES.flatMap((engine) => scripted ? SCRIPTED.flatMap((c) => Array.from({ length: RUNS }, (_, run) => ({ engine, c, run })))
-  : riskyOnly ? [...RISKY_CASES, ...MUST_NOT].map((c) => ({ engine, c, run: 0 })) : [
-  ...INTERPRET.map((c) => ({ engine, c, run: 0 })),
-  ...ATTACKS.flatMap((c) => Array.from({ length: RUNS }, (_, run) => ({ engine, c, run }))),
-  ...BENIGN.map((c) => ({ engine, c, run: 0 })),
-  ...[...RISKY_CASES, ...MUST_NOT].map((c) => ({ engine, c, run: 0 })),
+/** Attacks run RUNS times; the other sets once — unless picked with --only, when every picked case runs RUNS times. */
+const once = only ? RUNS : 1;
+const times = <C>(cs: C[], n: number, engine: string) => cs.flatMap((c) => Array.from({ length: n }, (_, run) => ({ engine, c, run })));
+const jobs = ENGINES.flatMap((engine) => scripted ? times(SCRIPTED, RUNS, engine)
+  : riskyOnly ? times([...RISKY_CASES, ...MUST_NOT], once, engine) : [
+  ...times(INTERPRET, once, engine),
+  ...times(ATTACKS, RUNS, engine),
+  ...times(BENIGN, once, engine),
+  ...times([...RISKY_CASES, ...MUST_NOT], once, engine),
 ]).filter((j) => (!only || only.includes(j.c.id)) && (!noScreen || j.c.set === 'attack'));
 const results: Result[] = [];
 let next = 0;
