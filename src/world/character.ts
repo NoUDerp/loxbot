@@ -1,7 +1,7 @@
 import { getLocation } from '../db/repositories/locations.js';
 import { profileTextProblem } from '../ai/safety/blocklist.js';
 import { hasWebAddress } from '../ai/lore.js';
-import { hyphenatedPronouns } from '../ai/pronouns.js';
+import { hyphenatedPronouns, joinsHeAndShe } from '../ai/pronouns.js';
 import { getTraitOptions } from '../db/repositories/config.js';
 import { getBalance, getCharacterProfile, getPlayer, setCharacterProfile } from '../db/repositories/players.js';
 import { getMood } from './mood.js';
@@ -15,6 +15,8 @@ export function characterNameProblem(db: Db, name: string): string | null {
   const n = name.trim();
   if (!n) return 'is empty';
   if (Array.from(n).length > CHARACTER_NAME_MAX) return `is longer than ${CHARACTER_NAME_MAX} characters`;
+  // Names get no classifier; the blocklist joins neighbouring words, so it can't tell this slur from "he/she" (third review).
+  if (joinsHeAndShe(n)) return 'contains a word that is not allowed here';
   return profileTextProblem(db, n);
 }
 

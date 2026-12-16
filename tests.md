@@ -76,7 +76,9 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
   scene is he).
 - [ ] Pronouns `she/her not a man` → narrations may call you she.
 - [ ] Two pronoun words joined by a hyphen → "Your pronouns may not join
-  pronouns with a hyphen (use /)."; nothing changed.
+  pronouns with a hyphen (use /)."; nothing changed. A name with a he-word and
+  a she-word joined by a hyphen → refused; `She-Ra` → fine.
+- [ ] Pronouns `any, but prefer she/her` → narrations may call you she or he.
 - [ ] GM changes the list's case (`She/Her`) → players with `she/her` stay
   "draws on your profile".
 - [ ] A GM option like `she/her (fem)` (or one over 30 characters) → a player

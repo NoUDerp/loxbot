@@ -69,6 +69,9 @@ describe('pronounFamilies', () => {
       ['any pronouns but he', 'she'], ['any pronoun but he/him', 'she'], ['all pronouns but she/her', 'he'],
       ['any, but he/him', 'she'], ['any pronouns, but he', 'she'], ['any pronouns are fine but he', 'she'],
       ['everything but he', 'she'], ['whatever but he', 'she'], ['any other than he', 'she'], ['any, he/him not preferred', 'she'],
+      // "But" before a preference is no refusal (advisor).
+      ['any pronouns, but prefer she/her', 'he,she'], ['any but she/her preferred', 'he,she'], ['any, but she/her is best', 'he,she'],
+      ['any, but ideally they/them', 'he,she'], ['any, but he/him not preferred', 'she'],
       // A refusal before or after the pronouns.
       ['not she/her', ''], ['she/her, not he/him', 'she'], ['they/them, no he', ''], ['he/him never', ''], ['neither he nor she', ''],
       ['they/them instead of he', ''], ['they, without he/him', ''], ['they rather than he', ''], ['not he but she', 'she'],

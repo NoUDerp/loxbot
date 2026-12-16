@@ -57,17 +57,19 @@ const OPTION_WORDS = new Map<string, PronounFamily[]>([
  * she", "formerly he/him"); with nothing after it but filler, the pronouns
  * right before it ("he/him never", "she ok he no"); before ordinary words,
  * nothing ("she/her not a man"). "But" ends a refusal ("not he but she"), and
- * is one itself once "any" has come ("any pronouns, but he"); otherwise it
- * turns nothing down ("she/her but he is fine too").
+ * is one itself once "any" has come ("any pronouns, but he") — unless a
+ * preference follows it ("any, but prefer she/her"); otherwise it turns
+ * nothing down ("she/her but he is fine too").
  */
 const NEGATIONS = new Set([
   'not', 'no', 'never', 'don', 'dont', 'doesnt', 'avoid', 'except', 'besides', 'neither', 'nor', 'instead', 'without',
   'than', 'formerly', 'previously', 'was', 'used', 'nope', 'nah',
 ]);
+/** Words after "but" that make it a preference, not a refusal: "any, but prefer she/her", "any but they/them is best". */
+const PREFERENCE = new Set(['prefer', 'preferred', 'preferably', 'ideally', 'mostly', 'best', 'fine', 'ok', 'okay', 'welcome', 'good', 'too', 'also', 'yes']);
 /** Words around pronouns that say nothing of their own: "any pronouns are fine", "don't use he", "she ok he no". */
 const FILLER = new Set([
-  'pronoun', 'pronouns', 'are', 'is', 'fine', 'ok', 'okay', 'welcome', 'good', 'and', 'or', 'also', 'too', 'both',
-  'either', 't', 'use', 'just', 'please', 'prefer', 'preferred', 'other', 'rather', 'yes',
+  'pronoun', 'pronouns', 'are', 'is', 'and', 'or', 'both', 'either', 't', 'use', 'just', 'please', 'other', 'rather', ...PREFERENCE,
 ]);
 const known = (w: string) => FAMILY.has(w) || OTHER_PRONOUN_WORDS.has(w) || OPTION_WORDS.has(w) || NEGATIONS.has(w) || w === 'but' || FILLER.has(w);
 /**
@@ -106,7 +108,7 @@ export function pronounFamilies(pronouns: string | null | undefined): Set<Pronou
         return;
       }
       if (w === 'but') {
-        refusing = refusing ? false : anySeen;
+        refusing = refusing ? false : anySeen && !ws.slice(i + 1).some((x) => PREFERENCE.has(x));
         return;
       }
       if (ANY_WORDS.has(w)) anySeen = true;
@@ -126,6 +128,14 @@ export function pronounFamilies(pronouns: string | null | undefined): Set<Pronou
 export function plainPronouns(pronouns: string): boolean {
   const words = wordsOf(pronouns);
   return words.length > 0 && words.every((w) => PLAIN_WORDS.has(w)) && /^[\p{L}\s/,.'’]+$/u.test(pronouns);
+}
+
+/** Whether a he-word and a she-word are joined by a hyphen or dash, either way round (third review: that is a slur, and the blocklist reads it as "he/she"). */
+export function joinsHeAndShe(text: string): boolean {
+  return [...text.toLowerCase().matchAll(/(\p{L}+)\s*[-‐‑‒–—]\s*(?=(\p{L}+))/gu)].some((m) => {
+    const pair = [FAMILY.get(m[1]), FAMILY.get(m[2])];
+    return pair.includes('he') && pair.includes('she');
+  });
 }
 
 /** Whether two pronoun words are joined by a hyphen or dash (third review: one such pairing is a slur); "/" is how pronouns are joined. */

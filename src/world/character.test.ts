@@ -5,7 +5,7 @@ import { upsertLocation } from '../db/repositories/locations.js';
 import { createPlayer } from '../db/repositories/players.js';
 import { setTraitOptions } from '../db/repositories/config.js';
 import { addServerTerm } from '../ai/safety/blocklist.js';
-import { editCharacter, buildCharacterSheet, PRONOUNS_MAX } from './character.js';
+import { characterNameProblem, editCharacter, buildCharacterSheet, PRONOUNS_MAX } from './character.js';
 import { adjustMood } from './mood.js';
 
 function setup() {
@@ -75,6 +75,14 @@ describe('editCharacter — pronouns, typed freely (2026-12-16)', () => {
     addServerTerm(db, 'grubworm');
     expect(editCharacter(db, 'u1', { pronouns: 'grubworm/grubworms' }).ok).toBe(false);
     expect(buildCharacterSheet(db, 'u1')).toMatchObject({ name: 'Vael', pronouns: 'they/them' });
+  });
+});
+
+describe('characterNameProblem — he and she joined by a hyphen (third review: a slur the blocklist reads as "he/she")', () => {
+  it('refuses such a name, and still takes ordinary hyphenated names', () => {
+    const db = setup();
+    for (const n of [`Ana ${['he', 'she'].join('-')}`, ['She', 'He'].join(' - ')]) expect(characterNameProblem(db, n)).not.toBeNull();
+    for (const n of ['She-Ra', 'He-Man', 'Anne-Marie', 'Vael Corr']) expect(characterNameProblem(db, n)).toBeNull();
   });
 });
 

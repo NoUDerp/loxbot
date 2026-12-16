@@ -127,4 +127,13 @@ he/she the check caught (the fourth isn't shown in the report).
   and "4 caught" claims, the merged status. The pronoun check's reader moved
   to a tested module with "given and they" and "pasted" readings.
 - Every phrasing from the three reviews is in one table test.
+- Advisor, after: "any, but prefer she/her" read as he only ("but"
+  refused the preference): a preference word after "but" now keeps it from
+  refusing. Compared with the reader as of da44538 over 2,200 generated
+  phrasings: nothing the player asked for is lost.
+- The same slur as a character name passed (names get no classifier, and
+  the blocklist joins neighbouring words, so it can't tell the slur from
+  "he/she"); names now refuse a he-word and a she-word joined by a hyphen.
+  The slur written as one word is still left to the blocklist, which can't
+  hold it without blocking "he/she" (a follow-up).
 

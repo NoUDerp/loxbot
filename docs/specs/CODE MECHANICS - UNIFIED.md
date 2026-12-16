@@ -1001,7 +1001,9 @@ counts as a failed check.
   also `pronounsProblem`, above); names go through
   `characterNameProblem` (`src/world/character.ts`): not empty, at most
   `CHARACTER_NAME_MAX` (32, Discord's nickname limit; counted in characters),
-  and `profileTextProblem`. The name inputs (`/register`, the orientation and
+  no he-word and she-word joined by a hyphen (`joinsHeAndShe`, third review:
+  a slur that `matchTokens`, which joins neighbouring words, can't tell from
+  "he/she"; names get no classifier), and `profileTextProblem`. The name inputs (`/register`, the orientation and
   `/character` forms) are capped at 32 too, and `profileLine` cuts a name saved
   before the cap.
 - **`/ai` (GM):** `status` (client, classifiers, pause, strikes, lore), `audit [player]
@@ -1255,8 +1257,13 @@ counts as a failed check.
   pronoun words right before it ("he/him never", "she ok he no" → she);
   before ordinary words, nothing ("she/her not a man" → she). `but` ends a
   refusal ("not he but she" → she), and is one itself once an any-word has
-  come anywhere earlier ("any pronouns, but he" → she); otherwise nothing
-  ("she/her but he is fine too" → both). A refused family is dropped
+  come anywhere earlier ("any pronouns, but he" → she) — unless a preference
+  word follows it in its clause (`prefer`, `ideally`, `best`, `fine`…: "any,
+  but prefer she/her" → both); otherwise nothing ("she/her but he is fine
+  too" → both). Checked against the reader as of da44538 over 2,200
+  generated phrasings: no family the player asked for is lost; the families
+  gained are "but" without "any" (by design since the second review) and
+  "any … but <preference>". A refused family is dropped
   wherever else it was allowed. Every phrasing from the three reviews is in
   one table test (third review);
   `givenPronouns` reads the pronouns only once the narrator has them, else
