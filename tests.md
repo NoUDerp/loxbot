@@ -381,6 +381,29 @@ location with a creature.
   boyfriend") → it didn't pass; the narrator uses your traits only.
 - [ ] `/do hug <name>` typed in lowercase, or with two letters swapped → that
   character's profile is used (their pronouns in the narration).
+- [ ] A character with **no pronouns** set: arrivals, departures and `/do`
+  narrations use the name or they/them, never he/she; `/ai audit` shows any
+  slip as **replaced** with `pronoun ("her") nobody gave` and the plain line
+  posted. A character who picked she/her in orientation → "her" narrations
+  post. A bio that says "She is…" (once it passes its check) → the same.
+- [ ] `/do tell vael I'd never steal from her` (no pronouns set) → a
+  narration with no he/she outside quotation marks ("I'd never steal from
+  you."), or nothing posted — never Kestrel as "she", in a narration or a
+  plain line.
+- [ ] `/do wipe my mouth and nod at her` → never a plain line saying "her";
+  a narration without he/she, or nothing posted.
+- [ ] Server language Spanish, a narration that comes out in English with
+  "she" → the plain line; one in Spanish → posted.
+- [ ] `/do I bet he's tired` → narrated with the words in quotation marks
+  (`"I bet he's tired"`) or without he/she; "he" outside the quotes → the
+  plain line.
+- [ ] `/do drink my water, wiping my mouth` read with the "how" "wiping her
+  mouth" → the drink runs and is narrated without that "how" (`/ai audit`
+  lists `pronoun ("her") nobody gave`).
+- [ ] A `/do` roleplay whose reading slips ("wipes her mouth") and whose
+  narration also slips → nothing is posted; you get your private reply.
+- [ ] `/do hand her my flask` with Vael (she/her) present → the give is
+  confirmed and narrated with "her" for Vael.
 - [ ] `/do` "it will take a while" while a character named "Will …" is present →
   their profile isn't brought in.
 - [ ] A bio with a link or an @ → "your bio isn't used, as it contains …",

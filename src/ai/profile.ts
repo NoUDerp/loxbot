@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { pronounFamilies, wordFamilies, type PronounFamily } from './pronouns.js';
 import { getCharacterProfile, getPlayer, getProfileScreen, setProfileScreen } from '../db/repositories/players.js';
 import { recordAudit } from '../db/repositories/aiAudit.js';
 import type { Db } from '../types.js';
@@ -271,6 +272,24 @@ export function profileForPrompt(db: Db, userId: string): string | null {
   const status = profileStatus(db, userId);
   if (status.state === 'none') return null;
   return status.state === 'approved' ? status.line : status.traits;
+}
+
+/**
+ * The he/she pronoun families of these characters, as far as the narrator is
+ * told them: the pronouns trait, and he/she words in the rest of the profile it
+ * reads ("She is a tall…" in an approved bio) — the narrator follows those too.
+ */
+export function givenPronouns(db: Db, userIds: string[]): Set<PronounFamily> {
+  const out = new Set<PronounFamily>();
+  for (const id of userIds) {
+    const line = profileForPrompt(db, id);
+    if (!line) continue;
+    // A pronouns trait is the player's word on it; only without one is a bio's "She is…" read (a they/them
+    // character whose bio says "the knife he gave them" is no "he").
+    const families = line.includes('pronouns:') ? pronounFamilies(getCharacterProfile(db, id)?.pronouns) : wordFamilies(line);
+    for (const f of families) out.add(f);
+  }
+  return out;
 }
 
 /**

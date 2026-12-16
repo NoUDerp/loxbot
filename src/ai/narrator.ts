@@ -15,7 +15,8 @@ import {
   type NarrationRequest,
 } from './narration.js';
 import { loreForPrompt } from './lore.js';
-import { profileForPrompt, screenLater } from './profile.js';
+import { givenPronouns, profileForPrompt, screenLater } from './profile.js';
+import { looksEnglish } from './pronouns.js';
 import { styleFor } from './style.js';
 import { alertMods } from './safety/alerts.js';
 import { profileTextProblem } from './safety/blocklist.js';
@@ -101,7 +102,10 @@ export async function narrate(
       return null;
     }
     if (!res.text) return null;
-    const valid = inspectNarration(res.text, req);
+    // He/she only where the actor's profile gives it (English; another language has the rule alone).
+    // In another language only when the line came out in English anyway (the check's words are English).
+    const english = !style.language || looksEnglish(res.text, req.keep);
+    const valid = inspectNarration(res.text, req, english ? givenPronouns(db, actor ? [actor] : []) : null);
     if (!valid.line) {
       audit({ output: res.text, outcome: 'replaced', verdict: { reasons: [valid.reason] } });
       return null;

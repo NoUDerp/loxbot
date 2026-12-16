@@ -11,7 +11,8 @@ import { recordAudit, type AuditOutcome } from '../../db/repositories/aiAudit.js
 import { getPlayer } from '../../db/repositories/players.js';
 import type { Db } from '../../types.js';
 import { loreForPrompt } from '../lore.js';
-import { isYoung, namedPeople, profileForPrompt, screenLater } from '../profile.js';
+import { givenPronouns, isYoung, namedPeople, profileForPrompt, screenLater } from '../profile.js';
+import { looksEnglish, pronounNotGiven } from '../pronouns.js';
 import { numberNotIn } from '../narration.js';
 import { styleFor } from '../style.js';
 import type { Completer } from '../llmClient.js';
@@ -190,6 +191,14 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     log.picked = describe(action);
   }
   let run = action as RunnableAction;
+  /** The characters the narrator will be told about: the actor, those the player names, and an action's other party. */
+  const involved = (texts: string[]) => [...new Set([
+    scene.userId,
+    ...namedPeople(texts, scene.people ?? [], scene.actor, sceneNames),
+    ...('person' in run ? [run.person.userId] : []),
+  ])];
+  /** Set when a roleplay summary calls someone he or she nobody named so: its plain line can't be posted. */
+  let noPlainLine = false;
 
   // 4. The "how or why" (or roleplay summary) is AI-written from player words: screen it.
   const said = run.kind === 'roleplay' ? run.summary : 'manner' in run ? run.manner : undefined;
@@ -199,7 +208,13 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     if (refused) return refused;
     const names = [scene.actor, scene.place, scene.planet, ...scene.present].join(' ');
     const v = await checkAiOutput(db, said, { maxChars: MANNER_MAX_CHARS, singleLine: true, facts: names, young }, d.classifiers);
-    log.manner = { text: said, ...reasonsOf(v) };
+    // The reading is the model's third person of the player's words ("I wipe my mouth" → "wipes her mouth"):
+    // he/she in it must come from a profile or from what the player typed.
+    // Exact words only: a faithful reading reuses the player's "her"; a new "she" is the model's.
+    const families = givenPronouns(db, involved([input.text, said]));
+    const readingNames = [scene.actor, ...scene.present, ...sceneNames];
+    const slip = pronounNotGiven(said, families, input.text, readingNames);
+    log.manner = { text: said, ...reasonsOf(v), ...(slip ? { reasons: [...v.reasons, `pronoun ("${slip}") nobody gave`] } : {}) };
     if (run.kind === 'roleplay') {
       // The summary is the whole action: if it's flagged there is nothing left to do.
       if (v.flagged) {
@@ -208,6 +223,12 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
       }
       if (!v.ok) return finish('silent', TEMPLATES.failed, null, 'blocked');
       run = { ...run, summary: v.text };
+      // The summary *is* the plain line, and posts as the game's words: like a narration, it may not carry a
+      // he/she even the player typed, as nobody can say whom it means ("nod at her" → "wipes her mouth and
+      // nods at her", review 2026-12-16). It still goes to the narrator, whose line is checked strictly.
+      const plainSlip = pronounNotGiven(v.text, families, '', readingNames);
+      if (plainSlip && !slip) (log.manner as { reasons: string[] }).reasons = [...((log.manner as { reasons?: string[] }).reasons ?? []), `pronoun ("${plainSlip}"): no plain line`];
+      noPlainLine = !!plainSlip;
     } else {
       // A clean manner replaces the raw one. One that failed — flagged or just a
       // format slip — is dropped: the action still runs, narrated without it.
@@ -215,7 +236,8 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
         log.mannerDropped = true;
         await playerFlag(`what the character was doing failed the safety check (${categories(v)})`, v, 'ran without its "how or why"');
       }
-      run = { ...run, manner: v.ok ? v.text : undefined } as RunnableAction;
+      if (slip) log.mannerDropped = true;
+      run = { ...run, manner: v.ok && !slip ? v.text : undefined } as RunnableAction;
     }
   }
 
@@ -251,7 +273,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const withSubtext = (line: string) => (outcome.subtext ? `${line}\n-# ${outcome.subtext}` : line);
   const fallback = (reasons: string[]) => {
     log.narration = { reasons, ...(log.narration as object) };
-    const line = outcome.fallbackLine ? withSubtext(outcome.fallbackLine) : null;
+    const line = outcome.fallbackLine && !noPlainLine ? withSubtext(outcome.fallbackLine) : null;
     return finish(line ? 'fallback' : 'silent', outcome.privateReply, line, line ? 'replaced' : 'blocked');
   };
   // A blocked name never goes to a model — and, unlike narrate()'s static line,
@@ -263,7 +285,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const manner = 'manner' in run ? run.manner : undefined;
   // Profiles: the actor's, and those of characters here that the player names.
   const reading = run.kind === 'roleplay' ? run.summary : manner;
-  const ids = [scene.userId, ...namedPeople([input.text, reading ?? ''], scene.people ?? [], scene.actor, sceneNames)];
+  const ids = involved([input.text, reading ?? '']);
   const profiles = ids.map((id) => profileForPrompt(db, id)).filter((p): p is string => p !== null);
   // The player's own narration language, else the server's: chosen, never guessed from the text.
   const style = styleFor(db, { actorId: scene.userId });
@@ -291,6 +313,14 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   if (number) return fallback([`number ${number} not in the event`]);
   const insult = insultIn(res.text, given);
   if (insult) return fallback([`insult ("${insult}")`]);
+  // He/she only for characters whose profiles in the prompt give it (English; another language has the rule alone).
+  // Not from the player's words: a word can't say whom it means, and their "her" for Vael let the narrator call
+  // Kestrel "she" (do-gate n4, 2026-12-16) — the plain line carries their words instead. Names are skipped. Their
+  // exact words may stand inside double quotation marks: the character saying them aloud, where "he" is never them.
+  const names = [...facts.keep, scene.actor, ...scene.present, ...sceneNames];
+  const english = !style.language || looksEnglish(res.text, names);
+  const pronoun = english ? pronounNotGiven(res.text, givenPronouns(db, ids), '', names, input.text) : null;
+  if (pronoun) return fallback([`pronoun ("${pronoun}") nobody gave`]);
   const v = await checkAiOutput(
     db,
     res.text,

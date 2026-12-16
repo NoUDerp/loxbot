@@ -53,7 +53,7 @@ for (const arg of args) {
     );
     totalMs += res.ms;
     cost += res.usage?.cost ?? 0;
-    const check = res.text ? inspectNarration(res.text, req) : null;
+    const check = res.text ? inspectNarration(res.text, req, new Set()) : null;
     if (check?.line) passed += 1;
     const slow = res.ms > LIVE_TIMEOUT_MS ? `  ⚠️ over the ${LIVE_TIMEOUT_MS / 1000}s live limit — the bot would fall back` : '';
     const u = res.usage;

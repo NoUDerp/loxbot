@@ -1,0 +1,101 @@
+/**
+ * Pronouns nobody gave (2026-12-16): models fall back on "she" or "he" for a
+ * character whose player never said, as the narrator did for Kestrel. The
+ * narrators are told not to; this is the free check behind the rule. English
+ * only: other languages' pronouns aren't these words, so the rule alone holds.
+ */
+export type PronounFamily = 'she' | 'he';
+
+const WORDS: Record<PronounFamily, readonly string[]> = {
+  she: ['she', 'her', 'hers', 'herself'],
+  he: ['he', 'him', 'his', 'himself'],
+};
+const FAMILY = new Map<string, PronounFamily>(Object.entries(WORDS).flatMap(([f, ws]) => ws.map((w) => [w, f as PronounFamily])));
+const PRONOUN = /\b(?:she|her|hers|herself|he|him|his|himself)\b/gi;
+
+/** The narrators' rule, word for word in both prompts. */
+export const PRONOUN_RULE = '- Never call a character he, she, him, her, his or hers unless their description gives those pronouns; otherwise use their name, or they/them.';
+
+/**
+ * The `/do` narrator's rule for a player's own he/she ("I bet he's tired"):
+ * the check won't take it from the player's words (a word can't say whom it
+ * means), so the narrator names the person, or has the character say it aloud
+ * — where it may stand, in double quotation marks (`pronounNotGiven`'s `quoted`).
+ */
+export const PLAYER_PRONOUN_RULE = "- If the player's words call someone he, she, him, her, his or hers, don't repeat it in your own words: use that person's name if you know it, or have the character say those words aloud, in double quotation marks.";
+
+/** Where double-quoted speech stands in a text ("…" or “…”), as [start, end) spans. */
+function quotedSpans(text: string): [number, number][] {
+  return [...text.matchAll(/"[^"]*"|“[^”]*”/g)].map((m) => [m.index!, m.index! + m[0].length]);
+}
+
+/** Words a GM might list as a pronoun option that aren't pronouns themselves. */
+const OPTION_WORDS = new Map<string, PronounFamily[]>([
+  ['any', ['she', 'he']], ['all', ['she', 'he']],
+  ['female', ['she']], ['feminine', ['she']], ['woman', ['she']],
+  ['male', ['he']], ['masculine', ['he']], ['man', ['he']],
+]);
+
+/** The he/she families in what a player picked as their pronouns ("she/they" → she; "any", "all" → both; "female" → she). */
+export function pronounFamilies(pronouns: string | null | undefined): Set<PronounFamily> {
+  const words = (pronouns ?? '').toLowerCase().match(/[a-z]+/g) ?? [];
+  const out = new Set<PronounFamily>();
+  for (const w of words) {
+    for (const f of OPTION_WORDS.get(w) ?? []) out.add(f);
+    const f = FAMILY.get(w);
+    if (f) out.add(f);
+  }
+  return out;
+}
+
+/** The he/she families of the pronoun words in running text ("any" is just a word here). */
+export function wordFamilies(text: string): Set<PronounFamily> {
+  return new Set([...text.matchAll(PRONOUN)].map((m) => FAMILY.get(m[0].toLowerCase())!));
+}
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/**
+ * The text without these names, whole ones only (a creature called "She-Wolf"
+ * is no pronoun; a "T" is no part of "this"), longest first (so "Wolf" can't
+ * break "She-Wolf"). A name that is itself a pronoun word ("He") is left in:
+ * removing it would hide every such pronoun.
+ */
+function withoutNames(text: string, names: readonly string[]): string {
+  return names
+    .filter((n) => n && !FAMILY.has(n.toLowerCase()))
+    .sort((a, b) => b.length - a.length)
+    .reduce((t, n) => t.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escape(n)}(?![\\p{L}\\p{N}])`, 'giu'), ' '), text);
+}
+
+/** English function words no other narration language uses as words ("as" is Portuguese; "he" is Spanish). */
+const ENGLISH = /\b(?:the|and|with|their|they|them|of|is|into|from)\b/gi;
+/**
+ * Whether a line reads as English, names aside: the check's words are English,
+ * and a line meant for another language can still come out in English.
+ */
+export function looksEnglish(text: string, names: readonly string[] = []): boolean {
+  return (withoutNames(text, names).match(ENGLISH) ?? []).length >= 3;
+}
+
+/**
+ * The first he/she word in a text that no character in the event was given,
+ * or null. `allowedFrom` allows its exact words only — a word can't say whom it
+ * means: the player's "her" for Vael must not let a reading call Kestrel "she"
+ * (do-gate n4, 2026-12-16). `names` (written by the game) are neither read nor
+ * allowing.
+ */
+export function pronounNotGiven(text: string, given: ReadonlySet<PronounFamily>, allowedFrom = '', names: readonly string[] = [], quoted = ''): string | null {
+  const wordsOf = (t: string) => new Set([...withoutNames(t, names).matchAll(PRONOUN)].map((m) => m[0].toLowerCase()));
+  const said = wordsOf(allowedFrom);
+  // `quoted`'s exact words stand only inside double quotation marks: the character's own speech, where "he" is never them.
+  const inQuotes = wordsOf(quoted);
+  const checked = withoutNames(text, names);
+  const spans = quoted ? quotedSpans(checked) : [];
+  for (const m of checked.matchAll(PRONOUN)) {
+    const w = m[0].toLowerCase();
+    if (given.has(FAMILY.get(w)!) || said.has(w)) continue;
+    if (inQuotes.has(w) && spans.some(([a, b]) => m.index! > a && m.index! < b)) continue;
+    return w;
+  }
+  return null;
+}

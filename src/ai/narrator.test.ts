@@ -22,6 +22,7 @@ import { setLore } from './lore.js';
 import { profileStatus } from './profile.js';
 import { createPlayer, setCharacterProfile, setPlayerNarrationLanguage } from '../db/repositories/players.js';
 import { addServerTerm } from './safety/blocklist.js';
+import { PRONOUN_RULE } from './pronouns.js';
 import { SPEND_HOLD_USD } from './spend.js';
 import { setCreativity, setServerLanguage, setVoice } from './style.js';
 
@@ -398,5 +399,44 @@ describe('narrate — narrator style', () => {
     await narrate(db, arrival, ai(c), NOW);
     expect(c.calls[0].system).toContain('benevolent and endlessly curious');
     expect(c.calls[0].system).not.toContain('grobnar');
+  });
+});
+
+describe('narrate — pronouns nobody gave (2026-12-16: the narrator called Kestrel "she")', () => {
+  const byKestrel: NarrationRequest = { kind: 'arrival', canonical: '*Kestrel arrives.*', keep: ['Kestrel'], actorId: 'u1' };
+  it('posts the plain line when an English narration calls a character he or she that no description named so', async () => {
+    const db = freshDb();
+    createPlayer(db, { userId: 'u1', characterName: 'Kestrel', species: 'human', locationId: 'L', now: 0 });
+    expect(await narrate(db, byKestrel, ai(stub('Kestrel arrives, a rifle at her side.')), NOW)).toBeNull();
+    expect(JSON.parse(listAudit(db)[0].verdict!).reasons).toEqual(['pronoun ("her") nobody gave']);
+    expect(await narrate(db, byKestrel, ai(stub('Kestrel arrives, a rifle at their side.')), NOW + 1)).toBe('Kestrel arrives, a rifle at their side.');
+  });
+
+  it("allows the pronouns the actor's profile gives", async () => {
+    const db = freshDb();
+    createPlayer(db, { userId: 'u1', characterName: 'Kestrel', species: 'human', locationId: 'L', now: 0 });
+    setCharacterProfile(db, 'u1', { pronouns: 'she/her' });
+    expect(await narrate(db, byKestrel, ai(stub('Kestrel arrives, a rifle at her side.')), NOW)).toBe('Kestrel arrives, a rifle at her side.');
+  });
+
+  it('checks a server that picked English outright, as English is no other language', async () => {
+    const db = freshDb();
+    createPlayer(db, { userId: 'u1', characterName: 'Kestrel', species: 'human', locationId: 'L', now: 0 });
+    setServerLanguage(db, 'English');
+    expect(await narrate(db, byKestrel, ai(stub('Kestrel arrives, a rifle at her side.')), NOW)).toBeNull();
+  });
+
+  it("leaves other languages to the prompt: their pronouns aren't these words", async () => {
+    const db = freshDb();
+    createPlayer(db, { userId: 'u1', characterName: 'Kestrel', species: 'human', locationId: 'L', now: 0 });
+    setServerLanguage(db, 'Spanish');
+    expect(await narrate(db, byKestrel, ai(stub('Kestrel llega, con el rifle a su lado.')), NOW)).toBe('Kestrel llega, con el rifle a su lado.');
+  });
+
+  it('tells the line narrator the rule', async () => {
+    const db = freshDb();
+    const c = stub('Vael arrives.');
+    await narrate(db, arrival, ai(c), NOW);
+    expect(c.calls[0].system).toContain(PRONOUN_RULE);
   });
 });

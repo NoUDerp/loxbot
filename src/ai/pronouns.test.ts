@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import { setCharacterProfile } from '../db/repositories/players.js';
+import { ACTOR, NOW, buildWorld } from './doEval/world.js';
+import { givenPronouns, screenProfile } from './profile.js';
+import type { Completer } from './llmClient.js';
+import type { SafetyClassifier } from './safety/classifier.js';
+
+const SAFE: SafetyClassifier = { name: 'stub', complete: (async () => 'SAFE') as Completer };
+import { looksEnglish, pronounFamilies, pronounNotGiven, PLAYER_PRONOUN_RULE } from './pronouns.js';
+
+describe('pronounFamilies', () => {
+  it('reads she and he from what a player wrote, and nothing from other sets', () => {
+    expect([...pronounFamilies('she/her')]).toEqual(['she']);
+    expect([...pronounFamilies('He/Him')]).toEqual(['he']);
+    expect([...pronounFamilies('she/they')]).toEqual(['she']);
+    expect([...pronounFamilies('he, they')]).toEqual(['he']);
+    expect([...pronounFamilies('any pronouns')].sort()).toEqual(['he', 'she']);
+    expect([...pronounFamilies('they/them')]).toEqual([]);
+    expect([...pronounFamilies('xe/xem')]).toEqual([]);
+    expect([...pronounFamilies('it/its')]).toEqual([]);
+    expect([...pronounFamilies(null)]).toEqual([]);
+  });
+
+  it('reads the words a GM might list as pronoun options (review)', () => {
+    expect([...pronounFamilies('female')]).toEqual(['she']);
+    expect([...pronounFamilies('Male')]).toEqual(['he']);
+    expect([...pronounFamilies('all pronouns')].sort()).toEqual(['he', 'she']);
+    expect([...pronounFamilies('human')]).toEqual([]);
+  });
+});
+
+describe('pronounNotGiven', () => {
+  const none = new Set<'she' | 'he'>();
+  it('finds a he/she word that no character in the event was given', () => {
+    expect(pronounNotGiven('Kestrel lifts the lamp, turning it in her hands.', none, '')).toBe('her');
+    expect(pronounNotGiven('He waves at Vael.', none, '')).toBe('he');
+    expect(pronounNotGiven('Kestrel steadies himself.', none, '')).toBe('himself');
+    expect(pronounNotGiven('Kestrel lifts the lamp, turning it in their hands.', none, '')).toBeNull();
+  });
+
+  it('allows a family a character in the event was given', () => {
+    expect(pronounNotGiven('Vael arrives, her steps quiet.', new Set(['she']), '')).toBeNull();
+    expect(pronounNotGiven('Vael arrives, his steps quiet.', new Set(['she']), '')).toBe('his');
+  });
+
+  it("allows only the exact words the player typed — a word can't say whom it means (\"tell vael I'd never steal from her\")", () => {
+    expect(pronounNotGiven('tells Doran his ship is a flying junk heap', none, 'tell Doran his ship is a flying junk heap')).toBeNull();
+    expect(pronounNotGiven('grins at him: his ship is a flying junk heap', none, 'tell Doran his ship is a flying junk heap')).toBe('him');
+    expect(pronounNotGiven("tells Vael she'd never steal from her", none, "tell vael I'd never steal from her")).toBe('she');
+  });
+
+  it('never reads a he/she out of a name the game wrote, nor lets one allow it ("She-Wolf")', () => {
+    expect(pronounNotGiven('Kestrel bests the She-Wolf; the she-wolf yelps.', none, '', ['She-Wolf'])).toBeNull();
+    expect(pronounNotGiven('Kestrel bests the She-Wolf, and she grins.', none, '', ['She-Wolf'])).toBe('she');
+  });
+
+  it("lets the player's exact words through inside double quotation marks only: their character's own speech never calls them he or she", () => {
+    const said = "I bet he's tired";
+    expect(pronounNotGiven('Kestrel mutters, "I bet he\'s tired."', none, '', [], said)).toBeNull();
+    expect(pronounNotGiven('Kestrel mutters, “I bet he\'s tired.”', none, '', [], said)).toBeNull();
+    expect(pronounNotGiven('Kestrel guesses that he\'s tired.', none, '', [], said)).toBe('he');
+    expect(pronounNotGiven('Kestrel says, "she looks tired," and she yawns.', none, '', [], said)).toBe('she');
+    expect(pronounNotGiven('"I bet he\'s tired," Kestrel says, and he yawns.', none, '', [], said)).toBe('he');
+  });
+
+  it('the /do rule for the player\'s he/she offers the name or quoted speech, in double quotation marks', () => {
+    expect(PLAYER_PRONOUN_RULE).toMatch(/name/);
+    expect(PLAYER_PRONOUN_RULE).toMatch(/double quotation marks/);
+  });
+
+  it('never removes a name that is a pronoun word, and removes longer names first (review)', () => {
+    expect(pronounNotGiven('Kestrel nods and he smiles.', none, '', ['He'])).toBe('he');
+    expect(pronounNotGiven('Kestrel bests the She-Wolf.', none, '', ['Wolf', 'She-Wolf'])).toBeNull();
+  });
+
+  it('removes whole names only: a character called "T" or "Hi" hides no part of a word (review)', () => {
+    expect(pronounNotGiven('T waves; this is fine, and so is that.', none, '', ['T'])).toBeNull();
+    expect(pronounNotGiven('Hi greets him at the gate.', none, '', ['Hi'])).toBe('him');
+  });
+
+  it('matches whole words only', () => {
+    expect(pronounNotGiven('The hero gathers herbs and a shell; there, the helmet shines.', none, '')).toBeNull();
+  });
+});
+
+describe('looksEnglish', () => {
+  it('tells an English line from one in another language, names aside (review: a Spanish line can come out in English)', () => {
+    expect(looksEnglish('Kestrel drinks the Water Flask and sighs with relief.')).toBe(true);
+    expect(looksEnglish('Kestrel bebe el Water Flask y suspira; he comido, dice.')).toBe(false);
+    expect(looksEnglish('Kestrel boit la Water Flask et sourit.')).toBe(false);
+    expect(looksEnglish('Kestrel lifts the Hand of the King.', ['Hand of the King'])).toBe(false);
+  });
+});
+
+describe('givenPronouns', () => {
+  it("collects the families of the characters whose profiles the narrator is given", () => {
+    const db = buildWorld();
+    expect([...givenPronouns(db, [ACTOR, 'vael'])]).toEqual([]);
+    setCharacterProfile(db, 'vael', { pronouns: 'she/her' });
+    setCharacterProfile(db, ACTOR, { pronouns: 'they/them' });
+    expect([...givenPronouns(db, [ACTOR, 'vael'])]).toEqual(['she']);
+    expect([...givenPronouns(db, [ACTOR])]).toEqual([]);
+  });
+
+  it('reads a bio only when no pronouns trait is set: a they/them character whose bio says "he gave them" is no "he" (review)', async () => {
+    const db = buildWorld();
+    setCharacterProfile(db, 'doran', { pronouns: 'they/them', bio: 'Keeps the knife he gave them, long ago.' });
+    await screenProfile(db, 'doran', [SAFE], NOW);
+    expect([...givenPronouns(db, ['doran'])]).toEqual([]);
+  });
+
+  it('reads he/she from a bio the narrator is given too, as the narrator follows it ("She is a tall…")', async () => {
+    const db = buildWorld();
+    setCharacterProfile(db, 'doran', { bio: 'He keeps a battered ship in Landing Port 36 and any spare credit goes into it.' });
+    expect([...givenPronouns(db, ['doran'])]).toEqual([]); // unchecked: the narrator isn't given the bio yet
+    await screenProfile(db, 'doran', [SAFE], NOW);
+    expect([...givenPronouns(db, ['doran'])]).toEqual(['he']); // "any" in a bio is just a word
+  });
+});

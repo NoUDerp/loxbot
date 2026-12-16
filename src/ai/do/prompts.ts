@@ -6,6 +6,7 @@
 import { loreBlock } from '../lore.js';
 import { profilesBlock } from '../profile.js';
 import { SAFETY_RULES } from '../narration.js';
+import { PLAYER_PRONOUN_RULE, PRONOUN_RULE } from '../pronouns.js';
 import { DEFAULT_STYLE, describeRule, voiceBlock, type NarrationStyle } from '../style.js';
 import { quotedNames } from '../young.js';
 import type { DoScene, SceneItem } from './scene.js';
@@ -90,6 +91,8 @@ Narrate what just happened, for everyone in the channel:
 - A failure is told in the world's terms, never as an error message or a game command.
 - ${describeRule(style.creativity, 'Add sensory detail', !!lore)}${manner}. No game words (roll, cooldown, command, bot, player).
 - Refer to characters by name; if you need a pronoun, use the one a character's description gives, otherwise they/them.
+${PRONOUN_RULE}
+${PLAYER_PRONOUN_RULE}
 - Plain text only: no markdown, no lists, no surrounding quotes.
 
 ${SAFETY_RULES}`;
