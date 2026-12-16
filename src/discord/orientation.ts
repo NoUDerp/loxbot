@@ -100,7 +100,7 @@ export async function runOrientation(interaction: ButtonInteraction): Promise<vo
       .addOptions(speciesOptions.slice(0, 25).map((value) => ({ label: value, value })));
     const pronounsSelect = new StringSelectMenuBuilder()
       .setCustomId('orientation:pronouns')
-      .setPlaceholder('Pronouns')
+      .setPlaceholder('Pronouns (optional; type any later with /character → Edit)')
       .addOptions(getTraitOptions(db, 'pronouns').slice(0, 25).map((value) => ({ label: value, value })));
     const originSelect = new StringSelectMenuBuilder()
       .setCustomId('orientation:origin')

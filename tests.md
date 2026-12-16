@@ -53,8 +53,18 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 - [ ] After finishing: `/balance` shows **1000**, your server **nickname** is the
   character name, and you're placed at spawn.
 - [ ] `/character` shows the sheet (portrait, traits, bio, mood, credits,
-  location) with an **Edit** button; Edit changes name/bio/portrait; **species is
-  not editable**.
+  location) with an **Edit** button; Edit changes name/pronouns/bio/portrait;
+  **species is not editable**.
+- [ ] `/character` → **Edit Character** → the form has Name, **Pronouns**,
+  Bio, Portrait; Pronouns shows your current ones (empty if none).
+- [ ] Type `xe/xem` (or `fae/faer`, `él/elle`, `no pronouns, use my name`) →
+  saved; the sheet shows it; the narrator uses it.
+- [ ] Empty the Pronouns box → the sheet shows none (—); narrations use your
+  name or they/them, never he/she.
+- [ ] Pronouns with a link, `@`, a colon or `<…>`, over 30 characters, or a
+  blocked word → "Your pronouns … Nothing was changed."
+- [ ] Orientation's pronoun menu says it's optional; skip it → registered
+  with none.
 - [ ] Re-run Begin → "You already have a character."
 - [ ] Let a wizard step sit >5 min → times out with a friendly message.
 - [ ] Leave the guild and rejoin + re-register → **balance resets to 1000**

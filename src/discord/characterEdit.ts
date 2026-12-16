@@ -1,0 +1,30 @@
+import { ActionRowBuilder, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
+import { CHARACTER_NAME_MAX, PRONOUNS_MAX } from '../world/character.js';
+
+/** What the form starts from: the sheet as it is. */
+export type EditableSheet = { name: string; pronouns: string | null; bio: string | null; portraitUrl: string | null };
+
+/**
+ * The Edit Character form: name, pronouns, bio and portrait, prefilled.
+ * Pronouns are typed freely (2026-12-16): any pronouns, or empty for none.
+ */
+export function characterEditModal(current: EditableSheet): ModalBuilder {
+  const input = (id: string, label: string, style: TextInputStyle, value: string | null, extra: (t: TextInputBuilder) => TextInputBuilder = (t) => t) => {
+    const t = extra(new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(style).setRequired(false));
+    if (value) t.setValue(value);
+    return new ActionRowBuilder<TextInputBuilder>().addComponents(t);
+  };
+  return new ModalBuilder().setCustomId('character:edit-modal').setTitle('Edit character').addComponents(
+    input('name', 'Name', TextInputStyle.Short, current.name, (t) => t.setMaxLength(CHARACTER_NAME_MAX).setRequired(true)),
+    input('pronouns', 'Pronouns (any you like; empty for none)', TextInputStyle.Short, current.pronouns,
+      (t) => t.setMaxLength(PRONOUNS_MAX).setPlaceholder('e.g. they/them, she/her, he/him, xe/xem')),
+    input('bio', 'Bio (the narrator may use it in public)', TextInputStyle.Paragraph, current.bio),
+    input('portrait', 'Portrait image URL (shown publicly)', TextInputStyle.Short, current.portraitUrl),
+  );
+}
+
+/** The form's answers as `editCharacter` fields: an empty box clears that field (empty pronouns: unspecified). */
+export function editedFields(get: (customId: string) => string): { name: string; pronouns: string | null; bio: string | null; portraitUrl: string | null } {
+  const text = (id: string) => get(id).trim() || null;
+  return { name: get('name'), pronouns: text('pronouns'), bio: get('bio') || null, portraitUrl: get('portrait') || null };
+}

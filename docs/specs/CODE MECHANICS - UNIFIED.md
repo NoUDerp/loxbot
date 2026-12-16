@@ -496,7 +496,10 @@ Pure; `now`/`rng` injected; no discord.js.
   `getNeighbors`, idempotent).
 - **character.ts** — `editCharacter(db,userId,fields)` (reject if no active
   character; applies profile via `setCharacterProfile`; species not an accepted
-  field, so it can never change); `buildCharacterSheet(db,userId): CharacterSheet
+  field, so it can never change; pronouns are trimmed, blank → null, and
+  refused by `pronounsProblem`: over `PRONOUNS_MAX` (30) characters, anything
+  but letters/marks, spaces and / , - ' . ’, or a `profileTextProblem` hit —
+  typed freely since 2026-12-16, so checked like a name); `buildCharacterSheet(db,userId): CharacterSheet
   | null` (name/species/traits/bio/portrait + `getBalance` + `getMood` + current
   location name, or null when in transit).
 - **mood.ts** — `getMood(db,userId)` (four bars, lazy-default 50), `adjustMood(db,
@@ -987,8 +990,9 @@ counts as a failed check.
   (reporter, jump link, whether the audit shows it was AI-written — never the
   text) and an audit row (kind `report`), and removes the reporter's 🚩. Limited
   to 5 reports per reporter per hour, one per message.
-- **Names and bios:** `registerCharacter` and `editCharacter` refuse text that
-  `profileTextProblem` flags, before saving anything; names go through
+- **Names, pronouns and bios:** `registerCharacter` and `editCharacter` refuse
+  text that `profileTextProblem` flags, before saving anything (typed pronouns
+  also `pronounsProblem`, above); names go through
   `characterNameProblem` (`src/world/character.ts`): not empty, at most
   `CHARACTER_NAME_MAX` (32, Discord's nickname limit; counted in characters),
   and `profileTextProblem`. The name inputs (`/register`, the orientation and
@@ -1214,8 +1218,10 @@ counts as a failed check.
   gives (even one the player typed) sets `noPlainLine` (review: "nod at
   her" read as "wipes her mouth and nods at her" posted Kestrel as "her");
   a manner keeps the exact-word allowance, as it only feeds the narrator.
-  `pronounFamilies` also reads GM option words (`any`/`all` → both,
-  `female`/`feminine`/`woman` → she, `male`/`masculine`/`man` → he);
+  `pronounFamilies` also reads GM option words, as the whole value only
+  (`any`/`all`/`any pronouns`/`all pronouns` → both, `female`/`feminine`/
+  `woman` → she, `male`/`masculine`/`man` → he; typed pronouns like "use my
+  name at all times" read nothing);
   `givenPronouns` reads the bio's he/she only with no pronouns trait set.
   `withoutNames` skips names that are pronoun words ("He") and removes
   longer names first. The check runs in another language only when
@@ -1472,6 +1478,11 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
 - **characterSheet.ts** — `characterEmbed(sheet)`: the shared `CharacterSheet`
   embed (includes the mood bars), reused by `/character` and the orientation
   success reply.
+- **characterEdit.ts** (2026-12-16) — `characterEditModal(sheet)`: the
+  `/character` Edit form (name, pronouns, bio, portrait; prefilled; pronouns a
+  free Short input, not required, `PRONOUNS_MAX`, placeholder
+  "e.g. they/them, she/her, he/him, xe/xem"); `editedFields(get)`: the answers
+  as `editCharacter` fields, an empty pronouns box → null (unspecified).
 - **consumeFlow.ts / playFlow.ts** — `runConsume(interaction, 'eat'|'drink')` and
   `runPlay(interaction, activity)`: resolve the guild DB, call `consumeForMood`/
   `playAction`, and reply with the mood change (or the cooldown / reject reason).

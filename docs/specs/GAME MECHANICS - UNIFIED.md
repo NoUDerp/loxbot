@@ -270,8 +270,14 @@ location you currently occupy.
   configured **`#orientation`** channel with a **Begin Orientation** button. It
   opens a private (ephemeral) step-by-step wizard: agree to the **rules**,
   confirm **age**, then fill the **registry** — pick your **species** and
-  multiple-choice **traits** (pronouns, origin, demeanor), then a short form for
-  your **name**, a freeform **bio**, and a **portrait image URL**.
+  multiple-choice **traits** (pronouns, origin, demeanor; pronouns optional),
+  then a short form for your **name**, a freeform **bio**, and a **portrait
+  image URL**.
+- **Pronouns are open-ended (2026-12-16).** `/character` → **Edit Character**
+  has a free **Pronouns** box, prefilled: any pronouns, in any script, up to
+  30 characters of letters, spaces and / , - ' . and the word checks names
+  get; an empty box means none (the narrator then uses the name or
+  they/them). The GM's pronoun list is only what orientation offers.
 - On finishing you're created at the starting location, granted a **1000-credit
   starter**, and the bot sets your **server nickname** to your character name
   (best-effort — it silently skips if it lacks permission or you're the server

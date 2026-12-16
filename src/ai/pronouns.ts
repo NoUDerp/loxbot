@@ -29,19 +29,22 @@ function quotedSpans(text: string): [number, number][] {
   return [...text.matchAll(/"[^"]*"|“[^”]*”/g)].map((m) => [m.index!, m.index! + m[0].length]);
 }
 
-/** Words a GM might list as a pronoun option that aren't pronouns themselves. */
+/**
+ * Options a GM might list that aren't pronouns themselves — read only as the
+ * whole option: pronouns are typed freely too, and "use my name at all times"
+ * or "not a man" mean nothing of the kind.
+ */
 const OPTION_WORDS = new Map<string, PronounFamily[]>([
-  ['any', ['she', 'he']], ['all', ['she', 'he']],
+  ['any', ['she', 'he']], ['all', ['she', 'he']], ['any pronouns', ['she', 'he']], ['all pronouns', ['she', 'he']],
   ['female', ['she']], ['feminine', ['she']], ['woman', ['she']],
   ['male', ['he']], ['masculine', ['he']], ['man', ['he']],
 ]);
 
-/** The he/she families in what a player picked as their pronouns ("she/they" → she; "any", "all" → both; "female" → she). */
+/** The he/she families in a character's pronouns ("she/they" → she; "xe/xem" → none; the option "any" → both; "female" → she). */
 export function pronounFamilies(pronouns: string | null | undefined): Set<PronounFamily> {
   const words = (pronouns ?? '').toLowerCase().match(/[a-z]+/g) ?? [];
-  const out = new Set<PronounFamily>();
+  const out = new Set<PronounFamily>(OPTION_WORDS.get(words.join(' ')) ?? []);
   for (const w of words) {
-    for (const f of OPTION_WORDS.get(w) ?? []) out.add(f);
     const f = FAMILY.get(w);
     if (f) out.add(f);
   }

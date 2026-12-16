@@ -21,11 +21,19 @@ describe('pronounFamilies', () => {
     expect([...pronounFamilies(null)]).toEqual([]);
   });
 
-  it('reads the words a GM might list as pronoun options (review)', () => {
+  it('reads the words a GM might list as pronoun options, as the whole option only (review)', () => {
     expect([...pronounFamilies('female')]).toEqual(['she']);
     expect([...pronounFamilies('Male')]).toEqual(['he']);
     expect([...pronounFamilies('all pronouns')].sort()).toEqual(['he', 'she']);
+    expect([...pronounFamilies('Any.')].sort()).toEqual(['he', 'she']);
     expect([...pronounFamilies('human')]).toEqual([]);
+  });
+
+  it("doesn't read option words inside what a player typed freely (2026-12-16)", () => {
+    expect([...pronounFamilies('no pronouns, use my name at all times')]).toEqual([]);
+    expect([...pronounFamilies('not a man')]).toEqual([]);
+    expect([...pronounFamilies('xe/xem')]).toEqual([]);
+    expect([...pronounFamilies('fae/she')]).toEqual(['she']);
   });
 });
 
