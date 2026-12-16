@@ -22,6 +22,7 @@ export function createPlayer(
        state = 'active',
        imprisoned = excluded.imprisoned,
        charge = excluded.charge,
+       created_at = excluded.created_at,
        post_as_character = 0`,
   ).run({ ...p, imprisoned: p.imprisoned ? 1 : 0, charge: p.charge ?? null });
 }

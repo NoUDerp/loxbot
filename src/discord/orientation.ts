@@ -15,6 +15,7 @@ import { getDb } from '../db/connection.js';
 import { registerCharacter } from '../commands/register.js';
 import { makeVisibilityFns } from './visibility.js';
 import { refreshPresence } from './presenceDisplay.js';
+import { removeRoomMember } from './roomThreads.js';
 import { recordDiscovery } from '../world/discovery.js';
 import { setCharacterNickname } from './identity.js';
 import { buildCharacterSheet } from '../world/character.js';
@@ -243,11 +244,13 @@ export async function runOrientation(interaction: ButtonInteraction): Promise<vo
 
     const c = continueInteraction!;
     // Name, pronouns (typed freely, starting from the menu's pick: 2026-12-16), bio and portrait.
-    const modal = orientationModal(pronouns);
+    // Each wizard's form has its own id, so a submit can't reach another open wizard (review, 2026-12-16).
+    const modalId = `orientation:modal:${interaction.id}`;
+    const modal = orientationModal(pronouns, modalId);
     await c.showModal(modal);
 
     const sub = await c.awaitModalSubmit({
-      filter: (i) => i.user.id === interaction.user.id && i.customId === 'orientation:modal',
+      filter: (i) => i.user.id === interaction.user.id && i.guildId === interaction.guildId && i.customId === modalId,
       time: 300_000,
     });
 
@@ -273,7 +276,8 @@ export async function runOrientation(interaction: ButtonInteraction): Promise<vo
       // Saved. Answer the form now (Discord allows 3 seconds), then do the Discord steps,
       // best-effort, so a hiccup can't report the save as failed.
       saved = true;
-      await sub.deferReply({ flags: MessageFlags.Ephemeral });
+      // If answering fails, still do the steps below: the character exists either way (review).
+      await sub.deferReply({ flags: MessageFlags.Ephemeral }).catch((error) => console.warn('orientation: could not answer the form', error));
       const { grantView, revokeView } = makeVisibilityFns(interaction.client);
       if (startingOver) {
         const old = res.oldLocationId;
@@ -285,6 +289,8 @@ export async function runOrientation(interaction: ButtonInteraction): Promise<vo
           const thread = await interaction.client.channels.fetch(threadId).catch(() => null);
           if (thread?.isThread()) await thread.delete().catch(() => {});
         }
+        // Out of other players' rooms the old character had keys to (review).
+        for (const threadId of res.guestRoomThreads ?? []) await removeRoomMember(interaction.client, threadId, interaction.user.id).catch(() => {});
       }
       await grantView(interaction.user.id, res.spawnId).catch((error) => console.error('orientation: grantView failed', error));
       try {

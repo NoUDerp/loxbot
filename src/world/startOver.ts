@@ -48,7 +48,7 @@ export function startOverProblem(db: Db, userId: string, now: number): string | 
 }
 
 type Registered = ReturnType<typeof registerCharacter>;
-export type StartOverResult = Registered & { oldLocationId?: string | null; oldRoomThreads?: string[] };
+export type StartOverResult = Registered & { oldLocationId?: string | null; oldRoomThreads?: string[]; guestRoomThreads?: string[] };
 
 class Refused extends Error {
   constructor(readonly result: Registered) { super(result.message); }
@@ -56,7 +56,8 @@ class Refused extends Error {
 
 /**
  * Delete the player's character and make the new one, all or nothing. Returns
- * what the caller must tidy on Discord: the old place's view, and the old rooms' threads.
+ * what the caller must tidy on Discord: the old place's view, the old rooms'
+ * threads, and other players' rooms it had keys to.
  */
 export function startOver(db: Db, input: Parameters<typeof registerCharacter>[1], rng: () => number): StartOverResult {
   try {
@@ -66,6 +67,8 @@ export function startOver(db: Db, input: Parameters<typeof registerCharacter>[1]
       const old = getPlayer(db, input.userId)!;
       const u = input.userId;
       const oldRoomThreads = (db.prepare('SELECT thread_id FROM rooms WHERE owner_id = ?').all(u) as { thread_id: string }[]).map((r) => r.thread_id);
+      const guestRoomThreads = (db.prepare('SELECT k.thread_id FROM room_keys k JOIN rooms r ON r.thread_id = k.thread_id WHERE k.user_id = ? AND r.owner_id <> ?')
+        .all(u, u) as { thread_id: string }[]).map((r) => r.thread_id);
       for (const t of oldRoomThreads) db.prepare('DELETE FROM room_keys WHERE thread_id = ?').run(t);
       db.prepare('DELETE FROM rooms WHERE owner_id = ?').run(u);
       db.prepare('DELETE FROM room_keys WHERE user_id = ?').run(u);
@@ -79,7 +82,7 @@ export function startOver(db: Db, input: Parameters<typeof registerCharacter>[1]
       if (!res.ok) throw new Refused(res);
       // The narration language is the person's, not the character's.
       db.prepare('UPDATE players SET narration_language = ? WHERE user_id = ?').run(old.narration_language, u);
-      return { ...res, oldLocationId: old.current_location_id, oldRoomThreads };
+      return { ...res, oldLocationId: old.current_location_id, oldRoomThreads, guestRoomThreads };
     })();
   } catch (error) {
     if (error instanceof Refused) return error.result;

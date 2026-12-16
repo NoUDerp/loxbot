@@ -139,19 +139,25 @@ describe('runOrientation — starting over, all the way through', () => {
     registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: Date.now() - START_OVER_COOLDOWN_MS - 1 }, () => 0);
     db.prepare("UPDATE players SET current_location_id = 'far' WHERE user_id = 'u1'").run();
     addBalance(db, 'u1', 5000);
-    db.prepare("INSERT INTO rooms VALUES ('t1','far','u1','Den',0)").run();
+    db.prepare("INSERT INTO rooms VALUES ('t1','far','u1','Den',0), ('t2','spawn','u2','Nest',1)").run();
+    db.prepare("INSERT INTO room_keys VALUES ('t2','u1')").run();
 
     const order: string[] = [];
     const far = channel('far');
     const spawn = channel('spawn');
     const thread = { isThread: () => true, delete: vi.fn(async () => { order.push('thread deleted'); }) };
+    const guestRoom = {
+      isThread: () => true, archived: false,
+      members: { remove: vi.fn(async () => { order.push('left guest room'); }) }, setArchived: async () => {},
+    };
     far.permissionOverwrites.delete.mockImplementation(async () => { order.push('old view revoked'); });
     const fields: Record<string, string> = { name: 'Mira', pronouns: 'xe/xem', bio: 'A crow.', portrait: '' };
     const sub = {
       deferred: false,
       replied: false,
       fields: { getTextInputValue: (id: string) => fields[id] ?? '' },
-      deferReply: vi.fn(async () => { order.push('form answered'); sub.deferred = true; }),
+      // Answering the form fails (e.g. it was already answered): the steps after must still run (review).
+      deferReply: vi.fn(async () => { order.push('form answered'); throw new Error('Interaction has already been acknowledged.'); }),
       editReply: vi.fn(async () => {}),
       reply: vi.fn(async () => {}),
       followUp: vi.fn(async () => {}),
@@ -162,13 +168,24 @@ describe('runOrientation — starting over, all the way through', () => {
       { customId: 'orientation:rules', update },
       { customId: 'orientation:age', update },
       { isStringSelectMenu: () => true, customId: 'orientation:species', values: ['corvid'], deferUpdate: async () => {} },
-      { isStringSelectMenu: () => false, isButton: () => true, customId: 'orientation:continue', showModal: async () => {}, awaitModalSubmit: async () => sub },
+      {
+        isStringSelectMenu: () => false, isButton: () => true, customId: 'orientation:continue', showModal: async () => {},
+        awaitModalSubmit: async ({ filter }: { filter: (i: unknown) => boolean }) => {
+          // Only this wizard's form, in this server, from this player.
+          expect(filter({ user: { id: 'u1' }, guildId: 'g1', customId: 'orientation:modal:i1' })).toBe(true);
+          expect(filter({ user: { id: 'u1' }, guildId: 'g1', customId: 'orientation:modal:i0' })).toBe(false);
+          expect(filter({ user: { id: 'u1' }, guildId: 'g2', customId: 'orientation:modal:i1' })).toBe(false);
+          expect(filter({ user: { id: 'u1' }, guildId: 'g1', customId: 'orientation:modal' })).toBe(false);
+          return sub;
+        },
+      },
     ];
     const prompt = { awaitMessageComponent: vi.fn(async () => steps.shift()) };
     const interaction = {
+      id: 'i1',
       guildId: 'g1',
       user: { id: 'u1' },
-      client: { channels: { fetch: vi.fn(async (id: string) => ({ far, spawn, t1: thread } as Record<string, unknown>)[id] ?? null) } },
+      client: { channels: { fetch: vi.fn(async (id: string) => ({ far, spawn, t1: thread, t2: guestRoom } as Record<string, unknown>)[id] ?? null) } },
       guild: { members: { fetch: vi.fn(async () => ({ id: 'u1', setNickname: async () => { throw new Error('the owner cannot be renamed'); } })) } },
       reply: vi.fn(async () => {}),
       editReply: vi.fn(async () => {}),
@@ -179,12 +196,12 @@ describe('runOrientation — starting over, all the way through', () => {
 
     expect(getPlayer(db, 'u1')).toMatchObject({ character_name: 'Mira', species: 'corvid', current_location_id: 'spawn', pronouns: 'xe/xem' });
     expect(getBalance(db, 'u1')).toBe(1000);
-    expect(db.prepare('SELECT count(*) n FROM rooms').get()).toEqual({ n: 0 });
-    expect(order).toEqual(['form answered', 'old view revoked', 'thread deleted']);
+    expect(db.prepare('SELECT thread_id FROM rooms').all()).toEqual([{ thread_id: 't2' }]);
+    expect(order).toEqual(['form answered', 'old view revoked', 'thread deleted', 'left guest room']);
+    expect(guestRoom.members.remove).toHaveBeenCalledWith('u1');
     expect(far.permissionOverwrites.delete).toHaveBeenCalledWith('u1');
     expect(spawn.permissionOverwrites.edit).toHaveBeenCalledWith('u1', { ViewChannel: true });
     expect(sub.reply).not.toHaveBeenCalled();
-    expect(sub.editReply).toHaveBeenCalledTimes(1);
     expect((sub.editReply.mock.calls[0] as unknown as [{ content: string }])[0].content).toBe("You've started over. Welcome, Mira.");
   });
 });

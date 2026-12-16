@@ -56,7 +56,7 @@ describe('startOver — what a fresh start clears', () => {
     db.prepare("INSERT INTO player_drip VALUES ('u1',5,40)").run();
 
     const out = startOver(db, fresh, () => 0);
-    expect(out).toMatchObject({ ok: true, spawnId: 'spawn', oldLocationId: 'far', oldRoomThreads: ['t1'] });
+    expect(out).toMatchObject({ ok: true, spawnId: 'spawn', oldLocationId: 'far', oldRoomThreads: ['t1'], guestRoomThreads: ['t2'] });
     expect(p()).toMatchObject({
       character_name: 'Mira', species: 'corvid', current_location_id: 'spawn', state: 'active', created_at: LATER,
       bio: 'A crow.', origin: null, demeanor: null, profile_screen: null, post_as_character: 0,
@@ -111,6 +111,13 @@ describe('startOverProblem — no escape and no free money', () => {
       expect(startOver(db, fresh, () => 0)).toMatchObject({ ok: false, message: expect.stringMatching(why) });
       expect(getPlayer(db, 'u1')?.character_name).toBe('Loxen');
     }
+  });
+
+  it('a character made again after leaving the server counts its 7 days from then (review)', () => {
+    const db = world();
+    db.prepare("UPDATE players SET state = 'retired' WHERE user_id = 'u1'").run();
+    expect(registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: LATER }, () => 0).ok).toBe(true);
+    expect(startOverProblem(db, 'u1', LATER + 1)).toMatch(/7 days/);
   });
 
   it('a wanted mark that has run out does not count', () => {

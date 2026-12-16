@@ -1531,7 +1531,9 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `STANDING_TEXT` with the Begin button, records it as `orientation_button`,
   deletes the previous one; returns why it couldn't post, or null; called by
   `/gm config orientation-channel`, whose channel option is text channels
-  only), and `runOrientation(interaction)`. With an active character it first
+  only), and `runOrientation(interaction)`. Its form's id is
+  `orientation:modal:<interaction id>` and the submit wait also checks the
+  guild, so a submit reaches only its own wizard. With an active character it first
   checks `startOverProblem` (refused → says why) and asks **Start over** /
   **Keep my character** (no answer in 5 minutes = keep); Start over updates
   that same message into the wizard, and the submit calls `startOver` instead
@@ -1543,7 +1545,9 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `registerCharacter` → grantView +
   `recordDiscovery` + `refreshPresence` + `setCharacterNickname` → sheet embed.
   Timeout-guarded; post-submit errors reply honestly (not disguised as timeouts).
-  After the save, Discord steps (grantView included) are best-effort.
+  After the save, Discord steps (grantView included) are best-effort, and
+  run even if deferring the form's answer fails. `createPlayer` resets
+  `created_at` when it reuses a retired row.
 - **world/startOver.ts** (2026-12-16) — `START_OVER_COOLDOWN_MS` (7 days from
   `created_at`), `startOverProblem(db,userId,now)` (no active character,
   `getTransit`, `findPassengerRoute`, imprisoned, `isWanted`, cooldown),
@@ -1552,7 +1556,8 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   stacks and instances, discoveries, mining session, mood, owned rooms with
   every key to them, keys held), calls `registerCharacter`, and rolls all of
   it back if that refuses; restores `narration_language`; returns
-  `oldLocationId` and `oldRoomThreads`. `KEPT_TABLES` lists the rest; a test
+  `oldLocationId`, `oldRoomThreads` and `guestRoomThreads` (others' rooms it
+  had keys to; orientation removes the player from those threads). `KEPT_TABLES` lists the rest; a test
   fails if a table with a player column is in neither list.
 - **characterSheet.ts** — `characterEmbed(sheet)`: the shared `CharacterSheet`
   embed (includes the mood bars), reused by `/character` and the orientation

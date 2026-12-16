@@ -14,8 +14,8 @@ export const characterEditModal = (current: EditableSheet): ModalBuilder => deta
  * Orientation's form, the same questions: the pronouns box starts from the
  * menu's pick (if any), and what's typed there is final (2026-12-16).
  */
-export const orientationModal = (picked?: string): ModalBuilder =>
-  detailsModal('orientation:modal', 'Character details', { name: '', pronouns: picked ?? null, bio: null, portraitUrl: null });
+export const orientationModal = (picked?: string, customId = 'orientation:modal'): ModalBuilder =>
+  detailsModal(customId, 'Character details', { name: '', pronouns: picked ?? null, bio: null, portraitUrl: null });
 
 function detailsModal(customId: string, title: string, current: EditableSheet): ModalBuilder {
   const input = (id: string, label: string, style: TextInputStyle, value: string | null, extra: (t: TextInputBuilder) => TextInputBuilder = (t) => t) => {

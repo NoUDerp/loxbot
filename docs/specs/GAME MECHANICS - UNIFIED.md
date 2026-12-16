@@ -282,14 +282,19 @@ location you currently occupy.
   is deleted only when the new one's form is saved, in one step, so stopping
   partway or a refused name changes nothing. Deleted: the character (name,
   species, profile, traits, money, place, mood), what it carries, places
-  found, its mining run, its rooms (their threads are deleted) and room keys.
+  found, its mining run, its rooms (their threads are deleted) and room keys
+  (the player is taken out of those rooms' threads).
   The new character starts at the usual start with the starter money
   (1,000). Kept: the narration language (the person's), the AI log and
-  character-post records, the theft log, accusations, the daily drip limit,
-  corpses (world objects), and an expired wanted mark. Refused while
-  travelling, aboard a flight, held in a cell or wanted, or within **7 days**
-  of the character being made (so the starter money can't be farmed); checked
-  when the button is pressed and again when the form is sent.
+  character-post records, the theft log, accusations, the drip-earnings
+  window, corpses (world objects; their label shows the player's current
+  character name), and an expired wanted mark. Refused while travelling,
+  aboard a flight, held in a cell or wanted, or within **7 days** of the
+  character being made (a character made again after leaving the server
+  counts from then); checked when the button is pressed and again when the
+  form is sent. The wait slows farming the starter money but doesn't stop it:
+  items dropped or given away first aren't deleted, and leaving and rejoining
+  also resets money to 1,000 with no wait.
 - **Pronouns are open-ended (2026-12-16).** `/character` → **Edit Character**
   has a free **Pronouns** box, prefilled: any pronouns, in any script, up to
   30 characters of letters, spaces and / , - ' . and the word checks names

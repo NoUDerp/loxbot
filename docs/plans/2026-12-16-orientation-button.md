@@ -44,3 +44,22 @@ so a GM who set the channel afterwards saw no button.
   refuse). Now it says the character was made.
 - "unchanged" is said only if the old character is still there.
 - An end-to-end test drives the whole start-over path with fakes.
+
+## Independent review (after)
+
+- Fixed: the form wait matched any orientation form from the player, so a
+  wizard left open in another server (or a second one here) could take its
+  submit and delete the wrong character. Each wizard's form now has its own
+  id, and the wait checks the server.
+- Fixed: keys to other players' rooms were deleted, but the player stayed
+  in those threads. They are now removed from them.
+- Fixed: if answering the form failed, the Discord steps after it were
+  skipped (no view of the start, old room threads left). They now run anyway.
+- Fixed: a character made again after leaving kept the old `created_at`,
+  so it could start over at once. Re-registering now resets it.
+- Docs: "daily" drip limit (it's hourly by default); the privacy wording on
+  what's kept; the farming claim.
+- Not fixed, reported: dropping items or giving them to another account
+  before starting over keeps them, so the wait slows farming but doesn't
+  stop it. Remains are labelled with the player's current character name
+  (as already happens on a rename).
