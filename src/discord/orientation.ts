@@ -4,20 +4,63 @@ import {
   type ButtonInteraction, type GuildMember,
 } from 'discord.js';
 import { editedFields, orientationModal } from './characterEdit.js';
-import { getOrientationChannelId, getTraitOptions, getWorldAiName } from '../db/repositories/config.js';
+import {
+  getOrientationButton, getOrientationChannelId, getTraitOptions, getWorldAiName, setOrientationButton,
+} from '../db/repositories/config.js';
+import type { Db } from '../types.js';
+import type { Client, InteractionReplyOptions, InteractionUpdateOptions } from 'discord.js';
 import { listSpecies } from '../db/repositories/species.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { getDb } from '../db/connection.js';
 import { registerCharacter } from '../commands/register.js';
 import { makeVisibilityFns } from './visibility.js';
 import { refreshPresence } from './presenceDisplay.js';
+import { removeRoomMember } from './roomThreads.js';
 import { recordDiscovery } from '../world/discovery.js';
 import { setCharacterNickname } from './identity.js';
 import { buildCharacterSheet } from '../world/character.js';
 import { characterEmbed } from './characterSheet.js';
 import { checkProfileAfterSave, narratorNote } from './profileCheck.js';
+import { startOver, startOverProblem, type StartOverResult } from '../world/startOver.js';
 
 export const BEGIN_BUTTON_ID = 'orientation:begin';
+
+const beginButton = () => new ButtonBuilder().setCustomId(BEGIN_BUTTON_ID).setLabel('Begin Orientation').setStyle(ButtonStyle.Primary);
+
+/** The standing message in the orientation channel (2026-12-16). */
+export const STANDING_TEXT = '**Welcome.** Press **Begin Orientation** to make your character. '
+  + 'Already have one? The same button lets you start over from scratch.';
+
+/**
+ * Post the standing Begin Orientation message in the orientation channel, and
+ * delete the one posted before. Returns why it couldn't be posted, or null.
+ */
+export async function postOrientationButton(client: Client, db: Db, channelId: string): Promise<string | null> {
+  const previous = getOrientationButton(db);
+  const channel = await client.channels.fetch(channelId).catch(() => null);
+  if (!channel || channel.type !== ChannelType.GuildText) return "I can't see that channel, or it isn't a text channel";
+  let messageId: string;
+  try {
+    const sent = await channel.send({ content: STANDING_TEXT, components: [new ActionRowBuilder<ButtonBuilder>().addComponents(beginButton())] });
+    messageId = sent.id;
+  } catch (error) {
+    console.warn('orientation: could not post the standing button', error);
+    return "I couldn't post in that channel; check that I can view it and send messages there";
+  }
+  setOrientationButton(db, channelId, messageId);
+  if (previous && previous.messageId !== messageId) {
+    const old = await client.channels.fetch(previous.channelId).catch(() => null);
+    if (old?.isTextBased()) await old.messages.delete(previous.messageId).catch(() => {});
+  }
+  return null;
+}
+
+function startOverText(name: string): string {
+  return `You already have a character, **${name}**.\n\n`
+    + `**Start over from scratch?** ${name} will be deleted for good: their money, items, places found, rooms and profile. `
+    + 'Your new character starts fresh, with the usual starting money. Posts already made stay where they are.\n\n'
+    + `${name} stays until you finish the new character's form, so if you stop partway, nothing changes.`;
+}
 
 const RULES_TEXT =
   'Welcome aboard. Before you begin: be kind to other players, follow server rules, '
@@ -35,21 +78,15 @@ export async function greetNewMember(member: GuildMember): Promise<void> {
   if (!channelId) return;
   const channel = await member.client.channels.fetch(channelId).catch(() => null);
   if (!channel || channel.type !== ChannelType.GuildText) return;
-  const button = new ButtonBuilder().setCustomId(BEGIN_BUTTON_ID).setLabel('Begin Orientation').setStyle(ButtonStyle.Primary);
   await channel.send({
     content: `Welcome, <@${member.id}>. When you're ready, begin your orientation.`,
-    components: [new ActionRowBuilder<ButtonBuilder>().addComponents(button)],
+    components: [new ActionRowBuilder<ButtonBuilder>().addComponents(beginButton())],
   }).catch(() => {});
 }
 
 export async function runOrientation(interaction: ButtonInteraction): Promise<void> {
   const db = getDb(interaction.guildId!);
   const member = await interaction.guild!.members.fetch(interaction.user.id);
-
-  if (getPlayer(db, interaction.user.id)?.state === 'active') {
-    await interaction.reply({ content: 'You already have a character.', flags: MessageFlags.Ephemeral });
-    return;
-  }
 
   const speciesOptions = listSpecies(db);
   if (speciesOptions.length === 0) {
@@ -60,18 +97,57 @@ export async function runOrientation(interaction: ButtonInteraction): Promise<vo
     return;
   }
 
-  await interaction.reply({
+  const filter = (i: { user: { id: string } }) => i.user.id === interaction.user.id;
+
+  // A player with a character may start over from scratch, once they confirm (2026-12-16).
+  const current = getPlayer(db, interaction.user.id);
+  let startingOver = false;
+  let show = async (options: InteractionUpdateOptions) => {
+    await interaction.reply({ ...(options as InteractionReplyOptions), flags: MessageFlags.Ephemeral });
+  };
+  if (current?.state === 'active') {
+    const problem = startOverProblem(db, interaction.user.id, Date.now());
+    if (problem) {
+      await interaction.reply({
+        content: `You already have a character, **${current.character_name}**. You can't start over from scratch right now: ${problem}.`,
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+    await interaction.reply({
+      content: startOverText(current.character_name),
+      components: [new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder().setCustomId('orientation:start-over').setLabel('Start over').setStyle(ButtonStyle.Danger),
+        new ButtonBuilder().setCustomId('orientation:keep').setLabel('Keep my character').setStyle(ButtonStyle.Secondary),
+      )],
+      flags: MessageFlags.Ephemeral,
+    });
+    const prompt = await interaction.fetchReply();
+    const choice = await prompt.awaitMessageComponent({ filter, componentType: ComponentType.Button, time: 300_000 }).catch(() => null);
+    if (!choice || choice.customId !== 'orientation:start-over') {
+      const content = `You keep **${current.character_name}**. Nothing changed.`;
+      if (choice) await choice.update({ content, components: [] }).catch(() => {});
+      else await interaction.editReply({ content, components: [] }).catch(() => {});
+      return;
+    }
+    startingOver = true;
+    show = async (options) => { await choice.update(options); };
+  }
+  /** " X is unchanged." when starting over and the old character is still there (another wizard may have replaced it). */
+  const unchanged = () => {
+    const now = startingOver ? getPlayer(db, interaction.user.id) : undefined;
+    return now?.state === 'active' && now.created_at === current!.created_at ? ` **${current!.character_name}** is unchanged.` : '';
+  };
+
+  await show({
     content: RULES_TEXT,
     components: [
       new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder().setCustomId('orientation:rules').setLabel('I Agree').setStyle(ButtonStyle.Primary),
       ),
     ],
-    flags: MessageFlags.Ephemeral,
   });
   const msg = await interaction.fetchReply();
-
-  const filter = (i: { user: { id: string } }) => i.user.id === interaction.user.id;
 
   try {
     const agree = await msg.awaitMessageComponent({
@@ -166,36 +242,55 @@ export async function runOrientation(interaction: ButtonInteraction): Promise<vo
 
     const c = continueInteraction!;
     // Name, pronouns (typed freely, starting from the menu's pick: 2026-12-16), bio and portrait.
-    const modal = orientationModal(pronouns);
+    // Each wizard's form has its own id, so a submit can't reach another open wizard (review, 2026-12-16).
+    const modalId = `orientation:modal:${interaction.id}`;
+    const modal = orientationModal(pronouns, modalId);
     await c.showModal(modal);
 
     const sub = await c.awaitModalSubmit({
-      filter: (i) => i.user.id === interaction.user.id && i.customId === 'orientation:modal',
+      filter: (i) => i.user.id === interaction.user.id && i.guildId === interaction.guildId && i.customId === modalId,
       time: 300_000,
     });
 
+    let saved = false;
     try {
       const { name, pronouns: typed, bio, portraitUrl } = editedFields((id) => sub.fields.getTextInputValue(id));
 
-      const res = registerCharacter(
-        db,
-        {
-          userId: interaction.user.id,
-          name,
-          species: species!,
-          now: Date.now(),
-          profile: { bio, pronouns: typed, origin, demeanor, portraitUrl },
-        },
-        Math.random,
-      );
+      const input = {
+        userId: interaction.user.id,
+        name,
+        species: species!,
+        now: Date.now(),
+        profile: { bio, pronouns: typed, origin, demeanor, portraitUrl },
+      };
+      // Starting over deletes the old character in the same transaction that saves the new one.
+      const res: StartOverResult = startingOver ? startOver(db, input, Math.random) : registerCharacter(db, input, Math.random);
 
       if (!res.ok || !res.spawnId) {
-        await sub.reply({ content: res.message, flags: MessageFlags.Ephemeral });
+        await sub.reply({ content: `${res.message}${unchanged()}`, flags: MessageFlags.Ephemeral });
         return;
       }
 
-      const { grantView } = makeVisibilityFns(interaction.client);
-      await grantView(interaction.user.id, res.spawnId);
+      // Saved. Answer the form now (Discord allows 3 seconds), then do the Discord steps,
+      // best-effort, so a hiccup can't report the save as failed.
+      saved = true;
+      // If answering fails, still do the steps below: the character exists either way (review).
+      await sub.deferReply({ flags: MessageFlags.Ephemeral }).catch((error) => console.warn('orientation: could not answer the form', error));
+      const { grantView, revokeView } = makeVisibilityFns(interaction.client);
+      if (startingOver) {
+        const old = res.oldLocationId;
+        if (old && old !== res.spawnId) {
+          await revokeView(interaction.user.id, old).catch(() => {});
+          await refreshPresence(interaction.client, db, old).catch(() => {});
+        }
+        for (const threadId of res.oldRoomThreads ?? []) {
+          const thread = await interaction.client.channels.fetch(threadId).catch(() => null);
+          if (thread?.isThread()) await thread.delete().catch(() => {});
+        }
+        // Out of other players' rooms the old character had keys to (review).
+        for (const threadId of res.guestRoomThreads ?? []) await removeRoomMember(interaction.client, threadId, interaction.user.id).catch(() => {});
+      }
+      await grantView(interaction.user.id, res.spawnId).catch((error) => console.error('orientation: grantView failed', error));
       try {
         recordDiscovery(db, interaction.user.id, res.spawnId, Date.now());
       } catch (error) {
@@ -205,22 +300,21 @@ export async function runOrientation(interaction: ButtonInteraction): Promise<vo
       await setCharacterNickname(member, name);
 
       const sheetWith = (note: string | null) => characterEmbed(buildCharacterSheet(db, interaction.user.id)!, getWorldAiName(db), note);
-      await sub.reply({
-        content: res.message,
-        embeds: [sheetWith(await narratorNote(db, interaction.user.id))],
-        flags: MessageFlags.Ephemeral,
-      });
+      const welcome = startingOver ? `You've started over. ${res.message}` : res.message;
+      await sub.editReply({ content: welcome, embeds: [sheetWith(await narratorNote(db, interaction.user.id))] });
       // Screen the bio now rather than at its first use, and refresh the sheet's note.
       const note = await checkProfileAfterSave(db, interaction.user.id);
-      if (note) await sub.editReply({ content: res.message, embeds: [sheetWith(note)] }).catch(() => {});
+      if (note) await sub.editReply({ content: welcome, embeds: [sheetWith(note)] }).catch(() => {});
     } catch (error) {
       console.error('orientation: character creation failed', error);
-      const content = 'Something went wrong creating your character. Please try again.';
-      await sub.reply({ content, flags: MessageFlags.Ephemeral })
-        .catch(() => sub.followUp({ content, flags: MessageFlags.Ephemeral }).catch(() => {}));
+      const content = saved
+        ? 'Your character was made, but something went wrong showing it. Use `/character` to see your sheet.'
+        : `Something went wrong creating your character.${unchanged()} Please try again.`;
+      if (sub.deferred || sub.replied) await sub.editReply({ content, embeds: [] }).catch(() => sub.followUp({ content, flags: MessageFlags.Ephemeral }).catch(() => {}));
+      else await sub.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => {});
     }
   } catch (err) {
     console.error('orientation: wizard aborted', err);
-    await interaction.editReply({ content: TIMEOUT_TEXT, components: [] }).catch(() => {});
+    await interaction.editReply({ content: `${TIMEOUT_TEXT}${unchanged()}`, components: [] }).catch(() => {});
   }
 }

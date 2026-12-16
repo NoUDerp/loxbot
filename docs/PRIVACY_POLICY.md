@@ -114,6 +114,13 @@ the game you are playing.
 
 - Game data is kept while you participate. When you **leave the Server**, your
   character is **retired**.
+- When you **start over from scratch** (the Begin Orientation button), your
+  old character's game data is **deleted**: its name, profile, money, items,
+  places found and rooms. Records about you, not the character, stay as
+  described above: the AI log and reports and the character-post record
+  (deleted on their schedules), the theft and accusation history and any
+  past wanted record (kept while the game runs), the remains your old
+  character left behind, and your narration language.
 - The **AI log and reports** are deleted automatically once they are **30 days**
   old (checked every hour, and whenever the log is written or read). Safety
   counters only cover the last hour and are cleared every hour.
