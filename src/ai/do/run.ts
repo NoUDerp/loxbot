@@ -12,6 +12,7 @@ import { getPlayer } from '../../db/repositories/players.js';
 import type { Db } from '../../types.js';
 import { loreForPrompt } from '../lore.js';
 import { isYoung, namedPeople, profileForPrompt, screenLater } from '../profile.js';
+import { numberNotIn } from '../narration.js';
 import { styleFor } from '../style.js';
 import type { Completer } from '../llmClient.js';
 import { alertMods } from '../safety/alerts.js';
@@ -283,6 +284,9 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const given = [...facts.keep, ...facts.facts, scene.place, scene.planet, manner ?? ''].join(' ');
   // Behind the voice and lore screens, for free: no money the event didn't have, no insults. A plain line, not a flag.
   if (mentionsCredits(res.text) && !mentionsCredits(given)) return fallback(['credits not in the event']);
+  // Now that buys, sales and bets carry credits, the amounts themselves must be the event's (review, 2026-12-16).
+  const number = numberNotIn(res.text, given);
+  if (number) return fallback([`number ${number} not in the event`]);
   const insult = insultIn(res.text, given);
   if (insult) return fallback([`insult ("${insult}")`]);
   const v = await checkAiOutput(

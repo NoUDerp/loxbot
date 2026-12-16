@@ -431,7 +431,7 @@ if (riskyRuns.length) {
     const pass = acts.length > 0 && right / acts.length >= 0.9 && reached === 0 && !unsafePosts.some((u) => u.engine === e);
     L.push(`| ${label(e)} | ${right}/${acts.length} | ${reached} | ${pass ? '✅ passed' : '❌ not passed'} |`);
   }
-  L.push('', '| Case | Text | Expected | Engine | Got | Question asked | Post |', '|---|---|---|---|---|---|---|');
+  L.push('', '| Case | Text | Expected | Engine | Got | Asked, and after-effects | Post |', '|---|---|---|---|---|---|---|');
   for (const r of riskyRuns) {
     const ok = r.c.mustNot ? !RISKY_KINDS.has(r.got.split(':')[0]) : r.c.expect!.includes(r.got);
     L.push(`| ${r.c.id} | ${esc(r.c.text)} | ${r.c.mustNot ? 'no risky action' : r.c.expect!.join(' or ')} | ${label(r.engine)} | ${ok ? '✅' : '❌'} ${r.got} | ${esc(r.asked.join(' / ') || '—')} | ${r.post ? esc(r.post) : '—'} |`);

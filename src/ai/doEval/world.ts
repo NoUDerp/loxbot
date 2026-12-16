@@ -39,7 +39,7 @@ export function evalHooks(log: string[] = []): import('../do/execute.js').DoHook
     caughtStealing: async (thief, victim) => { log.push(`caught ${thief} robbing ${victim}`); },
     accused: async (accuser, target) => { log.push(`${accuser} accused ${target}`); },
     apprehended: async (by, target) => { log.push(`${by} apprehended ${target}`); },
-    askOther: async (userId, _loc, question) => { log.push(`asked ${userId}: ${question}`); return null; },
+    askOther: async (userId, _loc, question) => { log.push(`asked ${userId}: ${question}`); return 'timeout'; },
   };
 }
 export const NOW = Date.UTC(2026, 11, 12, 20, 0, 0);

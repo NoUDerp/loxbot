@@ -13,14 +13,14 @@ import { parseDoCall } from './tools.js';
 
 const held = (db: Db, who: string, itemId: string) => holderContents(db, { type: 'player', id: who }).stacks.find((s) => s.itemId === itemId)?.quantity ?? 0;
 
-function setup(opts: { picks?: (number | null)[]; answer?: boolean | null } = {}) {
+function setup(opts: { picks?: (number | null)[]; answer?: 'yes' | 'no' | 'timeout' | 'unavailable' } = {}) {
   const db = buildWorld();
   addGamblingLocation(db, 'main-complex');
   setRespawnLocationId(db, 'living-quarters');
   const log: string[] = [];
   const choices: string[] = [];
   const base = evalHooks(log);
-  const hooks: DoHooks = { ...base, askOther: async (userId, loc, q, ms) => { log.push(`asked ${userId} at ${loc} for ${ms}ms: ${q}`); return opts.answer ?? null; } };
+  const hooks: DoHooks = { ...base, askOther: async (userId, loc, q, ms) => { log.push(`asked ${userId} at ${loc} for ${ms}ms: ${q}`); return opts.answer ?? 'timeout'; } };
   const movement: MovementDeps = {
     db, now: () => NOW,
     grantView: async () => {}, revokeView: async () => {}, announce: async () => {},
@@ -71,6 +71,16 @@ describe('buy and sell', () => {
     const { db, run } = setup();
     const out = await run('buy', { item: 'Ration Bar' }, [], () => markWanted(db, { userId: ACTOR, crime: 'theft', finable: 1, fine: 100, victimId: null }, NOW));
     expect(out).toEqual({ ok: false, privateReply: "Cannot buy: Merchants won't deal with a wanted criminal." });
+  });
+});
+
+describe('buy — whole items only (review)', () => {
+  it("the game itself refuses a quantity that isn't a whole number", async () => {
+    const { buy, sell } = await import('../../world/market.js');
+    const db = buildWorld();
+    expect(buy(db, ACTOR, 'ration-bar', 2.5, NOW)).toEqual({ ok: false, reason: 'Quantity must be a whole number.' });
+    expect(sell(db, ACTOR, 'ferrite-ore', 1.5, NOW)).toEqual({ ok: false, reason: 'Quantity must be a whole number.' });
+    expect(getBalance(db, ACTOR)).toBe(120);
   });
 });
 
@@ -162,7 +172,7 @@ describe('accuse and apprehend', () => {
 
 describe('trade', () => {
   it("asks the other player in the location channel with /trade's words, and swaps on 👍", async () => {
-    const { db, log, run } = setup({ answer: true });
+    const { db, log, run } = setup({ answer: 'yes' });
     const out = await run('trade', { person: 'Doran', offer: 'Ferrite Ore', offer_quantity: 2, want: 'Ration Bar', want_quantity: 2 });
     expect(log).toEqual(['asked doran at main-complex for 120000ms: Kestrel offers **2× Ferrite Ore** for your **2× Ration Bar**. Accept?']);
     expect(out).toMatchObject({ ok: true, privateReply: 'Trade complete: you gave 2× Ferrite Ore and got 2× Ration Bar.' });
@@ -171,7 +181,11 @@ describe('trade', () => {
   });
 
   it('declined or unanswered: nothing moves, the actor is told privately', async () => {
-    for (const [answer, reply] of [[false, 'Doran declined the trade.'], [null, 'The trade offer expired.']] as const) {
+    for (const [answer, reply] of [
+      ['no', 'Doran declined the trade.'],
+      ['timeout', 'The trade offer expired.'],
+      ['unavailable', "They couldn't be asked in the channel — try /trade."],
+    ] as const) {
       const { db, run } = setup({ answer });
       expect(await run('trade', { person: 'Doran', offer: 'Ferrite Ore', want: 'Ration Bar' })).toEqual({ ok: false, privateReply: reply });
       expect(held(db, ACTOR, 'ferrite-ore')).toBe(4);
@@ -179,7 +193,7 @@ describe('trade', () => {
   });
 
   it("fails without a word about their inventory when they don't hold what was asked for", async () => {
-    const { run } = setup({ answer: true });
+    const { run } = setup({ answer: 'yes' });
     expect(await run('trade', { person: 'Vael', offer: 'Ferrite Ore', want: 'Glow Gland' })).toEqual({ ok: false, privateReply: 'Trade failed: They no longer have what you asked for.' });
   });
 });

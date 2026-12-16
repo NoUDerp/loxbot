@@ -219,12 +219,14 @@ location you currently occupy.
       as with `/steal`. Success: you pick the item from a private list, and
       nothing is posted.
     - **Trade:** the other player is asked in the channel (pinged, 2 minutes).
-      What you ask for can be any item in the game; whether they hold it is
-      checked when they accept.
+      What you ask for can be any item in the game except a unique one; whether
+      they hold it is checked when they accept.
     - **Accuse, apprehend:** exactly as `/accuse` and `/apprehend`, announced
       the same way; apprehending works only on someone wanted.
     - Buying, selling, giving, gambling and trades are narrated in the channel
-      with the credits; the commands stay private. Two characters with one name
+      with the credits (a narration with any amount the event didn't have is
+      replaced by the plain line); the commands stay private. Only whole items
+      can be bought: a shop restocking shows what is fully back. Two characters with one name
       are told apart as "Vael (1)", "Vael (2)".
   - **Limits:** one `/do` at a time, then a 15-second pause; each `/do` uses one
     of the same narration allowances as above.

@@ -850,15 +850,19 @@ the content-safety layer (§7c) before it is posted.
     - **Scene:** `DoScene` adds `people: ScenePerson {name, userId, label,
       wanted}` (shared names labelled "Vael (1)", "Vael (2)"), `forSale` /
       `buying: ShopEntry {name, itemId, price, stock}` (from `shopListing`, which
-      settles stock; `buying` only what is carried), `gambling`, and `allItems`
-      (every item def, for a trade's wanted side; never another character's
-      inventory). `sceneText` adds "(wanted)", the shop lines and "Gambling
+      settles stock; `stock` floored, sold-out left out; `buying` only what is
+      carried), `gambling`, and `allItems` (every stackable item def, for a
+      trade's wanted side; never another character's inventory). Shop entries
+      and `allItems` keep `display` (the game's name) apart from the model's
+      unique `name`; only `display` reaches players. `sceneText` adds "(wanted)", the shop lines and "Gambling
       here".
     - **Tools:** person enums are the labels; `apprehend` lists only wanted
       people; `give`/`trade` need someone here and something carried;
-      `gamble` only at a gambling place (`bet` optional). `person()` matches
-      a label exactly, or a name only one character has (no plural or "the"
-      forms). Clarify's action enum is `ACTIONS` (one-target actions), so give,
+      `gamble` only at a gambling place (`bet` optional); steal, accuse and
+      apprehend carry no `manner` (never narrated, nothing to screen).
+      `person()` matches a label as written (case aside), else exactly one
+      character whose label or name normalises the same (no plural or "the"
+      forms; "Mira (1)" never slides onto a character named "Mira 1"). Clarify's action enum is `ACTIONS` (one-target actions), so give,
       trade and gamble can't be clarified.
     - **Confirmation:** `risky.ts` `confirmRisky(db, scene, run)` writes the
       question, with the numbers from config (`getStealChance`,
@@ -869,10 +873,13 @@ the content-safety layer (§7c) before it is posted.
     - **Execute:** `ExecuteContext` gains `ask` (steal's private pick) and
       `hooks: DoHooks {caughtStealing, accused, apprehended, askOther}`.
       Buy/sell re-read `shopListing` and stop if the price moved; facts carry
-      the credits. Steal success and caught, accuse and apprehend have no
+      the credits, and `runDo` now applies `numberNotIn` (shared with
+      `inspectNarration`) to every `/do` narration: an amount the facts lack
+      posts the plain line. `buy`/`sell` refuse a quantity that isn't whole. Steal success and caught, accuse and apprehend have no
       narration (caught, accuse and apprehend post through the hooks). Trade
-      asks through `askOther` (`TRADE_ANSWER_MS` 120 s), re-checks the actor's
-      location, then `executeTrade`.
+      asks through `askOther` (`TRADE_ANSWER_MS` 120 s; `'yes' | 'no' |
+      'timeout' | 'unavailable'`), re-checks the actor's location, then
+      `executeTrade`.
     - **`src/discord/lawEffects.ts`:** `afterCaughtStealing`, `afterAccuse`,
       `afterApprehend` over `LawSinks {setWantedRole, post, modFeed}`
       (`discordLawSinks`), used by `/steal`, `/accuse`, `/apprehend` and

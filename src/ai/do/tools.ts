@@ -89,7 +89,8 @@ export function doTools(scene: DoScene): ToolSpec[] {
     obj({ person: choice(n, 'Who to give it to'), item: choice(carried, 'The item'), quantity, manner }, ['person', 'item']));
   add('gamble', 'Gamble credits here on a coin flip or a dice roll.', (n) =>
     obj({ game: choice(n, 'coinflip or dice'), bet: { type: 'integer', minimum: 1, description: 'The credits the player said to bet; leave it out if they named no amount' }, manner }, ['game']));
-  add('steal', 'Try to steal from another character here. The game decides whether it works.', (n) => obj({ person: choice(n, 'Who to steal from'), manner }, ['person']));
+  // Steal, accuse and apprehend are never narrated, so they carry no "how or why".
+  add('steal', 'Try to steal from another character here. The game decides whether it works.', (n) => obj({ person: choice(n, 'Who to steal from') }, ['person']));
   add('trade', 'Offer another character here something the character carries in exchange for something of theirs.', (n) =>
     obj({
       person: choice(n, 'Who to trade with'),
@@ -99,8 +100,8 @@ export function doTools(scene: DoScene): ToolSpec[] {
       want_quantity: quantity,
       manner,
     }, ['person', 'offer', 'want']));
-  add('accuse', 'Accuse another character here of a crime, before the law.', (n) => obj({ person: choice(n, 'Who to accuse'), manner }, ['person']));
-  add('apprehend', 'Take down a wanted character here.', (n) => obj({ person: choice(n, 'Who to apprehend'), manner }, ['person']));
+  add('accuse', 'Accuse another character here of a crime, before the law.', (n) => obj({ person: choice(n, 'Who to accuse') }, ['person']));
+  add('apprehend', 'Take down a wanted character here.', (n) => obj({ person: choice(n, 'Who to apprehend') }, ['person']));
   tools.push(
     { name: 'look', description: 'Look around: who and what is here, and where paths lead.', parameters: { type: 'object', properties: {} } },
     {
@@ -132,14 +133,19 @@ function pick<T extends { name: string }>(list: T[], value: unknown): T | undefi
   if (!v) return undefined;
   return list.find((x) => norm(x.name) === v) ?? list.find((x) => `${norm(x.name)}s` === v || `the${norm(x.name)}` === v);
 }
-/** A person: the label exactly (case and accents aside), or a name only one character here has. */
+/**
+ * A person: a label as written (case aside), else one character only whose
+ * label or name reads the same once spaces and punctuation go — "Mira (1)" and
+ * a character named "Mira 1" both read "mira1", so that matches neither.
+ */
 function person(list: ScenePerson[], value: unknown): ScenePerson | undefined {
+  const raw = String(value ?? '').trim().toLowerCase();
+  const exact = list.filter((p) => p.label.toLowerCase() === raw);
+  if (exact.length === 1) return exact[0];
   const v = norm(value);
   if (!v) return undefined;
-  const byLabel = list.filter((p) => norm(p.label) === v);
-  if (byLabel.length === 1) return byLabel[0];
-  const byName = list.filter((p) => norm(p.name) === v);
-  return byName.length === 1 && byName[0].label === byName[0].name ? byName[0] : undefined;
+  const loose = list.filter((p) => norm(p.label) === v || norm(p.name) === v);
+  return loose.length === 1 && (norm(loose[0].label) === v || loose[0].label === loose[0].name) ? loose[0] : undefined;
 }
 const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 const count = (v: unknown, max: number) => Math.max(1, Math.min(max, Number.isInteger(v) ? (v as number) : 1));
@@ -186,7 +192,7 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
       const e = pick(name === 'buy' ? scene.forSale : scene.buying, a.item);
       if (!e) return { kind: 'invalid', reason: 'unknown item' };
       const held = scene.carrying.find((i) => i.ref.kind === 'stack' && i.ref.itemId === e.itemId)?.quantity ?? 1;
-      return withManner({ kind: name, itemId: e.itemId, item: e.name, quantity: count(a.quantity, name === 'buy' ? Math.max(1, e.stock) : held), unitPrice: e.price });
+      return withManner({ kind: name, itemId: e.itemId, item: e.display, quantity: count(a.quantity, name === 'buy' ? Math.max(1, Math.floor(e.stock)) : held), unitPrice: e.price });
     }
     case 'give': {
       const p = person(scene.people ?? [], a.person);
@@ -204,7 +210,7 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
     case 'apprehend': {
       const p = person((scene.people ?? []).filter((x) => name !== 'apprehend' || x.wanted), a.person);
       if (!p) return { kind: 'invalid', reason: 'unknown person' };
-      return withManner({ kind: name, person: p });
+      return { kind: name, person: p };
     }
     case 'trade': {
       const p = person(scene.people ?? [], a.person);
@@ -214,7 +220,7 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
       if (!offer || !want) return { kind: 'invalid', reason: 'unknown item' };
       return withManner({
         kind: 'trade', person: p, offer, offerQuantity: count(a.offer_quantity, offer.quantity),
-        wantItemId: want.itemId, want: want.name, wantQuantity: count(a.want_quantity, 999),
+        wantItemId: want.itemId, want: want.display, wantQuantity: count(a.want_quantity, 999),
       });
     }
     case 'look':

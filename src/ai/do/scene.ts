@@ -23,8 +23,8 @@ export interface SceneItem { name: string; display: string; ref: ItemRef; quanti
 export interface ScenePlace { name: string; display: string; id: string; planet: string; reachable: boolean }
 /** A character here. `name` is the character's name; `label` is what the model picks from (made unique). */
 export interface ScenePerson { name: string; userId: string; label: string; wanted: boolean }
-/** An item at the shop here, at its current price (credits each). */
-export interface ShopEntry { name: string; itemId: string; price: number; stock: number }
+/** An item at the shop here, at its current price (credits each), with whole items in stock. `name` is the model's (unique) label; `display` the game's name. */
+export interface ShopEntry { name: string; display: string; itemId: string; price: number; stock: number }
 
 export interface DoScene {
   userId: string;
@@ -49,8 +49,8 @@ export interface DoScene {
   forSale: ShopEntry[];
   buying: ShopEntry[];
   gambling: boolean;
-  /** Every item the game knows, for a trade's wanted side — never another character's inventory. */
-  allItems: { name: string; itemId: string }[];
+  /** Every stackable item the game knows, for a trade's wanted side — never another character's inventory. */
+  allItems: { name: string; display: string; itemId: string }[];
 }
 
 export const titleCase = (slug: string) => slug.replace(/(^|-)(\w)/g, (_, sep: string, c: string) => (sep ? ' ' : '') + c.toUpperCase());
@@ -135,10 +135,12 @@ export function buildDoScene(db: Db, userId: string, now: number): DoScene | nul
     credits: getBalance(db, userId),
     creatures: availableEncounters(db, userId, 'monster', now).map((e) => ({ name: e.name, id: e.id })),
     resources,
-    forSale: uniqueNames(shop.filter((e) => e.buyAvailable).map((e) => ({ name: e.name, itemId: e.itemId, price: e.buyPrice, stock: e.stock })), byId),
-    buying: uniqueNames(shop.filter((e) => e.sellAvailable && carried.has(e.itemId)).map((e) => ({ name: e.name, itemId: e.itemId, price: e.sellPrice, stock: e.stock })), byId),
+    // Stock is fractional while it restocks: only whole items can be bought.
+    forSale: uniqueNames(shop.filter((e) => e.buyAvailable && e.stock >= 1).map((e) => ({ name: e.name, display: e.name, itemId: e.itemId, price: e.buyPrice, stock: Math.floor(e.stock) })), byId),
+    buying: uniqueNames(shop.filter((e) => e.sellAvailable && carried.has(e.itemId)).map((e) => ({ name: e.name, display: e.name, itemId: e.itemId, price: e.sellPrice, stock: Math.floor(e.stock) })), byId),
     gambling: isGamblingLocation(db, here.id),
-    allItems: uniqueNames(listItemDefs(db).map((d) => ({ name: d.name, itemId: d.id })), byId),
+    // A trade asks for a stack (executeTrade), so unique items can't be asked for.
+    allItems: uniqueNames(listItemDefs(db).filter((d) => !d.is_unique).map((d) => ({ name: d.name, display: d.name, itemId: d.id })), byId),
   };
 }
 

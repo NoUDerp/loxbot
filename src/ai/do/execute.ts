@@ -53,8 +53,8 @@ export interface DoHooks {
   accused(accuserId: string, targetId: string, locationId: string): Promise<void>;
   /** An apprehension: the views, the role, the public line and the mod feed, as /apprehend. */
   apprehended(apprehenderId: string, targetId: string, res: { fromLocationId: string; respawnLocationId: string }): Promise<void>;
-  /** Ask another player 👍/👎 in a location channel (pinging only them); null = no answer, or it couldn't be asked. */
-  askOther(userId: string, locationId: string, question: string, timeoutMs: number): Promise<boolean | null>;
+  /** Ask another player 👍/👎 in a location channel, pinging only them. 'unavailable': the bot couldn't post or react there. */
+  askOther(userId: string, locationId: string, question: string, timeoutMs: number): Promise<'yes' | 'no' | 'timeout' | 'unavailable'>;
 }
 
 export interface ExecuteContext {
@@ -266,8 +266,9 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       const want = counted(action.wantQuantity, action.want);
       // The same words as /trade, in the location channel, pinging only them.
       const yes = await ctx.hooks.askOther(action.person.userId, scene.locationId, `${actor} offers **${offer}** for your **${want}**. Accept?`, TRADE_ANSWER_MS);
-      if (yes === null) return { ok: false, privateReply: 'The trade offer expired.' };
-      if (!yes) return { ok: false, privateReply: `${action.person.name} declined the trade.` };
+      if (yes === 'unavailable') return { ok: false, privateReply: "They couldn't be asked in the channel — try /trade." };
+      if (yes === 'timeout') return { ok: false, privateReply: 'The trade offer expired.' };
+      if (yes === 'no') return { ok: false, privateReply: `${action.person.name} declined the trade.` };
       // Two minutes may have passed: the narration must not name a place the actor has left.
       if (getPlayer(db, userId)?.current_location_id !== scene.locationId) return { ok: false, privateReply: "You've moved on since — the trade didn't happen." };
       const r = executeTrade(db, userId, action.person.userId, [tradeItem(action.offer, action.offerQuantity)], [{ kind: 'stack', itemId: action.wantItemId, qty: action.wantQuantity }], ctx.movement.now());

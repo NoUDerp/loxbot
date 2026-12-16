@@ -70,9 +70,9 @@ export function doHooks(client: Client, guild: Guild | null, db: Db, movement: M
     apprehended: (by, target, res) => afterApprehend(db, sinks, movement, by, target, res),
     askOther: async (userId, locationId, question, timeoutMs) => {
       const channel = await sendable(client, locationId);
-      if (!channel) return null;
+      if (!channel) return 'unavailable';
       const out = await runReactionPrompt(async (payload) => (await channel.send(payload)) as unknown as PromptMessage, userId, question, null, timeoutMs);
-      return out.status === 'answered' ? out.index === 0 : null;
+      return out.status === 'answered' ? (out.index === 0 ? 'yes' : 'no') : out.status;
     },
   };
 }

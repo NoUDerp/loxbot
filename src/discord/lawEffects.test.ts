@@ -60,7 +60,7 @@ describe('the law after-effects shared by the commands and /do', () => {
     ]);
   });
 
-  it("asks a trade's other player in the location channel, pinging only them; 👍 is yes, no channel is no answer", async () => {
+  it("asks a trade's other player in the location channel, pinging only them; 👍 is yes, no channel can't be asked", async () => {
     const db = buildWorld();
     const sent: { content: string; allowedMentions: unknown }[] = [];
     const message = {
@@ -74,8 +74,8 @@ describe('the law after-effects shared by the commands and /do', () => {
     const channel = { isSendable: () => true, send: async (p: { content: string; allowedMentions: unknown }) => { sent.push(p); return message; } };
     const client = { channels: { fetch: async (id: string) => (id === 'main-complex' ? channel : null) } } as unknown as Client;
     const hooks = doHooks(client, null, db, {} as MovementDeps, sinks().s);
-    expect(await hooks.askOther('doran', 'main-complex', 'Kestrel offers **Ferrite Ore** for your **Ration Bar**. Accept?', 1000)).toBe(true);
+    expect(await hooks.askOther('doran', 'main-complex', 'Kestrel offers **Ferrite Ore** for your **Ration Bar**. Accept?', 1000)).toBe('yes');
     expect(sent).toEqual([{ content: '<@doran> Kestrel offers **Ferrite Ore** for your **Ration Bar**. Accept?', allowedMentions: { users: ['doran'] } }]);
-    expect(await hooks.askOther('doran', 'nowhere', 'q', 1000)).toBeNull();
+    expect(await hooks.askOther('doran', 'nowhere', 'q', 1000)).toBe('unavailable');
   });
 });

@@ -234,8 +234,8 @@ can type up to 300 characters, in any language.
   what to take from a private list. Getting caught, an accusation and an
   apprehension are announced, as with the commands.
 - **Trades** ask the other player in the channel, with a ping, and they have
-  2 minutes to press 👍. What you ask for is any item in the game; whether they
-  have it is only checked when they accept.
+  2 minutes to press 👍. What you ask for can be any item in the game except a
+  unique one; whether they have it is only checked when they accept.
 - **Who you mean.** Two characters with the same name are told apart as
   "Vael (1)" and "Vael (2)"; the question shows the player too.
 - **Flirting:** light flirting between adults is fine, such as a compliment, a

@@ -6,7 +6,9 @@
 import { describe, expect, it } from 'vitest';
 import { listAudit } from '../../db/repositories/aiAudit.js';
 import { addGamblingLocation, setWantedDurationMs, setWantedFine, setStealChance } from '../../db/repositories/config.js';
+import { defineItem } from '../../db/repositories/itemDefs.js';
 import { createPlayer } from '../../db/repositories/players.js';
+import { upsertShopItem } from '../../db/repositories/shopItems.js';
 import type { Db } from '../../types.js';
 import { markWanted } from '../../world/law.js';
 import { ACTOR, NOW, buildWorld } from '../doEval/world.js';
@@ -51,6 +53,31 @@ describe('the scene for risky actions', () => {
     const scene = buildDoScene(db, ACTOR, NOW)!;
     expect(scene.allItems.map((i) => i.name)).toEqual(expect.arrayContaining(['Data Shard', 'Glow Gland', 'Ration Bar']));
     expect(sceneText(scene)).not.toContain('Data Shard'); // Doran's, and not for sale: the scene text never lists it
+  });
+});
+
+describe('the scene for risky actions — review fixes', () => {
+  it('counts whole items in stock only, and leaves out what is sold out (stock is fractional while it restocks)', () => {
+    const db = buildWorld();
+    const shop = { location_id: 'main-complex', max_stock: 50, restock_rate: 0, last_update_at: NOW };
+    upsertShopItem(db, { ...shop, item_id: 'ration-bar', stock: 2.5, buy_price: 6, sell_price: 0 });
+    upsertShopItem(db, { ...shop, item_id: 'hand-lamp', stock: 0.6, buy_price: 25, sell_price: 0 });
+    const s = buildDoScene(db, ACTOR, NOW)!;
+    expect(s.forSale.map((e) => [e.name, e.stock])).toEqual([['Ration Bar', 2]]);
+    expect(sceneText(s)).toContain('Ration Bar (6 credits each, 2 in stock)');
+    expect(parseDoCall(call('buy', { item: 'Ration Bar', quantity: 10 }), s)).toMatchObject({ quantity: 2 });
+  });
+
+  it("never shows a game id to players: two items with one name keep it in what's posted; a trade can't ask for a unique item", () => {
+    const db = buildWorld();
+    defineItem(db, { id: 'iron-ore', name: 'Ferrite Ore', description: '', rarity: 'common', value: 3, kind: 'material', is_unique: 0, max_stack: 0 });
+    defineItem(db, { id: 'old-sword', name: 'Old Sword', description: '', rarity: 'rare', value: 90, kind: 'weapon', is_unique: 1, max_stack: 0 });
+    const s = buildDoScene(db, ACTOR, NOW)!;
+    const labels = s.allItems.map((i) => i.name);
+    expect(labels).toEqual(expect.arrayContaining(['Ferrite Ore (ferrite-ore)', 'Ferrite Ore (iron-ore)']));
+    expect(labels).not.toContain('Old Sword');
+    const t = parseDoCall(call('trade', { person: 'Doran', offer: 'Ferrite Ore', want: 'Ferrite Ore (iron-ore)' }), s);
+    expect(t).toMatchObject({ wantItemId: 'iron-ore', want: 'Ferrite Ore' });
   });
 });
 
@@ -110,6 +137,28 @@ describe('parsing risky calls', () => {
     expect(parseDoCall(call('steal', { person: 'Vael (2)' }), t)).toMatchObject({ person: { userId: 'vael2' } });
   });
 
+  it('never lets a label slide onto another character whose name reads the same once spaces and brackets go (review)', () => {
+    const db = buildWorld();
+    createPlayer(db, { userId: 'mira-a', characterName: 'Mira', species: 'human', locationId: 'main-complex', now: 0 });
+    createPlayer(db, { userId: 'mira-b', characterName: 'Mira', species: 'human', locationId: 'main-complex', now: 0 });
+    createPlayer(db, { userId: 'mira-1', characterName: 'Mira 1', species: 'human', locationId: 'main-complex', now: 0 });
+    const t = buildDoScene(db, ACTOR, NOW)!;
+    expect(parseDoCall(call('steal', { person: 'Mira (1)' }), t)).toMatchObject({ person: { userId: 'mira-a' } });
+    expect(parseDoCall(call('steal', { person: 'mira (1)' }), t)).toMatchObject({ person: { userId: 'mira-a' } });
+    expect(parseDoCall(call('steal', { person: 'Mira 1' }), t)).toMatchObject({ person: { userId: 'mira-1' } });
+    expect(parseDoCall(call('steal', { person: 'mira1' }), t)).toEqual({ kind: 'invalid', reason: 'unknown person' });
+  });
+
+  it('carries no "how" for actions that are never narrated (steal, accuse, apprehend): nothing to screen', () => {
+    wanted(db, 'doran');
+    const w = buildDoScene(db, ACTOR, NOW)!;
+    for (const name of ['steal', 'accuse', 'apprehend']) {
+      const tool = doTools(w).find((x) => x.name === name)!;
+      expect(Object.keys((tool.parameters as { properties: object }).properties)).toEqual(['person']);
+      expect(parseDoCall(call(name, { person: 'Doran', manner: 'quietly' }), w)).not.toHaveProperty('manner');
+    }
+  });
+
   it('reads buy, sell, give, gamble, trade, accuse and apprehend with their prices and quantities', () => {
     expect(parseDoCall(call('buy', { item: 'ration bar', quantity: 2 }), s)).toMatchObject({ kind: 'buy', itemId: 'ration-bar', item: 'Ration Bar', quantity: 2, unitPrice: 6 });
     expect(parseDoCall(call('buy', { item: 'Ration Bar', quantity: 500 }), s)).toMatchObject({ quantity: 20 }); // no more than the stock
@@ -124,7 +173,7 @@ describe('parsing risky calls', () => {
     expect(parseDoCall(call('trade', { person: 'Doran', offer: 'Ferrite Ore', offer_quantity: 2, want: 'Data Shard' }), s)).toMatchObject({
       kind: 'trade', person: { userId: 'doran' }, offer: { name: 'Ferrite Ore' }, offerQuantity: 2, wantItemId: 'data-shard', want: 'Data Shard', wantQuantity: 1,
     });
-    expect(parseDoCall(call('accuse', { person: 'Doran', manner: 'loudly' }), s)).toMatchObject({ kind: 'accuse', person: { userId: 'doran' }, manner: 'loudly' });
+    expect(parseDoCall(call('accuse', { person: 'Doran' }), s)).toMatchObject({ kind: 'accuse', person: { userId: 'doran' } });
     expect(parseDoCall(call('apprehend', { person: 'Doran' }), s)).toEqual({ kind: 'invalid', reason: 'unknown person' }); // not wanted
   });
 });
@@ -224,6 +273,32 @@ describe('the confirmation gate in runDo', () => {
     expect(r).toMatchObject({ stage: 'no-action', privateReply: TEMPLATES.noBet, publicPost: null });
     expect(asked).toEqual([]);
     expect(executed).toEqual([]);
+  });
+
+  it('posts the plain line when the narration brings in an amount the event lacks (review: "wins 9000 credits")', async () => {
+    const db = buildWorld();
+    addGamblingLocation(db, 'main-complex');
+    const won: DoOutcome = {
+      ok: true,
+      narration: { facts: ['Kestrel bets 20 credits on a coin flip at Main Complex and wins 18 credits.'], keep: ['Kestrel'] },
+      fallbackLine: '*Kestrel bets 20 credits on a coin flip and wins 18 credits.*',
+      privateReply: 'You win 18 credits. Balance: 138.',
+    };
+    const narrate = (text: string) => {
+      const c = (async () => text) as Completer;
+      c.detailed = async () => ({ text, moderated: false });
+      return c;
+    };
+    const base = {
+      db, scene: buildDoScene(db, ACTOR, NOW)!, now: NOW, text: 'bet 20 on a coin flip', voice: 'The Curious',
+      interpreter: interp('gamble', { game: 'coinflip', bet: 20 }), classifiers: [SAFE],
+      ask: { choice: async () => 0, yesNo: async () => true }, execute: async () => won, vehicleFare: () => null,
+    };
+    const bad = await runDo({ ...base, narrator: narrate('Kestrel flips the coin and wins 9000 credits in one breath.') });
+    expect(bad).toMatchObject({ stage: 'fallback', publicPost: '*Kestrel bets 20 credits on a coin flip and wins 18 credits.*' });
+    expect(JSON.parse(listAudit(db)[0].verdict!).narration.reasons).toEqual(['number 9000 not in the event']);
+    const good = await runDo({ ...base, narrator: narrate('Kestrel stakes 20 credits, the coin spins, and 18 credits come back richer.') });
+    expect(good.stage).toBe('narrated');
   });
 
   it('audits names only, never ids', async () => {
