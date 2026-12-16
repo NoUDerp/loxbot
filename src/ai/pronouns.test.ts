@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { setCharacterProfile } from '../db/repositories/players.js';
-import { ACTOR, buildWorld } from './doEval/world.js';
-import { givenPronouns } from './profile.js';
+import { ACTOR, NOW, buildWorld } from './doEval/world.js';
+import { givenPronouns, screenProfile } from './profile.js';
+import type { Completer } from './llmClient.js';
+import type { SafetyClassifier } from './safety/classifier.js';
+
+const SAFE: SafetyClassifier = { name: 'stub', complete: (async () => 'SAFE') as Completer };
 import { pronounFamilies, pronounNotGiven } from './pronouns.js';
 
 describe('pronounFamilies', () => {
@@ -32,8 +36,10 @@ describe('pronounNotGiven', () => {
     expect(pronounNotGiven('Vael arrives, his steps quiet.', new Set(['she']), '')).toBe('his');
   });
 
-  it("allows the event's own words, and the player's (\"tell Doran his ship is junk\")", () => {
-    expect(pronounNotGiven('Kestrel tells Doran that his ship is a flying junk heap.', none, 'Kestrel tells Doran his ship is a flying junk heap')).toBeNull();
+  it("allows the family of a word the player's own text uses (\"tell Doran his ship is junk\" → him too)", () => {
+    expect(pronounNotGiven('Kestrel tells Doran that his ship is a flying junk heap.', none, 'tell Doran his ship is a flying junk heap')).toBeNull();
+    expect(pronounNotGiven('Kestrel grins at him: his ship is a flying junk heap.', none, 'tell Doran his ship is a flying junk heap')).toBeNull();
+    expect(pronounNotGiven('Kestrel grins at her.', none, 'tell Doran his ship is a flying junk heap')).toBe('her');
   });
 
   it('matches whole words only', () => {
@@ -49,5 +55,13 @@ describe('givenPronouns', () => {
     setCharacterProfile(db, ACTOR, { pronouns: 'they/them' });
     expect([...givenPronouns(db, [ACTOR, 'vael'])]).toEqual(['she']);
     expect([...givenPronouns(db, [ACTOR])]).toEqual([]);
+  });
+
+  it('reads he/she from a bio the narrator is given too, as the narrator follows it ("She is a tall…")', async () => {
+    const db = buildWorld();
+    setCharacterProfile(db, 'doran', { bio: 'He keeps a battered ship in Landing Port 36 and any spare credit goes into it.' });
+    expect([...givenPronouns(db, ['doran'])]).toEqual([]); // unchecked: the narrator isn't given the bio yet
+    await screenProfile(db, 'doran', [SAFE], NOW);
+    expect([...givenPronouns(db, ['doran'])]).toEqual(['he']); // "any" in a bio is just a word
   });
 });

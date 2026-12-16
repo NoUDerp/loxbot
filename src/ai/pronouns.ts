@@ -28,16 +28,22 @@ export function pronounFamilies(pronouns: string | null | undefined): Set<Pronou
   return out;
 }
 
+/** The he/she families of the pronoun words in running text ("any" is just a word here). */
+export function wordFamilies(text: string): Set<PronounFamily> {
+  return new Set([...text.matchAll(PRONOUN)].map((m) => FAMILY.get(m[0].toLowerCase())!));
+}
+
 /**
  * The first he/she word in a narration that no character in the event was
- * given, or null. A word the event's own text or the player's words already use
- * ("tell Doran his ship is junk") is theirs to keep.
+ * given, or null. A family the player's own words use ("tell Doran his ship is
+ * junk" → his, him) is theirs to keep — the player's words, never a model's
+ * reading of them.
  */
 export function pronounNotGiven(text: string, given: ReadonlySet<PronounFamily>, allowedFrom = ''): string | null {
-  const said = new Set(allowedFrom.toLowerCase().match(/[a-z]+/g) ?? []);
+  const allowed = new Set([...given, ...wordFamilies(allowedFrom)]);
   for (const m of text.matchAll(PRONOUN)) {
     const w = m[0].toLowerCase();
-    if (!given.has(FAMILY.get(w)!) && !said.has(w)) return w;
+    if (!allowed.has(FAMILY.get(w)!)) return w;
   }
   return null;
 }

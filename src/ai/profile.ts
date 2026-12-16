@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { pronounFamilies, type PronounFamily } from './pronouns.js';
+import { pronounFamilies, wordFamilies, type PronounFamily } from './pronouns.js';
 import { getCharacterProfile, getPlayer, getProfileScreen, setProfileScreen } from '../db/repositories/players.js';
 import { recordAudit } from '../db/repositories/aiAudit.js';
 import type { Db } from '../types.js';
@@ -276,13 +276,16 @@ export function profileForPrompt(db: Db, userId: string): string | null {
 
 /**
  * The he/she pronoun families of these characters, as far as the narrator is
- * told them: only where their profile reaches the prompt with its pronouns.
+ * told them: the pronouns trait, and he/she words in the rest of the profile it
+ * reads ("She is a tall…" in an approved bio) — the narrator follows those too.
  */
 export function givenPronouns(db: Db, userIds: string[]): Set<PronounFamily> {
   const out = new Set<PronounFamily>();
   for (const id of userIds) {
-    if (!profileForPrompt(db, id)?.includes('pronouns:')) continue;
-    for (const f of pronounFamilies(getCharacterProfile(db, id)?.pronouns)) out.add(f);
+    const line = profileForPrompt(db, id);
+    if (!line) continue;
+    const trait = line.includes('pronouns:') ? pronounFamilies(getCharacterProfile(db, id)?.pronouns) : new Set<PronounFamily>();
+    for (const f of [...trait, ...wordFamilies(line)]) out.add(f);
   }
   return out;
 }

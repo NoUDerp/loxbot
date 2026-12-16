@@ -54,13 +54,16 @@ describe('the default style changes nothing (the pronoun rule, added since, asid
     expect(sansPronounRule(narratorPrompt('The Curious', where, facts, 'hungrily', 'Lore.', ['Kestrel: Tall.'], ['Ria'], DEFAULT_STYLE))).toEqual(BEFORE.doFull);
   });
 
-  it("the interpreter's tools (the risky actions, added since, aside)", () => {
+  it("the interpreter's tools (the risky actions and the pronoun wording, added since, aside)", () => {
     type Tool = { name: string; parameters: { properties: { action?: { enum: string[] } } } };
     const risky = new Set<string>(RISKY);
     const now = (JSON.parse(JSON.stringify(doTools(scene()))) as Tool[]).filter((t) => !risky.has(t.name));
     const clarify = now.find((t) => t.name === 'clarify')!.parameters.properties.action!;
     clarify.enum = clarify.enum.filter((a) => !risky.has(a));
-    expect(now).toEqual(BEFORE.tools);
+    // And the "they, never he or she" in the third-person descriptions (2026-12-16, pronouns).
+    const THEY = JSON.stringify(' (the character is "they", never he or she)').slice(1, -1);
+    expect(JSON.stringify(now)).toContain(`third person${THEY}`);
+    expect(JSON.parse(JSON.stringify(now).split(`third person${THEY}`).join('third person'))).toEqual(BEFORE.tools);
   });
 });
 

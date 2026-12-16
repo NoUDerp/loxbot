@@ -1186,13 +1186,22 @@ counts as a failed check.
   her, his or hers unless their description gives those pronouns; otherwise
   use their name, or they/them."). Behind it, a free check on English
   narration: `pronounNotGiven(text, families, allowedFrom)` finds a he/she-family
-  word that no character in the event was given, unless the event's or the
-  player's own text uses that word. `givenPronouns(db, userIds)` (profile.ts)
-  is the families from `pronounFamilies(pronouns)` ("she/they" → she, "any" →
-  both) of the characters whose profile reaches the prompt with its pronouns:
-  the actor in `narrate()` (`inspectNarration`'s new `pronouns` argument; null
-  in another language), the actor and named characters in `runDo`. A hit posts
-  the plain line, not a flag (`pronoun ("her") nobody gave`). Used by
+  word whose family no character in the event was given and that `allowedFrom`
+  doesn't use (`wordFamilies`: "his" there allows him too). `givenPronouns(db,
+  userIds)` (profile.ts) is, for each character whose profile reaches the
+  prompt, `pronounFamilies(trait)` ("she/they" → she, "any" → both) plus the
+  he/she words of the profile line itself (an approved bio's "She is…"). Used
+  for the actor in `narrate()` (`inspectNarration`'s `pronouns` argument, with
+  the event's own text allowed; null in another language) and in `runDo` for
+  the actor, the named characters and an action's other party (`involved()`;
+  that party's profile now reaches the narrator too). In `/do` only the
+  player's typed words are allowed, never the interpreter's reading: at step 4
+  a manner with a he/she nobody gave is dropped (`mannerDropped`) and a
+  roleplay summary with one is kept for the narrator but its plain line is
+  never posted (`noPlainLine`: a failed narration then posts nothing). The
+  manner and summary tool descriptions say "third person (the character is
+  \"they\", never he or she)". A hit posts the plain line, not a flag
+  (`pronoun ("her") nobody gave`). Used by
   `narrate()` for the acting player (`req.actorId`), and by `runDo` for the
   actor plus `namedPeople([text, reading], scene.people, actor, sceneNames)` —
   over what the player typed (past the input screen) and the interpreter's
