@@ -134,6 +134,11 @@ export async function runOrientation(interaction: ButtonInteraction): Promise<vo
     startingOver = true;
     show = async (options) => { await choice.update(options); };
   }
+  /** " X is unchanged." when starting over and the old character is still there (another wizard may have replaced it). */
+  const unchanged = () => {
+    const now = startingOver ? getPlayer(db, interaction.user.id) : undefined;
+    return now?.state === 'active' && now.created_at === current!.created_at ? ` **${current!.character_name}** is unchanged.` : '';
+  };
 
   await show({
     content: RULES_TEXT,
@@ -246,6 +251,7 @@ export async function runOrientation(interaction: ButtonInteraction): Promise<vo
       time: 300_000,
     });
 
+    let saved = false;
     try {
       const { name, pronouns: typed, bio, portraitUrl } = editedFields((id) => sub.fields.getTextInputValue(id));
 
@@ -260,12 +266,14 @@ export async function runOrientation(interaction: ButtonInteraction): Promise<vo
       const res: StartOverResult = startingOver ? startOver(db, input, Math.random) : registerCharacter(db, input, Math.random);
 
       if (!res.ok || !res.spawnId) {
-        const kept = startingOver ? ` **${current!.character_name}** is unchanged.` : '';
-        await sub.reply({ content: `${res.message}${kept}`, flags: MessageFlags.Ephemeral });
+        await sub.reply({ content: `${res.message}${unchanged()}`, flags: MessageFlags.Ephemeral });
         return;
       }
 
-      // Saved: from here, Discord steps are best-effort, so a hiccup can't report the save as failed.
+      // Saved. Answer the form now (Discord allows 3 seconds), then do the Discord steps,
+      // best-effort, so a hiccup can't report the save as failed.
+      saved = true;
+      await sub.deferReply({ flags: MessageFlags.Ephemeral });
       const { grantView, revokeView } = makeVisibilityFns(interaction.client);
       if (startingOver) {
         const old = res.oldLocationId;
@@ -289,23 +297,20 @@ export async function runOrientation(interaction: ButtonInteraction): Promise<vo
 
       const sheetWith = (note: string | null) => characterEmbed(buildCharacterSheet(db, interaction.user.id)!, getWorldAiName(db), note);
       const welcome = startingOver ? `You've started over. ${res.message}` : res.message;
-      await sub.reply({
-        content: welcome,
-        embeds: [sheetWith(await narratorNote(db, interaction.user.id))],
-        flags: MessageFlags.Ephemeral,
-      });
+      await sub.editReply({ content: welcome, embeds: [sheetWith(await narratorNote(db, interaction.user.id))] });
       // Screen the bio now rather than at its first use, and refresh the sheet's note.
       const note = await checkProfileAfterSave(db, interaction.user.id);
       if (note) await sub.editReply({ content: welcome, embeds: [sheetWith(note)] }).catch(() => {});
     } catch (error) {
       console.error('orientation: character creation failed', error);
-      const content = 'Something went wrong creating your character. Please try again.';
-      await sub.reply({ content, flags: MessageFlags.Ephemeral })
-        .catch(() => sub.followUp({ content, flags: MessageFlags.Ephemeral }).catch(() => {}));
+      const content = saved
+        ? 'Your character was made, but something went wrong showing it. Use `/character` to see your sheet.'
+        : `Something went wrong creating your character.${unchanged()} Please try again.`;
+      if (sub.deferred || sub.replied) await sub.editReply({ content, embeds: [] }).catch(() => sub.followUp({ content, flags: MessageFlags.Ephemeral }).catch(() => {}));
+      else await sub.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => {});
     }
   } catch (err) {
     console.error('orientation: wizard aborted', err);
-    const kept = startingOver ? ` **${current!.character_name}** is unchanged.` : '';
-    await interaction.editReply({ content: `${TIMEOUT_TEXT}${kept}`, components: [] }).catch(() => {});
+    await interaction.editReply({ content: `${TIMEOUT_TEXT}${unchanged()}`, components: [] }).catch(() => {});
   }
 }

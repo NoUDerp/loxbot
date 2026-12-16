@@ -5,12 +5,14 @@ import { applySchema } from '../db/schema.js';
 import { addSpecies } from '../db/repositories/species.js';
 import { getOrientationButton, setSpawnLocationId } from '../db/repositories/config.js';
 import { upsertLocation } from '../db/repositories/locations.js';
-import { getPlayer } from '../db/repositories/players.js';
 import { registerCharacter } from '../commands/register.js';
+import { addBalance, getBalance, getPlayer } from '../db/repositories/players.js';
 import { START_OVER_COOLDOWN_MS } from '../world/startOver.js';
 
 let db: Database.Database;
 vi.mock('../db/connection.js', () => ({ getDb: () => db }));
+// The profile screen calls the AI; tests never do.
+vi.mock('./profileCheck.js', () => ({ narratorNote: async () => null, checkProfileAfterSave: async () => null }));
 const { postOrientationButton, runOrientation, STANDING_TEXT } = await import('./orientation.js');
 
 beforeEach(() => {
@@ -123,5 +125,66 @@ describe('runOrientation — a player who already has a character', () => {
       content: 'Orientation timed out — start again from the orientation channel. **Loxen** is unchanged.', components: [],
     });
     expect(getPlayer(db, 'u1')?.character_name).toBe('Loxen');
+  });
+});
+
+describe('runOrientation — starting over, all the way through', () => {
+  function channel(id: string) {
+    return { id, permissionOverwrites: { edit: vi.fn(async () => {}), delete: vi.fn(async () => {}) }, send: vi.fn(async () => ({ id: 'p' })) };
+  }
+
+  it('deletes the old character at the save, answers the form first, and tidies Discord after', async () => {
+    addSpecies(db, 'corvid');
+    upsertLocation(db, { id: 'far', planet: 'abrogate', place: 'market', name: 'abrogate-market', now: 1 });
+    registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: Date.now() - START_OVER_COOLDOWN_MS - 1 }, () => 0);
+    db.prepare("UPDATE players SET current_location_id = 'far' WHERE user_id = 'u1'").run();
+    addBalance(db, 'u1', 5000);
+    db.prepare("INSERT INTO rooms VALUES ('t1','far','u1','Den',0)").run();
+
+    const order: string[] = [];
+    const far = channel('far');
+    const spawn = channel('spawn');
+    const thread = { isThread: () => true, delete: vi.fn(async () => { order.push('thread deleted'); }) };
+    far.permissionOverwrites.delete.mockImplementation(async () => { order.push('old view revoked'); });
+    const fields: Record<string, string> = { name: 'Mira', pronouns: 'xe/xem', bio: 'A crow.', portrait: '' };
+    const sub = {
+      deferred: false,
+      replied: false,
+      fields: { getTextInputValue: (id: string) => fields[id] ?? '' },
+      deferReply: vi.fn(async () => { order.push('form answered'); sub.deferred = true; }),
+      editReply: vi.fn(async () => {}),
+      reply: vi.fn(async () => {}),
+      followUp: vi.fn(async () => {}),
+    };
+    const update = vi.fn(async () => {});
+    const steps: unknown[] = [
+      { customId: 'orientation:start-over', update },
+      { customId: 'orientation:rules', update },
+      { customId: 'orientation:age', update },
+      { isStringSelectMenu: () => true, customId: 'orientation:species', values: ['corvid'], deferUpdate: async () => {} },
+      { isStringSelectMenu: () => false, isButton: () => true, customId: 'orientation:continue', showModal: async () => {}, awaitModalSubmit: async () => sub },
+    ];
+    const prompt = { awaitMessageComponent: vi.fn(async () => steps.shift()) };
+    const interaction = {
+      guildId: 'g1',
+      user: { id: 'u1' },
+      client: { channels: { fetch: vi.fn(async (id: string) => ({ far, spawn, t1: thread } as Record<string, unknown>)[id] ?? null) } },
+      guild: { members: { fetch: vi.fn(async () => ({ id: 'u1', setNickname: async () => { throw new Error('the owner cannot be renamed'); } })) } },
+      reply: vi.fn(async () => {}),
+      editReply: vi.fn(async () => {}),
+      fetchReply: vi.fn(async () => prompt),
+    };
+
+    await runOrientation(interaction as unknown as ButtonInteraction);
+
+    expect(getPlayer(db, 'u1')).toMatchObject({ character_name: 'Mira', species: 'corvid', current_location_id: 'spawn', pronouns: 'xe/xem' });
+    expect(getBalance(db, 'u1')).toBe(1000);
+    expect(db.prepare('SELECT count(*) n FROM rooms').get()).toEqual({ n: 0 });
+    expect(order).toEqual(['form answered', 'old view revoked', 'thread deleted']);
+    expect(far.permissionOverwrites.delete).toHaveBeenCalledWith('u1');
+    expect(spawn.permissionOverwrites.edit).toHaveBeenCalledWith('u1', { ViewChannel: true });
+    expect(sub.reply).not.toHaveBeenCalled();
+    expect(sub.editReply).toHaveBeenCalledTimes(1);
+    expect((sub.editReply.mock.calls[0] as unknown as [{ content: string }])[0].content).toBe("You've started over. Welcome, Mira.");
   });
 });
