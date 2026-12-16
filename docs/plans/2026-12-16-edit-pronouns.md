@@ -94,5 +94,8 @@ already mostly followed a profile's pronouns; the differences between
 wordings on xe/fae are within noise at these sizes. Kept: no examples (they
 primed "xe" for a character with none), and the name first (as the `/do`
 prompt already said; fewest lines falling back for a missing name). Misses
-remain: "Vael arrives, their footsteps…" for xe/xem, 2 in 24 lines.
+remain: "Vael arrives, their footsteps…" for xe/xem, 2 in 24 lines, and once
+in a `/do`. In run 6, 1 of 20 `/do`s fell back to the plain line with no
+reason recorded (the report then printed only the plain line; it now says
+so). Not yet run: the `/do` gate on the new rule (about 13¢).
 

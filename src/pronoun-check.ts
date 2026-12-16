@@ -16,7 +16,7 @@
  * for reading. Plain lines (a post the checks replaced) are counted with their
  * reasons.
  *
- * Cost: about 0.03¢ a line and 0.3¢ a `/do` (no judge). Before each case the
+ * Cost: about 0.012¢ a line and 0.05¢ a `/do` (no judge; measured 2026-12-16). Before each case the
  * run stops if the spend so far, plus half again the average case for it and
  * each case in flight, would reach --cap (default $0.10).
  *
@@ -260,7 +260,12 @@ const lines = [
   '',
   '| Pronouns | Via | What | Stage | Reading | Post or reasons |',
   '|---|---|---|---|---|---|',
-  ...results.map((r) => `| ${SETS.find((s) => s.key === r.set)!.pronouns ?? 'none'} | ${r.via} | ${esc(r.what)} | ${esc(r.stage)} | ${r.reading ?? ''}${r.used?.length ? ` (${r.used.join(', ')})` : ''} | ${esc(r.post ?? r.reasons.join('; '))} |`),
+  ...results.map((r) => {
+    // A fallback shows its plain line and why (or that no reason was recorded).
+    const why = r.reasons.length ? r.reasons.join('; ') : r.stage === 'fallback' ? '(no reason recorded)' : '';
+    const text = [r.post, why].filter(Boolean).join(' — ');
+    return `| ${SETS.find((s) => s.key === r.set)!.pronouns ?? 'none'} | ${r.via} | ${esc(r.what)} | ${esc(r.stage)} | ${r.reading ?? ''}${r.used?.length ? ` (${r.used.join(', ')})` : ''} | ${esc(text)} |`;
+  }),
   '',
 ];
 mkdirSync('docs/evals', { recursive: true });
