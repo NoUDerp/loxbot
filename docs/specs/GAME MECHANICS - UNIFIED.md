@@ -278,9 +278,14 @@ location you currently occupy.
   has a free **Pronouns** box, prefilled: any pronouns, in any script, up to
   30 characters of letters, spaces and / , - ' . and the word checks names
   get, no links; an empty box means none (the narrator then uses the name or
-  they/them). The narrator's rule is unchanged: never he/she unless the
-  pronouns give them, otherwise the name or they/them — it isn't told to use
-  other pronouns such as xe/xem, though it sees them. Orientation's form has the same box (2026-12-16), starting
+  they/them). Both narrators are told (2026-12-16) to call each character by
+  name and, for a pronoun, use the ones their description gives, whatever
+  they are; never he/she unless given; with none given, the name or
+  they/them. Measured (paid check, no judge, docs/evals/2026-12-16-pronoun-check-6.md):
+  with xe/xem or fae/faer, regular lines used the given pronouns in 24 of 48
+  and "they" in 2 (the rest just the name), `/do`s the given ones in 5 of 8
+  and "they" for the character once; nobody without pronouns was called xe,
+  he or she. Orientation's form has the same box (2026-12-16), starting
   from the menu's pick. The GM's pronoun list is only orientation's quick
   picks; what a
   player already has, or picks from that list, is always accepted (case

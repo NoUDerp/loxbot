@@ -1203,9 +1203,15 @@ counts as a failed check.
   just came from; no numbers from it; a character described as under 18 is in
   nothing romantic) then `<characters>` with one `- line` each.
   **Pronouns nobody gave (2026-12-16, `src/ai/pronouns.ts`):** both narrators'
-  system prompts carry `PRONOUN_RULE` ("Never call a character he, she, him,
-  her, his or hers unless their description gives those pronouns; otherwise
-  use their name, or they/them."). Behind it, a free check on English
+  system prompts carry `PRONOUN_RULE` ("Call each character by name; for a
+  pronoun, use the ones their description gives, whatever they are. Never
+  call a character he, she, him, her, his or hers unless their description
+  gives those pronouns; with none given, use their name, or they/them." —
+  since 2026-12-16; before, it ended "otherwise use their name, or
+  they/them", which told a xe/xem character's narrator to say "they". No
+  examples in it: "(xe/xem, fae/faer…)" had a character with no pronouns
+  called "xe"; and the name first: opening on pronouns, more lines left the
+  name out). Behind it, a free check on English
   narration: `pronounNotGiven(text, families, allowedFrom, names)` finds a
   he/she word whose family no character in the event was given and that
   `allowedFrom` doesn't use word for word; `names` (game-written: items,
@@ -1261,6 +1267,15 @@ counts as a failed check.
   (the report says "not judged") and the report shows a dropped "how". `do:gate` reports, per engine, the
   plain lines and nothing-posted outcomes (and how many over pronouns) and
   the dropped "how"s, and the risky table has a "Why not narrated" column.
+  **Paid check `npm run pronoun:check`** (`src/pronoun-check.ts`, 2026-12-16):
+  every character gets the same pronouns per case (none, they/them, she/her,
+  xe/xem, fae/faer); three regular lines × `--runs` (3) and two `/do`s ×
+  `--do-runs` (2) through `narrate`/`runDo` on the default engine, no judge;
+  each narration is read by word outside double quotes as given / they only /
+  no pronoun / other, and a plain line shows its reasons and what the model
+  wrote. `--sets`, `--lines-only`, `--label`, `--cap` (default $0.10; in-flight
+  calls count a hold in the ledger, so the guard runs high), `--dry`. About
+  0.012¢ a line and 0.05¢ a `/do`. Writes `docs/evals/<date>-pronoun-check.md`.
   `profilesBlock` is used by `narrate()` for the acting player
   (`req.actorId`), and by `runDo` for the actor, the action's other party
   (give, trade, steal, accuse, apprehend: `involved()`, named or not), plus

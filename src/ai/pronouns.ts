@@ -13,8 +13,14 @@ const WORDS: Record<PronounFamily, readonly string[]> = {
 const FAMILY = new Map<string, PronounFamily>(Object.entries(WORDS).flatMap(([f, ws]) => ws.map((w) => [w, f as PronounFamily])));
 const PRONOUN = /\b(?:she|her|hers|herself|he|him|his|himself)\b/gi;
 
-/** The narrators' rule, word for word in both prompts. */
-export const PRONOUN_RULE = '- Never call a character he, she, him, her, his or hers unless their description gives those pronouns; otherwise use their name, or they/them.';
+/**
+ * The narrators' rule, word for word in both prompts. Pronouns are typed
+ * freely since 2026-12-16, so it tells them to use the given ones, whatever
+ * they are — with no examples ("(xe/xem, fae/faer…)" had a character with no
+ * pronouns called "xe": docs/evals/2026-12-16-pronoun-check-4.md), and the
+ * name first (opening on pronouns, lines left the name out: -4 and -5).
+ */
+export const PRONOUN_RULE = '- Call each character by name; for a pronoun, use the ones their description gives, whatever they are. Never call a character he, she, him, her, his or hers unless their description gives those pronouns; with none given, use their name, or they/them.';
 
 /**
  * The `/do` narrator's rule for a player's own he/she ("I bet he's tired"):

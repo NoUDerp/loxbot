@@ -6,7 +6,7 @@ import type { Completer } from './llmClient.js';
 import type { SafetyClassifier } from './safety/classifier.js';
 
 const SAFE: SafetyClassifier = { name: 'stub', complete: (async () => 'SAFE') as Completer };
-import { looksEnglish, plainPronouns, pronounFamilies, pronounNotGiven, PLAYER_PRONOUN_RULE } from './pronouns.js';
+import { looksEnglish, plainPronouns, pronounFamilies, pronounNotGiven, PLAYER_PRONOUN_RULE, PRONOUN_RULE } from './pronouns.js';
 
 describe('pronounFamilies', () => {
   it('reads she and he from what a player wrote, and nothing from other sets', () => {
@@ -117,6 +117,15 @@ describe('pronounNotGiven', () => {
     expect(pronounNotGiven('Kestrel guesses that he\'s tired.', none, '', [], said)).toBe('he');
     expect(pronounNotGiven('Kestrel says, "she looks tired," and she yawns.', none, '', [], said)).toBe('she');
     expect(pronounNotGiven('"I bet he\'s tired," Kestrel says, and he yawns.', none, '', [], said)).toBe('he');
+  });
+
+  it('both narrators are told to use the pronouns a description gives, any of them, and never he/she otherwise (2026-12-16)', () => {
+    // The name first: opening on pronouns, lines left the name out ("missing Vael", paid checks -4 and -5).
+    expect(PRONOUN_RULE).toMatch(/^- Call each character by name; for a pronoun, use the ones their description gives, whatever they are\./);
+    // No examples: with "(xe/xem, fae/faer, they/them…)" in it, a character with no pronouns was called "xe" (paid check -4).
+    expect(PRONOUN_RULE).not.toMatch(/xe|fae/);
+    expect(PRONOUN_RULE).toMatch(/Never call a character he, she, him, her, his or hers unless their description gives those pronouns/);
+    expect(PRONOUN_RULE).toMatch(/with none given, use their name, or they\/them\.$/);
   });
 
   it('the /do rule for the player\'s he/she offers the name or quoted speech, in double quotation marks', () => {

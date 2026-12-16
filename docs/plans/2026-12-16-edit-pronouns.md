@@ -65,3 +65,34 @@ unspecified or non-binary option".
   pronouns, common forms the check couldn't read, links — all fixed above.
 - Not tried in Discord: the bot isn't started here. The form is the same
   kind as before, with one more text box (4 of Discord's 5).
+
+## The narrator uses given pronouns
+
+Ask: "yes, make the narrator use given pronouns, up to 15¢". The old
+`PRONOUN_RULE` ended "otherwise use their name, or they/them", which, read
+literally, told the narrator to say "they" for a xe/xem character; the `/do`
+prompt alone also said "use the one a character's description gives". Now
+both narrators get: "Call each character by name; for a pronoun, use the ones
+their description gives, whatever they are. Never call a character he, she,
+… unless their description gives those pronouns; with none given, use their
+name, or they/them."
+
+Paid check `npm run pronoun:check` (new, `src/pronoun-check.ts`; no judge,
+read by word; reports `docs/evals/2026-12-16-pronoun-check*.md`):
+
+| Run | Rule | xe/xem lines: given / they | fae/faer lines: given / they | No pronouns: other | Name-missing plain lines | Spend |
+|---|---|---|---|---|---|---|
+| 1, 3 | before | 8/18 · 0 | 10/18 · 0 | 0/18 | 0/90 | 1.04¢ |
+| 2 | before (`/do`, xe and fae) | `/do` 2/4 · 1 (a group) | `/do` 3/4 · 1 ("Vael … their steps") | — | — | 0.45¢ |
+| 4 | with "(xe/xem, fae/faer, they/them…)" | 12/18 · 0 | 11/18 · 0 | **1/16 called "xe"** | 3/90 | 2.03¢ |
+| 5 | no examples, pronouns first | 14/24 · 1 | 16/24 · 0 | 0/20 | 5/120 | 2.34¢ |
+| 6 | **name first (kept)** | 10/24 · 2 | 14/24 · 0 | 0/23 | 2/120 ("You arrive…") | 2.52¢ |
+
+Total 8.38¢, 8.42¢ with 0.04¢ for a run the guard stopped early: in-flight calls
+count a hold in the ledger; rerun with more headroom). Reading: the narrator
+already mostly followed a profile's pronouns; the differences between
+wordings on xe/fae are within noise at these sizes. Kept: no examples (they
+primed "xe" for a character with none), and the name first (as the `/do`
+prompt already said; fewest lines falling back for a missing name). Misses
+remain: "Vael arrives, their footsteps…" for xe/xem, 2 in 24 lines.
+
