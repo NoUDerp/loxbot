@@ -147,15 +147,20 @@ location you currently occupy.
   - **Character profiles.** The Curious knows the characters it describes: the
     acting character's pronouns, species, background (origin), demeanor and the
     first ~600 characters of their bio — and, in a `/do`, those of up to two
-    characters present that the action names ("hug Vael"). It uses them for
-    looks, manner and pronouns only (2026-12-16: a character with no he/she
-    pronouns set is never called he or she: by name or they/them; an English
-    narration that does so anyway posts the plain line): nothing in a bio happens, gives anyone
+    characters present that the action names ("hug Vael"), plus the other
+    party of a give, trade, steal, accuse or apprehend, named or not ("hand
+    her my flask"). It uses them for looks, manner and pronouns only
+    (2026-12-16: a character is called he or she only if their pronouns or
+    bio say so, or the player's own words do; otherwise by name or
+    they/them. An English narration that slips posts the plain line; in a
+    `/do`, a "how" that slips is dropped and the action runs, and a roleplay
+    reading that slips is narrated but its plain line is never posted, so a
+    failed narration then posts nothing): nothing in a bio happens, gives anyone
     anything, or decides what another character does or feels, and a character
     described as under 18 is never part of anything romantic. A bio can't claim
     a romance with another character, give real-life details about its player,
     or claim to be staff. In a `/do`, another character comes in only when the
-    player names them — in any casing, and with small typos ("hug mria"); a
+    player names them (or is the action's other party, above) — in any casing, and with small typos ("hug mria"); a
     name that is also an everyday word ("Will") needs its capital. A bio is
     safety-checked before the narrator uses it (when it's saved, or the first
     time it's needed; at most 10 checks per player a day); until then, or if it

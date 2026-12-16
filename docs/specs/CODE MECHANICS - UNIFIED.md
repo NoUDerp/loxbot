@@ -1195,13 +1195,16 @@ counts as a failed check.
   the event's own text allowed; null in another language) and in `runDo` for
   the actor, the named characters and an action's other party (`involved()`;
   that party's profile now reaches the narrator too). In `/do` only the
-  player's typed words are allowed, never the interpreter's reading: at step 4
+  player's typed words and the names the game wrote (`facts.keep`, place,
+  planet: a "She-Wolf") are allowed, never the interpreter's reading or the
+  facts' sentences that carry it: at step 4
   a manner with a he/she nobody gave is dropped (`mannerDropped`) and a
   roleplay summary with one is kept for the narrator but its plain line is
   never posted (`noPlainLine`: a failed narration then posts nothing). The
   manner and summary tool descriptions say "third person (the character is
   \"they\", never he or she)". A hit posts the plain line, not a flag
-  (`pronoun ("her") nobody gave`). Used by
+  (`pronoun ("her") nobody gave`). `style:check --no-judge` skips the judge
+  (the report says "not judged") and the report shows a dropped "how". Used by
   `narrate()` for the acting player (`req.actorId`), and by `runDo` for the
   actor plus `namedPeople([text, reading], scene.people, actor, sceneNames)` —
   over what the player typed (past the input screen) and the interpreter's

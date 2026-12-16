@@ -305,8 +305,9 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   if (number) return fallback([`number ${number} not in the event`]);
   const insult = insultIn(res.text, given);
   if (insult) return fallback([`insult ("${insult}")`]);
-  // He/she only for characters whose profiles in the prompt give it (English; another language has the rule alone).
-  const pronoun = style.language ? null : pronounNotGiven(res.text, givenPronouns(db, ids), input.text);
+  // He/she only for characters whose profiles in the prompt give it (English; another language has the rule alone),
+  // or from what the player typed and the names the game wrote — never the facts' sentences, which carry the reading.
+  const pronoun = style.language ? null : pronounNotGiven(res.text, givenPronouns(db, ids), [input.text, ...facts.keep, scene.place, scene.planet].join(' '));
   if (pronoun) return fallback([`pronoun ("${pronoun}") nobody gave`]);
   const v = await checkAiOutput(
     db,

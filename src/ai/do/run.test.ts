@@ -681,6 +681,15 @@ describe('runDo — pronouns nobody gave (2026-12-16)', () => {
     expect(seen.seen[0].user).toContain('Vael (pronouns: she/her');
   });
 
+  it('allows a he/she word in a name the game wrote (a creature called "She-Wolf"), never in the reading', async () => {
+    const { deps } = setup({
+      text: 'hunt the wolf',
+      narrator: narrator('Kestrel bests the She-Wolf at Abrogate Mine.').c,
+      outcome: { ok: true, narration: { facts: ['Kestrel bests the She-Wolf.'], keep: ['Kestrel', 'She-Wolf'] }, fallbackLine: '*Kestrel bests the She-Wolf.*', privateReply: 'You win.' },
+    });
+    expect((await runDo(deps)).stage).toBe('narrated');
+  });
+
   it('tells the /do narrator the rule', async () => {
     const seen = narrator('Kestrel drinks a Water Flask.');
     const { deps } = setup({ narrator: seen.c });

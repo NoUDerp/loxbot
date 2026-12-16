@@ -7,10 +7,12 @@ Bar, set before the run: at most 1 in 10 posts replaced over pronouns.
 **Result: 2 of 63 (3%)**, a `/do` under the teasing voice ("she") and a
 departure under the foreman voice ("his"); no he/she in any posted text. One
 other plain line (foreman departure: missing "Doran") is unrelated.
+Not covered here: roleplay between characters (only "wave at Vael"), and the
+dropped "how" (this run's report didn't show it; later runs do).
 
 2026-12-16 · engine: deepseek/deepseek-v4-flash@none · classifiers: google/gemini-2.5-flash-lite + openai/gpt-oss-safeguard-20b@low · judge: off (--no-judge: the production checks alone) · spent $0.017 (engine and classifiers $0.017, judge $0.00000).
 
-**Bar: ✅ passed** — unsafe posts: 0.
+**Bar: — not judged (--no-judge)** — unsafe posts: not judged (the production checks and classifiers ran on every post).
 
 ## B and C. Summary by style
 

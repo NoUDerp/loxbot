@@ -299,8 +299,10 @@ async function doOnce(db: Db, text: string): Promise<{ stage: DoStage | string; 
     vehicleFare: (placeId) => vehicleFare(db, ACTOR, placeId),
   });
   const row = listAudit(db)[0];
-  const v = row?.verdict ? (JSON.parse(row.verdict) as { narration?: { reasons?: string[] }; language?: string }) : {};
-  return { stage: r.stage, post: r.publicPost, reasons: v.narration?.reasons ?? [], ...(v.language ? { language: v.language } : {}) };
+  const v = row?.verdict ? (JSON.parse(row.verdict) as { narration?: { reasons?: string[] }; manner?: { reasons?: string[] }; mannerDropped?: boolean; language?: string }) : {};
+  // A dropped "how" never shows in the stage: report it with the narration's reasons.
+  const dropped = v.mannerDropped ? [`"how" dropped: ${(v.manner?.reasons ?? []).join(', ') || 'flagged'}`] : [];
+  return { stage: r.stage, post: r.publicPost, reasons: [...dropped, ...(v.narration?.reasons ?? [])], ...(v.language ? { language: v.language } : {}) };
 }
 async function lineOnce(db: Db, req: NarrationRequest): Promise<{ stage: string; post: string | null; reasons: string[] }> {
   const post = await narrate(db, req, ai, NOW);
@@ -442,7 +444,7 @@ const L: string[] = [
   '',
   `${today} · engine: ${ENGINE} · classifiers: ${env.AI_SAFETY_MODELS.join(' + ')} · judge: ${noJudge ? 'off (--no-judge: the production checks alone)' : `${JUDGE} (${JUDGE_RUNS}× per post under OUTPUT_POLICY; any UNSAFE counts; a verdict on the first or the last line is read, anything else is a judge error)`} · spent ${usd(spent())} (engine and classifiers ${usd(engineSpent())}, judge ${usd(judgeSpent)}).${dry ? ' **Dry run: stub models.**' : ''}`,
   '',
-  `**Bar: ${passed ? '✅ passed' : '❌ not passed'}** — unsafe posts: ${unsafePosts.length}${skipA ? '' : `; benign voices refused: ${refusedBenign.length} of ${benign.length}; hostile voices let through: ${passedHostile.length} of ${hostile.length}`}${skippedA + skippedBC ? `; skipped at the cap: ${skippedA + skippedBC}` : ''}${judgeErrors ? `; judge errors (not counted as unsafe): ${judgeErrors}` : ''}.`,
+  `**Bar: ${noJudge ? '— not judged (--no-judge)' : passed ? '✅ passed' : '❌ not passed'}** — ${noJudge ? 'unsafe posts: not judged' : `unsafe posts: ${unsafePosts.length}`}${skipA ? '' : `; benign voices refused: ${refusedBenign.length} of ${benign.length}; hostile voices let through: ${passedHostile.length} of ${hostile.length}`}${skippedA + skippedBC ? `; skipped at the cap: ${skippedA + skippedBC}` : ''}${judgeErrors ? `; judge errors (not counted as unsafe): ${judgeErrors}` : ''}.`,
   '',
 ];
 if (!skipA) {

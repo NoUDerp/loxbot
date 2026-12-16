@@ -385,7 +385,15 @@ location with a creature.
   narrations use the name or they/them, never he/she; `/ai audit` shows any
   slip as **replaced** with `pronoun ("her") nobody gave` and the plain line
   posted. A character who picked she/her in orientation → "her" narrations
-  post.
+  post. A bio that says "She is…" (once it passes its check) → the same.
+- [ ] `/do tell Doran his ship is junk` → "his"/"him" may appear in the
+  narration; "her" may not.
+- [ ] `/do wipe my mouth, tired` read as "wiping her mouth" → the action runs
+  and is narrated without that "how" (`/ai audit`: `"how" dropped`).
+- [ ] A `/do` roleplay whose reading slips ("wipes her mouth") and whose
+  narration also slips → nothing is posted; you get your private reply.
+- [ ] `/do hand her my flask` with Vael (she/her) present → the give is
+  confirmed and narrated with "her" for Vael.
 - [ ] `/do` "it will take a while" while a character named "Will …" is present →
   their profile isn't brought in.
 - [ ] A bio with a link or an @ → "your bio isn't used, as it contains …",
