@@ -384,7 +384,8 @@ location with a creature.
 - [ ] A character with **no pronouns** set: arrivals, departures and `/do`
   narrations use the name or they/them, never he/she; `/ai audit` shows any
   slip as **replaced** with `pronoun ("her") nobody gave` and the plain line
-  posted. Set she/her on the sheet → "her" narrations post.
+  posted. A character who picked she/her in orientation → "her" narrations
+  post.
 - [ ] `/do` "it will take a while" while a character named "Will …" is present →
   their profile isn't brought in.
 - [ ] A bio with a link or an @ → "your bio isn't used, as it contains …",
