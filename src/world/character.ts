@@ -22,14 +22,25 @@ export const PRONOUNS_MAX = 30;
 /** Words, spaces and the marks pronouns are written with: "xe/xem", "she, they", "no pronouns, use my name." */
 const PRONOUNS_SHAPE = /^[\p{L}\p{M}\s/,.'’-]+$/u;
 
+/** Hangul fillers: letters to Unicode, blank to the eye — pronouns that look empty on the sheet. */
+const BLANK_LETTERS = /[\u115F\u1160\u3164\uFFA0]/u;
+
+/** Whether pronouns are one of the GM's options (case and spacing aside): those are never refused or screened. */
+export function pronounsListed(db: Db, pronouns: string): boolean {
+  const p = pronouns.trim().toLowerCase();
+  return getTraitOptions(db, 'pronouns').some((o) => o.trim().toLowerCase() === p);
+}
+
 /**
  * Why typed pronouns can't be saved, or null. Open-ended (2026-12-16): any
- * pronouns, in any script — but they reach the narrator like a name does, so
- * the same word checks, a short length and no marks beyond / , - ' . (no links,
- * mentions, colons or tags).
+ * pronouns, in any script — with a name's word checks, a short length and no
+ * marks beyond / , - ' . (no links, mentions, colons or tags). Unless plain
+ * pronoun words, they're also screened like a bio before the narrator gets
+ * them (`profileStatus`).
  */
 export function pronounsProblem(db: Db, pronouns: string): string | null {
   if (Array.from(pronouns).length > PRONOUNS_MAX) return `are longer than ${PRONOUNS_MAX} characters`;
+  if (BLANK_LETTERS.test(pronouns)) return 'may not contain blank characters';
   if (!PRONOUNS_SHAPE.test(pronouns)) return "may only use letters, spaces and / , - ' .";
   if (hasWebAddress(pronouns)) return 'may not contain a link';
   return profileTextProblem(db, pronouns)?.replace(/^contains/, 'include') ?? null;
@@ -52,7 +63,7 @@ export function editCharacter(
   const pronouns = fields.pronouns === undefined ? undefined : fields.pronouns?.trim() || null;
   // What a player already has, or picks from the GM's list, is never refused: a GM's option may be long or
   // marked ("she/her (fem)"), and a name or bio edit sends the pronouns back unchanged.
-  const keeps = (p: string) => p === (getCharacterProfile(db, userId)?.pronouns ?? null) || getTraitOptions(db, 'pronouns').includes(p);
+  const keeps = (p: string) => p === (getCharacterProfile(db, userId)?.pronouns ?? null) || pronounsListed(db, p);
   const pronounsBad = pronouns && !keeps(pronouns) ? pronounsProblem(db, pronouns) : null;
   if (pronounsBad) return { ok: false, reason: `Your pronouns ${pronounsBad}. Nothing was changed.` };
   setCharacterProfile(db, userId, { ...fields, pronouns }); // species is not an accepted field → can never change

@@ -85,11 +85,12 @@ are then reposted under your character's name and portrait.
 - **Pronouns are yours to write.** In **Edit Character**, type any pronouns
   (they/them, she/her, xe/xem, "no pronouns, use my name"…), up to 30
   characters of letters, spaces and / , - ' . (no links) — or leave the box
-  empty for none. They show on your sheet at once. Pronouns you type are
-  safety-checked like a bio before the narrator is given them (the
-  **Narrator** line on your sheet says when); ones from the orientation list
-  are used straight away. The narrator is told to use them, though it may
-  still slip on less common ones.
+  empty for none. They show on your sheet at once. Plain pronouns (she/her,
+  they/them, xe/xem, fae/faer, "any but he"…) and the orientation list's are
+  given to the narrator straight away; anything else you write is
+  safety-checked like a bio first (the **Narrator** line on your sheet says
+  when). The narrator is told to use them, though it may still slip on less
+  common ones.
 - `/character language:` picks the language AI narration about you is written
   in: start typing and choose, or pick **Server default** to follow the
   server. Your sheet says which language is in use.
@@ -325,7 +326,7 @@ opts in.
   - The checks are rules for a 13+ audience, code checks, a blocklist, and two
     separate safety AIs that must both approve the line.
   - If any check fails, the plain game line is posted instead.
-- **Checks on names and bios:** blocklisted words are refused.
+- **Checks on names, pronouns and bios:** blocklisted words are refused.
 - **🚩 Report:** react 🚩 to any message the bot posted, including a character
   post. The mods get a private link to it, and the 🚩 disappears again so your
   report stays discreet.

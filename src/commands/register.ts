@@ -1,7 +1,7 @@
 import { SlashCommandBuilder } from 'discord.js';
 import { getDb } from '../db/connection.js';
 import { createPlayer, getPlayer, setCharacterProfile, setBalance } from '../db/repositories/players.js';
-import { getStarterBalance, getTraitOptions } from '../db/repositories/config.js';
+import { getStarterBalance } from '../db/repositories/config.js';
 import { upsertMood, setLastPlayAt } from '../db/repositories/mood.js';
 import { speciesExists } from '../db/repositories/species.js';
 import { makeVisibilityFns } from '../discord/visibility.js';
@@ -9,7 +9,7 @@ import { refreshPresence } from '../discord/presenceDisplay.js';
 import { recordDiscovery } from '../world/discovery.js';
 import { startingPlacement } from '../world/prison.js';
 import { profileTextProblem } from '../ai/safety/blocklist.js';
-import { CHARACTER_NAME_MAX, characterNameProblem, pronounsProblem } from '../world/character.js';
+import { CHARACTER_NAME_MAX, characterNameProblem, pronounsListed, pronounsProblem } from '../world/character.js';
 import type { Command, Db } from '../types.js';
 
 export function registerCharacter(
@@ -36,7 +36,7 @@ export function registerCharacter(
   if (bioProblem) return { ok: false, message: `Your bio ${bioProblem}. Please change it.` };
   // Pronouns are typed freely in orientation's form (2026-12-16): a GM-listed option always stands.
   const pronouns = input.profile?.pronouns === undefined ? undefined : input.profile.pronouns?.trim() || null;
-  const pronounsBad = pronouns && !getTraitOptions(db, 'pronouns').includes(pronouns) ? pronounsProblem(db, pronouns) : null;
+  const pronounsBad = pronouns && !pronounsListed(db, pronouns) ? pronounsProblem(db, pronouns) : null;
   if (pronounsBad) return { ok: false, message: `Your pronouns ${pronounsBad}. Please change them.` };
   const placement = startingPlacement(db, rng);
   if (!placement) {

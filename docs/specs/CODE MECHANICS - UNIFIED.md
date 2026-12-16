@@ -1169,11 +1169,17 @@ counts as a failed check.
   also refuses a bio laid out as the game's own text (events, outcomes, words
   the narration must include) or saying what happens now. Every state but `approved` carries `traits` — the line
   without the bio, if it passes the free checks — which `profileForPrompt` uses
-  meanwhile, so pronouns work from the first line. Typed pronouns (2026-12-16; `typedPronouns`: set and not in
-  `getTraitOptions(db,'pronouns')`) are screened like a bio: with them the
-  line needs the classifiers even without a bio, and the traits fallback
-  leaves them out until it passes. `profileNote` names what waits or failed:
-  "your bio", "your pronouns" or "your bio and pronouns". `screenProfile(db, userId,
+  meanwhile, so pronouns work from the first line. Typed pronouns (2026-12-16; `typedPronouns`: set, not
+  `pronounsListed` (the GM's options, case and spacing aside) and not
+  `plainPronouns` (pronoun words only, e.g. "xe/xem", "any but he")) are
+  treated like a bio: `freeProblem(…, true)` (out-of-character tells, prompt
+  labels) → 'not-used'; otherwise the line needs the classifiers even without
+  a bio, and the traits fallback leaves them out until it passes. 'not-used'
+  carries `part` ('bio' | 'pronouns' | 'bio and pronouns'), and `profileNote`
+  names what waits or failed ("your pronouns will be checked once it's
+  changed" when a bad bio holds them back; "bio or pronouns" for a refusal,
+  since the classifier judges the line whole). `isYoung` reads the pronouns
+  too. `screenProfile(db, userId,
   classifiers, now)` screens an unchecked line under `PROFILE_POLICY`: at most
   `PROFILE_SCREENS_PER_DAY` (10) per player per UTC day, the same line screened
   once at a time (in-flight map); an outage leaves it unchecked; a refusal is
@@ -1224,13 +1230,16 @@ counts as a failed check.
   gives (even one the player typed) sets `noPlainLine` (review: "nod at
   her" read as "wipes her mouth and nods at her" posted Kestrel as "her");
   a manner keeps the exact-word allowance, as it only feeds the narrator.
-  `pronounFamilies` also reads whole values (`any`, `all`, `any pronouns`,
-  `any/all`, `any is fine`… → both; `female`, `female pronouns`, `feminine`,
-  `woman`, `girl` → she; `male`… `boy` → he; typed text like "use my name at
-  all times" reads nothing) and a negation (`not`/`no`/`never`/`don't`/
-  `avoid`) turns down the pronouns after it up to the next comma ("she/her,
-  not he/him" → she);
-  `givenPronouns` reads the bio's he/she only with no pronouns trait set.
+  `pronounFamilies` also reads option words (`any`, `anything`, `all` →
+  both; `female`, `feminine`, `woman`, `girl` → she; `male`… `boy` → he) when
+  every word is about pronouns (pronoun words incl. they/xe/fae/ey…, option
+  words, negations, filler like "pronouns are fine"; a bracketed GM note
+  aside), so "use my name at all times" or "not a man" read nothing; a
+  negation (`not`/`no`/`never`/`don't`/`avoid`/`except`/`but`/`besides`)
+  refuses the pronouns after it up to the next comma, and a refused family is
+  dropped ("any but he/him" → she; "she/her, not he/him" → she);
+  `givenPronouns` reads the pronouns only once the narrator has them, else
+  the approved bio's he/she (never the name).
   `withoutNames` skips names that are pronoun words ("He") and removes
   longer names first. The check runs in another language only when
   `looksEnglish(text, names)` (≥ 3 of the/and/with/their/they/them/of/is/

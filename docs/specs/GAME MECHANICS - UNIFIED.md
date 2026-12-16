@@ -281,9 +281,13 @@ location you currently occupy.
   they/them). Orientation's form has the same box (2026-12-16), starting
   from the menu's pick. The GM's pronoun list is only orientation's quick
   picks; what a
-  player already has, or picks from that list, is always accepted. Typed
-  pronouns (not on the list) are safety-checked like a bio before the
-  narrator gets them; until they pass, it sees the profile without them.
+  player already has, or picks from that list, is always accepted (case
+  aside). Plain pronouns (pronoun words only: she/her, xe/xem, fae/faer, "any
+  but he") go to the narrator at once; any other typed pronouns get a bio's
+  checks first — the free ones (out-of-character words, the narrator's own
+  labels) and the safety screen — and until they pass, the narrator sees the
+  profile without them. An age stated in pronouns ("twelve years old") marks
+  the character under 18, as a bio's does.
 - On finishing you're created at the starting location, granted a **1000-credit
   starter**, and the bot sets your **server nickname** to your character name
   (best-effort — it silently skips if it lacks permission or you're the server

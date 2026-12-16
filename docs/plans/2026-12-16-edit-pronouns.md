@@ -21,10 +21,17 @@ unspecified or non-binary option".
   and no links. Pronouns a player already has, or picks from the GM's list,
   are never refused (a GM's option may be long or marked, and a name or bio
   edit sends them back unchanged); the box is never capped below them.
-- Typed pronouns (not on the GM's list) are **screened like a bio** before the
+- Typed pronouns (not on the GM's list, case aside, and not plain pronoun
+  words like "xe/xem" or "any but he") are **treated like a bio** before the
   narrator gets them (review: 30 letters are room for an instruction, which is
-  why lore and voices are screened). Until they pass, the narrator sees the
-  profile without them; the sheet's Narrator line says what waits or failed.
+  why lore and voices are screened): the bio's free checks, then the safety
+  screen. Until they pass, the narrator sees the profile without them; the
+  sheet's Narrator line says what waits or failed, and which part.
+- Second review (independent): the free checks were missing for pronouns; an
+  age in pronouns wasn't read as young; a GM's case change or dropped option
+  sent picked pronouns to the screen; the not-used note blamed the bio;
+  "any but he" read as he; invisible Hangul fillers passed; a name's own
+  words were read as pronouns. All fixed, with tests.
 - `pronounFamilies` (the narrator pronoun check) reads whole values like
   "any", "any/all", "female pronouns" or "girl", and a "not"/"no" up to the
   next comma ("she/her, not he/him" → she), so typed text like "use my name

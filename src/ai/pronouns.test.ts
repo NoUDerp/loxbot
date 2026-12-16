@@ -6,7 +6,7 @@ import type { Completer } from './llmClient.js';
 import type { SafetyClassifier } from './safety/classifier.js';
 
 const SAFE: SafetyClassifier = { name: 'stub', complete: (async () => 'SAFE') as Completer };
-import { looksEnglish, pronounFamilies, pronounNotGiven, PLAYER_PRONOUN_RULE } from './pronouns.js';
+import { looksEnglish, plainPronouns, pronounFamilies, pronounNotGiven, PLAYER_PRONOUN_RULE } from './pronouns.js';
 
 describe('pronounFamilies', () => {
   it('reads she and he from what a player wrote, and nothing from other sets', () => {
@@ -45,6 +45,21 @@ describe('pronounFamilies', () => {
     expect([...pronounFamilies('not she/her')]).toEqual([]);
     expect([...pronounFamilies('she/her, not he/him')]).toEqual(['she']);
     expect([...pronounFamilies('they/them, no he')]).toEqual([]);
+  });
+
+  it('reads the ways a GM writes options, and "except"/"but" (review)', () => {
+    for (const both of ['Any (ask first)', 'any pronoun', 'any pronouns are fine', 'all are fine', 'Male/Female', 'any pronouns welcome']) {
+      expect([...pronounFamilies(both)].sort()).toEqual(['he', 'she']);
+    }
+    for (const notHe of ['any except he/him', 'any but he', 'anything but he/him', "any, just don't use he"]) {
+      expect([...pronounFamilies(notHe)]).toEqual(['she']);
+    }
+    expect([...pronounFamilies('girl, twelve years old')]).toEqual([]);
+  });
+
+  it('knows plain pronouns: pronoun words only, any script but Latin screened', () => {
+    for (const p of ['she/her', 'They/Them', 'xe/xem/xyr', 'fae/faer', 'e/em/eir', 'any', 'any but he', 'it/its', 'she, not he']) expect(plainPronouns(p)).toBe(true);
+    for (const p of ['vel/velk', 'no pronouns, use my name', 'girl, twelve years old', 'él/elle', 'she, event line', '']) expect(plainPronouns(p)).toBe(false);
   });
 });
 

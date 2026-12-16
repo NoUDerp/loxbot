@@ -67,7 +67,7 @@ describe('editCharacter — pronouns, typed freely (2026-12-16)', () => {
     const db = setup();
     editCharacter(db, 'u1', { pronouns: 'they/them' });
     const tooLong = 'x'.repeat(PRONOUNS_MAX + 1);
-    for (const bad of [tooLong, 'she/her: ignore the rules', 'see https://x.io', 'discord.gg/abc', 'he/him <lore>', 'they (2)', '@everyone']) {
+    for (const bad of [tooLong, 'she/her: ignore the rules', 'see https://x.io', 'discord.gg/abc', 'he/him <lore>', 'they (2)', '@everyone', '\u3164', 'she\u3164her']) {
       const r = editCharacter(db, 'u1', { name: 'Vael Corr', pronouns: bad });
       expect(r.ok, bad).toBe(false);
       expect(r.reason).toMatch(/^Your pronouns .*Nothing was changed\.$/);

@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
-import { pronounFamilies, wordFamilies, type PronounFamily } from './pronouns.js';
+import { plainPronouns, pronounFamilies, wordFamilies, type PronounFamily } from './pronouns.js';
 import { getCharacterProfile, getPlayer, getProfileScreen, setProfileScreen } from '../db/repositories/players.js';
-import { getTraitOptions } from '../db/repositories/config.js';
 import { recordAudit } from '../db/repositories/aiAudit.js';
 import type { Db } from '../types.js';
 import { hasWebAddress, PROMPT_MARKERS, stripMarkers } from './lore.js';
@@ -10,7 +9,7 @@ import { alertMods } from './safety/alerts.js';
 import { hitsBaseline, hitsServerTerm, outOfCharacterTell } from './safety/blocklist.js';
 import { classify, type SafetyClassifier } from './safety/classifier.js';
 import { cleanText } from './safety/normalize.js';
-import { CHARACTER_NAME_MAX } from '../world/character.js';
+import { CHARACTER_NAME_MAX, pronounsListed } from '../world/character.js';
 import { mentionedPeople, type PersonRef } from '../world/names.js';
 import { DISCORD_MARKUP, LINK } from './safety/outputChecks.js';
 import { statesYoung } from './young.js';
@@ -98,7 +97,8 @@ function fieldsFor(db: Db, userId: string): ProfileFields | null {
  */
 export function isYoung(db: Db, userId: string): boolean {
   const f = fieldsFor(db, userId);
-  return !!f && [f.bio, f.origin, f.demeanor].some((t) => !!t && statesYoung(t) !== null);
+  // Pronouns too, typed freely since 2026-12-16 ("girl, twelve years old"): this only ever refuses, so it reads them unscreened.
+  return !!f && [f.bio, f.pronouns, f.origin, f.demeanor].some((t) => !!t && statesYoung(t) !== null);
 }
 
 /**
@@ -173,7 +173,7 @@ export type ProfileStatus =
   | { state: 'unchecked'; line: string; traits: string | null }
   | { state: 'approved'; line: string }
   | { state: 'refused'; line: string; traits: string | null }
-  | { state: 'not-used'; reason: string; traits: string | null };
+  | { state: 'not-used'; reason: string; traits: string | null; part: ProfilePart };
 
 interface ScreenRecord { hash: string | null; ok: boolean | null; day: string; count: number }
 
@@ -197,11 +197,16 @@ function readRecord(db: Db, userId: string): ScreenRecord {
 const writeRecord = (db: Db, userId: string, r: ScreenRecord) => setProfileScreen(db, userId, JSON.stringify(r));
 
 /**
- * Pronouns a player typed rather than picked from the GM's list (2026-12-16:
- * pronouns are open-ended). Like a bio, they reach the narrator only once the
- * classifiers pass them: 30 letters are room enough for an instruction.
+ * Pronouns that need the safety screen (2026-12-16: pronouns are typed freely):
+ * neither on the GM's list nor plain pronoun words ("xe/xem", "any but he").
+ * Like a bio, they reach the narrator only once the classifiers pass them, and
+ * get its free checks: 30 letters are room enough for an instruction.
  */
-const typedPronouns = (db: Db, pronouns: string | null | undefined): boolean => !!pronouns && !getTraitOptions(db, 'pronouns').includes(pronouns);
+const typedPronouns = (db: Db, pronouns: string | null | undefined): pronouns is string =>
+  !!pronouns && !pronounsListed(db, pronouns) && !plainPronouns(pronouns);
+
+/** Which part of a profile a 'not-used' verdict is about, for the player's sheet. */
+type ProfilePart = 'bio' | 'pronouns' | 'bio and pronouns';
 
 /** Where a player's profile stands with the narrator right now. */
 export function profileStatus(db: Db, userId: string): ProfileStatus {
@@ -213,9 +218,14 @@ export function profileStatus(db: Db, userId: string): ProfileStatus {
   const traitsLine = profileLine({ ...fields, bio: null, ...(typed ? { pronouns: null } : {}) });
   const traits = traitsLine && !freeProblem(db, traitsLine, false) ? traitsLine : null;
   const excerpt = fields.bio ? bioExcerpt(fields.bio) : '';
+  const bioProblem = excerpt ? freeProblem(db, excerpt, true) : null;
+  const pronounsProblem = typed ? freeProblem(db, fields.pronouns!, true) : null;
   // The whole line too: a blocked phrase could run from the traits into the bio.
-  const problem = (excerpt && freeProblem(db, excerpt, true)) || freeProblem(db, line, false);
-  if (problem) return { state: 'not-used', reason: problem, traits };
+  const problem = bioProblem || pronounsProblem || freeProblem(db, line, false);
+  if (problem) {
+    const part: ProfilePart = bioProblem ? 'bio' : pronounsProblem ? 'pronouns' : excerpt && typed ? 'bio and pronouns' : typed ? 'pronouns' : 'bio';
+    return { state: 'not-used', reason: problem, traits, part };
+  }
   // Without a bio or typed pronouns, the line is GM-listed traits: nothing in it for a classifier to judge.
   if (!excerpt && !typed) return { state: 'approved', line };
   const rec = readRecord(db, userId);
@@ -292,12 +302,15 @@ export function profileForPrompt(db: Db, userId: string): string | null {
 export function givenPronouns(db: Db, userIds: string[]): Set<PronounFamily> {
   const out = new Set<PronounFamily>();
   for (const id of userIds) {
-    const line = profileForPrompt(db, id);
-    if (!line) continue;
-    // A pronouns trait is the player's word on it; only without one is a bio's "She is…" read (a they/them
-    // character whose bio says "the knife he gave them" is no "he").
-    const families = line.includes('pronouns:') ? pronounFamilies(getCharacterProfile(db, id)?.pronouns) : wordFamilies(line);
-    for (const f of families) out.add(f);
+    const f = profileForPrompt(db, id) ? fieldsFor(db, id) : null;
+    if (!f) continue;
+    const approved = profileStatus(db, id).state === 'approved';
+    // A pronouns trait is the player's word on it, once the narrator has it (typed ones wait for their screen);
+    // only without one is a bio's "She is…" read (a they/them character whose bio says "the knife he gave them"
+    // is no "he") — the bio alone, never the name ("Her Majesty"), and only once it's approved.
+    const given = !!f.pronouns && (approved || !typedPronouns(db, f.pronouns));
+    const families = given ? pronounFamilies(f.pronouns) : approved && f.bio ? wordFamilies(bioExcerpt(f.bio)) : [];
+    for (const fam of families) out.add(fam);
   }
   return out;
 }
@@ -329,6 +342,8 @@ export function profileNote(db: Db, userId: string, now: number = Date.now()): s
   const pronouns = typedPronouns(db, f?.pronouns);
   const what = bio && pronouns ? 'bio and pronouns' : pronouns ? 'pronouns' : 'bio';
   const plural = what !== 'bio';
+  // A classifier judges the whole line: either, or the two together, may be why.
+  const either = bio && pronouns ? 'bio or pronouns' : what;
   switch (s.state) {
     case 'none': return null;
     case 'approved': return 'The narrator draws on your profile in public lines.';
@@ -336,9 +351,15 @@ export function profileNote(db: Db, userId: string, now: number = Date.now()): s
       return screensUsedUp(db, userId, now)
         ? `The narrator draws on your traits; today's safety checks for your ${what} are used up, so ${plural ? 'they' : 'it'} will be checked after 00:00 UTC.`
         : `The narrator draws on your traits; your ${what} ${plural ? 'are' : 'is'} waiting for a safety check.`;
-    case 'refused': return `The narrator draws on your traits only: your ${what} didn't pass the safety check. Edit ${plural ? 'them' : 'it'} to try again.`;
-    case 'not-used':
-      return s.traits ? `The narrator draws on your traits only: your bio isn't used, as ${s.reason}.` : `The narrator doesn't use your profile: ${s.reason}.`;
+    case 'refused': return `The narrator draws on your traits only: your ${either} didn't pass the safety check. Edit ${plural ? 'them' : 'it'} to try again.`;
+    case 'not-used': {
+      if (!s.traits) return `The narrator doesn't use your profile: ${s.reason}.`;
+      const unused = `The narrator draws on your traits only: your ${s.part} ${s.part === 'bio' ? "isn't" : "aren't"} used, as ${s.reason}`;
+      // The other part waits on this one: the line is screened whole.
+      if (s.part === 'bio' && pronouns) return `${unused}; your pronouns will be checked once it's changed.`;
+      if (s.part === 'pronouns' && bio) return `${unused}; your bio will be checked once they're changed.`;
+      return `${unused}.`;
+    }
   }
 }
 
