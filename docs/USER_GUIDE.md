@@ -252,7 +252,9 @@ describes: pronouns, species, background, demeanor and the start of the bio
   they/them, and to say "he" or "she" only for a character whose pronouns or
   bio say so. If an English narration slips, the plain line is posted instead
   (in a `/do`, it keeps your own words, so "tell Vael I'd never steal from
-  her" still says "her"). The check can't tell who a word means: if someone
+  her" still says "her"). When your `/do` says "he" or "she" about someone,
+  the narrator uses their name or has your character say your words aloud,
+  in quotation marks. The check can't tell who a word means: if someone
   else in the scene has she/her, a "she" is let through, and only the
   narrator's instructions stop it from meaning you. In a `/do`,
   a "how" that does it is left out, and a roleplay line that does it isn't

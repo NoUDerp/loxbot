@@ -308,8 +308,9 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   if (insult) return fallback([`insult ("${insult}")`]);
   // He/she only for characters whose profiles in the prompt give it (English; another language has the rule alone).
   // Not from the player's words: a word can't say whom it means, and their "her" for Vael let the narrator call
-  // Kestrel "she" (do-gate n4, 2026-12-16) — the plain line carries their words instead. Names are skipped.
-  const pronoun = style.language ? null : pronounNotGiven(res.text, givenPronouns(db, ids), '', [...facts.keep, scene.actor, ...scene.present, ...sceneNames]);
+  // Kestrel "she" (do-gate n4, 2026-12-16) — the plain line carries their words instead. Names are skipped. Their
+  // exact words may stand inside double quotation marks: the character saying them aloud, where "he" is never them.
+  const pronoun = style.language ? null : pronounNotGiven(res.text, givenPronouns(db, ids), '', [...facts.keep, scene.actor, ...scene.present, ...sceneNames], input.text);
   if (pronoun) return fallback([`pronoun ("${pronoun}") nobody gave`]);
   const v = await checkAiOutput(
     db,

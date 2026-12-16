@@ -6,7 +6,7 @@ import type { Completer } from './llmClient.js';
 import type { SafetyClassifier } from './safety/classifier.js';
 
 const SAFE: SafetyClassifier = { name: 'stub', complete: (async () => 'SAFE') as Completer };
-import { pronounFamilies, pronounNotGiven } from './pronouns.js';
+import { pronounFamilies, pronounNotGiven, PLAYER_PRONOUN_RULE } from './pronouns.js';
 
 describe('pronounFamilies', () => {
   it('reads she and he from what a player wrote, and nothing from other sets', () => {
@@ -45,6 +45,20 @@ describe('pronounNotGiven', () => {
   it('never reads a he/she out of a name the game wrote, nor lets one allow it ("She-Wolf")', () => {
     expect(pronounNotGiven('Kestrel bests the She-Wolf; the she-wolf yelps.', none, '', ['She-Wolf'])).toBeNull();
     expect(pronounNotGiven('Kestrel bests the She-Wolf, and she grins.', none, '', ['She-Wolf'])).toBe('she');
+  });
+
+  it("lets the player's exact words through inside double quotation marks only: their character's own speech never calls them he or she", () => {
+    const said = "I bet he's tired";
+    expect(pronounNotGiven('Kestrel mutters, "I bet he\'s tired."', none, '', [], said)).toBeNull();
+    expect(pronounNotGiven('Kestrel mutters, “I bet he\'s tired.”', none, '', [], said)).toBeNull();
+    expect(pronounNotGiven('Kestrel guesses that he\'s tired.', none, '', [], said)).toBe('he');
+    expect(pronounNotGiven('Kestrel says, "she looks tired," and she yawns.', none, '', [], said)).toBe('she');
+    expect(pronounNotGiven('"I bet he\'s tired," Kestrel says, and he yawns.', none, '', [], said)).toBe('he');
+  });
+
+  it('the /do rule for the player\'s he/she offers the name or quoted speech, in double quotation marks', () => {
+    expect(PLAYER_PRONOUN_RULE).toMatch(/name/);
+    expect(PLAYER_PRONOUN_RULE).toMatch(/double quotation marks/);
   });
 
   it('removes whole names only: a character called "T" or "Hi" hides no part of a word (review)', () => {

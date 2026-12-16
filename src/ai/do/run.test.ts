@@ -17,7 +17,7 @@ import { GORE_LABEL, parseVerdict, type SafetyClassifier } from '../safety/class
 import { onlyGore } from '../safety/guard.js';
 import { flagCount, strikeCount } from '../safety/strikes.js';
 import type { DoOutcome, RunnableAction } from './execute.js';
-import { PRONOUN_RULE } from '../pronouns.js';
+import { PLAYER_PRONOUN_RULE, PRONOUN_RULE } from '../pronouns.js';
 import { TEMPLATES } from './prompts.js';
 import { runDo, type RunDoDeps } from './run.js';
 import { buildDoScene } from './scene.js';
@@ -715,10 +715,25 @@ describe('runDo — pronouns nobody gave (2026-12-16)', () => {
     expect((await runDo(deps)).stage).toBe('narrated');
   });
 
-  it('tells the /do narrator the rule', async () => {
+  it('tells the /do narrator the rule, and what to do with the player\'s he/she', async () => {
     const seen = narrator('Kestrel drinks a Water Flask.');
     const { deps } = setup({ narrator: seen.c });
     await runDo(deps);
     expect(seen.seen[0].system).toContain(PRONOUN_RULE);
+    expect(seen.seen[0].system).toContain(PLAYER_PRONOUN_RULE);
+  });
+
+  it('narrates the player\'s he/she as the character\'s own quoted words (do-gate n2: "I bet he\'s tired")', async () => {
+    const roleplay = (post: string) => setup({
+      text: "I bet he's tired",
+      interpreter: interpreter('roleplay', { summary: "remarks that he's tired" }).c,
+      narrator: narrator(post).c,
+      outcome: { ok: true, narration: { facts: ["Kestrel remarks that he's tired.", 'This is roleplay: nothing changes in the game.'], keep: ['Kestrel'] }, fallbackLine: "*Kestrel remarks that he's tired.*", privateReply: 'Done.' },
+    });
+    const quoted = roleplay('Kestrel glances across the Main Complex and murmurs, "I bet he\'s tired."');
+    expect((await runDo(quoted.deps)).stage).toBe('narrated');
+    // Outside the quotes it is still the narrator's own he.
+    const told = roleplay("Kestrel glances across the Main Complex, sure that he's tired.");
+    expect((await runDo(told.deps)).stage).toBe('fallback');
   });
 });

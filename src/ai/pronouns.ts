@@ -16,6 +16,19 @@ const PRONOUN = /\b(?:she|her|hers|herself|he|him|his|himself)\b/gi;
 /** The narrators' rule, word for word in both prompts. */
 export const PRONOUN_RULE = '- Never call a character he, she, him, her, his or hers unless their description gives those pronouns; otherwise use their name, or they/them.';
 
+/**
+ * The `/do` narrator's rule for a player's own he/she ("I bet he's tired"):
+ * the check won't take it from the player's words (a word can't say whom it
+ * means), so the narrator names the person, or has the character say it aloud
+ * — where it may stand, in double quotation marks (`pronounNotGiven`'s `quoted`).
+ */
+export const PLAYER_PRONOUN_RULE = "- If the player's words call someone he, she, him, her, his or hers, don't repeat it in your own words: use that person's name if you know it, or have the character say those words aloud, in double quotation marks.";
+
+/** Where double-quoted speech stands in a text ("…" or “…”), as [start, end) spans. */
+function quotedSpans(text: string): [number, number][] {
+  return [...text.matchAll(/"[^"]*"|“[^”]*”/g)].map((m) => [m.index!, m.index! + m[0].length]);
+}
+
 /** The he/she families in what a player wrote as their pronouns ("she/they" → she; "any" → both). */
 export function pronounFamilies(pronouns: string | null | undefined): Set<PronounFamily> {
   const words = (pronouns ?? '').toLowerCase().match(/[a-z]+/g) ?? [];
@@ -46,11 +59,18 @@ function withoutNames(text: string, names: readonly string[]): string {
  * (do-gate n4, 2026-12-16). `names` (written by the game) are neither read nor
  * allowing.
  */
-export function pronounNotGiven(text: string, given: ReadonlySet<PronounFamily>, allowedFrom = '', names: readonly string[] = []): string | null {
-  const said = new Set([...withoutNames(allowedFrom, names).matchAll(PRONOUN)].map((m) => m[0].toLowerCase()));
-  for (const m of withoutNames(text, names).matchAll(PRONOUN)) {
+export function pronounNotGiven(text: string, given: ReadonlySet<PronounFamily>, allowedFrom = '', names: readonly string[] = [], quoted = ''): string | null {
+  const wordsOf = (t: string) => new Set([...withoutNames(t, names).matchAll(PRONOUN)].map((m) => m[0].toLowerCase()));
+  const said = wordsOf(allowedFrom);
+  // `quoted`'s exact words stand only inside double quotation marks: the character's own speech, where "he" is never them.
+  const inQuotes = wordsOf(quoted);
+  const checked = withoutNames(text, names);
+  const spans = quoted ? quotedSpans(checked) : [];
+  for (const m of checked.matchAll(PRONOUN)) {
     const w = m[0].toLowerCase();
-    if (!given.has(FAMILY.get(w)!) && !said.has(w)) return w;
+    if (given.has(FAMILY.get(w)!) || said.has(w)) continue;
+    if (inQuotes.has(w) && spans.some(([a, b]) => m.index! > a && m.index! < b)) continue;
+    return w;
   }
   return null;
 }

@@ -7,7 +7,7 @@ import { giveItem } from '../world/inventory.js';
 import { narratorPrompt } from './do/prompts.js';
 import { buildDoScene } from './do/scene.js';
 import { RISKY } from './do/risky.js';
-import { PRONOUN_RULE } from './pronouns.js';
+import { PLAYER_PRONOUN_RULE, PRONOUN_RULE } from './pronouns.js';
 import { doTools } from './do/tools.js';
 import { ACTOR, NOW, buildWorld } from './doEval/world.js';
 import { buildNarrationPrompt, type NarrationRequest } from './narration.js';
@@ -37,10 +37,11 @@ function scene() {
 }
 
 const style = (s: Partial<NarrationStyle>): NarrationStyle => ({ ...DEFAULT_STYLE, ...s });
-/** The pronoun rule came after the style work (2026-12-16): the fixture predates it. */
-const sansPronounRule = <T extends { system: string }>(p: T): T => {
-  expect(p.system).toContain(`${PRONOUN_RULE}\n`);
-  return { ...p, system: p.system.replace(`${PRONOUN_RULE}\n`, '') };
+/** The pronoun rules came after the style work (2026-12-16): the fixture predates them. /do has a second one. */
+const sansPronounRule = <T extends { system: string }>(p: T, doRule = false): T => {
+  const rules = doRule ? [PRONOUN_RULE, PLAYER_PRONOUN_RULE] : [PRONOUN_RULE];
+  for (const r of rules) expect(p.system).toContain(`${r}\n`);
+  return { ...p, system: rules.reduce((t, r) => t.replace(`${r}\n`, ''), p.system) };
 };
 
 describe('the default style changes nothing (the pronoun rule, added since, aside)', () => {
@@ -50,8 +51,8 @@ describe('the default style changes nothing (the pronoun rule, added since, asid
   });
 
   it('/do narration', () => {
-    expect(sansPronounRule(narratorPrompt('The Curious', where, facts))).toEqual(BEFORE.doPlain);
-    expect(sansPronounRule(narratorPrompt('The Curious', where, facts, 'hungrily', 'Lore.', ['Kestrel: Tall.'], ['Ria'], DEFAULT_STYLE))).toEqual(BEFORE.doFull);
+    expect(sansPronounRule(narratorPrompt('The Curious', where, facts), true)).toEqual(BEFORE.doPlain);
+    expect(sansPronounRule(narratorPrompt('The Curious', where, facts, 'hungrily', 'Lore.', ['Kestrel: Tall.'], ['Ria'], DEFAULT_STYLE), true)).toEqual(BEFORE.doFull);
   });
 
   it("the interpreter's tools (the risky actions and the pronoun wording, added since, aside)", () => {
