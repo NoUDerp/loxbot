@@ -271,13 +271,16 @@ location you currently occupy.
   opens a private (ephemeral) step-by-step wizard: agree to the **rules**,
   confirm **age**, then fill the **registry** — pick your **species** and
   multiple-choice **traits** (pronouns, origin, demeanor; pronouns optional),
-  then a short form for your **name**, a freeform **bio**, and a **portrait
+  then a short form for your **name**, your **pronouns** (a free box, starting
+  from the menu's pick; empty for none), a freeform **bio**, and a **portrait
   image URL**.
 - **Pronouns are open-ended (2026-12-16).** `/character` → **Edit Character**
   has a free **Pronouns** box, prefilled: any pronouns, in any script, up to
   30 characters of letters, spaces and / , - ' . and the word checks names
   get, no links; an empty box means none (the narrator then uses the name or
-  they/them). The GM's pronoun list is only what orientation offers; what a
+  they/them). Orientation's form has the same box (2026-12-16), starting
+  from the menu's pick. The GM's pronoun list is only orientation's quick
+  picks; what a
   player already has, or picks from that list, is always accepted. Typed
   pronouns (not on the list) are safety-checked like a bio before the
   narrator gets them; until they pass, it sees the profile without them.

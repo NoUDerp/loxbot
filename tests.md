@@ -68,8 +68,13 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
   who has it can still open Edit and save a new name or bio.
 - [ ] Pronouns with a link, `@`, a colon or `<…>`, over 30 characters, or a
   blocked word → "Your pronouns … Nothing was changed."
-- [ ] Orientation's pronoun menu says it's optional; skip it → registered
-  with none.
+- [ ] Orientation's pronoun menu says it's optional; skip it and leave the
+  form's Pronouns box empty → registered with none.
+- [ ] Pick she/her in the menu → the form's Pronouns box starts as she/her;
+  change it to `xe/xem` → registered with xe/xem (waiting for its safety
+  check on the sheet).
+- [ ] Orientation's form with pronouns containing a link or `@` → "Your
+  pronouns … Please change them."; nothing is created.
 - [ ] Re-run Begin → "You already have a character."
 - [ ] Let a wizard step sit >5 min → times out with a friendly message.
 - [ ] Leave the guild and rejoin + re-register → **balance resets to 1000**

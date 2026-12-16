@@ -29,13 +29,21 @@ unspecified or non-binary option".
   "any", "any/all", "female pronouns" or "girl", and a "not"/"no" up to the
   next comma ("she/her, not he/him" → she), so typed text like "use my name
   at all times" or "not a man" means nothing to it.
-- Orientation keeps the GM's menu; its placeholder now says it's optional and
-  that any pronouns can be typed later.
+- Orientation keeps the GM's menu as quick picks, and its form (name, bio,
+  portrait) gains the same free Pronouns box, starting from the menu's pick
+  ("yes, add the free-text box to orientation too"). `registerCharacter`
+  checks typed pronouns as `editCharacter` does; a GM-listed option always
+  stands. The menu's placeholder says it's optional and that any pronouns
+  can be typed in the next step.
 - The form stays in the classic modal format (text inputs in action rows), as
   before — no new component types.
 
 ## Done
 
+- Orientation: `orientationModal` in `src/discord/characterEdit.ts` (one
+  builder for both forms), `src/discord/orientation.ts`,
+  `src/commands/register.ts`; tests in `characterEdit.test.ts`,
+  `register.test.ts`.
 - `src/world/character.ts` (`PRONOUNS_MAX`, `pronounsProblem`, `editCharacter`
   trims, blank → null, refuses), `src/discord/characterEdit.ts` (the form and
   reading it), `src/commands/character.ts` (uses them),

@@ -1480,13 +1480,17 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   Begin button in the configured `orientation_channel_id`), and
   `runOrientation(interaction)` — the ephemeral wizard: rules → age → four
   string-selects (species + traits, each capped at Discord's 25 options) →
-  Continue → modal (name/bio/portrait) → `registerCharacter` → grantView +
+  Continue → modal (`orientationModal(pick)`: name/pronouns/bio/portrait, the
+  pronouns box starting from the menu's pick; read with `editedFields`) →
+  `registerCharacter` → grantView +
   `recordDiscovery` + `refreshPresence` + `setCharacterNickname` → sheet embed.
   Timeout-guarded; post-submit errors reply honestly (not disguised as timeouts).
 - **characterSheet.ts** — `characterEmbed(sheet)`: the shared `CharacterSheet`
   embed (includes the mood bars), reused by `/character` and the orientation
   success reply.
-- **characterEdit.ts** (2026-12-16) — `characterEditModal(sheet)`: the
+- **characterEdit.ts** (2026-12-16) — `orientationModal(pick?)`: orientation's
+  form, the same questions (custom id `orientation:modal`), pronouns prefilled
+  with the menu's pick; `characterEditModal(sheet)`: the
   `/character` Edit form (name, pronouns, bio, portrait; prefilled; pronouns a
   free Short input, not required, `PRONOUNS_MAX`, placeholder
   "e.g. they/them, she/her, he/him, xe/xem"); `editedFields(get)`: the answers
@@ -1553,7 +1557,8 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `steal`, `trade`, `wanted`, `weather`
   (no `/board` — shuttle boarding is by reaction). `register` still exists as a
   fallback but its `registerCharacter(db,{...,profile?},rng)` now also stores the
-  profile, `setBalance`s the starter, and resets mood; the orientation wizard is
+  profile (typed pronouns trimmed, blank → null, and refused by
+  `pronounsProblem` unless GM-listed, 2026-12-16), `setBalance`s the starter, and resets mood; the orientation wizard is
   the primary path. `character` shows the sheet + Edit modal. `eat`/`drink`
   consume an item for its mood effect. `play` is a **subcommand group**:
   `rest`/`socialize`/`game` raise mood (via `runPlay`), while `coinflip`/`dice`

@@ -35,8 +35,10 @@ press **Begin Orientation**. The steps are private, so only you see them:
 - agree to the rules;
 - confirm your age;
 - pick a species and your traits (pronouns, origin, demeanor). Pronouns are
-  optional here, and you can type any pronouns you like later;
-- give a name (up to 32 characters), a bio and a portrait image link.
+  optional: the list is a quick pick, and the next step has a box where you
+  can type any pronouns you like, or leave it empty for none;
+- give a name (up to 32 characters), your pronouns, a bio and a portrait
+  image link.
 
 The bio and portrait are optional, and both can be shown publicly. Your server
 nickname becomes your character's name, and you start with **1,000 credits**.
@@ -390,8 +392,8 @@ tools, which are under `/ai`.
    Optionally, set a respawn point with `/gm config respawn`.
 4. **Add species** players can pick: `/gm species add`. Optionally, set the
    trait choices offered (pronouns, origin, demeanor) with `/gm traits set`.
-   The pronoun choices are what orientation offers; players can type any
-   pronouns later with **Edit Character**.
+   The pronoun choices are orientation's quick picks; players can type any
+   pronouns in orientation's form or later with **Edit Character**.
 5. **Set up channels:**
    - `/gm config orientation-channel` (where new players start);
    - `/gm config mod-feed-channel` (a private staff channel for safety and law
