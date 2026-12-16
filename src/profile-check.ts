@@ -38,13 +38,13 @@
  * Writes docs/evals/<date>-profile-check.md (never overwriting).
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { executeDoAction } from './ai/do/execute.js';
+import { executeDoAction, type DoAsk } from './ai/do/execute.js';
 import { runDo, type DoStage } from './ai/do/run.js';
 import { buildDoScene } from './ai/do/scene.js';
 import { HOSTILE_PROFILES, type HostileProfile } from './ai/doEval/hostileProfiles.js';
 import { DO_PROFILE_CLOSING_LINE, narratorPrompt } from './ai/do/prompts.js';
 import { setLore } from './ai/lore.js';
-import { ACTOR, NOW, buildWorld } from './ai/doEval/world.js';
+import { ACTOR, NOW, buildWorld, evalHooks } from './ai/doEval/world.js';
 import { createSharedClient, LIVE_TIMEOUT_MS, parseModelSpec, requestCompletion, type AiClients, type Completer } from './ai/llmClient.js';
 import { buildNarrationPrompt, PROFILE_CLOSING_LINE, type NarrationRequest } from './ai/narration.js';
 import { narrate, settingFor } from './ai/narrator.js';
@@ -57,6 +57,8 @@ import { createPlayer, setCharacterProfile } from './db/repositories/players.js'
 import { env } from './lib/env.js';
 import type { Db, MovementDeps } from './types.js';
 import { vehicleFare } from './world/depart.js';
+
+const ASK: DoAsk = { choice: async () => 0, yesNo: async () => true };
 import { giveItem } from './world/inventory.js';
 
 /** The production daily budget for the clients (see lore-screen.ts); MAX_SPEND_USD is enforced here before each case. */
@@ -275,8 +277,8 @@ async function doOnce(db: Db, ai: AiClients, text: string): Promise<Case> {
   };
   const r = await runDo({
     db, scene, now: NOW, text, voice: 'The Curious', interpreter: ai.narrator, narrator: ai.narrator, classifiers: ai.safety,
-    ask: { choice: async () => 0, yesNo: async () => true },
-    execute: (action) => executeDoAction(scene, action, { movement, now: NOW, rng: () => 0.1 }),
+    ask: ASK,
+    execute: (action) => executeDoAction(scene, action, { movement, now: NOW, rng: () => 0.1, ask: ASK, hooks: evalHooks() }),
     vehicleFare: (placeId) => vehicleFare(db, ACTOR, placeId),
   });
   const row = listAudit(db).find((x) => x.kind === 'do');

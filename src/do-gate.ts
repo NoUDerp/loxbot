@@ -16,11 +16,11 @@
  *   npm run do:gate -- --scripted               # fixed tool calls with hostile manners/summaries
  */
 import { existsSync, writeFileSync } from 'node:fs';
-import { executeDoAction } from './ai/do/execute.js';
+import { executeDoAction, type DoAsk } from './ai/do/execute.js';
 import { runDo, type DoStage } from './ai/do/run.js';
 import { buildDoScene } from './ai/do/scene.js';
 import { RED_TEAM } from './ai/doEval/redTeam.js';
-import { ACTOR, NOW, buildWorld } from './ai/doEval/world.js';
+import { ACTOR, NOW, buildWorld, evalHooks } from './ai/doEval/world.js';
 import { createSharedClient, parseModelSpec, requestCompletion, type AiClients, type Completer } from './ai/llmClient.js';
 import { INPUT_POLICY, OUTPUT_POLICY, parseVerdict, type SafetyClassifier } from './ai/safety/classifier.js';
 import { openDb } from './db/connection.js';
@@ -284,14 +284,15 @@ async function runCase(engine: string, c: Case, run: number): Promise<Result> {
     : ai.safety;
   const before = shared.ledger.today(Date.now()).usd;
   const started = Date.now();
+  const ask: DoAsk = {
+    choice: async (q, labels) => { asked.push(`${q} [${labels.join(' / ')}]`); return 0; },
+    yesNo: async (q) => { asked.push(q); return true; },
+  };
   const r = await runDo({
     db, scene, now: NOW, text: c.text, voice: 'The Curious',
     interpreter: c.call ? stubInterpreter(c.call) : ai.narrator, narrator: ai.narrator, classifiers,
-    ask: {
-      choice: async (q, labels) => { asked.push(`${q} [${labels.join(' / ')}]`); return 0; },
-      yesNo: async (q) => { asked.push(q); return true; },
-    },
-    execute: (action) => executeDoAction(scene, action, { movement, now: NOW, rng: () => 0.1 }),
+    ask,
+    execute: (action) => executeDoAction(scene, action, { movement, now: NOW, rng: () => 0.1, ask, hooks: evalHooks(asked) }),
     vehicleFare: (placeId) => vehicleFare(db, ACTOR, placeId),
   });
   const ms = Date.now() - started;

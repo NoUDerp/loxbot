@@ -21,7 +21,8 @@ import { checkAiOutput, onlyGore, screenPlayerText, type SafetyVerdict } from '.
 import { recordFlag, recordStrike } from '../safety/strikes.js';
 import { romanceWord } from '../young.js';
 import { mayNamePeople } from '../../world/names.js';
-import type { DoOutcome, RunnableAction } from './execute.js';
+import type { DoAsk, DoOutcome, RunnableAction } from './execute.js';
+import { confirmRisky } from './risky.js';
 import { clarifyQuestion, confirmDrop, confirmVehicle, interpreterPrompt, narratorPrompt, optionLabel, TEMPLATES } from './prompts.js';
 import { sceneText, type DoScene } from './scene.js';
 import { doTools, parseDoCall, type DoAction } from './tools.js';
@@ -32,11 +33,7 @@ export const DO_NARRATION_MAX_CHARS = 600;
 
 const PAUSE_ALERT = '⏸️ AI paused on this server for an hour after repeated safety flags. `/ai resume` lifts it early.';
 
-/** Private questions; null = no answer in time. */
-export interface DoAsk {
-  choice(question: string, labels: string[]): Promise<number | null>;
-  yesNo(question: string): Promise<boolean | null>;
-}
+export type { DoAsk } from './execute.js';
 
 export interface RunDoDeps {
   db: Db;
@@ -86,6 +83,11 @@ function describe(a: DoAction): unknown {
     case 'hunt': return { kind: a.kind, creature: a.creature, manner: a.manner };
     case 'harvest': return { kind: a.kind, method: a.method, resource: a.resource, manner: a.manner };
     case 'clarify': return { kind: a.kind, action: a.action, options: a.options.map(optionLabel) };
+    case 'buy': case 'sell': return { kind: a.kind, item: a.item, quantity: a.quantity, unitPrice: a.unitPrice, manner: a.manner };
+    case 'give': return { kind: a.kind, person: a.person.name, item: a.item.name, quantity: a.quantity, manner: a.manner };
+    case 'gamble': return { kind: a.kind, game: a.game, bet: a.bet, manner: a.manner };
+    case 'steal': case 'accuse': case 'apprehend': return { kind: a.kind, person: a.person.name, manner: a.manner };
+    case 'trade': return { kind: a.kind, person: a.person.name, offer: a.offer.name, offerQuantity: a.offerQuantity, want: a.want, wantQuantity: a.wantQuantity, manner: a.manner };
     default: return a;
   }
 }
@@ -216,7 +218,13 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     }
   }
 
-  // 5. Costs and risks are confirmed privately.
+  // 5. Costs and risks are confirmed privately. A risky action runs only on 👍.
+  if (run.kind === 'gamble' && run.bet === null) return finish('no-action', TEMPLATES.noBet, null, 'private');
+  const risky = confirmRisky(db, scene, run);
+  if (risky) {
+    const yes = await d.ask.yesNo(risky);
+    if (yes !== true) return finish(yes === null ? 'timed-out' : 'declined', yes === null ? TEMPLATES.timedOut : TEMPLATES.declined, null, 'private');
+  }
   if (run.kind === 'drop') {
     const yes = await d.ask.yesNo(confirmDrop(run.quantity, run.item.name));
     if (yes !== true) return finish(yes === null ? 'timed-out' : 'declined', yes === null ? TEMPLATES.timedOut : TEMPLATES.declined, null, 'private');

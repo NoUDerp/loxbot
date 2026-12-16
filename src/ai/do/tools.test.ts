@@ -64,7 +64,8 @@ describe('parseDoCall', () => {
     expect((c as { options: { place: string }[] }).options.map((o) => o.place)).toEqual(['Refinery', 'Living Quarters']);
     expect(parseDoCall(call('clarify', { action: 'move', options: ['Refinery'] }), s)).toMatchObject({ kind: 'clarify', options: [{ place: 'Refinery' }] });
     expect(parseDoCall(call('clarify', { action: 'move', options: ['Atlantis'] }), s)).toMatchObject({ kind: 'invalid' });
-    expect(parseDoCall(call('clarify', { action: 'steal', options: ['Doran', 'Vael'] }), s)).toMatchObject({ kind: 'invalid' });
+    // Give names a person and an item: clarify can't carry both, so it can't ask about it.
+    expect(parseDoCall(call('clarify', { action: 'give', options: ['Doran', 'Vael'] }), s)).toMatchObject({ kind: 'invalid' });
   });
 
   it('reads roleplay, look and refusals', () => {

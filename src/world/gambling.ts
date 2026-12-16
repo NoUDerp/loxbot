@@ -8,6 +8,12 @@ export const GAMBLE_GAMES: Record<'coinflip' | 'dice', { pWin: number; roll(rng:
   dice: { pWin: 1 / 6, roll: (rng) => { const face = Math.floor(rng() * 6) + 1; return { win: face === 6, face }; } },
 };
 
+/** What a winning bet pays on top of the stake: the odds less the house edge, rounded down. */
+export function gambleProfit(db: Db, game: 'coinflip' | 'dice', bet: number): number {
+  const { pWin } = GAMBLE_GAMES[game];
+  return Math.max(0, Math.floor(bet * ((1 - pWin - getHouseEdge(db)) / pWin)));
+}
+
 export function resolveGamble(
   db: Db, userId: string, game: 'coinflip' | 'dice', bet: number, now: number, rng: () => number,
 ): GambleOutcome {
@@ -17,11 +23,9 @@ export function resolveGamble(
   if (!Number.isInteger(bet) || bet <= 0) return { outcome: 'rejected', reason: 'Bet must be a positive whole number.' };
   if (getBalance(db, userId) < bet) return { outcome: 'rejected', reason: 'You cannot afford that bet.' };
 
-  const spec = GAMBLE_GAMES[game];
-  const edge = getHouseEdge(db);
-  const { win, face } = spec.roll(rng);
+  const { win, face } = GAMBLE_GAMES[game].roll(rng);
   if (win) {
-    const profit = Math.max(0, Math.floor(bet * ((1 - spec.pWin - edge) / spec.pWin)));
+    const profit = gambleProfit(db, game, bet);
     addBalance(db, userId, profit);
     adjustMood(db, userId, { happiness: 6 });
     return { outcome: 'won', profit, balance: getBalance(db, userId), face };

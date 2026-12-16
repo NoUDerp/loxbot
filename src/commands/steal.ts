@@ -5,8 +5,7 @@ import { getPlayer } from '../db/repositories/players.js';
 import { getItemDef } from '../db/repositories/itemDefs.js';
 import { holderContents } from '../world/inventory.js';
 import { attemptSteal, stealItem } from '../world/trading.js';
-import { setMemberWantedRole } from '../discord/wantedRole.js';
-import { feedWhere, feedWho, postModFeed, signAsAI } from '../discord/aiIdentity.js';
+import { afterCaughtStealing, discordLawSinks } from '../discord/lawEffects.js';
 import type { Command } from '../types.js';
 
 const steal: Command = {
@@ -28,16 +27,8 @@ const steal: Command = {
     }
     if (outcome.outcome === 'caught') {
       await interaction.editReply({ content: 'You were caught in the act!' });
-      if (interaction.guild) await setMemberWantedRole(interaction.guild, db, userId, true);
-      const player = getPlayer(db, userId);
-      if (player?.current_location_id) {
-        const channel = await interaction.client.channels.fetch(player.current_location_id).catch(() => null);
-        if (channel && 'isSendable' in channel && channel.isSendable()) {
-          await channel.send(signAsAI(db, `⚠️ ${interaction.user} is caught trying to rob ${victim}!`)).catch(() => {});
-        }
-      }
-      await postModFeed(interaction.client, db,
-        `⚠️ Theft: ${feedWho(db, userId)} caught robbing ${feedWho(db, victim.id)}${feedWhere(player?.current_location_id)}.`);
+      const where = getPlayer(db, userId)?.current_location_id;
+      if (where) await afterCaughtStealing(db, discordLawSinks(interaction.client, interaction.guild, db), userId, victim.id, where);
       return;
     }
 

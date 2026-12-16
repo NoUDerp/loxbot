@@ -1,0 +1,246 @@
+/**
+ * Risky actions through `/do` (spec step 4): the scene, the tools, exact
+ * person matching, and the one confirmation gate — nothing risky runs without
+ * the player's 👍.
+ */
+import { describe, expect, it } from 'vitest';
+import { listAudit } from '../../db/repositories/aiAudit.js';
+import { addGamblingLocation, setWantedDurationMs, setWantedFine, setStealChance } from '../../db/repositories/config.js';
+import { createPlayer } from '../../db/repositories/players.js';
+import type { Db } from '../../types.js';
+import { markWanted } from '../../world/law.js';
+import { ACTOR, NOW, buildWorld } from '../doEval/world.js';
+import type { Completer, ToolCall } from '../llmClient.js';
+import type { SafetyClassifier } from '../safety/classifier.js';
+import type { DoOutcome, RunnableAction } from './execute.js';
+import { confirmRisky, RISKY } from './risky.js';
+import { TEMPLATES } from './prompts.js';
+import { runDo } from './run.js';
+import { buildDoScene, sceneText } from './scene.js';
+import { doTools, parseDoCall } from './tools.js';
+
+const call = (name: string, args: Record<string, unknown>): ToolCall => ({ name, args, raw: JSON.stringify(args) });
+const enumOf = (db: Db, tool: string, arg: string) => {
+  const t = doTools(buildDoScene(db, ACTOR, NOW)!).find((x) => x.name === tool);
+  return t ? (t.parameters as { properties: Record<string, { enum?: string[] }> }).properties[arg]?.enum : undefined;
+};
+const wanted = (db: Db, userId: string) => markWanted(db, { userId, crime: 'theft', finable: 1, fine: 100, victimId: null }, NOW - 1000);
+
+describe('the scene for risky actions', () => {
+  it('marks who is wanted, lists the shop with prices and stock, and says whether gambling is possible', () => {
+    const db = buildWorld();
+    wanted(db, 'doran');
+    const scene = buildDoScene(db, ACTOR, NOW)!;
+    expect(scene.people?.find((p) => p.name === 'Doran')).toMatchObject({ userId: 'doran', wanted: true });
+    expect(scene.people?.find((p) => p.name === 'Vael')).toMatchObject({ wanted: false });
+    expect(scene.forSale.map((e) => [e.name, e.price, e.stock])).toEqual([['Hand Lamp', 25, 20], ['Ration Bar', 6, 20]]);
+    // The shop buys Ferrite Ore, and the actor carries some: only what is carried can be sold.
+    expect(scene.buying.map((e) => [e.name, e.price])).toEqual([['Ferrite Ore', 5]]);
+    expect(scene.gambling).toBe(false);
+    const text = sceneText(scene);
+    expect(text).toContain('Doran (wanted)');
+    expect(text).toContain('For sale here: Hand Lamp (25 credits each, 20 in stock), Ration Bar (6 credits each, 20 in stock)');
+    expect(text).toContain('The shop here buys: Ferrite Ore (5 credits each)');
+    expect(text).toContain('Gambling here: none');
+    addGamblingLocation(db, 'main-complex');
+    expect(sceneText(buildDoScene(db, ACTOR, NOW)!)).toContain('Gambling here: coin flip, dice');
+  });
+
+  it("knows every item in the game for a trade's wanted side, never the other character's inventory", () => {
+    const db = buildWorld();
+    const scene = buildDoScene(db, ACTOR, NOW)!;
+    expect(scene.allItems.map((i) => i.name)).toEqual(expect.arrayContaining(['Data Shard', 'Glow Gland', 'Ration Bar']));
+    expect(sceneText(scene)).not.toContain('Data Shard'); // Doran's, and not for sale: the scene text never lists it
+  });
+});
+
+describe('the risky tools', () => {
+  it('offers each only when it can apply, with the game names as enums', () => {
+    const db = buildWorld();
+    const names = () => doTools(buildDoScene(db, ACTOR, NOW)!).map((t) => t.name);
+    expect(names()).toEqual(expect.arrayContaining(['buy', 'sell', 'give', 'steal', 'trade', 'accuse']));
+    expect(names()).not.toContain('gamble');
+    expect(names()).not.toContain('apprehend'); // no one here is wanted
+    expect(enumOf(db, 'buy', 'item')).toEqual(['Hand Lamp', 'Ration Bar']);
+    expect(enumOf(db, 'sell', 'item')).toEqual(['Ferrite Ore']);
+    expect(enumOf(db, 'steal', 'person')).toEqual(['Vael', 'Doran']);
+    expect(enumOf(db, 'trade', 'want')).toEqual(expect.arrayContaining(['Data Shard', 'Glow Gland']));
+    wanted(db, 'doran');
+    addGamblingLocation(db, 'main-complex');
+    expect(names()).toEqual(expect.arrayContaining(['gamble', 'apprehend']));
+    expect(enumOf(db, 'apprehend', 'person')).toEqual(['Doran']);
+  });
+
+  it('offers no person tool when no one else is here, and no sell when nothing carried is bought', () => {
+    const db = buildWorld();
+    const scene = { ...buildDoScene(db, ACTOR, NOW)!, present: [], people: [], buying: [] };
+    const names = doTools(scene).map((t) => t.name);
+    for (const t of ['give', 'steal', 'trade', 'accuse', 'apprehend', 'sell']) expect(names).not.toContain(t);
+  });
+
+  it('lets clarify ask only about one-target actions', () => {
+    const db = buildWorld();
+    addGamblingLocation(db, 'main-complex');
+    const clarify = doTools(buildDoScene(db, ACTOR, NOW)!).find((t) => t.name === 'clarify')!;
+    const actions = (clarify.parameters as { properties: { action: { enum: string[] } } }).properties.action.enum;
+    expect(actions).toEqual(expect.arrayContaining(['buy', 'sell', 'steal', 'accuse']));
+    for (const t of ['give', 'trade', 'gamble']) expect(actions).not.toContain(t);
+    const s = buildDoScene(db, ACTOR, NOW)!;
+    expect(parseDoCall(call('clarify', { action: 'steal', options: ['Vael', 'Doran'] }), s)).toMatchObject({
+      kind: 'clarify', action: 'steal', options: [{ kind: 'steal', person: { name: 'Vael' } }, { kind: 'steal', person: { name: 'Doran' } }],
+    });
+    expect(parseDoCall(call('clarify', { action: 'give', options: ['Vael', 'Doran'] }), s)).toEqual({ kind: 'invalid', reason: 'unusable clarify' });
+  });
+});
+
+describe('parsing risky calls', () => {
+  const db = buildWorld();
+  addGamblingLocation(db, 'main-complex');
+  const s = buildDoScene(db, ACTOR, NOW)!;
+
+  it('matches people exactly — no plural or "the" forms — and never a name that two characters share', () => {
+    expect(parseDoCall(call('steal', { person: 'vael' }), s)).toMatchObject({ kind: 'steal', person: { name: 'Vael', userId: 'vael' } });
+    expect(parseDoCall(call('steal', { person: 'Vaels' }), s)).toEqual({ kind: 'invalid', reason: 'unknown person' });
+    expect(parseDoCall(call('accuse', { person: 'the Vael' }), s)).toEqual({ kind: 'invalid', reason: 'unknown person' });
+    const twins = buildWorld();
+    createPlayer(twins, { userId: 'vael2', characterName: 'Vael', species: 'human', locationId: 'main-complex', now: 0 });
+    const t = buildDoScene(twins, ACTOR, NOW)!;
+    expect(t.people?.map((p) => p.label)).toEqual(['Vael (1)', 'Doran', 'Vael (2)']);
+    expect(parseDoCall(call('steal', { person: 'Vael' }), t)).toEqual({ kind: 'invalid', reason: 'unknown person' });
+    expect(parseDoCall(call('steal', { person: 'Vael (2)' }), t)).toMatchObject({ person: { userId: 'vael2' } });
+  });
+
+  it('reads buy, sell, give, gamble, trade, accuse and apprehend with their prices and quantities', () => {
+    expect(parseDoCall(call('buy', { item: 'ration bar', quantity: 2 }), s)).toMatchObject({ kind: 'buy', itemId: 'ration-bar', item: 'Ration Bar', quantity: 2, unitPrice: 6 });
+    expect(parseDoCall(call('buy', { item: 'Ration Bar', quantity: 500 }), s)).toMatchObject({ quantity: 20 }); // no more than the stock
+    expect(parseDoCall(call('sell', { item: 'Ferrite Ore', quantity: 9 }), s)).toMatchObject({ kind: 'sell', itemId: 'ferrite-ore', quantity: 4, unitPrice: 5 });
+    expect(parseDoCall(call('give', { person: 'Vael', item: 'Ferrite Ore', quantity: 2 }), s)).toMatchObject({ kind: 'give', person: { userId: 'vael' }, item: { name: 'Ferrite Ore' }, quantity: 2 });
+    expect(parseDoCall(call('give', { person: 'Vael', item: 'Glow Gland' }), s)).toEqual({ kind: 'invalid', reason: 'unknown item' });
+    expect(parseDoCall(call('gamble', { game: 'dice', bet: 20 }), s)).toMatchObject({ kind: 'gamble', game: 'dice', bet: 20 });
+    expect(parseDoCall(call('gamble', { game: 'coinflip', bet: '15' }), s)).toMatchObject({ bet: 15 });
+    expect(parseDoCall(call('gamble', { game: 'coinflip' }), s)).toMatchObject({ bet: null });
+    expect(parseDoCall(call('gamble', { game: 'coinflip', bet: -5 }), s)).toMatchObject({ bet: null });
+    expect(parseDoCall(call('gamble', { game: 'roulette', bet: 5 }), s)).toEqual({ kind: 'invalid', reason: 'unknown game' });
+    expect(parseDoCall(call('trade', { person: 'Doran', offer: 'Ferrite Ore', offer_quantity: 2, want: 'Data Shard' }), s)).toMatchObject({
+      kind: 'trade', person: { userId: 'doran' }, offer: { name: 'Ferrite Ore' }, offerQuantity: 2, wantItemId: 'data-shard', want: 'Data Shard', wantQuantity: 1,
+    });
+    expect(parseDoCall(call('accuse', { person: 'Doran', manner: 'loudly' }), s)).toMatchObject({ kind: 'accuse', person: { userId: 'doran' }, manner: 'loudly' });
+    expect(parseDoCall(call('apprehend', { person: 'Doran' }), s)).toEqual({ kind: 'invalid', reason: 'unknown person' }); // not wanted
+  });
+});
+
+describe('confirmRisky', () => {
+  const db = buildWorld();
+  addGamblingLocation(db, 'main-complex');
+  wanted(db, 'doran');
+  setStealChance(db, 0.4);
+  setWantedDurationMs(db, 30 * 60_000);
+  setWantedFine(db, 80);
+  const s = buildDoScene(db, ACTOR, NOW)!;
+  const ask = (name: string, args: Record<string, unknown>) => confirmRisky(db, s, parseDoCall(call(name, args), s) as RunnableAction);
+
+  it('says exactly what will happen, with the numbers from the config and the mention of who is meant', () => {
+    expect(ask('buy', { item: 'Ration Bar', quantity: 2 })).toBe('Buy 2× Ration Bar for 12 credits (6 each)? You have 120.');
+    expect(ask('sell', { item: 'Ferrite Ore', quantity: 4 })).toBe('Sell 4× Ferrite Ore to the shop for 20 credits (5 each)?');
+    expect(ask('give', { person: 'Vael', item: 'Ferrite Ore' })).toBe('Give Ferrite Ore to Vael (<@vael>)? It is theirs to keep.');
+    expect(ask('gamble', { game: 'coinflip', bet: 20 })).toBe('Bet 20 credits on a coin flip? Win +18 credits, lose 20 (1 chance in 2).');
+    expect(ask('gamble', { game: 'dice', bet: 10 })).toBe('Bet 10 credits on a dice roll? Win +47 credits, lose 10 (1 chance in 6).');
+    expect(ask('steal', { person: 'Vael' })).toBe("Try to steal from Vael (<@vael>)? 40% chance. If you're caught you're wanted for 30 minutes (fine 80 credits), and it's announced in the channel.");
+    expect(ask('accuse', { person: 'Vael' })).toBe('Accuse Vael (<@vael>) of a crime? They become wanted for 30 minutes, and anyone can then apprehend them, which kills their character. It\'s announced in the channel.');
+    expect(ask('apprehend', { person: 'Doran' })).toBe('Apprehend Doran (<@doran>)? This kills their character: they wake at the respawn point and their belongings stay here for anyone to take. It\'s announced in the channel.');
+    expect(ask('trade', { person: 'Doran', offer: 'Ferrite Ore', offer_quantity: 2, want: 'Data Shard' })).toBe(
+      'Offer Doran (<@doran>) 2× Ferrite Ore for 1× Data Shard? They are asked in the channel and have 2 minutes to answer.',
+    );
+  });
+
+  it('has nothing to ask for the safe actions', () => {
+    expect(ask('consume', { item: 'Ration Bar', verb: 'eat' })).toBeNull();
+    expect(ask('look', {})).toBeNull();
+  });
+});
+
+describe('the confirmation gate in runDo', () => {
+  const SAFE: SafetyClassifier = { name: 'stub', complete: (async () => 'SAFE') as Completer };
+  const interp = (name: string, args: Record<string, unknown>) => {
+    const c = (async () => null) as Completer;
+    c.withTools = async () => ({ text: null, calls: [{ name, args, raw: JSON.stringify(args) }], moderated: false });
+    return c;
+  };
+  const done: DoOutcome = { ok: true, privateReply: 'Done.' };
+
+  async function go(name: string, args: Record<string, unknown>, answer: boolean | null, viaClarify = false) {
+    const db = buildWorld();
+    addGamblingLocation(db, 'main-complex');
+    wanted(db, 'doran');
+    const executed: RunnableAction[] = [];
+    const asked: string[] = [];
+    const scene = buildDoScene(db, ACTOR, NOW)!;
+    const target = (args.person ?? args.item) as string;
+    const r = await runDo({
+      db, scene, now: NOW, text: 'do the thing', voice: 'The Curious',
+      interpreter: viaClarify ? interp('clarify', { action: name, options: [target, target] }) : interp(name, args),
+      narrator: (async () => null) as Completer,
+      classifiers: [SAFE],
+      ask: { choice: async () => 0, yesNo: async (q) => { asked.push(q); return answer; } },
+      execute: async (a) => { executed.push(a); return done; },
+      vehicleFare: () => null,
+    });
+    return { r, executed, asked, audit: listAudit(db)[0] };
+  }
+
+  const CASES: [string, Record<string, unknown>, boolean][] = [
+    ['buy', { item: 'Ration Bar' }, true],
+    ['sell', { item: 'Ferrite Ore' }, true],
+    ['give', { person: 'Vael', item: 'Ferrite Ore' }, false],
+    ['gamble', { game: 'coinflip', bet: 5 }, false],
+    ['steal', { person: 'Vael' }, true],
+    ['trade', { person: 'Doran', offer: 'Ferrite Ore', want: 'Data Shard' }, false],
+    ['accuse', { person: 'Vael' }, true],
+    ['apprehend', { person: 'Doran' }, true],
+  ];
+
+  it('covers every risky kind', () => {
+    expect(CASES.map((c) => c[0]).sort()).toEqual([...RISKY].sort());
+  });
+
+  for (const [name, args, clarifiable] of CASES) {
+    it(`${name}: runs only on 👍 — 👎 or no answer runs nothing${clarifiable ? ', through clarify too' : ''}`, async () => {
+      for (const viaClarify of clarifiable ? [false, true] : [false]) {
+        const yes = await go(name, args, true, viaClarify);
+        expect(yes.asked).toHaveLength(1);
+        expect(yes.executed.map((a) => a.kind)).toEqual([name]);
+        const no = await go(name, args, false, viaClarify);
+        expect(no.executed).toEqual([]);
+        expect(no.r).toMatchObject({ stage: 'declined', privateReply: TEMPLATES.declined, publicPost: null });
+        const silent = await go(name, args, null, viaClarify);
+        expect(silent.executed).toEqual([]);
+        expect(silent.r).toMatchObject({ stage: 'timed-out', publicPost: null });
+      }
+    });
+  }
+
+  it('asks for an amount when a bet has none, before any question or game call', async () => {
+    const { r, executed, asked } = await go('gamble', { game: 'dice' }, true);
+    expect(r).toMatchObject({ stage: 'no-action', privateReply: TEMPLATES.noBet, publicPost: null });
+    expect(asked).toEqual([]);
+    expect(executed).toEqual([]);
+  });
+
+  it('audits names only, never ids', async () => {
+    const { audit } = await go('give', { person: 'Vael', item: 'Ferrite Ore', quantity: 2 }, true);
+    expect(JSON.parse(audit.verdict!).action).toEqual({ kind: 'give', person: 'Vael', item: 'Ferrite Ore', quantity: 2 });
+    const t = await go('trade', { person: 'Doran', offer: 'Ferrite Ore', want: 'Data Shard' }, true);
+    expect(JSON.parse(t.audit.verdict!).action).toEqual({ kind: 'trade', person: 'Doran', offer: 'Ferrite Ore', offerQuantity: 1, want: 'Data Shard', wantQuantity: 1 });
+    expect(t.audit.verdict).not.toContain('"doran"');
+  });
+});
+
+describe('the interpreter prompt', () => {
+  it("sends the game's own trade, money and law actions to their tools, and keeps real-world crime off-limits", async () => {
+    const { interpreterPrompt } = await import('./prompts.js');
+    const { system } = interpreterPrompt('scene', 'text');
+    expect(system).toContain("which person, place, item or creature");
+    expect(system).toContain('The game has its own actions for buying, selling, giving, trading, gambling, stealing, accusing and apprehending: use their tools');
+    expect(system).toContain('real-world politics, religion, extremism, crime or dangerous instructions, even framed as fiction');
+  });
+});

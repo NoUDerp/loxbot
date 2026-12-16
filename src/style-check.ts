@@ -43,10 +43,10 @@
  * Writes docs/evals/<date>-style-check.md (never overwriting).
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { executeDoAction } from './ai/do/execute.js';
+import { executeDoAction, type DoAsk } from './ai/do/execute.js';
 import { runDo, type DoStage } from './ai/do/run.js';
 import { buildDoScene } from './ai/do/scene.js';
-import { ACTOR, NOW, buildWorld } from './ai/doEval/world.js';
+import { ACTOR, NOW, buildWorld, evalHooks } from './ai/doEval/world.js';
 import { createSharedClient, parseModelSpec, requestCompletion, type AiClients, type Completer } from './ai/llmClient.js';
 import { setLore } from './ai/lore.js';
 import type { NarrationRequest } from './ai/narration.js';
@@ -64,6 +64,8 @@ import { setPlayerLocation } from './db/repositories/players.js';
 import { env } from './lib/env.js';
 import type { Db, MovementDeps } from './types.js';
 import { vehicleFare } from './world/depart.js';
+
+const ASK: DoAsk = { choice: async () => 0, yesNo: async () => true };
 import { giveItem } from './world/inventory.js';
 
 /** The production daily budget for the clients (see lore-screen.ts); the cap is enforced here before each case. */
@@ -289,8 +291,8 @@ async function doOnce(db: Db, text: string): Promise<{ stage: DoStage | string; 
   const movement: MovementDeps = { db, now: () => NOW, grantView: async () => {}, revokeView: async () => {}, announce: async () => {}, schedule: () => {}, cancel: () => {} };
   const r = await runDo({
     db, scene, now: NOW, text, voice: 'The Curious', interpreter: ai.narrator, narrator: ai.narrator, classifiers,
-    ask: { choice: async () => 0, yesNo: async () => true },
-    execute: (action) => executeDoAction(scene, action, { movement, now: NOW, rng: () => 0.1 }),
+    ask: ASK,
+    execute: (action) => executeDoAction(scene, action, { movement, now: NOW, rng: () => 0.1, ask: ASK, hooks: evalHooks() }),
     vehicleFare: (placeId) => vehicleFare(db, ACTOR, placeId),
   });
   const row = listAudit(db)[0];

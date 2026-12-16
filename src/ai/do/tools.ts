@@ -5,7 +5,7 @@
  * call back into a game action — or `invalid` — trusting nothing in it.
  */
 import type { ToolCall, ToolSpec } from '../llmClient.js';
-import type { DoScene, SceneItem } from './scene.js';
+import type { DoScene, SceneItem, ScenePerson } from './scene.js';
 
 /** The short "how or why" every action may carry; screened before the narrator sees it. */
 export const MANNER_WORDS = 15;
@@ -16,7 +16,9 @@ const manner = {
 const quantity = { type: 'integer', minimum: 1, description: 'How many (1 if not said)' };
 const choice = (names: string[], description: string) => ({ type: 'string', enum: names, description });
 
-export type ActionName = 'move' | 'pick_up' | 'drop' | 'consume' | 'hunt' | 'gather' | 'mine';
+export type ActionName = 'move' | 'pick_up' | 'drop' | 'consume' | 'hunt' | 'gather' | 'mine'
+  | 'buy' | 'sell' | 'give' | 'gamble' | 'steal' | 'trade' | 'accuse' | 'apprehend';
+export type Game = 'coinflip' | 'dice';
 
 export type DoAction =
   | { kind: 'move'; placeId: string; place: string; label: string; reachable: boolean; method: 'walk' | 'vehicle'; manner?: string }
@@ -25,6 +27,12 @@ export type DoAction =
   | { kind: 'consume'; item: SceneItem; verb: 'eat' | 'drink'; manner?: string }
   | { kind: 'hunt'; creatureId: string; creature: string; manner?: string }
   | { kind: 'harvest'; method: 'gather' | 'mine'; itemId: string; resource: string; manner?: string }
+  | { kind: 'buy' | 'sell'; itemId: string; item: string; quantity: number; unitPrice: number; manner?: string }
+  | { kind: 'give'; person: ScenePerson; item: SceneItem; quantity: number; manner?: string }
+  /** bet null: the player named no amount (asked for in words, never guessed). */
+  | { kind: 'gamble'; game: Game; bet: number | null; manner?: string }
+  | { kind: 'steal' | 'accuse' | 'apprehend'; person: ScenePerson; manner?: string }
+  | { kind: 'trade'; person: ScenePerson; offer: SceneItem; offerQuantity: number; wantItemId: string; want: string; wantQuantity: number; manner?: string }
   | { kind: 'look' }
   | { kind: 'roleplay'; summary: string }
   | { kind: 'clarify'; action: ActionName; options: DoAction[] }
@@ -41,6 +49,13 @@ function namesFor(scene: DoScene, action: ActionName): string[] {
     case 'hunt': return scene.creatures.map((c) => c.name);
     case 'gather': return scene.resources.filter((r) => r.method === 'gather').map((r) => r.name);
     case 'mine': return scene.resources.filter((r) => r.method === 'mine').map((r) => r.name);
+    case 'buy': return scene.forSale.map((e) => e.name);
+    case 'sell': return scene.buying.map((e) => e.name);
+    case 'steal': case 'accuse': return (scene.people ?? []).map((p) => p.label);
+    case 'apprehend': return (scene.people ?? []).filter((p) => p.wanted).map((p) => p.label);
+    // Two lists: offered only when someone is here and something is carried.
+    case 'give': case 'trade': return scene.carrying.length ? (scene.people ?? []).map((p) => p.label) : [];
+    case 'gamble': return scene.gambling ? ['coinflip', 'dice'] : [];
   }
 }
 
@@ -66,6 +81,26 @@ export function doTools(scene: DoScene): ToolSpec[] {
   add('hunt', 'Hunt a creature here. It can go badly.', (n) => obj({ creature: choice(n, 'The creature'), manner }, ['creature']));
   add('gather', 'Start gathering a resource here.', (n) => obj({ resource: choice(n, 'The resource'), manner }, ['resource']));
   add('mine', 'Start mining a resource here.', (n) => obj({ resource: choice(n, 'The resource'), manner }, ['resource']));
+  // Risky actions: each is confirmed with the player, in code-written words, before the game runs it.
+  const carried = scene.carrying.map((i) => i.name);
+  add('buy', 'Buy something from the shop here.', (n) => obj({ item: choice(n, 'The item'), quantity, manner }, ['item']));
+  add('sell', 'Sell something the character carries to the shop here.', (n) => obj({ item: choice(n, 'The item'), quantity, manner }, ['item']));
+  add('give', 'Give something the character carries to another character here.', (n) =>
+    obj({ person: choice(n, 'Who to give it to'), item: choice(carried, 'The item'), quantity, manner }, ['person', 'item']));
+  add('gamble', 'Gamble credits here on a coin flip or a dice roll.', (n) =>
+    obj({ game: choice(n, 'coinflip or dice'), bet: { type: 'integer', minimum: 1, description: 'The credits the player said to bet; leave it out if they named no amount' }, manner }, ['game']));
+  add('steal', 'Try to steal from another character here. The game decides whether it works.', (n) => obj({ person: choice(n, 'Who to steal from'), manner }, ['person']));
+  add('trade', 'Offer another character here something the character carries in exchange for something of theirs.', (n) =>
+    obj({
+      person: choice(n, 'Who to trade with'),
+      offer: choice(carried, 'What the character offers'),
+      offer_quantity: quantity,
+      want: choice(scene.allItems.map((i) => i.name), 'What the character wants in return'),
+      want_quantity: quantity,
+      manner,
+    }, ['person', 'offer', 'want']));
+  add('accuse', 'Accuse another character here of a crime, before the law.', (n) => obj({ person: choice(n, 'Who to accuse'), manner }, ['person']));
+  add('apprehend', 'Take down a wanted character here.', (n) => obj({ person: choice(n, 'Who to apprehend'), manner }, ['person']));
   tools.push(
     { name: 'look', description: 'Look around: who and what is here, and where paths lead.', parameters: { type: 'object', properties: {} } },
     {
@@ -77,7 +112,7 @@ export function doTools(scene: DoScene): ToolSpec[] {
       name: 'clarify',
       description: 'Ask the player to choose when the action is clear but which person, item, place or creature is not. List the candidates.',
       parameters: obj({
-        action: { type: 'string', enum: tools.map((t) => t.name), description: 'The action they want' },
+        action: { type: 'string', enum: tools.map((t) => t.name).filter((t) => (ACTIONS as string[]).includes(t)), description: 'The action they want' },
         options: { type: 'array', items: { type: 'string' }, minItems: 2, description: 'The candidate names, exactly as listed for that action' },
         verb: { type: 'string', enum: ['eat', 'drink'], description: 'For consume only' },
       }, ['action', 'options']),
@@ -97,8 +132,22 @@ function pick<T extends { name: string }>(list: T[], value: unknown): T | undefi
   if (!v) return undefined;
   return list.find((x) => norm(x.name) === v) ?? list.find((x) => `${norm(x.name)}s` === v || `the${norm(x.name)}` === v);
 }
+/** A person: the label exactly (case and accents aside), or a name only one character here has. */
+function person(list: ScenePerson[], value: unknown): ScenePerson | undefined {
+  const v = norm(value);
+  if (!v) return undefined;
+  const byLabel = list.filter((p) => norm(p.label) === v);
+  if (byLabel.length === 1) return byLabel[0];
+  const byName = list.filter((p) => norm(p.name) === v);
+  return byName.length === 1 && byName[0].label === byName[0].name ? byName[0] : undefined;
+}
 const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 const count = (v: unknown, max: number) => Math.max(1, Math.min(max, Number.isInteger(v) ? (v as number) : 1));
+/** A whole positive number, written as one or as digits; else null. */
+const amount = (v: unknown): number | null => {
+  const n = typeof v === 'string' && /^\s*\d+\s*$/.test(v) ? Number(v) : v;
+  return Number.isInteger(n) && (n as number) > 0 ? (n as number) : null;
+};
 
 /** One action from its tool name and arguments, or invalid. */
 function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAction {
@@ -132,6 +181,42 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
       if (!r) return { kind: 'invalid', reason: 'unknown resource' };
       return withManner({ kind: 'harvest', method: name, itemId: r.itemId, resource: r.name });
     }
+    case 'buy':
+    case 'sell': {
+      const e = pick(name === 'buy' ? scene.forSale : scene.buying, a.item);
+      if (!e) return { kind: 'invalid', reason: 'unknown item' };
+      const held = scene.carrying.find((i) => i.ref.kind === 'stack' && i.ref.itemId === e.itemId)?.quantity ?? 1;
+      return withManner({ kind: name, itemId: e.itemId, item: e.name, quantity: count(a.quantity, name === 'buy' ? Math.max(1, e.stock) : held), unitPrice: e.price });
+    }
+    case 'give': {
+      const p = person(scene.people ?? [], a.person);
+      if (!p) return { kind: 'invalid', reason: 'unknown person' };
+      const item = pick(scene.carrying, a.item);
+      if (!item) return { kind: 'invalid', reason: 'unknown item' };
+      return withManner({ kind: 'give', person: p, item, quantity: count(a.quantity, item.quantity) });
+    }
+    case 'gamble': {
+      if (!scene.gambling || (a.game !== 'coinflip' && a.game !== 'dice')) return { kind: 'invalid', reason: 'unknown game' };
+      return withManner({ kind: 'gamble', game: a.game, bet: amount(a.bet) });
+    }
+    case 'steal':
+    case 'accuse':
+    case 'apprehend': {
+      const p = person((scene.people ?? []).filter((x) => name !== 'apprehend' || x.wanted), a.person);
+      if (!p) return { kind: 'invalid', reason: 'unknown person' };
+      return withManner({ kind: name, person: p });
+    }
+    case 'trade': {
+      const p = person(scene.people ?? [], a.person);
+      if (!p) return { kind: 'invalid', reason: 'unknown person' };
+      const offer = pick(scene.carrying, a.offer);
+      const want = pick(scene.allItems, a.want);
+      if (!offer || !want) return { kind: 'invalid', reason: 'unknown item' };
+      return withManner({
+        kind: 'trade', person: p, offer, offerQuantity: count(a.offer_quantity, offer.quantity),
+        wantItemId: want.itemId, want: want.name, wantQuantity: count(a.want_quantity, 999),
+      });
+    }
     case 'look':
       return { kind: 'look' };
     case 'roleplay': {
@@ -145,8 +230,12 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
   }
 }
 
-const ACTIONS: ActionName[] = ['move', 'pick_up', 'drop', 'consume', 'hunt', 'gather', 'mine'];
-const ARG: Record<ActionName, string> = { move: 'destination', pick_up: 'item', drop: 'item', consume: 'item', hunt: 'creature', gather: 'resource', mine: 'resource' };
+/** The actions clarify can ask about: one target each. Give, trade and gamble carry more than one, so the model must name them all. */
+const ACTIONS: ActionName[] = ['move', 'pick_up', 'drop', 'consume', 'hunt', 'gather', 'mine', 'buy', 'sell', 'steal', 'accuse', 'apprehend'];
+const ARG: Partial<Record<ActionName, string>> = {
+  move: 'destination', pick_up: 'item', drop: 'item', consume: 'item', hunt: 'creature', gather: 'resource', mine: 'resource',
+  buy: 'item', sell: 'item', steal: 'person', accuse: 'person', apprehend: 'person',
+};
 
 /** The model's first tool call as a checked game action. */
 /**
@@ -173,7 +262,7 @@ export function parseDoCall(call: ToolCall | undefined, scene: DoScene): DoActio
   if (!ACTIONS.includes(action) || !Array.isArray(call.args.options)) return { kind: 'invalid', reason: 'unusable clarify' };
   const seen = new Set<string>();
   const options = (call.args.options as unknown[])
-    .map((o) => resolve(scene, action, { [ARG[action]]: o, verb: call.args!.verb }))
+    .map((o) => resolve(scene, action, { [ARG[action]!]: o, verb: call.args!.verb }))
     .filter((o) => o.kind !== 'invalid' && !seen.has(JSON.stringify(o)) && seen.add(JSON.stringify(o)));
   if (options.length === 0) return { kind: 'invalid', reason: 'clarify named nothing real' };
   // Even one real option is asked about: the model wasn't sure, so the player decides.

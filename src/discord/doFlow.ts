@@ -4,7 +4,7 @@
  * passed in, so this runs in tests without a client.
  */
 import { openDoGate, withDoGate, GATE_REPLIES } from '../ai/do/gate.js';
-import { executeDoAction } from '../ai/do/execute.js';
+import { executeDoAction, type DoHooks } from '../ai/do/execute.js';
 import { runDo, type DoAsk } from '../ai/do/run.js';
 import { buildDoScene } from '../ai/do/scene.js';
 import type { AiClients } from '../ai/llmClient.js';
@@ -25,6 +25,8 @@ export interface DoFlowDeps {
   ai: AiClients | null;
   movement: MovementDeps;
   ask: DoAsk;
+  /** The commands' after-effects (wanted role, public lines, mod feed) and the other player's trade answer. */
+  hooks: DoHooks;
   /** Send an AI-written line to a channel (pings blocked). */
   post: (channelId: string, text: string) => Promise<void>;
   rng?: () => number;
@@ -46,7 +48,7 @@ export async function performDo(d: DoFlowDeps): Promise<string> {
       narrator: ai.narrator,
       classifiers: ai.safety,
       ask: d.ask,
-      execute: (action) => executeDoAction(scene, action, { movement: d.movement, now: d.movement.now(), rng: d.rng ?? Math.random }),
+      execute: (action) => executeDoAction(scene, action, { movement: d.movement, now: d.movement.now(), rng: d.rng ?? Math.random, ask: d.ask, hooks: d.hooks }),
       vehicleFare: (placeId) => vehicleFare(db, userId, placeId),
       strikePlayer: DO_STRIKES,
     });
