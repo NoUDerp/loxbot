@@ -1209,21 +1209,34 @@ counts as a failed check.
   then posts nothing); step 7 allows nothing from the player's words outside
   double quotation marks (`quoted`: their exact words may stand inside
   "…"/“…”, the character's own speech), so the plain line (their words,
-  through the checked reading) is posted instead. The `/do` narrator prompt
-  also carries `PLAYER_PRONOUN_RULE` (recast a player's he/she with the
+  through the checked reading) is posted instead. A roleplay summary is held
+  to the narration's standard for its plain line: any he/she no profile
+  gives (even one the player typed) sets `noPlainLine` (review: "nod at
+  her" read as "wipes her mouth and nods at her" posted Kestrel as "her");
+  a manner keeps the exact-word allowance, as it only feeds the narrator.
+  `pronounFamilies` also reads GM option words (`any`/`all` → both,
+  `female`/`feminine`/`woman` → she, `male`/`masculine`/`man` → he);
+  `givenPronouns` reads the bio's he/she only with no pronouns trait set.
+  `withoutNames` skips names that are pronoun words ("He") and removes
+  longer names first. The check runs in another language only when
+  `looksEnglish(text, names)` (≥ 3 of the/and/with/their/they/them/of/is/
+  into/from, names removed): a line meant for another language can come
+  out in English. The `/do` narrator prompt also carries `PLAYER_PRONOUN_RULE` (recast a player's he/she with the
   name, or as the character's words aloud in double quotation marks).
-  The manner and summary tool descriptions say "third person (the character
-  is \"they\", never he or she)". A hit posts the plain line, not a flag
+  The manner and summary tool descriptions say "third person (call everyone by name or
+  \"they\", never he or she)". A hit posts the plain line, not a flag
   (`pronoun ("her") nobody gave`). `style:check --no-judge` skips the judge
   (the report says "not judged") and the report shows a dropped "how". `do:gate` reports, per engine, the
   plain lines and nothing-posted outcomes (and how many over pronouns) and
-  the dropped "how"s, and the risky table has a "Why not narrated" column. Used by
-  `narrate()` for the acting player (`req.actorId`), and by `runDo` for the
-  actor plus `namedPeople([text, reading], scene.people, actor, sceneNames)` —
+  the dropped "how"s, and the risky table has a "Why not narrated" column.
+  `profilesBlock` is used by `narrate()` for the acting player
+  (`req.actorId`), and by `runDo` for the actor, the action's other party
+  (give, trade, steal, accuse, apprehend: `involved()`, named or not), plus
+  `namedPeople([text, reading], scene.people, actor, sceneNames)` —
   over what the player typed (past the input screen) and the interpreter's
   reading of it (roleplay summary or manner), never the game's sentences; the
   scene's own names (place, planet, places, items, creatures, resources) and the
-  actor's full name are masked; in order, at most `MAX_NAMED_PROFILES` (2). The
+  actor's full name are masked; in order, at most `MAX_NAMED_PROFILES` (2) named, plus the other party. The
   matching is `mentionedPeople` (`src/world/names.ts`), tolerant of how players
   type: words folded (NFKD, accents stripped, lowercase); a full name counts in
   any casing with each part allowed a small misspelling; one part of a name (3+

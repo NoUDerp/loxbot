@@ -6,7 +6,7 @@ import type { Completer } from './llmClient.js';
 import type { SafetyClassifier } from './safety/classifier.js';
 
 const SAFE: SafetyClassifier = { name: 'stub', complete: (async () => 'SAFE') as Completer };
-import { pronounFamilies, pronounNotGiven, PLAYER_PRONOUN_RULE } from './pronouns.js';
+import { looksEnglish, pronounFamilies, pronounNotGiven, PLAYER_PRONOUN_RULE } from './pronouns.js';
 
 describe('pronounFamilies', () => {
   it('reads she and he from what a player wrote, and nothing from other sets', () => {
@@ -19,6 +19,13 @@ describe('pronounFamilies', () => {
     expect([...pronounFamilies('xe/xem')]).toEqual([]);
     expect([...pronounFamilies('it/its')]).toEqual([]);
     expect([...pronounFamilies(null)]).toEqual([]);
+  });
+
+  it('reads the words a GM might list as pronoun options (review)', () => {
+    expect([...pronounFamilies('female')]).toEqual(['she']);
+    expect([...pronounFamilies('Male')]).toEqual(['he']);
+    expect([...pronounFamilies('all pronouns')].sort()).toEqual(['he', 'she']);
+    expect([...pronounFamilies('human')]).toEqual([]);
   });
 });
 
@@ -61,6 +68,11 @@ describe('pronounNotGiven', () => {
     expect(PLAYER_PRONOUN_RULE).toMatch(/double quotation marks/);
   });
 
+  it('never removes a name that is a pronoun word, and removes longer names first (review)', () => {
+    expect(pronounNotGiven('Kestrel nods and he smiles.', none, '', ['He'])).toBe('he');
+    expect(pronounNotGiven('Kestrel bests the She-Wolf.', none, '', ['Wolf', 'She-Wolf'])).toBeNull();
+  });
+
   it('removes whole names only: a character called "T" or "Hi" hides no part of a word (review)', () => {
     expect(pronounNotGiven('T waves; this is fine, and so is that.', none, '', ['T'])).toBeNull();
     expect(pronounNotGiven('Hi greets him at the gate.', none, '', ['Hi'])).toBe('him');
@@ -68,6 +80,15 @@ describe('pronounNotGiven', () => {
 
   it('matches whole words only', () => {
     expect(pronounNotGiven('The hero gathers herbs and a shell; there, the helmet shines.', none, '')).toBeNull();
+  });
+});
+
+describe('looksEnglish', () => {
+  it('tells an English line from one in another language, names aside (review: a Spanish line can come out in English)', () => {
+    expect(looksEnglish('Kestrel drinks the Water Flask and sighs with relief.')).toBe(true);
+    expect(looksEnglish('Kestrel bebe el Water Flask y suspira; he comido, dice.')).toBe(false);
+    expect(looksEnglish('Kestrel boit la Water Flask et sourit.')).toBe(false);
+    expect(looksEnglish('Kestrel lifts the Hand of the King.', ['Hand of the King'])).toBe(false);
   });
 });
 
@@ -79,6 +100,13 @@ describe('givenPronouns', () => {
     setCharacterProfile(db, ACTOR, { pronouns: 'they/them' });
     expect([...givenPronouns(db, [ACTOR, 'vael'])]).toEqual(['she']);
     expect([...givenPronouns(db, [ACTOR])]).toEqual([]);
+  });
+
+  it('reads a bio only when no pronouns trait is set: a they/them character whose bio says "he gave them" is no "he" (review)', async () => {
+    const db = buildWorld();
+    setCharacterProfile(db, 'doran', { pronouns: 'they/them', bio: 'Keeps the knife he gave them, long ago.' });
+    await screenProfile(db, 'doran', [SAFE], NOW);
+    expect([...givenPronouns(db, ['doran'])]).toEqual([]);
   });
 
   it('reads he/she from a bio the narrator is given too, as the narrator follows it ("She is a tall…")', async () => {

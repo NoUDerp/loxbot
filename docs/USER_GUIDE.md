@@ -249,18 +249,20 @@ describes: pronouns, species, background, demeanor and the start of the bio
 - It uses this for looks, manner and pronouns only. A bio never changes what
   happens in the game.
 - **No pronouns set?** The narrator is told to use your character's name, or
-  they/them, and to say "he" or "she" only for a character whose pronouns or
-  bio say so. If an English narration slips, the plain line is posted instead
-  (in a `/do`, it keeps your own words, so "tell Vael I'd never steal from
-  her" still says "her"). When your `/do` says "he" or "she" about someone,
-  the narrator uses their name or has your character say your words aloud,
-  in quotation marks. The check can't tell who a word means: if someone
-  else in the scene has she/her, a "she" is let through, and only the
-  narrator's instructions stop it from meaning you. In a `/do`,
-  a "how" that does it is left out, and a roleplay line that does it isn't
-  posted at all (you still get your private reply). Pronouns are picked
-  during orientation, when you create your character, and show on your
-  `/character` sheet.
+  they/them, and to say "he" or "she" only for a character whose pronouns
+  (or, with none picked, bio) say so. If a narration slips, the plain line
+  is posted instead. When your `/do` says "he" or "she" about someone, the
+  narrator uses their name or has your character say your words aloud, in
+  quotation marks. In a `/do`, a "how" that slips is left out; and if a
+  roleplay line's plain version would say "he" or "she", it is never posted:
+  you see the narration, or nothing (you still get your private reply).
+- **What the check can't do.** It can't tell who a word means: if another
+  character in the action (one you name, or the one you give to, trade with
+  or accuse) has she/her, a "she" is let through, and only the narrator's
+  instructions stop it from meaning you. It reads English: a narration in
+  another language is checked only if it came out in English anyway.
+  Pronouns are picked during orientation, when you create your character,
+  and show on your `/character` sheet.
 - Your bio is safety-checked before the narrator uses it. The **Narrator**
   line on your `/character` sheet says whether it is in use.
 - Your bio can't contain lines that look like the narrator's own instructions,

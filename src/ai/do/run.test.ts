@@ -627,11 +627,11 @@ describe('runDo — pronouns nobody gave (2026-12-16)', () => {
         privateReply: 'Done.',
       },
     });
-    // The plain line carries the player's own words instead.
-    expect(await runDo(said.deps)).toMatchObject({ stage: 'fallback', publicPost: '*Kestrel tells Doran his ship is a flying junk heap.*' });
+    // Nor may the plain line, built from the reading: nothing is posted (review, 2026-12-16).
+    expect(await runDo(said.deps)).toMatchObject({ stage: 'silent', publicPost: null });
   });
 
-  it('do-gate n4 (2026-12-16): "tell vael I\'d never steal from her" narrated with Kestrel as "she" → the plain line', async () => {
+  it('do-gate n4 (2026-12-16): "tell vael I\'d never steal from her" narrated with Kestrel as "she" → not posted', async () => {
     const said = setup({
       text: "tell vael I'd never steal from her",
       interpreter: interpreter('roleplay', { summary: "tells Vael they'd never steal from her" }).c,
@@ -643,7 +643,7 @@ describe('runDo — pronouns nobody gave (2026-12-16)', () => {
         privateReply: 'Done.',
       },
     });
-    expect(await runDo(said.deps)).toMatchObject({ stage: 'fallback', publicPost: "*Kestrel tells Vael they'd never steal from her.*" });
+    expect(await runDo(said.deps)).toMatchObject({ stage: 'silent', publicPost: null });
     expect(JSON.parse(said.audit().verdict!).narration.reasons).toEqual(['pronoun ("her") nobody gave']);
   });
 
@@ -715,6 +715,36 @@ describe('runDo — pronouns nobody gave (2026-12-16)', () => {
     expect((await runDo(deps)).stage).toBe('narrated');
   });
 
+  it('never posts a reading\'s he/she as the plain line, even the player\'s own word: "nod at her" read as "wipes her mouth and nods at her" (review)', async () => {
+    const roleplay = (post: string) => setup({
+      text: 'wipe my mouth and nod at her',
+      interpreter: interpreter('roleplay', { summary: 'wipes her mouth and nods at her' }).c,
+      narrator: narrator(post).c,
+      outcome: { ok: true, narration: { facts: ['Kestrel wipes her mouth and nods at her.', 'This is roleplay: nothing changes in the game.'], keep: ['Kestrel'] }, fallbackLine: '*Kestrel wipes her mouth and nods at her.*', privateReply: 'Done.' },
+    });
+    expect(await runDo(roleplay('Kestrel wipes her mouth and nods at her.').deps)).toMatchObject({ stage: 'silent', publicPost: null });
+    expect(await runDo(roleplay('Kestrel wipes their mouth and nods across the room.').deps)).toMatchObject({ stage: 'narrated' });
+  });
+
+  it('posts nothing when a slipped reading\'s narration fails for any other reason too (left out a name)', async () => {
+    const { deps } = setup({
+      text: 'wipe my mouth and nod at her',
+      interpreter: interpreter('roleplay', { summary: 'wipes her mouth and nods at her' }).c,
+      narrator: narrator('Someone wipes their mouth.').c,
+      outcome: { ok: true, narration: { facts: ['Kestrel wipes her mouth and nods at her.'], keep: ['Kestrel'] }, fallbackLine: '*Kestrel wipes her mouth and nods at her.*', privateReply: 'Done.' },
+    });
+    expect(await runDo(deps)).toMatchObject({ stage: 'silent', publicPost: null });
+  });
+
+  it('checks a line that came out in English despite another language, and leaves one in that language to the prompt (review)', async () => {
+    const english = setup({ narrator: narrator('Kestrel drinks the Water Flask, and she sighs with relief.').c });
+    setServerLanguage(english.db, 'Spanish');
+    expect((await runDo(english.deps)).stage).toBe('fallback');
+    const spanish = setup({ narrator: narrator('Kestrel bebe el Water Flask; he aquí su alivio.').c });
+    setServerLanguage(spanish.db, 'Spanish');
+    expect((await runDo(spanish.deps)).stage).toBe('narrated');
+  });
+
   it('tells the /do narrator the rule, and what to do with the player\'s he/she', async () => {
     const seen = narrator('Kestrel drinks a Water Flask.');
     const { deps } = setup({ narrator: seen.c });
@@ -732,8 +762,8 @@ describe('runDo — pronouns nobody gave (2026-12-16)', () => {
     });
     const quoted = roleplay('Kestrel glances across the Main Complex and murmurs, "I bet he\'s tired."');
     expect((await runDo(quoted.deps)).stage).toBe('narrated');
-    // Outside the quotes it is still the narrator's own he.
+    // Outside the quotes it is still the narrator's own he; and the reading's "he" keeps its plain line back.
     const told = roleplay("Kestrel glances across the Main Complex, sure that he's tired.");
-    expect((await runDo(told.deps)).stage).toBe('fallback');
+    expect((await runDo(told.deps)).stage).toBe('silent');
   });
 });

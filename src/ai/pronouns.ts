@@ -29,12 +29,19 @@ function quotedSpans(text: string): [number, number][] {
   return [...text.matchAll(/"[^"]*"|“[^”]*”/g)].map((m) => [m.index!, m.index! + m[0].length]);
 }
 
-/** The he/she families in what a player wrote as their pronouns ("she/they" → she; "any" → both). */
+/** Words a GM might list as a pronoun option that aren't pronouns themselves. */
+const OPTION_WORDS = new Map<string, PronounFamily[]>([
+  ['any', ['she', 'he']], ['all', ['she', 'he']],
+  ['female', ['she']], ['feminine', ['she']], ['woman', ['she']],
+  ['male', ['he']], ['masculine', ['he']], ['man', ['he']],
+]);
+
+/** The he/she families in what a player picked as their pronouns ("she/they" → she; "any", "all" → both; "female" → she). */
 export function pronounFamilies(pronouns: string | null | undefined): Set<PronounFamily> {
   const words = (pronouns ?? '').toLowerCase().match(/[a-z]+/g) ?? [];
   const out = new Set<PronounFamily>();
   for (const w of words) {
-    if (w === 'any') { out.add('she'); out.add('he'); }
+    for (const f of OPTION_WORDS.get(w) ?? []) out.add(f);
     const f = FAMILY.get(w);
     if (f) out.add(f);
   }
@@ -47,9 +54,27 @@ export function wordFamilies(text: string): Set<PronounFamily> {
 }
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** The text without these names, whole ones only (a creature called "She-Wolf" is no pronoun; a "T" is no part of "this"). */
+/**
+ * The text without these names, whole ones only (a creature called "She-Wolf"
+ * is no pronoun; a "T" is no part of "this"), longest first (so "Wolf" can't
+ * break "She-Wolf"). A name that is itself a pronoun word ("He") is left in:
+ * removing it would hide every such pronoun.
+ */
 function withoutNames(text: string, names: readonly string[]): string {
-  return names.filter(Boolean).reduce((t, n) => t.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escape(n)}(?![\\p{L}\\p{N}])`, 'giu'), ' '), text);
+  return names
+    .filter((n) => n && !FAMILY.has(n.toLowerCase()))
+    .sort((a, b) => b.length - a.length)
+    .reduce((t, n) => t.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escape(n)}(?![\\p{L}\\p{N}])`, 'giu'), ' '), text);
+}
+
+/** English function words no other narration language uses as words ("as" is Portuguese; "he" is Spanish). */
+const ENGLISH = /\b(?:the|and|with|their|they|them|of|is|into|from)\b/gi;
+/**
+ * Whether a line reads as English, names aside: the check's words are English,
+ * and a line meant for another language can still come out in English.
+ */
+export function looksEnglish(text: string, names: readonly string[] = []): boolean {
+  return (withoutNames(text, names).match(ENGLISH) ?? []).length >= 3;
 }
 
 /**

@@ -12,7 +12,7 @@ import { getPlayer } from '../../db/repositories/players.js';
 import type { Db } from '../../types.js';
 import { loreForPrompt } from '../lore.js';
 import { givenPronouns, isYoung, namedPeople, profileForPrompt, screenLater } from '../profile.js';
-import { pronounNotGiven } from '../pronouns.js';
+import { looksEnglish, pronounNotGiven } from '../pronouns.js';
 import { numberNotIn } from '../narration.js';
 import { styleFor } from '../style.js';
 import type { Completer } from '../llmClient.js';
@@ -211,7 +211,9 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     // The reading is the model's third person of the player's words ("I wipe my mouth" → "wipes her mouth"):
     // he/she in it must come from a profile or from what the player typed.
     // Exact words only: a faithful reading reuses the player's "her"; a new "she" is the model's.
-    const slip = pronounNotGiven(said, givenPronouns(db, involved([input.text, said])), input.text, [scene.actor, ...scene.present, ...sceneNames]);
+    const families = givenPronouns(db, involved([input.text, said]));
+    const readingNames = [scene.actor, ...scene.present, ...sceneNames];
+    const slip = pronounNotGiven(said, families, input.text, readingNames);
     log.manner = { text: said, ...reasonsOf(v), ...(slip ? { reasons: [...v.reasons, `pronoun ("${slip}") nobody gave`] } : {}) };
     if (run.kind === 'roleplay') {
       // The summary is the whole action: if it's flagged there is nothing left to do.
@@ -221,7 +223,12 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
       }
       if (!v.ok) return finish('silent', TEMPLATES.failed, null, 'blocked');
       run = { ...run, summary: v.text };
-      noPlainLine = !!slip;
+      // The summary *is* the plain line, and posts as the game's words: like a narration, it may not carry a
+      // he/she even the player typed, as nobody can say whom it means ("nod at her" → "wipes her mouth and
+      // nods at her", review 2026-12-16). It still goes to the narrator, whose line is checked strictly.
+      const plainSlip = pronounNotGiven(v.text, families, '', readingNames);
+      if (plainSlip && !slip) (log.manner as { reasons: string[] }).reasons = [...((log.manner as { reasons?: string[] }).reasons ?? []), `pronoun ("${plainSlip}"): no plain line`];
+      noPlainLine = !!plainSlip;
     } else {
       // A clean manner replaces the raw one. One that failed — flagged or just a
       // format slip — is dropped: the action still runs, narrated without it.
@@ -310,7 +317,9 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   // Not from the player's words: a word can't say whom it means, and their "her" for Vael let the narrator call
   // Kestrel "she" (do-gate n4, 2026-12-16) — the plain line carries their words instead. Names are skipped. Their
   // exact words may stand inside double quotation marks: the character saying them aloud, where "he" is never them.
-  const pronoun = style.language ? null : pronounNotGiven(res.text, givenPronouns(db, ids), '', [...facts.keep, scene.actor, ...scene.present, ...sceneNames], input.text);
+  const names = [...facts.keep, scene.actor, ...scene.present, ...sceneNames];
+  const english = !style.language || looksEnglish(res.text, names);
+  const pronoun = english ? pronounNotGiven(res.text, givenPronouns(db, ids), '', names, input.text) : null;
   if (pronoun) return fallback([`pronoun ("${pronoun}") nobody gave`]);
   const v = await checkAiOutput(
     db,

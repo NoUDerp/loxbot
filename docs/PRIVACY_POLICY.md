@@ -1,6 +1,6 @@
 # Privacy Policy — loxbot
 
-**Last updated: 2026-12-14**
+**Last updated: 2026-12-16**
 
 > **Fill in the placeholders** in `[BRACKETS]` before publishing. This is a
 > plain-language template describing how loxbot actually handles data — it is
@@ -140,7 +140,8 @@ We do not share your data except:
   other characters there). Your **character profile** — pronouns, species,
   background, demeanor and the first ~600 characters of your bio — is sent with
   the narration of your own actions, and of another player's `/do` that names
-  your character, so the narrator can describe your character; your bio is sent
+  your character or gives to, trades with, steals from, accuses or
+  apprehends it, so the narrator can describe your character; your bio is sent
   to the safety checks first, when you save it (or when the narrator first
   needs it), and is used only if it passes. If a GM has uploaded world lore, it is sent with
   each narration request, and an upload is sent to the safety checks before it

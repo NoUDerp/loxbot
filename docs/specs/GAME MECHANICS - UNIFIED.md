@@ -150,19 +150,24 @@ location you currently occupy.
     characters present that the action names ("hug Vael"), plus the other
     party of a give, trade, steal, accuse or apprehend, named or not ("hand
     her my flask"). It uses them for looks, manner and pronouns only
-    (2026-12-16: a character is called he or she only if their pronouns or
-    bio say so; otherwise by name or they/them. The code check can't tell
-    whom a word means: with a she/her character in the event, any "she"
-    passes it, and the prompt rule alone covers the others. The player's words can't
-    vouch for a narration's he/she, as a word can't say whom it means (their
-    "her" for Vael let Kestrel be called "she"), but the model's reading of
-    them may reuse their exact words. The `/do` narrator is told to recast
-    a player's he/she with the person's name or as the character's own
-    words, aloud in double quotation marks, where the player's exact words
-    may stand (the character's own speech never calls them he or she). An English narration that slips posts the plain line; in a
-    `/do`, a "how" that slips is dropped and the action runs, and a roleplay
-    reading that slips is narrated but its plain line is never posted, so a
-    failed narration then posts nothing): nothing in a bio happens, gives anyone
+    (2026-12-16: a character is called he or she only if their pronouns
+    say so, or, with no pronouns picked, their bio; otherwise by name or
+    they/them. GM pronoun options like "female", "male", "any" or "all"
+    count. The code check can't tell whom a word means: with a she/her
+    character in the event, any "she" passes it, and the prompt rule alone
+    covers the others. So the player's words never vouch for a he/she in a
+    narration or in a plain line (their "her" for Vael let Kestrel be
+    called "she"); the interpreter's reading calls everyone by name or
+    "they". The `/do` narrator is told to recast a player's he/she with the
+    person's name or as the character's own words, aloud in double
+    quotation marks, where the player's exact words may stand (the
+    character's own speech never calls them he or she). A narration that
+    slips posts the plain line; in a `/do`, a "how" with a he/she the player
+    didn't type is dropped and the action runs, and a roleplay reading with
+    any he/she no profile gives is narrated but its plain line is never
+    posted, so a failed narration then posts nothing. The check reads
+    English: in another language it runs only if the line came out in
+    English anyway): nothing in a bio happens, gives anyone
     anything, or decides what another character does or feels, and a character
     described as under 18 is never part of anything romantic. A bio can't claim
     a romance with another character, give real-life details about its player,

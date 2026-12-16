@@ -11,7 +11,7 @@ import type { DoScene, SceneItem, ScenePerson } from './scene.js';
 export const MANNER_WORDS = 15;
 const manner = {
   type: 'string',
-  description: `Optional: how or why the character does it, in at most ${MANNER_WORDS} plain English words, third person (the character is "they", never he or she), from the player's message. Describe; never quote anything offensive.`,
+  description: `Optional: how or why the character does it, in at most ${MANNER_WORDS} plain English words, third person (call everyone by name or "they", never he or she), from the player's message. Describe; never quote anything offensive.`,
 };
 const quantity = { type: 'integer', minimum: 1, description: 'How many (1 if not said)' };
 const choice = (names: string[], description: string) => ({ type: 'string', enum: names, description });
@@ -107,7 +107,7 @@ export function doTools(scene: DoScene): ToolSpec[] {
     {
       name: 'roleplay',
       description: 'Speech, a gesture or an emotion with no game effect.',
-      parameters: obj({ summary: { type: 'string', description: `What the character says or does, in at most ${MANNER_WORDS} plain English words, third person (the character is "they", never he or she), starting with a verb. Describe; never quote anything offensive.` } }, ['summary']),
+      parameters: obj({ summary: { type: 'string', description: `What the character says or does, in at most ${MANNER_WORDS} plain English words, third person (call everyone by name or "they", never he or she), starting with a verb. Describe; never quote anything offensive.` } }, ['summary']),
     },
     {
       name: 'clarify',

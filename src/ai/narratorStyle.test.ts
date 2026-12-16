@@ -62,7 +62,7 @@ describe('the default style changes nothing (the pronoun rule, added since, asid
     const clarify = now.find((t) => t.name === 'clarify')!.parameters.properties.action!;
     clarify.enum = clarify.enum.filter((a) => !risky.has(a));
     // And the "they, never he or she" in the third-person descriptions (2026-12-16, pronouns).
-    const THEY = JSON.stringify(' (the character is "they", never he or she)').slice(1, -1);
+    const THEY = JSON.stringify(' (call everyone by name or "they", never he or she)').slice(1, -1);
     expect(JSON.stringify(now)).toContain(`third person${THEY}`);
     expect(JSON.parse(JSON.stringify(now).split(`third person${THEY}`).join('third person'))).toEqual(BEFORE.tools);
   });

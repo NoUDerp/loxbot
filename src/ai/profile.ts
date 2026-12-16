@@ -284,8 +284,10 @@ export function givenPronouns(db: Db, userIds: string[]): Set<PronounFamily> {
   for (const id of userIds) {
     const line = profileForPrompt(db, id);
     if (!line) continue;
-    const trait = line.includes('pronouns:') ? pronounFamilies(getCharacterProfile(db, id)?.pronouns) : new Set<PronounFamily>();
-    for (const f of [...trait, ...wordFamilies(line)]) out.add(f);
+    // A pronouns trait is the player's word on it; only without one is a bio's "She is…" read (a they/them
+    // character whose bio says "the knife he gave them" is no "he").
+    const families = line.includes('pronouns:') ? pronounFamilies(getCharacterProfile(db, id)?.pronouns) : wordFamilies(line);
+    for (const f of families) out.add(f);
   }
   return out;
 }

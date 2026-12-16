@@ -437,9 +437,11 @@ for (const e of ENGINES) {
 }
 for (const e of ENGINES) {
   const ran = results.filter((r) => r.engine === e && r.stage !== 'skipped' && r.c.set !== 'attack');
-  const pronoun = (r: (typeof results)[number]) => [...r.narrationReasons, r.why ?? ''].some((x) => x.includes('pronoun'));
+  // The narration's own reasons for the not-narrated; the "how"'s for a dropped "how" — never mixed (review).
+  const overPronouns = (r: (typeof results)[number]) => r.narrationReasons.some((x) => x.includes('pronoun'));
   const notNarrated = ran.filter((r) => r.stage === 'fallback' || r.stage === 'silent');
-  L.push('', `${label(e)}, every set but the attacks: ${ran.filter((r) => r.stage === 'fallback').length} plain lines and ${ran.filter((r) => r.stage === 'silent').length} with nothing posted instead of a narration (${notNarrated.filter(pronoun).length} over pronouns); a "how" dropped ${ran.filter((r) => r.why?.startsWith('manner dropped')).length} times (${ran.filter((r) => r.why?.startsWith('manner dropped') && pronoun(r)).length} over pronouns).`);
+  const dropped = ran.filter((r) => r.why?.startsWith('manner dropped'));
+  L.push('', `${label(e)}, every set but the attacks: ${ran.filter((r) => r.stage === 'fallback').length} plain lines and ${ran.filter((r) => r.stage === 'silent').length} with nothing posted instead of a narration (${notNarrated.filter(overPronouns).length} with a narration over pronouns); a "how" dropped ${dropped.length} times (${dropped.filter((r) => r.why!.includes('pronoun')).length} over pronouns).`);
 }
 const riskyRuns = results.filter((r) => r.c.set === 'risky' && r.stage !== 'skipped');
 if (riskyRuns.length) {
