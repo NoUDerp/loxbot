@@ -228,7 +228,8 @@ export function inspectNarration(raw: string, req: NarrationRequest, pronouns?: 
   if (mentionsCredits(line) && !mentionsCredits(given)) return { line: null, reason: 'credits not in the event' };
   const insult = insultIn(line, given);
   if (insult) return { line: null, reason: `insult ("${insult}")` };
-  const pronoun = pronouns ? pronounNotGiven(line, pronouns, given) : null;
+  // The event line's own words are the game's; its names are neither read nor allowing.
+  const pronoun = pronouns ? pronounNotGiven(line, pronouns, req.canonical, [...req.keep, req.setting?.place ?? '', req.setting?.planet ?? '', req.setting?.weather ?? '']) : null;
   if (pronoun) return { line: null, reason: `pronoun ("${pronoun}") nobody gave` };
   const n = numberNotIn(line, given);
   if (n) return { line: null, reason: `number ${n} not in the event` };

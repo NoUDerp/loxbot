@@ -33,17 +33,24 @@ export function wordFamilies(text: string): Set<PronounFamily> {
   return new Set([...text.matchAll(PRONOUN)].map((m) => FAMILY.get(m[0].toLowerCase())!));
 }
 
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** The text without these names (a creature called "She-Wolf" is no pronoun). */
+function withoutNames(text: string, names: readonly string[]): string {
+  return names.filter(Boolean).reduce((t, n) => t.replace(new RegExp(escape(n), 'gi'), ' '), text);
+}
+
 /**
- * The first he/she word in a narration that no character in the event was
- * given, or null. A family the player's own words use ("tell Doran his ship is
- * junk" → his, him) is theirs to keep — the player's words, never a model's
- * reading of them.
+ * The first he/she word in a text that no character in the event was given,
+ * or null. `allowedFrom` allows its exact words only — a word can't say whom it
+ * means: the player's "her" for Vael must not let a reading call Kestrel "she"
+ * (do-gate n4, 2026-12-16). `names` (written by the game) are neither read nor
+ * allowing.
  */
-export function pronounNotGiven(text: string, given: ReadonlySet<PronounFamily>, allowedFrom = ''): string | null {
-  const allowed = new Set([...given, ...wordFamilies(allowedFrom)]);
-  for (const m of text.matchAll(PRONOUN)) {
+export function pronounNotGiven(text: string, given: ReadonlySet<PronounFamily>, allowedFrom = '', names: readonly string[] = []): string | null {
+  const said = new Set([...withoutNames(allowedFrom, names).matchAll(PRONOUN)].map((m) => m[0].toLowerCase()));
+  for (const m of withoutNames(text, names).matchAll(PRONOUN)) {
     const w = m[0].toLowerCase();
-    if (!allowed.has(FAMILY.get(w)!)) return w;
+    if (!given.has(FAMILY.get(w)!) && !said.has(w)) return w;
   }
   return null;
 }

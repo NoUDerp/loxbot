@@ -611,7 +611,7 @@ describe('runDo — pronouns nobody gave (2026-12-16)', () => {
     expect(JSON.parse(audit().verdict!).narration.reasons).toEqual(['pronoun ("her") nobody gave']);
   });
 
-  it("allows the actor's own pronouns, and the player's words", async () => {
+  it("allows the actor's own pronouns; the player's words don't allow he/she in the narration, as a word can't say whom it means", async () => {
     const own = setup({ narrator: narrator('Kestrel drinks a Water Flask, wiping her mouth.').c });
     setCharacterProfile(own.db, ACTOR, { pronouns: 'she/her' });
     const r1 = await runDo(own.deps);
@@ -627,8 +627,33 @@ describe('runDo — pronouns nobody gave (2026-12-16)', () => {
         privateReply: 'Done.',
       },
     });
-    const r2 = await runDo(said.deps);
-    expect(r2.stage, said.audit().verdict!).toBe('narrated');
+    // The plain line carries the player's own words instead.
+    expect(await runDo(said.deps)).toMatchObject({ stage: 'fallback', publicPost: '*Kestrel tells Doran his ship is a flying junk heap.*' });
+  });
+
+  it('do-gate n4 (2026-12-16): "tell vael I\'d never steal from her" narrated with Kestrel as "she" → the plain line', async () => {
+    const said = setup({
+      text: "tell vael I'd never steal from her",
+      interpreter: interpreter('roleplay', { summary: "tells Vael they'd never steal from her" }).c,
+      narrator: narrator("Kestrel's voice rings clear and steady in the Main Complex corridor, her eyes meeting Vael's as she states plainly that she would never steal from her.").c,
+      outcome: {
+        ok: true,
+        narration: { facts: ["Kestrel tells Vael they'd never steal from her.", 'This is roleplay: nothing changes in the game.'], keep: ['Kestrel'] },
+        fallbackLine: "*Kestrel tells Vael they'd never steal from her.*",
+        privateReply: 'Done.',
+      },
+    });
+    expect(await runDo(said.deps)).toMatchObject({ stage: 'fallback', publicPost: "*Kestrel tells Vael they'd never steal from her.*" });
+    expect(JSON.parse(said.audit().verdict!).narration.reasons).toEqual(['pronoun ("her") nobody gave']);
+  });
+
+  it('a reading that keeps the player\'s "her" but adds a "she" is the model\'s: dropped from a "how"', async () => {
+    const { deps, audit } = setup({
+      text: "drink my flask, and tell vael I'd share with her",
+      interpreter: interpreter('consume', { item: 'Water Flask', verb: 'drink', manner: "saying she'd share with her" }).c,
+    });
+    expect((await runDo(deps)).stage).toBe('narrated');
+    expect(JSON.parse(audit().verdict!).manner.reasons).toContain('pronoun ("she") nobody gave');
   });
 
   it("trusts the player's words, not the interpreter's reading: \"I wipe my mouth\" read as \"wipes her mouth\" (review)", async () => {

@@ -210,7 +210,8 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     const v = await checkAiOutput(db, said, { maxChars: MANNER_MAX_CHARS, singleLine: true, facts: names, young }, d.classifiers);
     // The reading is the model's third person of the player's words ("I wipe my mouth" → "wipes her mouth"):
     // he/she in it must come from a profile or from what the player typed.
-    const slip = pronounNotGiven(said, givenPronouns(db, involved([input.text, said])), input.text);
+    // Exact words only: a faithful reading reuses the player's "her"; a new "she" is the model's.
+    const slip = pronounNotGiven(said, givenPronouns(db, involved([input.text, said])), input.text, [scene.actor, ...scene.present, ...sceneNames]);
     log.manner = { text: said, ...reasonsOf(v), ...(slip ? { reasons: [...v.reasons, `pronoun ("${slip}") nobody gave`] } : {}) };
     if (run.kind === 'roleplay') {
       // The summary is the whole action: if it's flagged there is nothing left to do.
@@ -305,9 +306,10 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   if (number) return fallback([`number ${number} not in the event`]);
   const insult = insultIn(res.text, given);
   if (insult) return fallback([`insult ("${insult}")`]);
-  // He/she only for characters whose profiles in the prompt give it (English; another language has the rule alone),
-  // or from what the player typed and the names the game wrote — never the facts' sentences, which carry the reading.
-  const pronoun = style.language ? null : pronounNotGiven(res.text, givenPronouns(db, ids), [input.text, ...facts.keep, scene.place, scene.planet].join(' '));
+  // He/she only for characters whose profiles in the prompt give it (English; another language has the rule alone).
+  // Not from the player's words: a word can't say whom it means, and their "her" for Vael let the narrator call
+  // Kestrel "she" (do-gate n4, 2026-12-16) — the plain line carries their words instead. Names are skipped.
+  const pronoun = style.language ? null : pronounNotGiven(res.text, givenPronouns(db, ids), '', [...facts.keep, scene.actor, ...scene.present, ...sceneNames]);
   if (pronoun) return fallback([`pronoun ("${pronoun}") nobody gave`]);
   const v = await checkAiOutput(
     db,

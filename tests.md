@@ -386,8 +386,9 @@ location with a creature.
   slip as **replaced** with `pronoun ("her") nobody gave` and the plain line
   posted. A character who picked she/her in orientation → "her" narrations
   post. A bio that says "She is…" (once it passes its check) → the same.
-- [ ] `/do tell Doran his ship is junk` → "his"/"him" may appear in the
-  narration; "her" may not.
+- [ ] `/do tell vael I'd never steal from her` (no pronouns set) → a
+  narration with no he/she, or the plain line "*Kestrel tells Vael they'd
+  never steal from her.*" — never Kestrel as "she".
 - [ ] `/do wipe my mouth, tired` read as "wiping her mouth" → the action runs
   and is narrated without that "how" (`/ai audit`: `"how" dropped`).
 - [ ] A `/do` roleplay whose reading slips ("wipes her mouth") and whose

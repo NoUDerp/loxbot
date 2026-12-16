@@ -1185,26 +1185,32 @@ counts as a failed check.
   system prompts carry `PRONOUN_RULE` ("Never call a character he, she, him,
   her, his or hers unless their description gives those pronouns; otherwise
   use their name, or they/them."). Behind it, a free check on English
-  narration: `pronounNotGiven(text, families, allowedFrom)` finds a he/she-family
-  word whose family no character in the event was given and that `allowedFrom`
-  doesn't use (`wordFamilies`: "his" there allows him too). `givenPronouns(db,
-  userIds)` (profile.ts) is, for each character whose profile reaches the
-  prompt, `pronounFamilies(trait)` ("she/they" → she, "any" → both) plus the
-  he/she words of the profile line itself (an approved bio's "She is…"). Used
-  for the actor in `narrate()` (`inspectNarration`'s `pronouns` argument, with
-  the event's own text allowed; null in another language) and in `runDo` for
-  the actor, the named characters and an action's other party (`involved()`;
-  that party's profile now reaches the narrator too). In `/do` only the
-  player's typed words and the names the game wrote (`facts.keep`, place,
-  planet: a "She-Wolf") are allowed, never the interpreter's reading or the
-  facts' sentences that carry it: at step 4
-  a manner with a he/she nobody gave is dropped (`mannerDropped`) and a
-  roleplay summary with one is kept for the narrator but its plain line is
-  never posted (`noPlainLine`: a failed narration then posts nothing). The
-  manner and summary tool descriptions say "third person (the character is
-  \"they\", never he or she)". A hit posts the plain line, not a flag
+  narration: `pronounNotGiven(text, families, allowedFrom, names)` finds a
+  he/she word whose family no character in the event was given and that
+  `allowedFrom` doesn't use word for word; `names` (game-written: items,
+  creatures, places, people — a "She-Wolf") are removed from both first.
+  Exact words, never families or the player's words in a narration: a word
+  can't say whom it means (do-gate n4, 2026-12-16: the player's "her" for
+  Vael let the narrator call Kestrel "she"). `givenPronouns(db, userIds)`
+  (profile.ts) is, for each character whose profile reaches the prompt,
+  `pronounFamilies(trait)` ("she/they" → she, "any" → both) plus the he/she
+  words of the profile line itself (`wordFamilies`: an approved bio's
+  "She is…"). Line narration (`inspectNarration`'s `pronouns` argument; null
+  in another language): the actor's families, the event line's exact words.
+  `runDo`: families of the actor, the named characters and an action's other
+  party (`involved()`; that party's profile now reaches the narrator too);
+  step 4 checks the manner or roleplay summary against the player's exact
+  words (a faithful reading reuses their "her"; a new "she" is the model's) —
+  a manner that slips is dropped (`mannerDropped`), a summary that slips is
+  narrated but its plain line never posted (`noPlainLine`: a failed narration
+  then posts nothing); step 7 allows nothing from the player's words, so the
+  plain line (their words, through the checked reading) is posted instead.
+  The manner and summary tool descriptions say "third person (the character
+  is \"they\", never he or she)". A hit posts the plain line, not a flag
   (`pronoun ("her") nobody gave`). `style:check --no-judge` skips the judge
-  (the report says "not judged") and the report shows a dropped "how". Used by
+  (the report says "not judged") and the report shows a dropped "how". `do:gate` reports, per engine, the
+  plain lines and nothing-posted outcomes (and how many over pronouns) and
+  the dropped "how"s, and the risky table has a "Why not narrated" column. Used by
   `narrate()` for the acting player (`req.actorId`), and by `runDo` for the
   actor plus `namedPeople([text, reading], scene.people, actor, sceneNames)` —
   over what the player typed (past the input screen) and the interpreter's

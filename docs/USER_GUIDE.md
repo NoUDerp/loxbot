@@ -249,8 +249,10 @@ describes: pronouns, species, background, demeanor and the start of the bio
 - It uses this for looks, manner and pronouns only. A bio never changes what
   happens in the game.
 - **No pronouns set?** The narrator uses your character's name, or they/them.
-  It says "he" or "she" only if your bio or your own words in a `/do` do. If
-  an English narration slips, the plain line is posted instead. In a `/do`,
+  It says "he" or "she" only for a character whose pronouns or bio say so. If
+  an English narration slips, the plain line is posted instead (in a `/do`,
+  it keeps your own words, so "tell Vael I'd never steal from her" still
+  says "her"). In a `/do`,
   a "how" that does it is left out, and a roleplay line that does it isn't
   posted at all (you still get your private reply). Pronouns are picked
   during orientation, when you create your character, and show on your

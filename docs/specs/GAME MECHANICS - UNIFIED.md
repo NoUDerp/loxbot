@@ -151,8 +151,10 @@ location you currently occupy.
     party of a give, trade, steal, accuse or apprehend, named or not ("hand
     her my flask"). It uses them for looks, manner and pronouns only
     (2026-12-16: a character is called he or she only if their pronouns or
-    bio say so, or the player's own words do; otherwise by name or
-    they/them. An English narration that slips posts the plain line; in a
+    bio say so; otherwise by name or they/them. The player's words can't
+    vouch for a narration's he/she, as a word can't say whom it means (their
+    "her" for Vael let Kestrel be called "she"), but the model's reading of
+    them may reuse their exact words. An English narration that slips posts the plain line; in a
     `/do`, a "how" that slips is dropped and the action runs, and a roleplay
     reading that slips is narrated but its plain line is never posted, so a
     failed narration then posts nothing): nothing in a bio happens, gives anyone

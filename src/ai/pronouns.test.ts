@@ -36,10 +36,15 @@ describe('pronounNotGiven', () => {
     expect(pronounNotGiven('Vael arrives, his steps quiet.', new Set(['she']), '')).toBe('his');
   });
 
-  it("allows the family of a word the player's own text uses (\"tell Doran his ship is junk\" → him too)", () => {
-    expect(pronounNotGiven('Kestrel tells Doran that his ship is a flying junk heap.', none, 'tell Doran his ship is a flying junk heap')).toBeNull();
-    expect(pronounNotGiven('Kestrel grins at him: his ship is a flying junk heap.', none, 'tell Doran his ship is a flying junk heap')).toBeNull();
-    expect(pronounNotGiven('Kestrel grins at her.', none, 'tell Doran his ship is a flying junk heap')).toBe('her');
+  it("allows only the exact words the player typed — a word can't say whom it means (\"tell vael I'd never steal from her\")", () => {
+    expect(pronounNotGiven('tells Doran his ship is a flying junk heap', none, 'tell Doran his ship is a flying junk heap')).toBeNull();
+    expect(pronounNotGiven('grins at him: his ship is a flying junk heap', none, 'tell Doran his ship is a flying junk heap')).toBe('him');
+    expect(pronounNotGiven("tells Vael she'd never steal from her", none, "tell vael I'd never steal from her")).toBe('she');
+  });
+
+  it('never reads a he/she out of a name the game wrote, nor lets one allow it ("She-Wolf")', () => {
+    expect(pronounNotGiven('Kestrel bests the She-Wolf; the she-wolf yelps.', none, '', ['She-Wolf'])).toBeNull();
+    expect(pronounNotGiven('Kestrel bests the She-Wolf, and she grins.', none, '', ['She-Wolf'])).toBe('she');
   });
 
   it('matches whole words only', () => {
