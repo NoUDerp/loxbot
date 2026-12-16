@@ -6,6 +6,7 @@ import { addDiscovery } from '../db/repositories/playerDiscoveries.js';
 import { giveItem } from '../world/inventory.js';
 import { narratorPrompt } from './do/prompts.js';
 import { buildDoScene } from './do/scene.js';
+import { RISKY } from './do/risky.js';
 import { doTools } from './do/tools.js';
 import { ACTOR, NOW, buildWorld } from './doEval/world.js';
 import { buildNarrationPrompt, type NarrationRequest } from './narration.js';
@@ -47,8 +48,13 @@ describe('the default style changes nothing', () => {
     expect(narratorPrompt('The Curious', where, facts, 'hungrily', 'Lore.', ['Kestrel: Tall.'], ['Ria'], DEFAULT_STYLE)).toEqual(BEFORE.doFull);
   });
 
-  it("the interpreter's tools", () => {
-    expect(JSON.parse(JSON.stringify(doTools(scene())))).toEqual(BEFORE.tools);
+  it("the interpreter's tools (the risky actions, added since, aside)", () => {
+    type Tool = { name: string; parameters: { properties: { action?: { enum: string[] } } } };
+    const risky = new Set<string>(RISKY);
+    const now = (JSON.parse(JSON.stringify(doTools(scene()))) as Tool[]).filter((t) => !risky.has(t.name));
+    const clarify = now.find((t) => t.name === 'clarify')!.parameters.properties.action!;
+    clarify.enum = clarify.enum.filter((a) => !risky.has(a));
+    expect(now).toEqual(BEFORE.tools);
   });
 });
 

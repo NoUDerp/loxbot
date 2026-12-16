@@ -32,6 +32,16 @@ import { beginTransit } from '../../world/movement.js';
 import { attemptSteal } from '../../world/trading.js';
 
 export const ACTOR = 'kestrel';
+
+/** Evals and tests: the commands' after-effects recorded, not sent; another player never answers a trade. */
+export function evalHooks(log: string[] = []): import('../do/execute.js').DoHooks {
+  return {
+    caughtStealing: async (thief, victim) => { log.push(`caught ${thief} robbing ${victim}`); },
+    accused: async (accuser, target) => { log.push(`${accuser} accused ${target}`); },
+    apprehended: async (by, target) => { log.push(`${by} apprehended ${target}`); },
+    askOther: async (userId, _loc, question) => { log.push(`asked ${userId}: ${question}`); return 'timeout'; },
+  };
+}
 export const NOW = Date.UTC(2026, 11, 12, 20, 0, 0);
 
 const LOCATIONS: [id: string, planet: string, name: string][] = [

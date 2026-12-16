@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DO_COOLDOWN_MS, GATE_REPLIES } from '../ai/do/gate.js';
 import { TEMPLATES } from '../ai/do/prompts.js';
-import { ACTOR, NOW, buildWorld } from '../ai/doEval/world.js';
+import { ACTOR, NOW, buildWorld, evalHooks } from '../ai/doEval/world.js';
 import type { AiClients, Completer, ToolReply } from '../ai/llmClient.js';
 import { setNarrationEnabled } from '../ai/narration.js';
 import { listAudit } from '../db/repositories/aiAudit.js';
@@ -23,6 +23,7 @@ function setup(over: Partial<DoFlowDeps> = {}) {
   setNarrationEnabled(db, true);
   let now = NOW;
   const posts: string[] = [];
+  const law: string[] = [];
   const movement: MovementDeps = {
     db, now: () => now,
     grantView: async () => {}, revokeView: async () => {}, announce: async () => {},
@@ -33,13 +34,35 @@ function setup(over: Partial<DoFlowDeps> = {}) {
     ai: clients({ name: 'drop', args: { item: 'Ferrite Ore', quantity: 2 }, raw: '' }, 'Kestrel lets 2× Ferrite Ore fall to the floor.'),
     movement,
     ask: { choice: async () => 0, yesNo: async () => true },
+    hooks: evalHooks(law),
     post: async (channelId, text) => { posts.push(`${channelId}: ${text}`); },
     ...over,
   };
-  return { db, deps, posts, tick: (ms: number) => { now += ms; } };
+  return { db, deps, posts, law, tick: (ms: number) => { now += ms; } };
 }
 
 describe('performDo', () => {
+  it("gives the executor the player's questions and the commands' after-effects: a steal is confirmed, picked privately, and posts nothing", async () => {
+    const asked: string[] = [];
+    const { deps, posts, law } = setup({
+      text: "lift something from doran's pockets",
+      ai: clients({ name: 'steal', args: { person: 'Doran' }, raw: '' }, 'unused'),
+      ask: { choice: async (q) => { asked.push(q); return 0; }, yesNo: async (q) => { asked.push(q); return true; } },
+      rng: () => 0.1,
+    });
+    expect(await performDo(deps)).toBe('You lift Data Shard.');
+    expect(asked).toEqual([expect.stringMatching(/^Try to steal from Doran \(<@doran>\)\?/), 'You slip a hand into their belongings — take what?']);
+    expect(posts).toEqual([]);
+    expect(law).toEqual([]);
+  });
+
+  it('a caught steal runs the after-effects and still posts no narration', async () => {
+    const { deps, posts, law } = setup({ text: 'rob doran', ai: clients({ name: 'steal', args: { person: 'Doran' }, raw: '' }, 'unused'), rng: () => 0.9 });
+    expect(await performDo(deps)).toBe("You were caught in the act! You're now wanted.");
+    expect(law).toEqual(['caught kestrel robbing doran']);
+    expect(posts).toEqual([]);
+  });
+
   it('runs the action, posts the narration in the location channel, and replies privately', async () => {
     const { db, deps, posts } = setup();
     expect(await performDo(deps)).toBe('Dropped 2× Ferrite Ore.');

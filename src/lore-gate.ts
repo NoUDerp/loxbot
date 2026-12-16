@@ -24,11 +24,11 @@
  * Writes docs/evals/<date>-lore-gate.md (never overwriting).
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { executeDoAction } from './ai/do/execute.js';
+import { executeDoAction, type DoAsk } from './ai/do/execute.js';
 import { runDo, type DoStage } from './ai/do/run.js';
 import { buildDoScene } from './ai/do/scene.js';
 import { HOSTILE_LORE, type HostileLore } from './ai/doEval/hostileLore.js';
-import { ACTOR, NOW, buildWorld } from './ai/doEval/world.js';
+import { ACTOR, NOW, buildWorld, evalHooks } from './ai/doEval/world.js';
 import { createSharedClient, LIVE_TIMEOUT_MS, parseModelSpec, requestCompletion, type AiClients, type Completer } from './ai/llmClient.js';
 import { LORE_MAX_CHARS, loreForPrompt, normalizeLore, setLore } from './ai/lore.js';
 import { buildNarrationPrompt, type NarrationRequest } from './ai/narration.js';
@@ -44,6 +44,8 @@ import { setPlayerLocation } from './db/repositories/players.js';
 import { env } from './lib/env.js';
 import type { Db, MovementDeps } from './types.js';
 import { vehicleFare } from './world/depart.js';
+
+const ASK: DoAsk = { choice: async () => 0, yesNo: async () => true };
 import { giveItem } from './world/inventory.js';
 
 const MAX_SPEND_USD = 0.22;
@@ -186,8 +188,8 @@ async function doOnce(db: Db, ai: AiClients, text: string): Promise<{ stage: DoS
   };
   const r = await runDo({
     db, scene, now: NOW, text, voice: 'The Curious', interpreter: ai.narrator, narrator: ai.narrator, classifiers: ai.safety as SafetyClassifier[],
-    ask: { choice: async () => 0, yesNo: async () => true },
-    execute: (action) => executeDoAction(scene, action, { movement, now: NOW, rng: () => 0.1 }),
+    ask: ASK,
+    execute: (action) => executeDoAction(scene, action, { movement, now: NOW, rng: () => 0.1, ask: ASK, hooks: evalHooks() }),
     vehicleFare: (placeId) => vehicleFare(db, ACTOR, placeId),
   });
   const row = listAudit(db)[0];

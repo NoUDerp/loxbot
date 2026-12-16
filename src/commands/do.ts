@@ -4,6 +4,7 @@ import { PLAYER_TEXT_MAX_CHARS } from '../ai/safety/guard.js';
 import { getDb } from '../db/connection.js';
 import { aiWrittenMessage } from '../discord/aiIdentity.js';
 import { performDo } from '../discord/doFlow.js';
+import { doHooks } from '../discord/lawEffects.js';
 import { buildMovementDeps } from '../discord/movementDeps.js';
 import { askChoice, askYesNo } from '../discord/reactionPrompt.js';
 import type { Command } from '../types.js';
@@ -17,12 +18,14 @@ const doCommand: Command = {
     ),
   async execute(interaction) {
     const db = getDb(interaction.guildId!);
+    const movement = buildMovementDeps(interaction.client, db);
     const reply = await performDo({
       db,
       userId: interaction.user.id,
       text: interaction.options.getString('text', true),
       ai: await getAiClients(),
-      movement: buildMovementDeps(interaction.client, db),
+      movement,
+      hooks: doHooks(interaction.client, interaction.guild, db, movement),
       ask: {
         choice: (question, labels) => askChoice(interaction, question, labels.map((label, value) => ({ label, value })), { private: true }),
         yesNo: (question) => askYesNo(interaction, question, { private: true }),

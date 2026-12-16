@@ -66,6 +66,7 @@ export function buy(db: Db, userId: string, itemId: string, qty: number, now: nu
   if (!player || player.state !== 'active' || !player.current_location_id) return { ok: false, reason: 'You must be at a shop to buy.' };
   if (isWanted(db, userId, now)) return { ok: false, reason: "Merchants won't deal with a wanted criminal." };
   const loc = player.current_location_id;
+  if (!Number.isInteger(qty)) return { ok: false, reason: 'Quantity must be a whole number.' };
   if (qty <= 0) return { ok: false, reason: 'Quantity must be positive.' };
   if (!getShopItem(db, loc, itemId)) return { ok: false, reason: 'This shop does not sell that.' };
   settleShopStock(db, loc, itemId, now);
@@ -92,6 +93,7 @@ export function sell(db: Db, userId: string, itemId: string, qty: number, now: n
   if (!player || player.state !== 'active' || !player.current_location_id) return { ok: false, reason: 'You must be at a shop to sell.' };
   if (isWanted(db, userId, now)) return { ok: false, reason: "Merchants won't deal with a wanted criminal." };
   const loc = player.current_location_id;
+  if (!Number.isInteger(qty)) return { ok: false, reason: 'Quantity must be a whole number.' };
   if (qty <= 0) return { ok: false, reason: 'Quantity must be positive.' };
   if (!getShopItem(db, loc, itemId)) return { ok: false, reason: 'This shop does not buy that.' };
   settleShopStock(db, loc, itemId, now);

@@ -4,8 +4,7 @@ import { getDb } from '../db/connection.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { apprehend } from '../world/law.js';
 import { buildMovementDeps } from '../discord/movementDeps.js';
-import { setMemberWantedRole } from '../discord/wantedRole.js';
-import { feedWhere, feedWho, postModFeed } from '../discord/aiIdentity.js';
+import { afterApprehend, discordLawSinks } from '../discord/lawEffects.js';
 import type { Command } from '../types.js';
 
 const apprehendCmd: Command = {
@@ -22,16 +21,10 @@ const apprehendCmd: Command = {
       return;
     }
     const deps = buildMovementDeps(interaction.client, db);
-    await deps.revokeView(target.id, res.fromLocationId!);
-    await deps.grantView(target.id, res.respawnLocationId!);
-    if (interaction.guild) await setMemberWantedRole(interaction.guild, db, target.id, false);
     const name = getPlayer(db, target.id)?.character_name ?? target.username;
-    await deps.announce(res.fromLocationId!, `⚖️ ${interaction.user} apprehends the wanted ${name}. Their corpse remains where they fell.`);
-    await deps.refreshPresence?.(res.fromLocationId!);
-    await deps.refreshPresence?.(res.respawnLocationId!);
+    await afterApprehend(db, discordLawSinks(interaction.client, interaction.guild, db), deps, interaction.user.id, target.id,
+      { fromLocationId: res.fromLocationId!, respawnLocationId: res.respawnLocationId! });
     await interaction.editReply({ content: `You apprehend ${name}. Justice is served.` });
-    await postModFeed(interaction.client, db,
-      `⚖️ Apprehend: ${feedWho(db, interaction.user.id)} took down ${feedWho(db, target.id)}${feedWhere(res.fromLocationId)}.`);
   },
 };
 export default apprehendCmd;

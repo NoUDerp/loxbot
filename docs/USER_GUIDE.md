@@ -13,7 +13,7 @@ loxbot runs a Discord server as a living science-fiction world, **Stellarmeshed*
 You play one character. Each place in the world is a channel, and you see only
 the place where your character is standing right now.
 
-> **Last updated:** 2026-12-15. If something here doesn't match what the bot
+> **Last updated:** 2026-12-16. If something here doesn't match what the bot
 > does, the bot wins. Please tell a GM so the guide can be fixed.
 
 **Contents**
@@ -214,15 +214,31 @@ plain English line instead. Russian and Persian aren't supported yet.
 can type up to 300 characters, in any language.
 - **What it can do:** the AI picks **one** game action and the game runs it
   exactly as the slash command would. The actions are move, pick up, drop, eat
-  or drink, hunt, gather, mine, look around, or plain roleplay such as a
-  gesture, a line or a mood. The Curious then narrates the result in the channel.
+  or drink, hunt, gather, mine, look around, buy, sell, give, gamble, steal,
+  trade, accuse, apprehend, or plain roleplay such as a gesture, a line or a
+  mood. The Curious then narrates the result in the channel.
 - **Your words stay private.** What you typed is never posted. Questions such
   as "which item?" or "pay the fare?" come to you privately.
 - **One action at a time:** "walk to the market and buy bread" does only the
   walk.
 - **Limits:** one `/do` at a time, then a 15-second pause.
-- **Not yet available through `/do`:** buying, selling, stealing, giving and
-  trading. Use their commands instead.
+- **Risky actions ask you first.** Before buying, selling, giving, gambling,
+  stealing, trading, accusing or apprehending, you get a private 👍/👎 that says
+  exactly what will happen: the price, the odds, the fine, or that apprehending
+  kills the other character. Nothing happens unless you press 👍 within a
+  minute. Talking about one ("I joke that Doran should be arrested") is just
+  roleplay.
+- **What others see.** Buying, selling, giving, gambling and trades are
+  narrated in the channel, credits included. `/sell`, `/give` and `/play`
+  answer only you (`/buy` shows its list in the channel, but the purchase
+  itself stays private). A successful theft is never posted: you pick
+  what to take from a private list. Getting caught, an accusation and an
+  apprehension are announced, as with the commands.
+- **Trades** ask the other player in the channel, with a ping, and they have
+  2 minutes to press 👍. What you ask for can be any item in the game except a
+  unique one; whether they have it is only checked when they accept.
+- **Who you mean.** Two characters with the same name are told apart as
+  "Vael (1)" and "Vael (2)"; the question shows the player too.
 - **Flirting:** light flirting between adults is fine, such as a compliment, a
   wink, a dance or a quick kiss. Anything sexual is refused, and so is any
   romance involving a character under 18.

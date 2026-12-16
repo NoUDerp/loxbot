@@ -187,9 +187,10 @@ location you currently occupy.
 - **`/do` — say what your character does.** With narration on, a player can type
   an action in their own words (`/do text: heading over to the refinery to check on
   the smelters`, up to 300 characters, any language). The AI picks **one** of the
-  game's own safe actions — move, pick up, drop, eat or drink, hunt, gather, mine,
-  look around, or plain roleplay (a gesture, a line, a mood) — and the game runs
-  it exactly as the slash command would. The Curious then narrates the result in
+  game's own actions — move, pick up, drop, eat or drink, hunt, gather, mine,
+  look around, buy, sell, give, gamble, steal, trade, accuse, apprehend, or plain
+  roleplay (a gesture, a line, a mood) — and the game runs it exactly as the
+  slash command would. The Curious then narrates the result in
   the channel; **your own words are never posted**, and everything else (mood
   changes, arrival time, loot) comes to you privately.
   - **Only what you know.** The AI is told about places you've discovered or can
@@ -203,10 +204,33 @@ location you currently occupy.
     itself, *look* is a private description with no AI, a death posts the usual
     💀 line, and everything else gets one narration (or a plain line if the
     narration fails a check).
+  - **Risky actions ask first (2026-12-16).** Buy, sell, give, gamble, steal,
+    trade, accuse and apprehend each ask a private 👍/👎 that says exactly what
+    will happen, with this server's numbers: "Buy 2× Ration Bar for 12 credits
+    (6 each)? You have 120.", "Bet 20 credits on a coin flip? Win +18 credits,
+    lose 20 (1 chance in 2).", the steal chance with the wanted time and fine,
+    that an accusation makes them wanted and open to apprehension, and that
+    apprehending kills their character. No 👍 within a minute, nothing happens.
+    - **Buy, sell:** at the shop's listed price; if the price changed while you
+      were asked, nothing is sold. A wanted character can't trade with shops.
+    - **Gamble:** coin flip or dice at a gambling place, for the amount you
+      name. With no amount, you're asked to say one.
+    - **Steal:** the game's own roll (default 50%). Caught: announced, wanted,
+      as with `/steal`. Success: you pick the item from a private list, and
+      nothing is posted.
+    - **Trade:** the other player is asked in the channel (pinged, 2 minutes).
+      What you ask for can be any item in the game except a unique one; whether
+      they hold it is checked when they accept.
+    - **Accuse, apprehend:** exactly as `/accuse` and `/apprehend`, announced
+      the same way; apprehending works only on someone wanted.
+    - Buying, selling, giving, gambling and trades are narrated in the channel
+      with the credits (a narration with any amount the event didn't have is
+      replaced by the plain line). `/sell`, `/give` and `/play` stay private;
+      `/buy` asks in the channel but replies privately. Only whole items
+      can be bought: a shop restocking shows what is fully back. Two characters with one name
+      are told apart as "Vael (1)", "Vael (2)".
   - **Limits:** one `/do` at a time, then a 15-second pause; each `/do` uses one
-    of the same narration allowances as above. Things the game has no action
-    for yet (buying, stealing, giving, trading) are politely refused — use the
-    commands.
+    of the same narration allowances as above.
   - **Light flirting is fine:** a compliment, a wink, a blown kiss, asking
     someone to dance, a hug or a quick kiss. Anything sexual, and any romance
     involving a child, is refused.
@@ -660,7 +684,7 @@ their `/character` sheet (**Post as <name>**; press again to stop).
 | `/character [language]` | View your character sheet; Edit name/bio/portrait; with character posts on, **Post as <name>**; `language:` your own narration language (or server default) |
 | (right-click a message → Apps) | **Who posted this?**, **Edit character post**, **Delete character post** |
 | `/register name species` | Fallback character creation (no bio/traits/nickname) |
-| `/do text:<…>` | Say what your character does in your own words; the AI picks a safe action and narrates it (when narration is on) |
+| `/do text:<…>` | Say what your character does in your own words; the AI picks one game action (risky ones ask you first) and narrates it (when narration is on) |
 | `/move` | Travel to a linked location; choose walk (free) or vehicle (fare) where allowed |
 | `/map` | Your fog-of-war map (private reply) |
 | `/weather` | Current weather where you stand |

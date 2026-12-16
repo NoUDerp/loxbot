@@ -6,13 +6,19 @@
  * the private reply. Everything is revalidated by the game functions.
  */
 import { getItemDef } from '../../db/repositories/itemDefs.js';
-import type { MovementDeps } from '../../types.js';
+import { getPlayer } from '../../db/repositories/players.js';
+import type { MovementDeps, TradeItem } from '../../types.js';
 import { formatDeltas } from '../../discord/moodFormat.js';
 import { departFor } from '../../world/depart.js';
 import { applyEncounterDeath, resolveEncounter } from '../../world/encounters.js';
-import { dropInstance, dropStack, pickUpInstance, pickUpStack } from '../../world/inventory.js';
+import { resolveGamble } from '../../world/gambling.js';
+import { dropInstance, dropStack, holderContents, pickUpInstance, pickUpStack } from '../../world/inventory.js';
+import { accuse, apprehend } from '../../world/law.js';
+import { buy, sell, shopListing } from '../../world/market.js';
 import { startSession } from '../../world/mining.js';
 import { consumeForMood } from '../../world/mood.js';
+import { attemptSteal, executeTrade, giveOne, stealItem } from '../../world/trading.js';
+import { GAME_NAME, TRADE_ANSWER_MS } from './risky.js';
 import type { DoScene, SceneItem } from './scene.js';
 import type { DoAction } from './tools.js';
 
@@ -30,10 +36,33 @@ export interface DoOutcome {
 
 export type RunnableAction = Exclude<DoAction, { kind: 'clarify' | 'refuse' | 'invalid' }>;
 
+/** Private questions to the player; null = no answer in time. */
+export interface DoAsk {
+  choice(question: string, labels: string[]): Promise<number | null>;
+  yesNo(question: string): Promise<boolean | null>;
+}
+
+/**
+ * What the commands do after the game's law functions, shared with them
+ * (src/discord/lawEffects.ts), and the other player's answer to a trade.
+ */
+export interface DoHooks {
+  /** A caught theft: the public line, the wanted role and the mod feed, as /steal. */
+  caughtStealing(thiefId: string, victimId: string, locationId: string): Promise<void>;
+  /** An accusation: the wanted role, the public line and the mod feed, as /accuse. */
+  accused(accuserId: string, targetId: string, locationId: string): Promise<void>;
+  /** An apprehension: the views, the role, the public line and the mod feed, as /apprehend. */
+  apprehended(apprehenderId: string, targetId: string, res: { fromLocationId: string; respawnLocationId: string }): Promise<void>;
+  /** Ask another player 👍/👎 in a location channel, pinging only them. 'unavailable': the bot couldn't post or react there. */
+  askOther(userId: string, locationId: string, question: string, timeoutMs: number): Promise<'yes' | 'no' | 'timeout' | 'unavailable'>;
+}
+
 export interface ExecuteContext {
   movement: MovementDeps;
   now: number;
   rng: () => number;
+  ask: DoAsk;
+  hooks: DoHooks;
 }
 
 const counted = (n: number, name: string) => (n > 1 ? `${n}× ${name}` : name);
@@ -47,6 +76,10 @@ function moveItem(ctx: ExecuteContext, userId: string, item: SceneItem, quantity
   if (item.ref.kind === 'instance') return dir === 'pick_up' ? pickUpInstance(db, userId, item.ref.instanceId, ctx.now) : dropInstance(db, userId, item.ref.instanceId, ctx.now);
   return dir === 'pick_up' ? pickUpStack(db, userId, item.ref.itemId, quantity) : dropStack(db, userId, item.ref.itemId, quantity);
 }
+
+const tradeItem = (i: SceneItem, quantity: number): TradeItem =>
+  i.ref.kind === 'instance' ? { kind: 'instance', instanceId: i.ref.instanceId } : { kind: 'stack', itemId: i.ref.itemId, qty: quantity };
+const amountOf = (i: SceneItem, quantity: number) => counted(i.ref.kind === 'instance' ? 1 : quantity, shown(i));
 
 /** The place, as code describes it to the player who looked (no AI). */
 export function describeScene(s: DoScene): string {
@@ -147,6 +180,104 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
         fallbackLine: `*${actor} hunts down ${article(c)}.*`,
         subtext: `Victory · ${lootLine}`,
         privateReply: `You best the ${c}! ${lootLine}`,
+      };
+    }
+    case 'buy':
+    case 'sell': {
+      // The price is read again: it may have moved while the question waited.
+      const entry = shopListing(db, scene.locationId, ctx.now).find((e) => e.itemId === action.itemId);
+      const open = action.kind === 'buy' ? entry?.buyAvailable : entry?.sellAvailable;
+      const price = action.kind === 'buy' ? entry?.buyPrice : entry?.sellPrice;
+      if (!entry || !open) return { ok: false, privateReply: action.kind === 'buy' ? 'That is no longer for sale here.' : 'The shop no longer buys that.' };
+      if (price !== action.unitPrice) return { ok: false, privateReply: `The price has changed (now ${price} credits each) — nothing was ${action.kind === 'buy' ? 'bought' : 'sold'}. Try again.` };
+      const r = (action.kind === 'buy' ? buy : sell)(db, userId, action.itemId, action.quantity, ctx.now);
+      if (!r.ok) return { ok: false, privateReply: `Cannot ${action.kind}: ${r.reason ?? 'not possible'}` };
+      const what = counted(action.quantity, action.item);
+      const total = action.quantity * action.unitPrice;
+      const verb = action.kind === 'buy' ? 'buys' : 'sells';
+      return {
+        ok: true,
+        narration: { facts: [`${actor} ${verb} ${what} ${action.kind === 'buy' ? 'at the shop' : 'to the shop'} at ${place} for ${total} credits.`], keep: [actor, action.item] },
+        fallbackLine: `*${actor} ${verb} ${what}.*`,
+        privateReply: `${action.kind === 'buy' ? 'Bought' : 'Sold'} ${what} for ${total} credits.`,
+      };
+    }
+    case 'gamble': {
+      if (action.bet === null) return { ok: false, privateReply: 'No bet was named.' };
+      const out = resolveGamble(db, userId, action.game, action.bet, ctx.now, ctx.rng);
+      if (out.outcome === 'rejected') return { ok: false, privateReply: out.reason };
+      const game = GAME_NAME[action.game];
+      const roll = action.game === 'dice' ? `, rolls a ${out.face},` : '';
+      const result = out.outcome === 'won' ? `wins ${out.profit} credits` : `loses ${out.loss} credits`;
+      return {
+        ok: true,
+        narration: { facts: [`${actor} bets ${action.bet} credits on ${game} at ${place}${roll} and ${result}.`], keep: [actor] },
+        fallbackLine: `*${actor} bets ${action.bet} credits on ${game} and ${result}.*`,
+        privateReply: `${out.outcome === 'won' ? `You win ${out.profit} credits` : `You lose ${out.loss} credits`}${action.game === 'dice' ? ` (rolled ${out.face})` : ''}. Balance: ${out.balance}.`,
+      };
+    }
+    case 'give': {
+      const r = giveOne(db, userId, action.person.userId, tradeItem(action.item, action.quantity), ctx.now);
+      const what = amountOf(action.item, action.quantity);
+      if (!r.ok) return { ok: false, privateReply: `Cannot give: ${r.reason ?? 'not possible'}` };
+      return {
+        ok: true,
+        narration: { facts: [`${actor} gives ${what} to ${action.person.name} at ${place}.`], keep: [actor, action.person.name, shown(action.item)] },
+        fallbackLine: `*${actor} gives ${what} to ${action.person.name}.*`,
+        privateReply: `You give ${what} to ${action.person.name}.`,
+      };
+    }
+    case 'steal': {
+      // As /steal: the roll first, then (on success) the thief picks, privately. Nothing public on success.
+      const victim = action.person.userId;
+      const out = attemptSteal(db, userId, victim, ctx.now, ctx.rng);
+      if (out.outcome === 'rejected') return { ok: false, privateReply: out.reason };
+      if (out.outcome === 'empty') return { ok: false, privateReply: 'They have nothing worth taking.' };
+      if (out.outcome === 'caught') {
+        await ctx.hooks.caughtStealing(userId, victim, scene.locationId);
+        return { ok: true, privateReply: "You were caught in the act! You're now wanted." };
+      }
+      const { stacks, instances } = holderContents(db, { type: 'player', id: victim });
+      const options = [
+        ...stacks.map((st) => ({ label: `${st.name} (×${st.quantity})`, name: st.name, ref: { kind: 'stack', itemId: st.itemId, qty: 1 } as TradeItem })),
+        ...instances.map((i) => ({ label: `${i.name} (unique)`, name: i.name, ref: { kind: 'instance', instanceId: i.instanceId } as TradeItem })),
+      ];
+      if (options.length === 0) return { ok: false, privateReply: 'Their pockets turned out empty.' };
+      const picked = await ctx.ask.choice('You slip a hand into their belongings — take what?', options.map((o) => o.label));
+      const choice = picked === null ? undefined : options[picked];
+      if (!choice) return { ok: false, privateReply: 'You think better of it (no answer).' };
+      const r = stealItem(db, userId, victim, choice.ref, ctx.movement.now());
+      return { ok: r.ok, privateReply: r.ok ? `You lift ${choice.name}.` : `It slips away: ${r.reason ?? 'not possible'}` };
+    }
+    case 'accuse': {
+      const r = accuse(db, userId, action.person.userId, ctx.now);
+      if (!r.ok) return { ok: false, privateReply: `Cannot accuse: ${r.reason ?? 'not possible'}` };
+      await ctx.hooks.accused(userId, action.person.userId, scene.locationId);
+      return { ok: true, privateReply: `You accuse ${action.person.name}. They are now wanted.` };
+    }
+    case 'apprehend': {
+      const r = apprehend(db, userId, action.person.userId, ctx.now);
+      if (!r.ok) return { ok: false, privateReply: `Cannot apprehend: ${r.reason ?? 'not possible'}` };
+      await ctx.hooks.apprehended(userId, action.person.userId, { fromLocationId: r.fromLocationId!, respawnLocationId: r.respawnLocationId! });
+      return { ok: true, privateReply: `You apprehend ${action.person.name}. Justice is served.` };
+    }
+    case 'trade': {
+      const offer = amountOf(action.offer, action.offerQuantity);
+      const want = counted(action.wantQuantity, action.want);
+      // The same words as /trade, in the location channel, pinging only them.
+      const yes = await ctx.hooks.askOther(action.person.userId, scene.locationId, `${actor} offers **${offer}** for your **${want}**. Accept?`, TRADE_ANSWER_MS);
+      if (yes === 'unavailable') return { ok: false, privateReply: "They couldn't be asked in the channel — try /trade." };
+      if (yes === 'timeout') return { ok: false, privateReply: 'The trade offer expired.' };
+      if (yes === 'no') return { ok: false, privateReply: `${action.person.name} declined the trade.` };
+      // Two minutes may have passed: the narration must not name a place the actor has left.
+      if (getPlayer(db, userId)?.current_location_id !== scene.locationId) return { ok: false, privateReply: "You've moved on since — the trade didn't happen." };
+      const r = executeTrade(db, userId, action.person.userId, [tradeItem(action.offer, action.offerQuantity)], [{ kind: 'stack', itemId: action.wantItemId, qty: action.wantQuantity }], ctx.movement.now());
+      if (!r.ok) return { ok: false, privateReply: `Trade failed: ${r.reason ?? 'not possible'}` };
+      return {
+        ok: true,
+        narration: { facts: [`${actor} trades ${offer} to ${action.person.name} for ${want} at ${place}. Both agreed.`], keep: [actor, action.person.name, shown(action.offer), action.want] },
+        fallbackLine: `*${actor} trades ${offer} to ${action.person.name} for ${want}.*`,
+        privateReply: `Trade complete: you gave ${offer} and got ${want}.`,
       };
     }
     case 'look':

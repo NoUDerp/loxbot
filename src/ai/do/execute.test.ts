@@ -7,10 +7,12 @@ import { addDiscovery } from '../../db/repositories/playerDiscoveries.js';
 import { getPlayer, setPlayerLocation } from '../../db/repositories/players.js';
 import type { Db, MovementDeps } from '../../types.js';
 import { giveItem, holderContents } from '../../world/inventory.js';
-import { ACTOR, NOW, buildWorld } from '../doEval/world.js';
-import { executeDoAction, type RunnableAction } from './execute.js';
+import { ACTOR, NOW, buildWorld, evalHooks } from '../doEval/world.js';
+import { executeDoAction, type DoAsk, type RunnableAction } from './execute.js';
 import { buildDoScene } from './scene.js';
 import { parseDoCall } from './tools.js';
+
+const ASK: DoAsk = { choice: async () => 0, yesNo: async () => true };
 
 function setup(at = 'main-complex') {
   const db = buildWorld();
@@ -29,7 +31,7 @@ function setup(at = 'main-complex') {
     const scene = buildDoScene(db, ACTOR, NOW)!;
     const action = parseDoCall({ name, args, raw: '' }, scene) as RunnableAction;
     expect(action.kind).not.toBe('invalid');
-    return executeDoAction(scene, action, { movement, now: NOW, rng: () => rolls.shift() ?? 0.5 });
+    return executeDoAction(scene, action, { movement, now: NOW, rng: () => rolls.shift() ?? 0.5, ask: ASK, hooks: evalHooks() });
   } };
 }
 const carried = (db: Db, itemId: string) => holderContents(db, { type: 'player', id: ACTOR }).stacks.find((s) => s.itemId === itemId)?.quantity ?? 0;
@@ -112,7 +114,7 @@ describe('executeDoAction', () => {
     const action = parseDoCall({ name: 'drop', args: { item: 'Water Flask', quantity: 2 }, raw: '' }, scene) as RunnableAction;
     db.prepare("DELETE FROM inventory_stacks WHERE holder_id = ? AND item_id = 'water-flask'").run(ACTOR);
     const movement = { db, now: () => NOW, grantView: async () => {}, revokeView: async () => {}, announce: async () => {}, schedule: () => {}, cancel: () => {} };
-    const out = await executeDoAction(scene, action, { movement, now: NOW, rng: () => 0.5 });
+    const out = await executeDoAction(scene, action, { movement, now: NOW, rng: () => 0.5, ask: ASK, hooks: evalHooks() });
     expect(out.ok).toBe(false);
     expect(out.narration).toBeUndefined();
     expect(out.privateReply).toMatch(/^Cannot drop: /);

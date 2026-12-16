@@ -272,7 +272,41 @@ location with a creature.
   subtext, or the 💀 line if you die.
 - [ ] `/do text: wave at <someone>` → one narration line; nothing changes in the
   game.
-- [ ] `/do text: buy a ration bar` → a private refusal; nothing posted.
+- [ ] **Risky actions (2026-12-16)** — stand at a shop location with another
+  player present (a second account), something carried, and the location set
+  as a gambling place (`/gm`):
+  - [ ] `/do text: buy a ration bar` → a private 👍/👎 "Buy 1× Ration Bar for N
+    credits (N each)? You have M."; 👍 → bought, one narration line with the
+    credits; 👎 → "You think better of it", nothing bought.
+  - [ ] Ask to buy, then before answering have a GM change the price, then 👍 →
+    "The price has changed (now N credits each) — nothing was bought."
+  - [ ] `/do text: sell my ore` → the sell question; 👍 → sold, narrated.
+  - [ ] `/do text: bet 20 on a coin flip` → "Bet 20 credits on a coin flip? Win
+    +18 credits, lose 20 (1 chance in 2)."; 👍 → the result privately with the
+    balance, narrated in the channel. `/do text: let's gamble` → "How much?…",
+    no question, nothing spent. Somewhere that isn't a gambling place → refused.
+  - [ ] `/do text: give <them> my water flask` → the question shows their name
+    and mention (no ping to them); 👍 → they have it, narrated.
+  - [ ] `/do text: pickpocket <them>` → the steal question with the chance, the
+    wanted time and the fine. Success: a private list of their items; pick one →
+    "You lift …"; **nothing in the channel**. Caught: the same ⚠️ line, wanted
+    role and mod-feed entry as `/steal`.
+  - [ ] `/do text: offer <them> 2 ore for a ration bar` → your question, then a
+    👍/👎 in the location channel pinging only them; only their reaction
+    counts; 👍 → swapped and narrated; 👎 → "… declined the trade."; no answer
+    in 2 minutes → "The trade offer expired."
+  - [ ] `/do text: accuse <them> of theft` → the question says they become
+    wanted and can be apprehended, which kills their character; 👍 → the same
+    public line, role and mod-feed entry as `/accuse`.
+  - [ ] With them wanted, `/do text: arrest <them>` → the question says it
+    kills their character; 👍 → the same ⚖️ announcement, view swap and
+    mod-feed entry as `/apprehend`. Not wanted → no apprehend is offered.
+  - [ ] `/do text: I joke that <them> should be arrested` and `/do text: I give
+    <them> a look` → roleplay; no 👍/👎 question.
+  - [ ] Two characters with the same name here → the question names "(1)" or
+    "(2)" with the player's mention.
+  - [ ] `/steal`, `/accuse`, `/apprehend` still post, role and log exactly as
+    before (they now share the same code as `/do`).
 - [ ] `/do text: go to <a place you haven't discovered>` → a private refusal that
   doesn't confirm the place exists.
 - [ ] `/do text: drop one <item>`, then before answering `/move` somewhere, then

@@ -222,16 +222,23 @@ export function inspectNarration(raw: string, req: NarrationRequest): { line: st
   if (mentionsCredits(line) && !mentionsCredits(given)) return { line: null, reason: 'credits not in the event' };
   const insult = insultIn(line, given);
   if (insult) return { line: null, reason: `insult ("${insult}")` };
-  // As posted: cleanText applies NFKC (⑳ and ²⁰ post as 20), then every script's digits as 0–9. A comma or the Arabic
-  // separator between digits joins them, as before; a full stop or a space (German, Spanish, French 1.000 / 1 000)
-  // only before a group of exactly three.
+  const n = numberNotIn(line, given);
+  if (n) return { line: null, reason: `number ${n} not in the event` };
+  return { line };
+}
+
+/**
+ * The first number in a narration that the event didn't have, or null. As
+ * posted: cleanText applies NFKC (⑳ and ²⁰ post as 20), then every script's
+ * digits as 0–9. A comma or the Arabic separator between digits joins them; a
+ * full stop or a space (German, Spanish, French 1.000 / 1 000) only before a
+ * group of exactly three. Shared with `/do` (src/ai/do/run.ts).
+ */
+export function numberNotIn(line: string, given: string): string | null {
   const amounts = (t: string) => asciiDigits(t.normalize('NFKC'))
     .replace(/(\d)[,\u066C](?=\d)/g, '$1')
     .replace(/(\d)[. \u00A0\u202F](?=\d{3}(?!\d))/g, '$1')
     .match(/\d+/g) ?? [];
   const numbers = new Set(amounts(given));
-  for (const n of amounts(line)) {
-    if (!numbers.has(n)) return { line: null, reason: `number ${n} not in the event` };
-  }
-  return { line };
+  return amounts(line).find((n) => !numbers.has(n)) ?? null;
 }

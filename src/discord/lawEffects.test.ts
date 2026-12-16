@@ -1,0 +1,81 @@
+import type { Client } from 'discord.js';
+import { describe, expect, it } from 'vitest';
+import { ACTOR, NOW, buildWorld } from '../ai/doEval/world.js';
+import type { MovementDeps } from '../types.js';
+import { afterAccuse, afterApprehend, afterCaughtStealing, doHooks, type LawSinks } from './lawEffects.js';
+
+function sinks() {
+  const calls: string[] = [];
+  const s: LawSinks = {
+    setWantedRole: async (id, on) => { calls.push(`role ${id} ${on}`); },
+    post: async (ch, c) => { calls.push(`post ${ch}: ${c}`); },
+    modFeed: async (t) => { calls.push(`feed: ${t}`); },
+  };
+  return { s, calls };
+}
+
+describe('the law after-effects shared by the commands and /do', () => {
+  it('a caught theft: the role, the signed line in the location channel, the mod feed', async () => {
+    const db = buildWorld();
+    const { s, calls } = sinks();
+    await afterCaughtStealing(db, s, ACTOR, 'doran', 'main-complex');
+    expect(calls).toEqual([
+      'role kestrel true',
+      'post main-complex: **The Curious** · ⚠️ <@kestrel> is caught trying to rob <@doran>!',
+      'feed: ⚠️ Theft: Kestrel (<@kestrel>) caught robbing Doran (<@doran>) at <#main-complex>.',
+    ]);
+  });
+
+  it("an accusation: the target's role, the public line (in the location, or the command's own follow-up), the mod feed", async () => {
+    const db = buildWorld();
+    const { s, calls } = sinks();
+    await afterAccuse(db, s, ACTOR, 'vael', 'main-complex');
+    expect(calls).toEqual([
+      'role vael true',
+      'post main-complex: <@kestrel> accuses <@vael> — they are now WANTED.',
+      'feed: 📣 Report: Kestrel (<@kestrel>) accuses Vael (<@vael>) at <#main-complex> — now wanted.',
+    ]);
+    const followed: string[] = [];
+    await afterAccuse(db, sinks().s, ACTOR, 'vael', 'main-complex', async (c) => { followed.push(c); });
+    expect(followed).toEqual(['<@kestrel> accuses <@vael> — they are now WANTED.']);
+  });
+
+  it('an apprehension: the views swap, the role comes off, the announcement and the rosters, the mod feed', async () => {
+    const db = buildWorld();
+    const { s, calls } = sinks();
+    const movement: MovementDeps = {
+      db, now: () => NOW,
+      grantView: async (u, l) => { calls.push(`grant ${u} ${l}`); },
+      revokeView: async (u, l) => { calls.push(`revoke ${u} ${l}`); },
+      announce: async (ch, m) => { calls.push(`announce ${ch}: ${m}`); },
+      refreshPresence: async (l) => { calls.push(`roster ${l}`); },
+      schedule: () => {}, cancel: () => {},
+    };
+    await afterApprehend(db, s, movement, ACTOR, 'doran', { fromLocationId: 'main-complex', respawnLocationId: 'living-quarters' });
+    expect(calls).toEqual([
+      'revoke doran main-complex', 'grant doran living-quarters', 'role doran false',
+      'announce main-complex: ⚖️ <@kestrel> apprehends the wanted Doran. Their corpse remains where they fell.',
+      'roster main-complex', 'roster living-quarters',
+      'feed: ⚖️ Apprehend: Kestrel (<@kestrel>) took down Doran (<@doran>) at <#main-complex>.',
+    ]);
+  });
+
+  it("asks a trade's other player in the location channel, pinging only them; 👍 is yes, no channel can't be asked", async () => {
+    const db = buildWorld();
+    const sent: { content: string; allowedMentions: unknown }[] = [];
+    const message = {
+      react: async () => {}, edit: async () => {}, delete: async () => {},
+      createReactionCollector: () => {
+        const on: Record<string, (r: { emoji: { name: string } }, u: { id: string }) => void> = {};
+        setTimeout(() => { on.collect?.({ emoji: { name: '👎' } }, { id: 'vael' }); on.collect?.({ emoji: { name: '👍' } }, { id: 'doran' }); }, 0);
+        return { on: (e: string, f: (r: { emoji: { name: string } }, u: { id: string }) => void) => { on[e] = f; }, stop: () => {} };
+      },
+    };
+    const channel = { isSendable: () => true, send: async (p: { content: string; allowedMentions: unknown }) => { sent.push(p); return message; } };
+    const client = { channels: { fetch: async (id: string) => (id === 'main-complex' ? channel : null) } } as unknown as Client;
+    const hooks = doHooks(client, null, db, {} as MovementDeps, sinks().s);
+    expect(await hooks.askOther('doran', 'main-complex', 'Kestrel offers **Ferrite Ore** for your **Ration Bar**. Accept?', 1000)).toBe('yes');
+    expect(sent).toEqual([{ content: '<@doran> Kestrel offers **Ferrite Ore** for your **Ration Bar**. Accept?', allowedMentions: { users: ['doran'] } }]);
+    expect(await hooks.askOther('doran', 'nowhere', 'q', 1000)).toBe('unavailable');
+  });
+});
