@@ -283,9 +283,11 @@ location you currently occupy.
   they are; never he/she unless given; with none given, the name or
   they/them. Measured (paid check, no judge, docs/evals/2026-12-16-pronoun-check-6.md):
   with xe/xem or fae/faer, regular lines used the given pronouns in 24 of 48
-  and "they" in 2 (the rest just the name), `/do`s the given ones in 5 of 8
-  and "they" for the character once; nobody without pronouns was called xe,
-  he or she. Orientation's form has the same box (2026-12-16), starting
+  and "they" alone in 2 (the rest just the name); of 8 `/do`s, 2 used the
+  given pronouns alone, 2 mixed them with "they", 3 used "they" alone (some
+  for both characters) and 1 pasted "fae/faer" as written; nobody without
+  pronouns was called xe, he or she (recounted with the corrected reader,
+  third review). Pronouns joined by a hyphen are refused (join them with /). Orientation's form has the same box (2026-12-16), starting
   from the menu's pick. The GM's pronoun list is only orientation's quick
   picks; what a
   player already has, or picks from that list, is always accepted (case

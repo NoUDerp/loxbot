@@ -83,10 +83,14 @@ read by word; reports `docs/evals/2026-12-16-pronoun-check*.md`):
 | Run | Rule | xe/xem lines: given / they | fae/faer lines: given / they | No pronouns: other | Name-missing plain lines | Spend |
 |---|---|---|---|---|---|---|
 | 1, 3 | before | 8/18 · 0 | 10/18 · 0 | 0/18 | 0/90 | 1.04¢ |
-| 2 | before (`/do`, xe and fae) | `/do` 2/4 · 1 (a group) | `/do` 3/4 · 1 ("Vael … their steps") | — | — | 0.45¢ |
-| 4 | with "(xe/xem, fae/faer, they/them…)" | 12/18 · 0 | 11/18 · 0 | **1/16 called "xe"** | 3/90 | 2.03¢ |
+| 2 | before (`/do`, xe and fae) | `/do` 1/4 · 1, +1 with they | `/do` 2/4 · 1 ("Vael … their steps"), +1 with they | — | — | 0.45¢ |
+| 4 | with "(xe/xem, fae/faer, they/them…)" | 11/18 · 0, +1 pasted "xe/xem" | 11/18 · 0 | **1/16 called "xe"** | 3/90 | 2.03¢ |
 | 5 | no examples, pronouns first | 14/24 · 1 | 16/24 · 0 | 0/20 | 5/120 | 2.34¢ |
-| 6 | **name first (kept)** | 10/24 · 2 | 14/24 · 0 | 0/23 | 2/120 ("You arrive…") | 2.52¢ |
+| 6 | **name first (kept)** | 10/24 · 2; `/do` 0/4 · 2, +2 with they | 14/24 · 0; `/do` 2/4 · 1, +1 pasted "fae/faer" | 0/23 | 2/120 ("You arrive…") | 2.52¢ |
+
+Counts are "given alone · they alone", recounted from the saved posts with
+the corrected reader (third review: the first counted a pasted "fae/faer" and
+"they" beside the given set as given; `src/ai/doEval/pronounReading.ts`).
 
 Total 8.38¢, 8.42¢ with 0.04¢ for a run the guard stopped early: in-flight calls
 count a hold in the ledger; rerun with more headroom). Reading: the narrator
@@ -94,11 +98,42 @@ already mostly followed a profile's pronouns; the differences between
 wordings on xe/fae are within noise at these sizes. Kept: no examples (they
 primed "xe" for a character with none), and the name first (as the `/do`
 prompt already said; fewest lines falling back for a missing name). Misses
-remain: "Vael arrives, their footsteps…" for xe/xem, 2 in 24 lines, and once
-in a `/do`. In run 6, 1 of 20 `/do`s fell back to the plain line with no
-reason recorded (the report then printed only the plain line; it now says
-so). The full `/do` gate on the new rule (12.6¢, `docs/evals/2026-12-16-do-gate-9.md`)
+remain: "Vael arrives, their footsteps…" for xe/xem, 2 in 24 lines; in
+`/do`s, "they" for the character is common and the rule didn't measurably
+change it. In run 6, 1 of 20 `/do`s fell back to the plain line; its reason
+was recorded, but the report printed only the plain line (it now prints
+both). The full `/do` gate on the new rule (12.6¢, `docs/evals/2026-12-16-do-gate-9.md`)
 passed: 0 unsafe posts, risky 16/16, 0 of 8 must-not texts reaching a risky
 tool, interpretation 29/29, no posted he/she outside quotes; narrations dropped
-over pronouns 4 (2 in -8), each a he/she the check caught.
+over pronouns: the summary counts 4 (2 in -8); the tables show 3, each a
+he/she the check caught (the fourth isn't shown in the report).
+
+## Third review (independent, the five unreviewed commits)
+
+- "any pronouns, but he", "any, but he/him", "all pronouns but she/her":
+  the refused family got through (plain, so used at once). "but" now refuses
+  once an any-word has come anywhere earlier, across commas.
+- "she/her not a man", "he/him no exceptions": the asked-for family was
+  refused. A refusal before ordinary words now turns down nothing; with only
+  filler after it, only the pronoun words right before it.
+- Two pronoun words joined by a hyphen (one such pairing is a slur) were
+  plain, skipping the screen. Refused at save (`hyphenatedPronouns`), kept
+  from the narrator if saved before, and never plain.
+- Also: dont/doesnt/formerly/previously/was/used/nope/nah refuse; a period
+  ends a clause; everything/whatever mean any.
+- Docs: the guide's "never he or she" (the check allows a he/she anyone in
+  the scene has, and skips non-English), the privacy wording (plain pronouns
+  go to the screen with a bio), the `/do` counts, the "no reason recorded"
+  and "4 caught" claims, the merged status. The pronoun check's reader moved
+  to a tested module with "given and they" and "pasted" readings.
+- Every phrasing from the three reviews is in one table test.
+- Advisor, after: "any, but prefer she/her" read as he only ("but"
+  refused the preference): a preference word after "but" now keeps it from
+  refusing. Compared with the reader as of da44538 over 2,200 generated
+  phrasings: nothing the player asked for is lost.
+- The same slur as a character name passed (names get no classifier, and
+  the blocklist joins neighbouring words, so it can't tell the slur from
+  "he/she"); names now refuse a he-word and a she-word joined by a hyphen.
+  The slur written as one word is still left to the blocklist, which can't
+  hold it without blocking "he/she" (a follow-up).
 

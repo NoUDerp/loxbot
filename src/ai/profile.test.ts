@@ -447,6 +447,17 @@ describe('typed pronouns are screened like a bio (2026-12-16: pronouns are open-
     expect(profileNote(db, 'u1', NOW)).toBe("The narrator draws on your traits only: your bio isn't used, as it contains a link or a web address; nor are your pronouns, as they contain a word this server's GMs have blocked.");
   });
 
+  it('keeps pronouns joined by a hyphen, saved before the save-time check, from the narrator: no classifier call (third review)', async () => {
+    const db = freshDb();
+    setCharacterProfile(db, 'u1', { pronouns: ['he', 'she'].join('-') });
+    expect(profileStatus(db, 'u1')).toMatchObject({ state: 'not-used', traits: 'Kael Voss (species: Vrenn)', part: 'pronouns' });
+    expect(profileNote(db, 'u1', NOW)).toBe("The narrator draws on your traits only: your pronouns aren't used, as they contain pronouns joined by a hyphen.");
+    const j = judge();
+    await screenProfile(db, 'u1', [j], NOW);
+    expect(j.calls).toHaveLength(0);
+    expect([...givenPronouns(db, ['u1'])]).toEqual([]);
+  });
+
   it('reads an age stated in the pronouns as young (review)', () => {
     const db = freshDb();
     setCharacterProfile(db, 'u1', { pronouns: 'girl, twelve years old' });

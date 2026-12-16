@@ -1,6 +1,7 @@
 import { getLocation } from '../db/repositories/locations.js';
 import { profileTextProblem } from '../ai/safety/blocklist.js';
 import { hasWebAddress } from '../ai/lore.js';
+import { hyphenatedPronouns, joinsHeAndShe } from '../ai/pronouns.js';
 import { getTraitOptions } from '../db/repositories/config.js';
 import { getBalance, getCharacterProfile, getPlayer, setCharacterProfile } from '../db/repositories/players.js';
 import { getMood } from './mood.js';
@@ -14,6 +15,8 @@ export function characterNameProblem(db: Db, name: string): string | null {
   const n = name.trim();
   if (!n) return 'is empty';
   if (Array.from(n).length > CHARACTER_NAME_MAX) return `is longer than ${CHARACTER_NAME_MAX} characters`;
+  // Names get no classifier; the blocklist joins neighbouring words, so it can't tell this slur from "he/she" (third review).
+  if (joinsHeAndShe(n)) return 'contains a word that is not allowed here';
   return profileTextProblem(db, n);
 }
 
@@ -44,6 +47,8 @@ export function pronounsProblem(db: Db, pronouns: string): string | null {
   // Marks alone (a variation selector, a lone accent) look blank too.
   if (!/\p{L}/u.test(pronouns)) return 'need at least one letter';
   if (!PRONOUNS_SHAPE.test(pronouns)) return "may only use letters, spaces and / , - ' .";
+  // Third review: pronouns joined by a hyphen can make a slur the blocklist can't see (it reads words one by one).
+  if (hyphenatedPronouns(pronouns)) return 'may not join pronouns with a hyphen (use /)';
   if (hasWebAddress(pronouns)) return 'may not contain a link';
   return profileTextProblem(db, pronouns)?.replace(/^contains/, 'include') ?? null;
 }

@@ -30,8 +30,9 @@ the place where your character is standing right now.
 
 ## Getting started
 
-**1. Create your character.** Go to the server's **#orientation** channel and
-press **Begin Orientation**. The steps are private, so only you see them:
+**1. Create your character.** When you join the server, the bot welcomes you
+in the **#orientation** channel with a **Begin Orientation** button: press it.
+The steps are private, so only you see them:
 - agree to the rules;
 - confirm your age;
 - pick a species and your traits (pronouns, origin, demeanor). Pronouns are
@@ -84,15 +85,17 @@ are then reposted under your character's name and portrait.
   pronouns, bio and portrait at any time; it is still the same character.
 - **Pronouns are yours to write.** In **Edit Character**, type any pronouns
   (they/them, she/her, xe/xem, "no pronouns, use my name"…), up to 30
-  characters of letters, spaces and / , - ' . (no links) — or leave the box
-  empty for none. They show on your sheet at once. Plain pronouns (she/her,
+  characters of letters, spaces and / , - ' . (no links; join pronouns with
+  /, not a hyphen) — or leave the box empty for none. They show on your sheet at once. Plain pronouns (she/her,
   they/them, xe/xem, fae/faer, "any but he"…) and the orientation list's are
   given to the narrator straight away; anything else you write is
   safety-checked like a bio first (the **Narrator** line on your sheet says
   when). The narrator is told to use your pronouns, whatever they are, and
-  often uses just your name; it never calls your character he or she unless
-  your pronouns say so. With none set, it uses your name or they/them. It
-  can still slip now and then (say "they" for xe/xem).
+  often uses just your name; with none set, your name or they/them. It is
+  told never to call your character he or she unless your pronouns say so,
+  and an English narration that uses he or she when nobody in the scene has
+  those pronouns is replaced by the plain line. It can still slip: "they"
+  for xe/xem, or he/she when someone else in the scene has them.
 - `/character language:` picks the language AI narration about you is written
   in: start typing and choose, or pick **Server default** to follow the
   server. Your sheet says which language is in use.
@@ -348,7 +351,7 @@ Full details: [Privacy Policy](PRIVACY_POLICY.md) and
 
 | Command | What it does |
 |---|---|
-| **Begin Orientation** (button in #orientation) | Create your character |
+| **Begin Orientation** (button in #orientation, posted when you join) | Create your character |
 | `/character` | Your sheet; **Edit Character**; **Post as <name>** when character posts are on; `language:` your narration language |
 | `/register` | Fallback character creation (no bio or traits) |
 | `/do text:<…>` | Act in your own words (when AI narration is on) |
@@ -398,7 +401,9 @@ tools, which are under `/ai`.
    The pronoun choices are orientation's quick picks; players can type any
    pronouns in orientation's form or later with **Edit Character**.
 5. **Set up channels:**
-   - `/gm config orientation-channel` (where new players start);
+   - `/gm config orientation-channel` (where new players start: the bot
+     welcomes each new member there with a **Begin Orientation** button, so
+     set it before players join);
    - `/gm config mod-feed-channel` (a private staff channel for safety and law
      alerts);
    - `/gm config error-channel`.
