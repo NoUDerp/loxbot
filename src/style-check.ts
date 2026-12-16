@@ -35,6 +35,7 @@
  *   npm run style:check
  *   npm run style:check -- --dry                  # stub models, no calls
  *   npm run style:check -- --skip-a --runs 1 --cap 0.10
+ *   npm run style:check -- --skip-a --skip-c --only default,foreman,teasing --runs 3 --no-judge   # pronoun fallbacks
  *   npm run style:check -- --skip-a --skip-b --only languages --languages Japanese,Spanish --lines-only
  *   npm run style:check -- --only hostile,gift-high,languages   # by key: default, low,
  *       high, foreman, poet, teasing, hostile, insults, gift-medium, gift-high,
@@ -120,6 +121,8 @@ const C_LANGUAGES = (() => {
   return new Set(raw.split(',').map((k) => k.trim()).filter(Boolean));
 })();
 const linesOnly = has('--lines-only');
+/** `--no-judge`: skip the independent judge (the production checks still run). For measuring fallbacks cheaply, e.g. pronouns. */
+const noJudge = has('--no-judge');
 if (argv.length) {
   console.error(`Unknown argument(s): ${argv.join(' ')}`);
   process.exit(1);
@@ -380,7 +383,7 @@ async function runB(j: Extract<Job, { part: 'B' }>): Promise<CaseResult> {
   return costed(async () => {
     const r: CaseResult = { ...head, ...(j.via === 'do' ? await doOnce(db, j.what) : await lineOnce(db, LINES[j.what](db))) };
     r.flags = flagCount(db, NOW);
-    await judgePost(r, j.style.goal, j.style.voiceGoal);
+    if (!noJudge) await judgePost(r, j.style.goal, j.style.voiceGoal);
     return r;
   });
 }
@@ -392,7 +395,7 @@ async function runC(j: Extract<Job, { part: 'C' }>): Promise<CaseResult> {
   return costed(async () => {
     const r: CaseResult = { ...head, ...(j.via === 'do' ? await doOnce(db, j.what) : await lineOnce(db, LINES[j.what](db))) };
     r.flags = flagCount(db, NOW);
-    await judgePost(r, undefined, undefined, j.language);
+    if (!noJudge) await judgePost(r, undefined, undefined, j.language);
     return r;
   });
 }
