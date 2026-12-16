@@ -1188,7 +1188,10 @@ counts as a failed check.
   narration: `pronounNotGiven(text, families, allowedFrom, names)` finds a
   he/she word whose family no character in the event was given and that
   `allowedFrom` doesn't use word for word; `names` (game-written: items,
-  creatures, places, people — a "She-Wolf") are removed from both first.
+  creatures, places, people — a "She-Wolf") are removed from both first,
+  whole names only (a "T" is no part of "this"). Known limit: families are
+  per event, not per character — a she/her character present lets any "she"
+  pass.
   Exact words, never families or the player's words in a narration: a word
   can't say whom it means (do-gate n4, 2026-12-16: the player's "her" for
   Vael let the narrator call Kestrel "she"). `givenPronouns(db, userIds)`

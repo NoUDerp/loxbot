@@ -47,6 +47,11 @@ describe('pronounNotGiven', () => {
     expect(pronounNotGiven('Kestrel bests the She-Wolf, and she grins.', none, '', ['She-Wolf'])).toBe('she');
   });
 
+  it('removes whole names only: a character called "T" or "Hi" hides no part of a word (review)', () => {
+    expect(pronounNotGiven('T waves; this is fine, and so is that.', none, '', ['T'])).toBeNull();
+    expect(pronounNotGiven('Hi greets him at the gate.', none, '', ['Hi'])).toBe('him');
+  });
+
   it('matches whole words only', () => {
     expect(pronounNotGiven('The hero gathers herbs and a shell; there, the helmet shines.', none, '')).toBeNull();
   });

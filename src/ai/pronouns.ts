@@ -34,9 +34,9 @@ export function wordFamilies(text: string): Set<PronounFamily> {
 }
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** The text without these names (a creature called "She-Wolf" is no pronoun). */
+/** The text without these names, whole ones only (a creature called "She-Wolf" is no pronoun; a "T" is no part of "this"). */
 function withoutNames(text: string, names: readonly string[]): string {
-  return names.filter(Boolean).reduce((t, n) => t.replace(new RegExp(escape(n), 'gi'), ' '), text);
+  return names.filter(Boolean).reduce((t, n) => t.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escape(n)}(?![\\p{L}\\p{N}])`, 'giu'), ' '), text);
 }
 
 /**

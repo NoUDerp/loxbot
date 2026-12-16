@@ -419,6 +419,13 @@ describe('narrate — pronouns nobody gave (2026-12-16: the narrator called Kest
     expect(await narrate(db, byKestrel, ai(stub('Kestrel arrives, a rifle at her side.')), NOW)).toBe('Kestrel arrives, a rifle at her side.');
   });
 
+  it('checks a server that picked English outright, as English is no other language', async () => {
+    const db = freshDb();
+    createPlayer(db, { userId: 'u1', characterName: 'Kestrel', species: 'human', locationId: 'L', now: 0 });
+    setServerLanguage(db, 'English');
+    expect(await narrate(db, byKestrel, ai(stub('Kestrel arrives, a rifle at her side.')), NOW)).toBeNull();
+  });
+
   it("leaves other languages to the prompt: their pronouns aren't these words", async () => {
     const db = freshDb();
     createPlayer(db, { userId: 'u1', characterName: 'Kestrel', species: 'human', locationId: 'L', now: 0 });
