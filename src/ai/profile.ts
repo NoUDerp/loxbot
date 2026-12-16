@@ -173,7 +173,7 @@ export type ProfileStatus =
   | { state: 'unchecked'; line: string; traits: string | null }
   | { state: 'approved'; line: string }
   | { state: 'refused'; line: string; traits: string | null }
-  | { state: 'not-used'; reason: string; traits: string | null; part: ProfilePart };
+  | { state: 'not-used'; reason: string; traits: string | null; part: ProfilePart; pronounsReason?: string };
 
 interface ScreenRecord { hash: string | null; ok: boolean | null; day: string; count: number }
 
@@ -224,7 +224,8 @@ export function profileStatus(db: Db, userId: string): ProfileStatus {
   const problem = bioProblem || pronounsProblem || freeProblem(db, line, false);
   if (problem) {
     const part: ProfilePart = bioProblem ? 'bio' : pronounsProblem ? 'pronouns' : excerpt && typed ? 'bio and pronouns' : typed ? 'pronouns' : 'bio';
-    return { state: 'not-used', reason: problem, traits, part };
+    // A bad bio and bad pronouns: say both, so the sheet doesn't promise the pronouns a check.
+    return { state: 'not-used', reason: problem, traits, part, ...(bioProblem && pronounsProblem ? { pronounsReason: pronounsProblem } : {}) };
   }
   // Without a bio or typed pronouns, the line is GM-listed traits: nothing in it for a classifier to judge.
   if (!excerpt && !typed) return { state: 'approved', line };
@@ -354,7 +355,10 @@ export function profileNote(db: Db, userId: string, now: number = Date.now()): s
     case 'refused': return `The narrator draws on your traits only: your ${either} didn't pass the safety check. Edit ${plural ? 'them' : 'it'} to try again.`;
     case 'not-used': {
       if (!s.traits) return `The narrator doesn't use your profile: ${s.reason}.`;
-      const unused = `The narrator draws on your traits only: your ${s.part} ${s.part === 'bio' ? "isn't" : "aren't"} used, as ${s.reason}`;
+      // Reasons are written for one thing ("it contains…"); pronouns are several.
+      const they = (reason: string) => reason.replace(/^it contains/, 'they contain');
+      const unused = `The narrator draws on your traits only: your ${s.part} ${s.part === 'bio' ? `isn't used, as ${s.reason}` : `aren't used, as ${they(s.reason)}`}`;
+      if (s.pronounsReason) return `${unused}; nor are your pronouns, as ${they(s.pronounsReason)}.`;
       // The other part waits on this one: the line is screened whole.
       if (s.part === 'bio' && pronouns) return `${unused}; your pronouns will be checked once it's changed.`;
       if (s.part === 'pronouns' && bio) return `${unused}; your bio will be checked once they're changed.`;

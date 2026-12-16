@@ -41,6 +41,8 @@ export function pronounsListed(db: Db, pronouns: string): boolean {
 export function pronounsProblem(db: Db, pronouns: string): string | null {
   if (Array.from(pronouns).length > PRONOUNS_MAX) return `are longer than ${PRONOUNS_MAX} characters`;
   if (BLANK_LETTERS.test(pronouns)) return 'may not contain blank characters';
+  // Marks alone (a variation selector, a lone accent) look blank too.
+  if (!/\p{L}/u.test(pronouns)) return 'need at least one letter';
   if (!PRONOUNS_SHAPE.test(pronouns)) return "may only use letters, spaces and / , - ' .";
   if (hasWebAddress(pronouns)) return 'may not contain a link';
   return profileTextProblem(db, pronouns)?.replace(/^contains/, 'include') ?? null;

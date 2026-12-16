@@ -61,6 +61,24 @@ describe('pronounFamilies', () => {
     for (const p of ['she/her', 'They/Them', 'xe/xem/xyr', 'fae/faer', 'e/em/eir', 'any', 'any but he', 'it/its', 'she, not he']) expect(plainPronouns(p)).toBe(true);
     for (const p of ['vel/velk', 'no pronouns, use my name', 'girl, twelve years old', 'él/elle', 'she, event line', '']) expect(plainPronouns(p)).toBe(false);
   });
+
+  it("isn't fooled into plain by short phrases: only pronoun words, any/all and a no skip the screen (second review)", () => {
+    for (const p of ['good girl', 'use her, girl', 'just use her, please', 'his woman, her man', 'man is good, woman is not', 'girl, not woman', 'female']) {
+      expect(plainPronouns(p)).toBe(false);
+    }
+    for (const p of ['any pronouns', 'she/her, not he/him', 'any but he', 'they/them']) expect(plainPronouns(p)).toBe(true);
+  });
+
+  it('reads a "not" after the pronouns, and neither/nor, instead of, without; "but" refuses only after "any" (second review)', () => {
+    expect([...pronounFamilies('he/him never')]).toEqual([]);
+    expect([...pronounFamilies('any, he/him not preferred')]).toEqual(['she']);
+    expect([...pronounFamilies('neither he nor she')]).toEqual([]);
+    expect([...pronounFamilies('they/them instead of he')]).toEqual([]);
+    expect([...pronounFamilies('they, without he/him')]).toEqual([]);
+    expect([...pronounFamilies('any other than he')]).not.toContain('he');
+    expect([...pronounFamilies('he/him but any is fine')].sort()).toEqual(['he', 'she']);
+    expect([...pronounFamilies('she/her but he is fine too')].sort()).toEqual(['he', 'she']);
+  });
 });
 
 describe('pronounNotGiven', () => {

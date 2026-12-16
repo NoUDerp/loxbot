@@ -32,10 +32,13 @@ unspecified or non-binary option".
   sent picked pronouns to the screen; the not-used note blamed the bio;
   "any but he" read as he; invisible Hangul fillers passed; a name's own
   words were read as pronouns. All fixed, with tests.
-- `pronounFamilies` (the narrator pronoun check) reads whole values like
-  "any", "any/all", "female pronouns" or "girl", and a "not"/"no" up to the
-  next comma ("she/her, not he/him" → she), so typed text like "use my name
-  at all times" or "not a man" means nothing to it.
+- `pronounFamilies` (the narrator pronoun check) reads he/she words always,
+  and option words ("any", "female", "girl") only where every word is about
+  pronouns, so "use my name at all times" or "not a man" mean nothing to it.
+  Negations refuse within their clause ("any but he/him" → she; "he/him
+  never" → none). `plainPronouns` (pronoun words, any/all and a few no's) lets
+  such pronouns skip the screen; filler and "girl"/"man" don't count (second
+  review: "good girl").
 - Orientation keeps the GM's menu as quick picks, and its form (name, bio,
   portrait) gains the same free Pronouns box, starting from the menu's pick
   ("yes, add the free-text box to orientation too"). `registerCharacter`

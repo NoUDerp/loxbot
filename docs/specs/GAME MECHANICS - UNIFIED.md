@@ -287,7 +287,9 @@ location you currently occupy.
   checks first — the free ones (out-of-character words, the narrator's own
   labels) and the safety screen — and until they pass, the narrator sees the
   profile without them. An age stated in pronouns ("twelve years old") marks
-  the character under 18, as a bio's does.
+  the character under 18, as a bio's does. (A player who has a GM option
+  that isn't plain pronoun words, which the GM later drops or rewords, is
+  screened as if they'd typed it: one check.)
 - On finishing you're created at the starting location, granted a **1000-credit
   starter**, and the bot sets your **server nickname** to your character name
   (best-effort — it silently skips if it lacks permission or you're the server

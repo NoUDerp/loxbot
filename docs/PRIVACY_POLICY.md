@@ -142,9 +142,9 @@ We do not share your data except:
   the narration of your own actions, and of another player's `/do` that names
   your character or gives to, trades with, steals from, accuses or
   apprehends it, so the narrator can describe your character; your bio, and
-  any pronouns you type yourself, are sent to the safety checks first, when
-  you save them (or when the narrator first needs them), and are used only if
-  they pass. If a GM has uploaded world lore, it is sent with
+  any pronouns you type yourself beyond plain pronoun words (like they/them
+  or xe/xem), are sent to the safety checks first, when you save them (or
+  when the narrator first needs them), and are used only if they pass. If a GM has uploaded world lore, it is sent with
   each narration request, and an upload is sent to the safety checks before it
   is saved. No Discord IDs are sent. loxbot asks
   OpenRouter to use only providers that do not store requests or train on them,

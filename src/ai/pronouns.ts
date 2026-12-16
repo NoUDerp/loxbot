@@ -42,14 +42,26 @@ const OPTION_WORDS = new Map<string, PronounFamily[]>([
   ...['female', 'feminine', 'woman', 'girl'].map((k): [string, PronounFamily[]] => [k, ['she']]),
   ...['male', 'masculine', 'man', 'boy'].map((k): [string, PronounFamily[]] => [k, ['he']]),
 ]);
-/** Words that turn down the pronouns after them, up to the next comma: "she/her, not he/him", "any but he". */
-const NEGATIONS = new Set(['not', 'no', 'never', 'don', 'avoid', 'except', 'but', 'besides']);
+/**
+ * Words that turn pronouns down within their clause (up to a comma): those
+ * after them ("she/her, not he/him", "neither he nor she"), or with none
+ * after, those before ("he/him never"). "But" only after "any" ("any but he";
+ * "she/her but he is fine too" refuses nothing).
+ */
+const NEGATIONS = new Set(['not', 'no', 'never', 'don', 'avoid', 'except', 'besides', 'neither', 'nor', 'instead', 'without', 'other']);
+const ANY_WORDS = new Set(['any', 'anything', 'all']);
 /** Words around pronouns that say nothing of their own: "any pronouns are fine", "don't use he". */
 const FILLER = new Set([
   'pronoun', 'pronouns', 'are', 'is', 'fine', 'ok', 'okay', 'welcome', 'good', 'and', 'or', 'also', 'too', 'both',
   'either', 't', 'use', 'just', 'please', 'prefer', 'preferred',
 ]);
-const known = (w: string) => FAMILY.has(w) || OTHER_PRONOUN_WORDS.has(w) || OPTION_WORDS.has(w) || NEGATIONS.has(w) || FILLER.has(w);
+const known = (w: string) => FAMILY.has(w) || OTHER_PRONOUN_WORDS.has(w) || OPTION_WORDS.has(w) || NEGATIONS.has(w) || w === 'but' || FILLER.has(w);
+/**
+ * The words plain pronouns may use (second review): pronoun words, any/all
+ * and a few no's — not the filler or "girl"/"man", which make phrases ("good
+ * girl") a classifier should judge.
+ */
+const PLAIN_WORDS = new Set([...FAMILY.keys(), ...OTHER_PRONOUN_WORDS, ...ANY_WORDS, 'pronoun', 'pronouns', 'not', 'no', 'but', 'except']);
 const wordsOf = (s: string) => s.toLowerCase().match(/\p{L}+/gu) ?? [];
 
 /**
@@ -62,15 +74,16 @@ const wordsOf = (s: string) => s.toLowerCase().match(/\p{L}+/gu) ?? [];
 export function pronounFamilies(pronouns: string | null | undefined): Set<PronounFamily> {
   const text = (pronouns ?? '').toLowerCase();
   const options = wordsOf(text.replace(/\([^)]*\)/g, ' ')).every(known);
+  const familiesOf = (w: string): PronounFamily[] => (FAMILY.has(w) ? [FAMILY.get(w)!] : options ? (OPTION_WORDS.get(w) ?? []) : []);
   const allowed = new Set<PronounFamily>();
   const refused = new Set<PronounFamily>();
   for (const clause of text.split(/[,;]/)) {
-    let negated = false;
-    for (const w of wordsOf(clause)) {
-      if (NEGATIONS.has(w)) negated = true;
-      const families = FAMILY.has(w) ? [FAMILY.get(w)!] : options ? (OPTION_WORDS.get(w) ?? []) : [];
-      for (const f of families) (negated ? refused : allowed).add(f);
-    }
+    const ws = wordsOf(clause);
+    const at = ws.findIndex((w, i) => NEGATIONS.has(w) || (w === 'but' && i > 0 && ANY_WORDS.has(ws[i - 1])));
+    const before = (at < 0 ? ws : ws.slice(0, at)).flatMap(familiesOf);
+    const after = at < 0 ? [] : ws.slice(at + 1).flatMap(familiesOf);
+    for (const f of before) (at >= 0 && !after.length ? refused : allowed).add(f);
+    for (const f of after) refused.add(f);
   }
   return new Set([...allowed].filter((f) => !refused.has(f)));
 }
@@ -82,7 +95,7 @@ export function pronounFamilies(pronouns: string | null | undefined): Set<Pronou
  */
 export function plainPronouns(pronouns: string): boolean {
   const words = wordsOf(pronouns);
-  return words.length > 0 && words.every(known) && /^[\p{L}\s/,.'’-]+$/u.test(pronouns);
+  return words.length > 0 && words.every((w) => PLAIN_WORDS.has(w)) && /^[\p{L}\s/,.'’-]+$/u.test(pronouns);
 }
 
 /** The he/she families of the pronoun words in running text ("any" is just a word here). */

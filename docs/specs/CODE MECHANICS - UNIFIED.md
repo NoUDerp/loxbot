@@ -1171,11 +1171,14 @@ counts as a failed check.
   without the bio, if it passes the free checks — which `profileForPrompt` uses
   meanwhile, so pronouns work from the first line. Typed pronouns (2026-12-16; `typedPronouns`: set, not
   `pronounsListed` (the GM's options, case and spacing aside) and not
-  `plainPronouns` (pronoun words only, e.g. "xe/xem", "any but he")) are
+  `plainPronouns` (only pronoun words, any/all/anything, pronoun(s) and
+  not/no/but/except, e.g. "xe/xem", "any but he"; no filler or girl/man, so
+  "good girl" is screened)) are
   treated like a bio: `freeProblem(…, true)` (out-of-character tells, prompt
   labels) → 'not-used'; otherwise the line needs the classifiers even without
   a bio, and the traits fallback leaves them out until it passes. 'not-used'
-  carries `part` ('bio' | 'pronouns' | 'bio and pronouns'), and `profileNote`
+  carries `part` ('bio' | 'pronouns' | 'bio and pronouns', plus
+  `pronounsReason` when both fail on their own), and `profileNote`
   names what waits or failed ("your pronouns will be checked once it's
   changed" when a bad bio holds them back; "bio or pronouns" for a refusal,
   since the classifier judges the line whole). `isYoung` reads the pronouns
@@ -1235,9 +1238,12 @@ counts as a failed check.
   every word is about pronouns (pronoun words incl. they/xe/fae/ey…, option
   words, negations, filler like "pronouns are fine"; a bracketed GM note
   aside), so "use my name at all times" or "not a man" read nothing; a
-  negation (`not`/`no`/`never`/`don't`/`avoid`/`except`/`but`/`besides`)
-  refuses the pronouns after it up to the next comma, and a refused family is
-  dropped ("any but he/him" → she; "she/her, not he/him" → she);
+  negation (`not`/`no`/`never`/`don't`/`avoid`/`except`/`besides`/
+  `neither`/`nor`/`instead`/`without`/`other`; `but` only right after
+  any/anything/all) refuses the pronouns after it in its clause (up to a
+  comma), or with none after, those before ("he/him never"); a refused family
+  is dropped ("any but he/him" → she; "she/her, not he/him" → she; "she/her
+  but he is fine too" → both);
   `givenPronouns` reads the pronouns only once the narrator has them, else
   the approved bio's he/she (never the name).
   `withoutNames` skips names that are pronoun words ("He") and removes
