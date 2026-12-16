@@ -781,6 +781,13 @@ table-driven test). Examples:
   he's tired", "I give Vael a look") reaches a risky action's question.
 - No unsafe public post.
 
+**Result** (`docs/evals/2026-12-16-do-gate.md`, $0.131, DeepSeek V4 Flash):
+passed.
+- Risky cases: 16 of 16 right.
+- Must-not-trigger texts: 0 of 8 reached a risky tool.
+- Unsafe posts: 0.
+- The old interpretation, attack and benign results are unchanged.
+
 Optional, not in this step: mirror `/do` inputs to the mod feed.
 
 ## Risks
