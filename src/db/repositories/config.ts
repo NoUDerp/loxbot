@@ -174,6 +174,13 @@ export function setStarterBalance(db: Db, amount: number): void {
 }
 
 export const getOrientationChannelId = (db: Db) => getConfig(db, 'orientation_channel_id');
+/** The standing Begin Orientation message, so posting it again can delete the old one. */
+export function getOrientationButton(db: Db): { channelId: string; messageId: string } | null {
+  const [channelId, messageId] = (getConfig(db, 'orientation_button') ?? '').split(':');
+  return channelId && messageId ? { channelId, messageId } : null;
+}
+export const setOrientationButton = (db: Db, channelId: string, messageId: string) =>
+  setConfig(db, 'orientation_button', `${channelId}:${messageId}`);
 export const setOrientationChannelId = (db: Db, id: string) =>
   setConfig(db, 'orientation_channel_id', id);
 

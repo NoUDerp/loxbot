@@ -266,14 +266,30 @@ location you currently occupy.
 
 ## 2. Characters & registration
 
-- **Orientation wizard.** When you join the server the bot greets you in the
-  configured **`#orientation`** channel with a **Begin Orientation** button. It
+- **Orientation wizard.** `/gm config orientation-channel` posts a standing
+  **Begin Orientation** button in that channel (2026-12-16; running it again
+  posts a fresh one and deletes the old; it tells the GM if it can't post),
+  and the bot also greets each member who joins there with the button. It
   opens a private (ephemeral) step-by-step wizard: agree to the **rules**,
   confirm **age**, then fill the **registry** — pick your **species** and
   multiple-choice **traits** (pronouns, origin, demeanor; pronouns optional),
   then a short form for your **name**, your **pronouns** (a free box, starting
   from the menu's pick; empty for none), a freeform **bio**, and a **portrait
   image URL**.
+- **Starting over from scratch (2026-12-16).** A player with a character who
+  presses Begin Orientation is asked first: **Start over** or **Keep my
+  character**. Choosing Start over runs the same wizard, and the old character
+  is deleted only when the new one's form is saved, in one step, so stopping
+  partway or a refused name changes nothing. Deleted: the character (name,
+  species, profile, traits, money, place, mood), what it carries, places
+  found, its mining run, its rooms (their threads are deleted) and room keys.
+  The new character starts at the usual start with the starter money
+  (1,000). Kept: the narration language (the person's), the AI log and
+  character-post records, the theft log, accusations, the daily drip limit,
+  corpses (world objects), and an expired wanted mark. Refused while
+  travelling, aboard a flight, held in a cell or wanted, or within **7 days**
+  of the character being made (so the starter money can't be farmed); checked
+  when the button is pressed and again when the form is sent.
 - **Pronouns are open-ended (2026-12-16).** `/character` → **Edit Character**
   has a free **Pronouns** box, prefilled: any pronouns, in any script, up to
   30 characters of letters, spaces and / , - ' . and the word checks names
@@ -726,7 +742,7 @@ their `/character` sheet (**Post as <name>**; press again to stop).
 
 | Command | Effect |
 |---|---|
-| (Begin Orientation button) | Run the orientation wizard to create your character |
+| (Begin Orientation button) | Run the orientation wizard to create your character, or (asked first) start over from scratch |
 | `/character [language]` | View your character sheet; Edit name/bio/portrait; with character posts on, **Post as <name>**; `language:` your own narration language (or server default) |
 | (right-click a message → Apps) | **Who posted this?**, **Edit character post**, **Delete character post** |
 | `/register name species` | Fallback character creation (no bio/traits/nickname) |

@@ -30,8 +30,9 @@ the place where your character is standing right now.
 
 ## Getting started
 
-**1. Create your character.** When you join the server, the bot welcomes you
-in the **#orientation** channel with a **Begin Orientation** button: press it.
+**1. Create your character.** Press **Begin Orientation** in the
+**#orientation** channel. The button stays there, and the bot also welcomes
+each new member with one.
 The steps are private, so only you see them:
 - agree to the rules;
 - confirm your age;
@@ -105,7 +106,16 @@ are then reposted under your character's name and portrait.
   - High Happiness and Energy make you a little better at hunting and gathering.
   - Low Happiness and Energy make you a little worse.
 - **Leaving the server retires your character.** If you come back and register
-  again, you start fresh with 1,000 credits.
+  again, your money resets to 1,000 credits, but you keep the items you
+  carried.
+- **Starting over from scratch:** press **Begin Orientation** again. You're
+  asked first, and nothing happens unless you choose **Start over** and then
+  finish the new character's form. Then your old character is deleted for
+  good: money, items, places found, rooms and profile. Posts already made
+  stay. The new one starts with 1,000 credits.
+  - You can't start over while travelling, aboard a flight, held in a cell or
+    wanted.
+  - You can't start over until a character is 7 days old.
 - `/register name:<name> species:<species>` is a bare-bones fallback for
   creating a character, with no bio or traits. Use orientation if you can.
 
@@ -351,7 +361,7 @@ Full details: [Privacy Policy](PRIVACY_POLICY.md) and
 
 | Command | What it does |
 |---|---|
-| **Begin Orientation** (button in #orientation, posted when you join) | Create your character |
+| **Begin Orientation** (button in #orientation) | Create your character, or start over from scratch |
 | `/character` | Your sheet; **Edit Character**; **Post as <name>** when character posts are on; `language:` your narration language |
 | `/register` | Fallback character creation (no bio or traits) |
 | `/do text:<…>` | Act in your own words (when AI narration is on) |
@@ -402,8 +412,9 @@ tools, which are under `/ai`.
    pronouns in orientation's form or later with **Edit Character**.
 5. **Set up channels:**
    - `/gm config orientation-channel` (where new players start: the bot
-     welcomes each new member there with a **Begin Orientation** button, so
-     set it before players join);
+     posts a **Begin Orientation** button there that stays, and welcomes each
+     new member with one. Running it again posts a fresh button and removes
+     the old one. If the bot can't post there, it tells you why);
    - `/gm config mod-feed-channel` (a private staff channel for safety and law
      alerts);
    - `/gm config error-channel`.

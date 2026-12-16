@@ -340,6 +340,7 @@ Stored as strings; typed accessors coerce and supply defaults.
 | `vehicle_fare_default` | get/setVehicleFareDefault | 25 (default edge vehicle fare) |
 | `starter_balance` | get/setStarterBalance | 1000 (granted at registration) |
 | `orientation_channel_id` | get/setOrientationChannelId | — (greeter no-ops if unset) |
+| `orientation_button` | get/setOrientationButton (`channelId:messageId` of the standing message) | — |
 | `trait_options_pronouns` | get/setTraitOptions(db,'pronouns') (JSON) | they/them, she/her, he/him, it/its, any |
 | `trait_options_origin` | get/setTraitOptions(db,'origin') (JSON) | Orass-born, Stationer, Drifter, Corebred, Unknown |
 | `trait_options_demeanor` | get/setTraitOptions(db,'demeanor') (JSON) | Guarded, Warm, Brash, Aloof, Curious, Weary |
@@ -1525,14 +1526,34 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   interaction. The boarding handler in `messageReactionAdd` ignores these
   messages (wrong emoji, no flight for the message ID).
 - **orientation.ts** — `BEGIN_BUTTON_ID`, `greetNewMember(member)` (posts the
-  Begin button in the configured `orientation_channel_id`), and
-  `runOrientation(interaction)` — the ephemeral wizard: rules → age → four
+  Begin button in the configured `orientation_channel_id`),
+  `postOrientationButton(client, db, channelId)` (2026-12-16: posts
+  `STANDING_TEXT` with the Begin button, records it as `orientation_button`,
+  deletes the previous one; returns why it couldn't post, or null; called by
+  `/gm config orientation-channel`, whose channel option is text channels
+  only), and `runOrientation(interaction)`. With an active character it first
+  checks `startOverProblem` (refused → says why) and asks **Start over** /
+  **Keep my character** (no answer in 5 minutes = keep); Start over updates
+  that same message into the wizard, and the submit calls `startOver` instead
+  of `registerCharacter`, then best-effort revokes the old place's view,
+  refreshes its presence and deletes the old rooms' threads. The wizard: rules → age → four
   string-selects (species + traits, each capped at Discord's 25 options) →
   Continue → modal (`orientationModal(pick)`: name/pronouns/bio/portrait, the
   pronouns box starting from the menu's pick; read with `editedFields`) →
   `registerCharacter` → grantView +
   `recordDiscovery` + `refreshPresence` + `setCharacterNickname` → sheet embed.
   Timeout-guarded; post-submit errors reply honestly (not disguised as timeouts).
+  After the save, Discord steps (grantView included) are best-effort.
+- **world/startOver.ts** (2026-12-16) — `START_OVER_COOLDOWN_MS` (7 days from
+  `created_at`), `startOverProblem(db,userId,now)` (no active character,
+  `getTransit`, `findPassengerRoute`, imprisoned, `isWanted`, cooldown),
+  `startOver(db,input,rng)`: one `db.transaction` re-checks the problem,
+  deletes the player's rows in `WIPED_TABLES` (players row, player-held
+  stacks and instances, discoveries, mining session, mood, owned rooms with
+  every key to them, keys held), calls `registerCharacter`, and rolls all of
+  it back if that refuses; restores `narration_language`; returns
+  `oldLocationId` and `oldRoomThreads`. `KEPT_TABLES` lists the rest; a test
+  fails if a table with a player column is in neither list.
 - **characterSheet.ts** — `characterEmbed(sheet)`: the shared `CharacterSheet`
   embed (includes the mood bars), reused by `/character` and the orientation
   success reply.

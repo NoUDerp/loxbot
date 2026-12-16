@@ -1,0 +1,88 @@
+import type { Db } from '../types.js';
+import { getPlayer } from '../db/repositories/players.js';
+import { getTransit } from '../db/repositories/transits.js';
+import { findPassengerRoute } from '../db/repositories/flights.js';
+import { registerCharacter } from '../commands/register.js';
+import { isWanted } from './law.js';
+
+/**
+ * Starting over from scratch (2026-12-16): a player with a character presses
+ * Begin Orientation, confirms, and makes a new one. The old character is
+ * deleted only when the new one is saved, in one transaction, so stopping
+ * partway (or a refused name) changes nothing.
+ */
+
+/** How long a character must exist before its player can start over: the starter money isn't free to farm. */
+export const START_OVER_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Tables a fresh start clears for the player. */
+export const WIPED_TABLES = [
+  'players', // deleted and made again: name, species, profile, money, place, screen record
+  'inventory_stacks', 'item_instances', // what the character carries (holder 'player')
+  'player_discoveries', 'mining_sessions', 'player_mood',
+  'rooms', 'room_keys', // rooms the character owns (with everyone's keys to them), and keys it holds
+] as const;
+
+/** Tables that name the player but stay: records about the person, not the character. */
+export const KEPT_TABLES = [
+  'ai_audit', 'character_posts', 'theft_log', 'accusations', // moderation and history
+  'player_drip', // a rate limit
+  'corpses', // world objects; their items belong to the corpse
+  'wanted', // a reset is refused while wanted; an expired mark is history
+  'transits', 'flight_passengers', // a reset is refused while travelling or aboard
+] as const;
+
+/** Why this player can't start over now, or null. Checked when they press the button and again at the end. */
+export function startOverProblem(db: Db, userId: string, now: number): string | null {
+  const player = getPlayer(db, userId);
+  if (!player || player.state !== 'active') return 'you have no character to start over from';
+  if (getTransit(db, userId)) return "you're travelling; start over once you arrive";
+  if (findPassengerRoute(db, userId)) return "you're aboard a flight; start over once it lands";
+  if (player.imprisoned === 1) return "you're held in a cell; start over once you're released";
+  if (isWanted(db, userId, now)) return "you're wanted; start over once that's settled";
+  if (now - player.created_at < START_OVER_COOLDOWN_MS) {
+    const days = Math.ceil((player.created_at + START_OVER_COOLDOWN_MS - now) / (24 * 60 * 60 * 1000));
+    return `a character can start over 7 days after it was made (${days} more day${days === 1 ? '' : 's'})`;
+  }
+  return null;
+}
+
+type Registered = ReturnType<typeof registerCharacter>;
+export type StartOverResult = Registered & { oldLocationId?: string | null; oldRoomThreads?: string[] };
+
+class Refused extends Error {
+  constructor(readonly result: Registered) { super(result.message); }
+}
+
+/**
+ * Delete the player's character and make the new one, all or nothing. Returns
+ * what the caller must tidy on Discord: the old place's view, and the old rooms' threads.
+ */
+export function startOver(db: Db, input: Parameters<typeof registerCharacter>[1], rng: () => number): StartOverResult {
+  try {
+    return db.transaction((): StartOverResult => {
+      const problem = startOverProblem(db, input.userId, input.now);
+      if (problem) throw new Refused({ ok: false, message: `You can't start over: ${problem}.` });
+      const old = getPlayer(db, input.userId)!;
+      const u = input.userId;
+      const oldRoomThreads = (db.prepare('SELECT thread_id FROM rooms WHERE owner_id = ?').all(u) as { thread_id: string }[]).map((r) => r.thread_id);
+      for (const t of oldRoomThreads) db.prepare('DELETE FROM room_keys WHERE thread_id = ?').run(t);
+      db.prepare('DELETE FROM rooms WHERE owner_id = ?').run(u);
+      db.prepare('DELETE FROM room_keys WHERE user_id = ?').run(u);
+      db.prepare("DELETE FROM inventory_stacks WHERE holder_type = 'player' AND holder_id = ?").run(u);
+      db.prepare("DELETE FROM item_instances WHERE holder_type = 'player' AND holder_id = ?").run(u);
+      db.prepare('DELETE FROM player_discoveries WHERE user_id = ?').run(u);
+      db.prepare('DELETE FROM mining_sessions WHERE player_id = ?').run(u);
+      db.prepare('DELETE FROM player_mood WHERE user_id = ?').run(u);
+      db.prepare('DELETE FROM players WHERE user_id = ?').run(u);
+      const res = registerCharacter(db, input, rng);
+      if (!res.ok) throw new Refused(res);
+      // The narration language is the person's, not the character's.
+      db.prepare('UPDATE players SET narration_language = ? WHERE user_id = ?').run(old.narration_language, u);
+      return { ...res, oldLocationId: old.current_location_id, oldRoomThreads };
+    })();
+  } catch (error) {
+    if (error instanceof Refused) return error.result;
+    throw error;
+  }
+}

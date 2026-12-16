@@ -48,6 +48,23 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 
 - [ ] Join with a **fresh account** → greeted in `#orientation` with a **Begin**
   button.
+- [ ] `/gm config orientation-channel` → a standing **Begin Orientation**
+  message appears there; run it again → a fresh one, the old one gone. Remove
+  the bot's Send Messages there and run it → the reply says the button wasn't
+  posted and why.
+- [ ] With a character under 7 days old, press Begin → "You can't start over
+  from scratch right now: … (N more days)". Same while travelling, aboard a
+  flight, in a cell or wanted.
+- [ ] With an older character, press Begin → the Start over prompt names the
+  character. **Keep my character** → "Nothing changed." Start over, then
+  dismiss the wizard → after 5 minutes "… is unchanged"; the character is
+  still there.
+- [ ] Start over and finish the form → "You've started over. Welcome, …";
+  `/balance` 1000, inventory empty, `/map` shows only the start, your old
+  rooms' threads are gone, you can't see your old place, and the old
+  character's posts are still there. Your narration language is unchanged.
+- [ ] Start over with a refused name → the reply says why and the old
+  character is unchanged.
 - [ ] Begin → ephemeral wizard: Rules → Age → species + trait selects → Continue
   → modal (name/bio/portrait) → character created.
 - [ ] After finishing: `/balance` shows **1000**, your server **nickname** is the

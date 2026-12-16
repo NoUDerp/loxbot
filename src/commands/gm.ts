@@ -53,6 +53,7 @@ import {
 } from '../db/repositories/config.js';
 import { getShopItem, listShopItems, removeShopItem, upsertShopItem } from '../db/repositories/shopItems.js';
 import { releasePlayer } from '../world/prison.js';
+import { postOrientationButton } from '../discord/orientation.js';
 import { killPlayer } from '../world/death.js';
 import { markWanted, clearWanted, isWanted } from '../world/law.js';
 import { setMemberWantedRole } from '../discord/wantedRole.js';
@@ -181,8 +182,8 @@ const gm: Command = {
           .addIntegerOption((o) => o.setName('credits').setDescription('Fine in credits').setRequired(true).setMinValue(0)))
         .addSubcommand((s) => s.setName('restitution-pct').setDescription('Percent of a fine paid to the victim')
           .addIntegerOption((o) => o.setName('pct').setDescription('0-100').setRequired(true).setMinValue(0).setMaxValue(100)))
-        .addSubcommand((s) => s.setName('orientation-channel').setDescription('Set the #orientation channel')
-          .addChannelOption((o) => o.setName('channel').setDescription('Orientation channel').setRequired(true)))
+        .addSubcommand((s) => s.setName('orientation-channel').setDescription('Set the #orientation channel and post the Begin Orientation button there')
+          .addChannelOption((o) => o.setName('channel').setDescription('Orientation channel').setRequired(true).addChannelTypes(ChannelType.GuildText)))
         .addSubcommand((s) => s.setName('ai-name').setDescription("Set the bot's in-story AI name")
           .addStringOption((o) => o.setName('name').setDescription('AI name').setRequired(true)))
         .addSubcommand((s) => s.setName('mud-ai-name').setDescription('Set the reserved MUD voice name')
@@ -552,7 +553,18 @@ const gm: Command = {
       else if (sub === 'wanted-duration') { setWantedDurationMs(db, interaction.options.getInteger('ms', true)); await interaction.editReply({ content: 'Wanted duration set.' }); return; }
       else if (sub === 'wanted-fine') { setWantedFine(db, interaction.options.getInteger('credits', true)); await interaction.editReply({ content: 'Wanted fine set.' }); return; }
       else if (sub === 'restitution-pct') { setWantedRestitutionPct(db, interaction.options.getInteger('pct', true)); await interaction.editReply({ content: 'Restitution percent set.' }); return; }
-      else if (sub === 'orientation-channel') { setOrientationChannelId(db, interaction.options.getChannel('channel', true).id); await interaction.editReply({ content: 'Orientation channel set.' }); return; }
+      else if (sub === 'orientation-channel') {
+        const channelId = interaction.options.getChannel('channel', true).id;
+        setOrientationChannelId(db, channelId);
+        // Post the standing button (2026-12-16); running this again posts it afresh and deletes the old one.
+        const problem = await postOrientationButton(interaction.client, db, channelId);
+        await interaction.editReply({
+          content: problem
+            ? `Orientation channel set, but the Begin Orientation button wasn't posted: ${problem}. Fix that and run this again.`
+            : `Orientation channel set, and the Begin Orientation button is posted in <#${channelId}>. New members are also welcomed there with one.`,
+        });
+        return;
+      }
       else if (sub === 'ai-name') {
         setWorldAiName(db, interaction.options.getString('name', true));
         if (interaction.guild) await syncBotNickname(interaction.guild, db);

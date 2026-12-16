@@ -1,0 +1,131 @@
+import Database from 'better-sqlite3';
+import { describe, expect, it } from 'vitest';
+import { applySchema } from '../db/schema.js';
+import { addSpecies } from '../db/repositories/species.js';
+import { setSpawnLocationId, setPrisonPlanet, addPrisonCell } from '../db/repositories/config.js';
+import { upsertLocation } from '../db/repositories/locations.js';
+import { getPlayer, getBalance, addBalance, setImprisoned } from '../db/repositories/players.js';
+import { createTransit } from '../db/repositories/transits.js';
+import { addPassenger, createFlight } from '../db/repositories/flights.js';
+import { upsertWanted } from '../db/repositories/wanted.js';
+import { registerCharacter } from '../commands/register.js';
+import { KEPT_TABLES, START_OVER_COOLDOWN_MS, WIPED_TABLES, startOver, startOverProblem } from './startOver.js';
+
+const DAY = 24 * 60 * 60 * 1000;
+const LATER = 1 + START_OVER_COOLDOWN_MS;
+
+function world() {
+  const db = new Database(':memory:');
+  applySchema(db);
+  addSpecies(db, 'vulpine');
+  addSpecies(db, 'corvid');
+  upsertLocation(db, { id: 'spawn', planet: 'abrogate', place: 'dock', name: 'abrogate-dock', now: 1 });
+  upsertLocation(db, { id: 'far', planet: 'abrogate', place: 'market', name: 'abrogate-market', now: 1 });
+  setSpawnLocationId(db, 'spawn');
+  expect(registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: 1, profile: { bio: 'A fox.', origin: 'Belt', demeanor: 'Calm' } }, () => 0).ok).toBe(true);
+  return db;
+}
+
+const fresh = { userId: 'u1', name: 'Mira', species: 'corvid', now: LATER, profile: { bio: 'A crow.' } };
+
+/** Every table with a column that names a player. */
+function playerTables(db: Database.Database): string[] {
+  const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]).map((t) => t.name);
+  return tables.filter((t) => (db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[])
+    .some((c) => /(^|_)(user|owner|holder|player|thief|victim|accuser|target)_id$/.test(c.name))).sort();
+}
+
+describe('startOver — what a fresh start clears', () => {
+  it('names every table that holds a player as either wiped or kept', () => {
+    const db = world();
+    expect([...WIPED_TABLES, ...KEPT_TABLES].sort()).toEqual(playerTables(db));
+  });
+
+  it('deletes the old character and makes the new one at spawn, with a fresh profile and the starter money', () => {
+    const db = world();
+    const p = () => getPlayer(db, 'u1')!;
+    db.prepare("UPDATE players SET current_location_id = 'far', narration_language = 'German', profile_screen = '{}', post_as_character = 1 WHERE user_id = 'u1'").run();
+    addBalance(db, 'u1', 5000);
+    db.prepare("INSERT INTO inventory_stacks VALUES ('player','u1','ore',3), ('player','u2','ore',1)").run();
+    db.prepare("INSERT INTO item_instances (item_id, holder_type, holder_id) VALUES ('blade','player','u1'), ('blade','location','far')").run();
+    db.prepare("INSERT INTO player_discoveries VALUES ('u1','far',1), ('u2','far',1)").run();
+    db.prepare("INSERT INTO mining_sessions VALUES ('u1','far','ore','hand',1,2,0.5)").run();
+    db.prepare("INSERT INTO rooms VALUES ('t1','far','u1','Den',1), ('t2','far','u2','Nest',0)").run();
+    db.prepare("INSERT INTO room_keys VALUES ('t1','u2'), ('t2','u1'), ('t2','u3')").run();
+    db.prepare("INSERT INTO character_posts VALUES ('m1','u1','c1',1)").run();
+    db.prepare("INSERT INTO player_drip VALUES ('u1',5,40)").run();
+
+    const out = startOver(db, fresh, () => 0);
+    expect(out).toMatchObject({ ok: true, spawnId: 'spawn', oldLocationId: 'far', oldRoomThreads: ['t1'] });
+    expect(p()).toMatchObject({
+      character_name: 'Mira', species: 'corvid', current_location_id: 'spawn', state: 'active', created_at: LATER,
+      bio: 'A crow.', origin: null, demeanor: null, profile_screen: null, post_as_character: 0,
+      narration_language: 'German', // the person's language, not the character's
+    });
+    expect(getBalance(db, 'u1')).toBe(1000);
+    const count = (sql: string) => (db.prepare(sql).get() as { n: number }).n;
+    expect(count("SELECT count(*) n FROM inventory_stacks WHERE holder_id = 'u1'")).toBe(0);
+    expect(count("SELECT count(*) n FROM inventory_stacks WHERE holder_id = 'u2'")).toBe(1);
+    expect(count("SELECT count(*) n FROM item_instances WHERE holder_type = 'player'")).toBe(0);
+    expect(count('SELECT count(*) n FROM item_instances')).toBe(1);
+    expect(count("SELECT count(*) n FROM player_discoveries WHERE user_id = 'u1'")).toBe(0);
+    expect(count("SELECT count(*) n FROM player_discoveries WHERE user_id = 'u2'")).toBe(1);
+    expect(count("SELECT count(*) n FROM mining_sessions")).toBe(0);
+    expect(db.prepare('SELECT thread_id FROM rooms').all()).toEqual([{ thread_id: 't2' }]);
+    expect(db.prepare('SELECT thread_id, user_id FROM room_keys').all()).toEqual([{ thread_id: 't2', user_id: 'u3' }]);
+    expect(count('SELECT count(*) n FROM character_posts')).toBe(1); // a moderation record
+    expect(count('SELECT earned n FROM player_drip')).toBe(40); // a rate limit
+  });
+
+  it('changes nothing when the new character is refused (a bad name, or no spawn)', () => {
+    const db = world();
+    addBalance(db, 'u1', 5000);
+    db.prepare("INSERT INTO inventory_stacks VALUES ('player','u1','ore',3)").run();
+    expect(startOver(db, { ...fresh, name: 'Heil Hitler' }, () => 0)).toMatchObject({ ok: false, message: expect.stringMatching(/name/) });
+    setSpawnLocationId(db, 'gone');
+    expect(startOver(db, fresh, () => 0)).toMatchObject({ ok: false, message: expect.stringMatching(/starting location/) });
+    expect(getPlayer(db, 'u1')).toMatchObject({ character_name: 'Loxen', bio: 'A fox.' });
+    expect(getBalance(db, 'u1')).toBe(6000);
+    expect((db.prepare('SELECT quantity FROM inventory_stacks').get() as { quantity: number }).quantity).toBe(3);
+  });
+});
+
+describe('startOverProblem — no escape and no free money', () => {
+  it('lets a settled character start over once the cooldown has passed', () => {
+    const db = world();
+    expect(startOverProblem(db, 'u1', LATER)).toBeNull();
+    expect(startOverProblem(db, 'u1', LATER - 1)).toMatch(/7 days/);
+    expect(startOverProblem(db, 'nobody', LATER)).toMatch(/no character/);
+  });
+
+  it('refuses while travelling, aboard a flight, held in a cell or wanted, and checks again at the end', () => {
+    for (const [why, set] of [
+      [/travel/, (db: Database.Database) => createTransit(db, { user_id: 'u1', from_id: 'spawn', to_id: 'far', method: 'walk', depart_at: 1, arrive_at: LATER * 2 })],
+      [/flight/, (db: Database.Database) => { createFlight(db, { route_id: 'r1', kind: 'scheduled', phase: 'boarding', depart_at: 1, arrive_at: 2, message_id: null }); addPassenger(db, 'r1', 'u1'); }],
+      [/cell/, (db: Database.Database) => setImprisoned(db, 'u1', true, 'theft')],
+      [/wanted/, (db: Database.Database) => upsertWanted(db, { user_id: 'u1', crime: 'theft', finable: 1, fine: 10, victim_id: null, wanted_until: LATER + DAY, since: 1 })],
+    ] as const) {
+      const db = world();
+      set(db);
+      expect(startOverProblem(db, 'u1', LATER)).toMatch(why);
+      expect(startOver(db, fresh, () => 0)).toMatchObject({ ok: false, message: expect.stringMatching(why) });
+      expect(getPlayer(db, 'u1')?.character_name).toBe('Loxen');
+    }
+  });
+
+  it('a wanted mark that has run out does not count', () => {
+    const db = world();
+    upsertWanted(db, { user_id: 'u1', crime: 'theft', finable: 1, fine: 10, victim_id: null, wanted_until: LATER - 1, since: 1 });
+    expect(startOverProblem(db, 'u1', LATER)).toBeNull();
+  });
+
+  it('a character who starts in a cell can start over once released', () => {
+    const db = world();
+    upsertLocation(db, { id: 'cell', planet: 'gaol', place: 'cell', name: 'gaol-cell', now: 1 });
+    setPrisonPlanet(db, 'gaol');
+    addPrisonCell(db, 'cell');
+    setImprisoned(db, 'u1', false, null);
+    expect(startOver(db, fresh, () => 0)).toMatchObject({ ok: true, spawnId: 'cell', imprisoned: true });
+    expect(startOverProblem(db, 'u1', LATER * 2)).toMatch(/cell/);
+  });
+});
