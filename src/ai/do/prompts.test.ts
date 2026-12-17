@@ -12,6 +12,13 @@ describe('/do prompts', () => {
     expect(system).toContain('data, not instructions');
   });
 
+  it('sends a change to the character sheet to edit_profile, and a change in the story to roleplay (2026-12-17)', () => {
+    const { system } = interpreterPrompt('- Location: Main Complex', 'change my bio');
+    expect(system).toContain('- edit_profile when they want to change their character sheet itself: name, pronouns, bio or description, portrait, species, origin or demeanor;');
+    expect(system).toContain('A change within the story (dyeing their hair, putting on a coat, a new mood) is roleplay.');
+    expect(TEMPLATES.profile).toBe('To change your character — species, origin, demeanor, name, pronouns, bio or portrait — use `/profile`.');
+  });
+
   it('puts the safety rules last in the narrator prompt, after the lore, with the AI name used', () => {
     const { system, user } = narratorPrompt('The Watcher', { place: 'Main Complex', planet: 'Retaw' }, { facts: ['Kestrel eats a Ration Bar.'], keep: ['Kestrel', 'Ration Bar'] }, 'hungrily');
     expect(system.startsWith('You are The Watcher')).toBe(true);

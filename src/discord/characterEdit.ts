@@ -8,7 +8,7 @@ export type EditableSheet = { name: string; pronouns: string | null; bio: string
  * The Edit Character form: name, pronouns, bio and portrait, prefilled.
  * Pronouns are typed freely (2026-12-16): any pronouns, or empty for none.
  */
-export const characterEditModal = (current: EditableSheet): ModalBuilder => detailsModal('character:edit-modal', 'Edit character', current);
+export const characterEditModal = (current: EditableSheet, customId = 'character:edit-modal'): ModalBuilder => detailsModal(customId, 'Edit character', current);
 
 /**
  * Orientation's form, the same questions: the pronouns box starts from the

@@ -356,8 +356,20 @@ location you currently occupy.
   aboard a flight, held in a cell or wanted; checked when the button is
   pressed and again when the form is sent. There is **no wait** between
   start-overs (the user's call: leaving and rejoining already resets money to
-  1,000 with none, and species can't be edited). So a player can farm the
+  1,000 with none). So a player can farm the
   starter money by dropping or giving away items first; GMs watch for it.
+- **`/profile` (2026-12-17, the user: "the capability to edit one's profile, at
+  least the characteristics and description").** Species, origin and demeanor
+  can be picked again at any time, from the same lists orientation offers
+  (`/gm species`, `/gm traits`), never typed: they reach the narrator
+  unscreened. Species is description only (sheet, look card, map title, the
+  narrator's profile); no rule reads it. The button opens the Edit Character
+  form (name, pronouns, bio, portrait). A new pick keeps the safety check's
+  verdict on the bio and pronouns: they are what it judged (review). The menus
+  close after 10 minutes. A `/do` asking to change the sheet
+  itself ("change my bio", "make my species fox") gets a private pointer to
+  `/profile` and nothing else; a change within the story ("dye my hair") is
+  roleplay.
 - **Pronouns are open-ended (2026-12-16).** `/character` → **Edit Character**
   has a free **Pronouns** box, prefilled: any pronouns, in any script, up to
   30 characters of letters, spaces and / , - ' . and the word checks names
@@ -910,6 +922,7 @@ chosen.
 | `/look who` | Look over another character in your place: whole profile, plus what your Perception notices (§2) |
 | (right-click a message → Apps) | **Who posted this?**, **Edit character post**, **Delete character post** |
 | `/edit` | Edit your latest character post in this channel (2026-12-17) |
+| `/profile` | Change species, origin and demeanor (picked from the server's lists; each saves at once) and, through the Edit Character form, name, pronouns, bio and portrait (2026-12-17) |
 | `/register name species` | Fallback character creation (no bio/traits/nickname) |
 | `/do text:<…>` | Say what your character does in your own words; the AI picks one game action (risky ones ask you first) and narrates it (when narration is on) |
 | `/move` | Travel to a linked location; choose walk (free) or vehicle (fare) where allowed |

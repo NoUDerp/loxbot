@@ -197,6 +197,26 @@ function readRecord(db: Db, userId: string): ScreenRecord {
 const writeRecord = (db: Db, userId: string, r: ScreenRecord) => setProfileScreen(db, userId, JSON.stringify(r));
 
 /**
+ * Run a change to GM-listed traits (species, background, demeanor: `/profile`)
+ * and keep the profile's screen verdict (review, 2026-12-17). The classifiers
+ * judge what a player typed, and these come from the server's lists; without
+ * this, one pick would leave a refused bio unchecked, shown to others again
+ * until the next screen, and an approved one kept from the narrator.
+ */
+export function keepScreenThrough<T>(db: Db, userId: string, change: () => T): T {
+  return db.transaction(() => {
+    const before = fieldsFor(db, userId);
+    const oldLine = before && profileLine(before);
+    const rec = readRecord(db, userId);
+    const result = change();
+    const after = fieldsFor(db, userId);
+    const newLine = after && profileLine(after);
+    if (oldLine && newLine && rec.ok !== null && rec.hash === hashOf(oldLine)) writeRecord(db, userId, { ...rec, hash: hashOf(newLine) });
+    return result;
+  })();
+}
+
+/**
  * Pronouns that need the safety screen (2026-12-16: pronouns are typed freely):
  * neither on the GM's list nor plain pronoun words ("xe/xem", "any but he").
  * Like a bio, they reach the narrator only once the classifiers pass them, and

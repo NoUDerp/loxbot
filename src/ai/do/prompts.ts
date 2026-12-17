@@ -34,8 +34,10 @@ Always call exactly one tool:
 - clarify when the action is clear but which person, place, item or creature is not — list the candidates; don't guess between real options;
 - look when they want to look around or ask what is here;
 - look_at, when it is offered, when they want to look over another character here: study, inspect or size them up, or learn who they are;
+- edit_profile when they want to change their character sheet itself: name, pronouns, bio or description, portrait, species, origin or demeanor;
 - roleplay for speech, gestures or emotions with no game effect;
 - cannot_do for anything the game has no action for here.
+A change within the story (dyeing their hair, putting on a coat, a new mood) is roleplay.
 A look meant to be seen (a glare, a nod) is roleplay. So is a look that comes with speech or another gesture ("look at Vael and shrug"). Someone who isn't here can't be looked over: call cannot_do.
 
 Players misspell and write in any language: interpret generously, and use the names exactly as the tools list them.
@@ -122,6 +124,7 @@ export const TEMPLATES = {
   declined: 'You think better of it.',
   busy: 'Your last action is still under way.',
   cooldown: (seconds: number) => `Give it a moment — you can act again in ${seconds}s.`,
+  profile: 'To change your character — species, origin, demeanor, name, pronouns, bio or portrait — use `/profile`.',
 };
 
 const VERB: Record<ActionName, string> = {

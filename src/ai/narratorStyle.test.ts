@@ -70,7 +70,8 @@ describe('the default style changes nothing (the pronoun rule, added since, asid
 
   it("the interpreter's tools (the risky actions, look_at and the pronoun wording, added since, aside)", () => {
     type Tool = { name: string; parameters: { properties: { action?: { enum: string[] } } } };
-    const risky = new Set<string>([...RISKY, 'look_at']); // look_at: a look at someone, as /look (2026-12-17)
+    // look_at: a look at someone, as /look; edit_profile: a pointer to /profile (both 2026-12-17)
+    const risky = new Set<string>([...RISKY, 'look_at', 'edit_profile']);
     const now = (JSON.parse(JSON.stringify(doTools(scene()))) as Tool[]).filter((t) => !risky.has(t.name));
     const clarify = now.find((t) => t.name === 'clarify')!.parameters.properties.action!;
     clarify.enum = clarify.enum.filter((a) => !risky.has(a));

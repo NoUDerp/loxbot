@@ -530,9 +530,13 @@ Pure; `now`/`rng` injected; no discord.js.
   `worstMultiplier(from,to) = max(fromMult, toMult)`.
 - **discovery.ts** — `recordDiscovery(db,userId,locationId,now)` (location + its
   `getNeighbors`, idempotent).
-- **character.ts** — `editCharacter(db,userId,fields)` (reject if no active
+- **character.ts** — `editTraits(db,userId,{species?,origin?,demeanor?})`
+  (2026-12-17, `/profile`: only values on the server's lists — `speciesExists`,
+  `getTraitOptions` — else nothing changes; species via `setSpecies`; callers
+  keep the screen verdict with `keepScreenThrough`).
+  `editCharacter(db,userId,fields)` (reject if no active
   character; applies profile via `setCharacterProfile`; species not an accepted
-  field, so it can never change; pronouns are trimmed, blank → null, and
+  field, only `editTraits` changes it; pronouns are trimmed, blank → null, and
   refused by `pronounsProblem`: over `PRONOUNS_MAX` (30) characters, Hangul
   fillers (blank letters), no letter at all (marks alone), anything but
   letters/marks, spaces and / , - ' . ’, two pronoun words joined by a hyphen
@@ -923,7 +927,10 @@ the content-safety layer (§7c) before it is posted.
     `book_shuttle {destination?, cancel?}` (2026-12-17), `look_at {person}` when
     someone else is here (2026-12-17; no `manner`, as it's never narrated; in
     clarify's `ACTIONS`; `clarifyQuestion` adds "Vael (1) is <@id>; …", as no
-    confirmation follows), and `look`, `roleplay {summary}`,
+    confirmation follows), and `look`, `edit_profile {}` (2026-12-17: the
+    sheet itself, not the story; `runDo` returns stage `done` with
+    `TEMPLATES.profile`, pointing to `/profile`, before anything runs or is
+    narrated; not a `RunnableAction`), `roleplay {summary}`,
     `clarify {action, options[], verb?}`, `cannot_do`; a tool with nothing to
     name is left out. `parseDoCall(call, scene)` → `DoAction` (ids, quantities
     clamped, walk unless vehicle asked) or `invalid`; a clarify keeps only real
@@ -1318,7 +1325,11 @@ counts as a failed check.
   than in the name and traits — fail *now*, so a server term added later stops
   it); `approved` with no bio (every other field is from a GM's list, or the
   name); else `unchecked` / `approved` / `refused` by the hash in
-  `profile_screen`. Out-of-character words are checked in the bio excerpt only,
+  `profile_screen`. `keepScreenThrough(db, userId, change)` (2026-12-17,
+  review of `/profile`) runs a change to GM-listed traits and moves a verdict
+  on the old line to the new line's hash, so one pick neither shows a refused
+  bio to others again nor keeps an approved one from the narrator.
+  Out-of-character words are checked in the bio excerpt only,
   with no exemption (a character may be called Gemini; a bio has no reason to
   talk about models); so are `PROMPT_LABELS` — every label of the narrators'
   user messages ("Event line", "What happened", "Required strings", "Setting",
@@ -1623,6 +1634,11 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
 - **guildSetup.ts** — `setupGuild(guild)`: per-guild reconcile of locations,
   movement, weather, transit, mining, wanted role, presence; also
   `syncBotNickname` (renames the bot to the AI name on startup + join).
+- **characterForm.ts** (2026-12-17) — `editDetails(btn, db, view)`: the Edit
+  Character form from a button, shared by `/character` and `/profile`;
+  its own form id per press (`<button id>:form:<interaction id>`), saved
+  through `editCharacter`, then `view(note)` redraws the message, and again
+  after `checkProfileAfterSave`.
 - **aiIdentity.ts** — `syncBotNickname(guild,db)` (best-effort: set the bot's OWN
   server nickname to `getWorldAiName(db)`), `aiFooter(db)` (`{ text }` embed footer
   with the AI name, added to the weather/error/character embeds), `signAsAI(db,msg)`
@@ -1817,7 +1833,7 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
 
 ## 9. Commands & events
 
-- **Commands (`src/commands/`, 36):** `accuse`, `ai`, `apprehend`, `balance`,
+- **Commands (`src/commands/`, 37):** `accuse`, `ai`, `apprehend`, `balance`,
   `buy`, `character`, `charter`, `craft`, `do`, `drink`, `drop`, `eat`, `edit`
   (2026-12-17: `defer: false`; `latestCharacterPosts` for this channel, up to 3,
   dropping records of gone messages; then `editWithForm`), `gather`,
@@ -1825,7 +1841,14 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   private `lookEmbed` (`src/discord/lookCard.ts`, shared with `/do`), `noticedYou`,
   and when noticed a `sendNarration` card in the place;
   autocomplete in `interactionCreate` via `charactersHere`), `loot`, `map`, `mine`, `move`,
-  `payfine`, `pickup`, `pillage`, `ping`, `play`, `register`, `room`, `sell`,
+  `payfine`, `pickup`, `pillage`, `ping`, `play`, `profile` (2026-12-17:
+  `profileComponents` — a menu each for species, origin and demeanor from the
+  server's lists, deduped, ≤100 characters, ≤25, left out when empty, current
+  pick marked — and the `profile:details` button; a pick goes through
+  `editTraits` inside `keepScreenThrough` and always redraws (a refused one
+  then says why in a private follow-up); the button runs `editDetails`, not
+  awaited; 10 minutes, then `CLOSED` and no components, and a form sent later
+  redraws without them), `register`, `room`, `sell`,
   `steal`, `trade`, `wanted`, `weather`
   (no `/board` — shuttle boarding is the departures board's button). `register` still exists as a
   fallback but its `registerCharacter(db,{...,profile?},rng)` now also stores the

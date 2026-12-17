@@ -139,6 +139,8 @@ characters present, and tracks players moving between them.
   author or a moderator). `/edit` edits your latest post in a channel, and your
   ❌ on your own post deletes it (Discord's own Edit and Delete don't work on a
   repost).
+- `/profile` — change your species, origin and demeanor (from the server's
+  lists) and your name, pronouns, bio and portrait.
 - `/character` — your sheet; **Edit** changes your name, bio and portrait. While
   narration is on, the narrator draws on your profile (pronouns, species,
   background, demeanor and the first ~600 characters of your bio) when it

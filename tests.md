@@ -803,6 +803,21 @@ style cases in `src/ai/do/run.test.ts`, `src/ai/narrator.test.ts`,
 - [ ] The `/character` sheet's posting note and `/help` mention `/edit`, ❌ and
   **Apps**; `/help` shows as a card and lists every command.
 
+## 27. Changing your profile with `/profile` (2026-12-17)
+
+- [ ] `/profile` → your sheet with menus for species, origin and demeanor (the
+  current pick marked) and a button; only you see it.
+- [ ] Pick a new species, then an origin → each saves at once and the sheet
+  updates; `/character` and `/look` show them.
+- [ ] The button → the Edit Character form, prefilled; save a new bio → the
+  sheet updates. Dismiss a form and the menus still work.
+- [ ] A bio the safety check refused stays hidden from `/look` after you pick a
+  new species. After 10 minutes the menus go and the message says so.
+- [ ] A server with no species added → no species menu.
+- [ ] `/character` → **Edit Character** still works as before.
+- [ ] `/do change my bio` → a private reply pointing to `/profile`; nothing
+  posted. `/do dye my hair blue` → narrated as roleplay.
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.
