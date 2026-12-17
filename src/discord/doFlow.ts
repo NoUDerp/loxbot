@@ -32,13 +32,21 @@ export interface DoFlowDeps {
   rng?: () => number;
 }
 
+/** A `/do`'s private reply; `retryAt` (the movement clock, ms) when it was only the per-player wait. */
+export interface DoOutcome { reply: string; retryAt?: number }
+
 /** Runs a `/do` and returns the private reply. */
 export async function performDo(d: DoFlowDeps): Promise<string> {
+  return (await performDoOutcome(d)).reply;
+}
+
+/** Runs a `/do`; says when to try again if the per-player wait stopped it. */
+export async function performDoOutcome(d: DoFlowDeps): Promise<DoOutcome> {
   const { db, userId, ai } = d;
   const now = d.movement.now();
   const gate = openDoGate(db, userId, ai, now);
-  if (!gate.ok) return gate.reply;
-  return withDoGate(gate, async () => {
+  if (!gate.ok) return gate.retryAt === undefined ? { reply: gate.reply } : { reply: gate.reply, retryAt: gate.retryAt };
+  const reply = await withDoGate(gate, async () => {
     const scene = buildDoScene(db, userId, now);
     if (!scene || !ai) return GATE_REPLIES.unregistered;
     const result = await runDo({
@@ -55,4 +63,5 @@ export async function performDo(d: DoFlowDeps): Promise<string> {
     if (result.publicPost) await d.post(scene.locationId, result.publicPost);
     return result.privateReply;
   });
+  return { reply };
 }

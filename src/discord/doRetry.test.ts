@@ -1,0 +1,104 @@
+import { ComponentType, type ChatInputCommandInteraction } from 'discord.js';
+import { describe, expect, it, vi } from 'vitest';
+import { DO_RETRY_ID, DO_RETRY_ROUNDS, DO_RETRY_WINDOW_MS, runDoWithRetry } from './doRetry.js';
+import type { DoOutcome } from './doFlow.js';
+
+const WAIT = 'Give it a moment — you can act again in 9s.';
+
+/** A fake /do reply: each press is answered from `presses` (null = no press before the window ends). */
+function fake(presses: (null | 'press')[]) {
+  const shown: { content: string; button: { label: string; custom_id: string; disabled?: boolean } | null }[] = [];
+  const updates: string[] = [];
+  const waits: { time: number; filterOk: boolean; filterOther: boolean }[] = [];
+  const message = {
+    awaitMessageComponent: vi.fn(async (o: { time: number; componentType: ComponentType; filter: (i: { user: { id: string }; customId: string }) => boolean }) => {
+      expect(o.componentType).toBe(ComponentType.Button);
+      waits.push({ time: o.time, filterOk: o.filter({ user: { id: 'u1' }, customId: DO_RETRY_ID }), filterOther: o.filter({ user: { id: 'u2' }, customId: DO_RETRY_ID }) });
+      const next = presses.shift();
+      if (!next) throw new Error('time');
+      return { update: vi.fn(async (u: { content: string; components: unknown[] }) => { expect(u.components).toEqual([]); updates.push(u.content); }) };
+    }),
+  };
+  const interaction = {
+    user: { id: 'u1' },
+    editReply: vi.fn(async (r: { content: string; components: { toJSON(): { components: { label: string; custom_id: string; disabled?: boolean }[] } }[] }) => {
+      shown.push({ content: r.content, button: r.components[0]?.toJSON().components[0] ?? null });
+      return message;
+    }),
+  };
+  return { interaction: interaction as unknown as ChatInputCommandInteraction, shown, updates, waits };
+}
+
+function clock(start: number) {
+  let t = start;
+  const slept: number[] = [];
+  return { now: () => t, sleep: async (ms: number) => { slept.push(ms); t += ms; }, slept, advance: (ms: number) => { t += ms; } };
+}
+
+describe('runDoWithRetry — Try again after the per-player wait (2026-12-17)', () => {
+  it("the press is answered before the retried /do starts, so that run's private questions can use the reply", async () => {
+    const { interaction, updates } = fake(['press']);
+    const seen: string[] = [];
+    const outcomes: DoOutcome[] = [{ reply: WAIT, retryAt: 0 }, { reply: 'Done.' }];
+    const attempt = vi.fn(async () => {
+      seen.push(`attempt after ${updates.length} update(s)`);
+      if (seen.length === 2) await interaction.editReply({ content: 'Steal from whom?', components: [] }); // a question, as askChoice asks it
+      return outcomes.shift()!;
+    });
+    await runDoWithRetry(interaction, 'lift a purse', attempt, clock(0));
+    expect(seen).toEqual(['attempt after 0 update(s)', 'attempt after 1 update(s)']);
+  });
+
+  it('a reply that is not the wait is shown as it is, with no button', async () => {
+    const { interaction, shown } = fake([]);
+    const attempt = vi.fn(async (): Promise<DoOutcome> => ({ reply: 'You lift Data Shard.' }));
+    await runDoWithRetry(interaction, 'lift the shard', attempt, clock(0));
+    expect(attempt).toHaveBeenCalledTimes(1);
+    expect(shown).toEqual([{ content: 'You lift Data Shard.', button: null }]);
+  });
+
+  it('the wait shows a Try again button with the text; an early press waits out the rest, then sends the same /do', async () => {
+    const { interaction, shown, updates, waits } = fake(['press']);
+    const c = clock(1000);
+    const outcomes: DoOutcome[] = [{ reply: WAIT, retryAt: 10_000 }, { reply: 'Dropped 2× Ferrite Ore.' }];
+    const attempt = vi.fn(async () => outcomes.shift()!);
+    await runDoWithRetry(interaction, 'drop two ore', attempt, c);
+    expect(shown[0]).toEqual({
+      content: `${WAIT} **Try again** sends it as soon as you can:\n> drop two ore`,
+      button: expect.objectContaining({ label: 'Try again', custom_id: DO_RETRY_ID }),
+    });
+    expect(shown[0].button?.disabled).toBeFalsy();
+    expect(waits).toEqual([{ time: DO_RETRY_WINDOW_MS, filterOk: true, filterOther: false }]);
+    expect(updates).toEqual(['Trying again in 10s…']);
+    expect(c.slept).toEqual([9_000 + 250]);
+    expect(attempt).toHaveBeenCalledTimes(2);
+    expect(shown[1]).toEqual({ content: 'Dropped 2× Ferrite Ore.', button: null });
+  });
+
+  it('a press after the wait is over sends at once', async () => {
+    const { interaction, updates } = fake(['press']);
+    const c = clock(1000);
+    const outcomes: DoOutcome[] = [{ reply: WAIT, retryAt: 10_000 }, { reply: 'Done.' }];
+    const attempt = vi.fn(async () => { c.advance(20_000); return outcomes.shift()!; });
+    await runDoWithRetry(interaction, 'drop two ore', attempt, c);
+    expect(updates).toEqual(['Trying again…']);
+    expect(c.slept).toEqual([]);
+  });
+
+  it('no press: the button goes, and nothing is sent', async () => {
+    const { interaction, shown } = fake([null]);
+    const attempt = vi.fn(async (): Promise<DoOutcome> => ({ reply: WAIT, retryAt: 10_000 }));
+    await runDoWithRetry(interaction, 'drop two ore', attempt, clock(0));
+    expect(attempt).toHaveBeenCalledTimes(1);
+    expect(shown.at(-1)).toEqual({ content: "Not sent. Use `/do` again when you're ready.\n> drop two ore", button: null });
+  });
+
+  it('a second wait offers the button again, up to a limit; then the wait is shown with none', async () => {
+    const { interaction, shown } = fake(Array(DO_RETRY_ROUNDS + 1).fill('press'));
+    const attempt = vi.fn(async (): Promise<DoOutcome> => ({ reply: WAIT, retryAt: 0 }));
+    await runDoWithRetry(interaction, 'drop two ore', attempt, clock(0));
+    expect(attempt).toHaveBeenCalledTimes(DO_RETRY_ROUNDS + 1);
+    expect(shown.filter((s) => s.button)).toHaveLength(DO_RETRY_ROUNDS);
+    expect(shown.at(-1)).toEqual({ content: WAIT, button: null });
+  });
+});

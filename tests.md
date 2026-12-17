@@ -369,7 +369,13 @@ location with a creature.
 - [ ] `/do text: drop one <item>`, then before answering `/move` somewhere, then
   👍 → "You've moved on since"; nothing is dropped.
 - [ ] Your typed words never appear in the channel, and a narration pings no one.
-- [ ] `/do` again at once → "Give it a moment — you can act again in Ns."
+- [ ] `/do` again at once → "Give it a moment — you can act again in Ns.
+  **Try again** sends it as soon as you can:" with your words quoted and a
+  **Try again** button. Press it at once → "Trying again in Ns…", then the
+  action happens with no retyping. Press it after the pause → "Trying
+  again…". Leave it 2 minutes → "Not sent. Use `/do` again when you're
+  ready." A risky retry (a steal) still asks its private 👍/👎.
+- [ ] Other refusals (narration off, the limit reached) → no button.
 - [ ] `/do` with a slur or a hate figure's name → "That isn't something that can
   happen here."; the mod-feed gets a line from The Safety naming you but not the
   text; `/ai audit` shows a `do` row, **blocked**, with the reason and your text.

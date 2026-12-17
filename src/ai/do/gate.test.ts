@@ -47,6 +47,9 @@ describe('openDoGate', () => {
     expect(reply(openDoGate(db, ACTOR, clients(), NOW + DO_COOLDOWN_MS + 1))).toBe(TEMPLATES.busy);
     await expect(withDoGate(g as Extract<typeof g, { ok: true }>, async () => { throw new Error('boom'); })).rejects.toThrow('boom');
     expect(reply(openDoGate(db, ACTOR, clients(), NOW + 1000))).toBe(TEMPLATES.cooldown(14));
+    // The wait says when it ends, so /do can offer to try again then (2026-12-17); "busy" doesn't.
+    expect(openDoGate(db, ACTOR, clients(), NOW + 1000)).toEqual({ ok: false, reply: TEMPLATES.cooldown(14), retryAt: NOW + DO_COOLDOWN_MS });
+    expect(openDoGate(db, ACTOR, clients(), NOW + DO_COOLDOWN_MS - 1)).toMatchObject({ ok: false, retryAt: NOW + DO_COOLDOWN_MS });
     expect(openDoGate(db, ACTOR, clients(), NOW + DO_COOLDOWN_MS).ok).toBe(true);
     // Another player isn't held up.
     expect(openDoGate(db, 'vael', clients(), NOW).ok).toBe(true);

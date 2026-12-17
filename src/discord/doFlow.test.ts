@@ -6,7 +6,7 @@ import type { AiClients, Completer, ToolReply } from '../ai/llmClient.js';
 import { setNarrationEnabled } from '../ai/narration.js';
 import { listAudit } from '../db/repositories/aiAudit.js';
 import type { MovementDeps } from '../types.js';
-import { performDo, type DoFlowDeps } from './doFlow.js';
+import { performDo, performDoOutcome, type DoFlowDeps } from './doFlow.js';
 
 function clients(call: ToolReply['calls'][number] | null, narration: string | null): AiClients {
   const c = (async () => 'SAFE') as Completer; // classifiers read this
@@ -74,6 +74,7 @@ describe('performDo', () => {
     const { db, deps, posts } = setup();
     setNarrationEnabled(db, false);
     expect(await performDo(deps)).toBe(GATE_REPLIES.off);
+    expect(await performDoOutcome(deps)).toEqual({ reply: GATE_REPLIES.off }); // no retry offered
     expect(posts).toEqual([]);
     expect(listAudit(db)).toEqual([]);
   });
@@ -82,6 +83,7 @@ describe('performDo', () => {
     const { deps, tick } = setup({ post: async () => { throw new Error('discord down'); } });
     await expect(performDo(deps)).rejects.toThrow('discord down');
     expect(await performDo(deps)).toBe(TEMPLATES.cooldown(15));
+    expect(await performDoOutcome(deps)).toEqual({ reply: TEMPLATES.cooldown(15), retryAt: NOW + DO_COOLDOWN_MS });
     tick(DO_COOLDOWN_MS);
     await expect(performDo(deps)).rejects.toThrow('discord down'); // not "busy"
   });
