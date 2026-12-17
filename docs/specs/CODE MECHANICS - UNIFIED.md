@@ -759,7 +759,10 @@ the content-safety layer (§7c) before it is posted.
   interest … shown in what you notice". `inspectNarration` rejects an English
   line (`pronouns` given) with `first person ("I")` from
   `narratorFirstPerson` (src/ai/pronouns.ts: outside double-quoted speech, names
-  skipped; not "mine", all-caps US/ME or hyphenated Unit-I).
+  skipped; not "mine", all-caps US/ME or hyphenated Unit-I). The line is read
+  before its ends are stripped of quotes (speech opening or closing it is the
+  speaker's), inside the pair when wrapped whole in one; a place's and
+  planet's slug words count as names too (review, 2026-12-17).
   `retryNote(reason, req, language?)`: the note for one retry after a
   `missing "…"`, `too long` or `first person` rejection (asking for the line's
   language again when not English), else null. `inspectNarration(…, { lenient:
@@ -926,9 +929,11 @@ the content-safety layer (§7c) before it is posted.
     runs, `log.mannerDropped`; a flagged roleplay summary refuses) →
     drop / vehicle-fare confirmation (`deps.ask.yesNo`) → the player still at
     `scene.locationId` (else stage `moved`, nothing runs) → `deps.execute` →
-    narrator → (English) `withoutFirstPersonSentences` drops the sentences
-    where the narrator speaks as itself, logged `narration.dropped`; nothing
-    left or a `keep` gone with them → the plain line (2026-12-17); every later
+    narrator → (English) `withoutFirstPersonSentences` → `{kept, dropped}`
+    (sentences end after a closing quote, not at a title's or initial's full
+    stop) drops the sentences where the narrator speaks as itself, logged
+    `narration.dropped` (kept by a later fallback too); nothing left, or a
+    dropped sentence naming a `keep` → the plain line (2026-12-17, review); every later
     check reads the trimmed text → every `keep` name present → `checkAiOutput` (≤ 600 chars) →
     `{stage, privateReply, publicPost}`; the public post is the narration or
     the plain line, plus `-#` subtext; a blocklisted kept name means no public

@@ -722,8 +722,12 @@ style cases in `src/ai/do/run.test.ts`, `src/ai/narrator.test.ts`,
 
 - [ ] `/do` a few emotional actions ("cheers wildly", "laughs at the joke") →
   the narration never says "I note", "we see" or the like. In the AI log, a
-  `/do` whose narration had such a sentence shows `dropped: first person (…)`
-  and the post is the rest of it; a line narration shows one retry.
+  `/do` whose narration had such a sentence shows `dropped: first person (…)`:
+  the post is the rest of it, or, if that sentence named someone or the plain
+  line was posted for another reason, the plain line (the reason under
+  `reasons`). A line narration shows one retry.
+- [ ] A line narration that opens with speech ("I'm back," Vael says…) is
+  posted as written, without a retry.
 - [ ] A `/do` where a character speaks ("says I'll be back") → their quoted
   "I" stays.
 - [ ] Narration cards show the lavender bar and the line, with no

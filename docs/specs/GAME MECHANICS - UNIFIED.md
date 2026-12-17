@@ -56,11 +56,13 @@ location you currently occupy.
     bot posting it bears the narrator's name), and a
     `/do`'s small result line ("Victory · Loot: 2× hide.") as the card's footer.
     The narrator is **never in the scene** (2026-12-17: a live `/do` ended "I
-    note his unexpected joy with quiet curiosity"): third person, no I, me, my,
-    we, us or our in its own words (a character's quoted speech may). Both
-    prompts say so; in English a code check backs it: a line narration gets one
-    retry, and a `/do` narration loses the offending sentence if the rest still
-    names everything, else the plain line is posted.
+    note his unexpected joy with quiet curiosity"): no I, me, my, we, us or our
+    in its own words (a character's double-quoted speech may), keeping the
+    event line's point of view (a hunt's "You best…" stays yours). Both prompts
+    say so; in English a code check backs it: a line narration gets one retry,
+    and a `/do` narration loses the offending sentence when that sentence
+    names nothing the event must (an aside); else the plain line is posted, as
+    the sentence may carry the outcome (review, 2026-12-17).
     Where the bot lacks Embed Links in a channel, or Discord refuses a card,
     it's the signed line instead. Game notices (deaths, mining, wanted) stay
     signed lines and still mention the player. Shuttle boarding has no post:
