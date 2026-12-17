@@ -94,4 +94,19 @@ describe('/ai voice and /ai style routing', () => {
     recordAudit(d, { at: 2000, kind: 'narration', userId: 'u1', input: '*Vael arrives.*', output: 'Vael llega.', verdict: { reasons: ['missing "Vael"'], language: 'Spanish' }, outcome: 'replaced' });
     expect(formatAuditRow(listAudit(d).find((r) => r.kind === 'narration')!, d, 'g')).toContain('**replaced** — in Spanish; missing "Vael"');
   });
+
+  it('says when a line named the place, and how its retry went (2026-12-17)', () => {
+    const d = new Database(':memory:');
+    applySchema(d);
+    const row = (kind: 'do' | 'narration', verdict: object) => {
+      d.exec('DELETE FROM ai_audit');
+      recordAudit(d, { at: 1, kind, input: 'x', output: 'y', outcome: 'posted', verdict });
+      return formatAuditRow(listAudit(d)[0], d, 'g');
+    };
+    expect(row('do', { stage: 'narrated', setting: { named: 'landing-port-36', retried: true, stillNamed: false } })).toContain('narrated; named the place ("landing-port-36"), retried');
+    expect(row('narration', { setting: { named: 'Retaw', retried: true, stillNamed: true } })).toContain('named the place ("Retaw"), retried, named again');
+    expect(row('do', { stage: 'narrated', setting: { named: 'Retaw', retried: true, kept: 'first (no narration)' } })).toContain('retried, kept the first (no narration)');
+    expect(row('do', { stage: 'narrated', setting: { named: 'Retaw', retried: false } })).toContain('not retried');
+    expect(row('do', { stage: 'narrated' })).not.toContain('named the place');
+  });
 });

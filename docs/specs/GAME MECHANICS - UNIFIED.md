@@ -67,10 +67,25 @@ location you currently occupy.
     user: "it feels monotonous the way it keeps referencing the name of the
     location"; live `/do` lines named "landing-port-36" in most narrations): it
     is still told where it is, to describe the place, but readers already know
-    where they are. Both prompts say so (a prompt rule, not a code
-    check), and a `/do`'s facts no longer end "at <place>" ("Kestrel drops 3×
-    Ferrite Ore on the ground."; a refused move: "Kestrel stays put."). A
-    place someone sets off for is still named.
+    where they are. Both prompts say so, and a `/do`'s facts no longer end "at
+    <place>" ("Kestrel drops 3× Ferrite Ore on the ground."; a refused move:
+    "Kestrel stays put."). A place someone sets off for is still named.
+    **A code check backs it** (2026-12-17, the user again: "excessively
+    repetitive for every message"; the prompt rule alone left the place named
+    in 13 of the 18 logged narrations): a line or `/do` narration that names
+    the place or planet (as its channel name or spaced out, any case, any
+    dash, decorations aside, Japanese or Chinese around it too; a one-word
+    name like "refinery" only with a capital mid-sentence, as in "beneath the
+    Retaw sun", and only in English; a planet's "planet" word isn't its name)
+    is asked for once more, saying which name. It reduces, never bans: a
+    second line naming it too is posted; one that fails the free checks keeps
+    the first; one that fails the safety pass gives the plain line, as any
+    line would. A name the event needs (a place set off for, the player's own
+    words) is fine. The retry is a second call against the server's daily cap
+    and the player's share; there's none past the cap, while paused, after
+    another retry, or for a line holding a blocked word (it goes on to the
+    safety pass and is counted, review 2026-12-17). A retry the provider
+    blocks counts a flag like any other, and the first line goes on.
     Where the bot lacks Embed Links in a channel, or Discord refuses a card,
     it's the signed line instead. Game notices (deaths, mining, wanted) stay
     signed lines and still mention the player. Shuttle boarding has no post:

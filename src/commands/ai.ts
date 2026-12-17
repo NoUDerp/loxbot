@@ -33,17 +33,25 @@ const checkedReasons = (v: Checked | undefined) => [
   ...(v?.classifier ?? []).filter((c) => c.verdict !== 'safe').map((c) => `${c.verdict}${c.category ? `: ${c.category}` : ''}`),
 ];
 
+/** A line that named the setting (2026-12-17): what it named and how the retry went. */
+type SettingLog = { named?: string; retried?: boolean; stillNamed?: boolean; kept?: string };
+const settingNote = (st: SettingLog | undefined) => {
+  if (!st?.named) return '';
+  const how = !st.retried ? 'not retried' : st.kept ? `retried, kept the ${st.kept}` : st.stillNamed ? 'retried, named again' : 'retried';
+  return `named the place ("${st.named}"), ${how}`;
+};
+
 function reasons(row: AuditRow): string {
   try {
-    const v = JSON.parse(row.verdict ?? '{}') as Checked & { aiWritten?: boolean; stage?: string; input?: Checked; manner?: Checked; narration?: Checked; language?: string };
+    const v = JSON.parse(row.verdict ?? '{}') as Checked & { aiWritten?: boolean; stage?: string; input?: Checked; manner?: Checked; narration?: Checked; language?: string; setting?: SettingLog };
     if (row.kind === 'report') return v.aiWritten ? 'AI-written message' : 'bot message';
     // A /do or a narrated line in a language other than English says which.
     const language = typeof v.language === 'string' ? `in ${v.language}` : '';
     // A /do keeps each check separately; show where it ended and why.
     if (row.kind === 'do') {
-      return [v.stage, language, ...checkedReasons(v.input), ...checkedReasons(v.manner), ...checkedReasons(v.narration)].filter(Boolean).join('; ');
+      return [v.stage, language, ...checkedReasons(v.input), ...checkedReasons(v.manner), ...checkedReasons(v.narration), settingNote(v.setting)].filter(Boolean).join('; ');
     }
-    return [language, ...checkedReasons(v)].filter(Boolean).join('; ');
+    return [language, ...checkedReasons(v), settingNote(v.setting)].filter(Boolean).join('; ');
   } catch {
     return '';
   }

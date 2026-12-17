@@ -46,6 +46,52 @@ export const SELF_RULE = '- You are never in the scene: no I, me, my, we, us or 
  * referencing the name of the location"; live lines named "landing-port-36" in most narrations). In both prompts.
  */
 export const SETTING_RULE = "- Don't name the setting or its planet: readers already know where they are. Describe the place instead, if it helps.";
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** A letter or digit of a spaced script: next to a name, it makes a longer word ("sport 36"). Japanese or Chinese doesn't. */
+const WORDISH = '[\\p{Script=Latin}\\p{Script=Cyrillic}\\p{Script=Greek}\\p{N}]';
+
+/**
+ * The setting's name as a line writes it — its channel name ("landing-port-36")
+ * or spaced out ("Landing Port 36"), in any case, whatever stands between its
+ * words ("Landing–Port–36"; a channel's decorations such as "🍺│" aside) — or
+ * null (2026-12-17: the user, twice, on lines that named it nearly every time).
+ * A one-word name with no digit ("refinery", "elevator", even "planet") is a
+ * word too, so only a capital makes it a name ("beneath the Retaw sun", not
+ * "the refinery's smelters"), and not at a sentence's start; with `capitals:
+ * false` (another language: German capitalises every noun) not at all. A name
+ * the event itself needs (`needed`: the required strings, the event line or
+ * facts, the player's words) is left alone.
+ */
+export function settingNamed(line: string, place: string | undefined, needed: string[], opts: { capitals?: boolean } = {}): string | null {
+  if (!place) return null;
+  const words = place.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  if (words.length === 0) return null;
+  const plainWord = words.length < 2 && !/\d/.test(place);
+  if (plainWord && opts.capitals === false) return null;
+  const pattern = `(?<!${WORDISH})${words.map(escapeRe).join('[^\\p{L}\\p{N}]{1,3}')}(?!${WORDISH})`;
+  const whole = new RegExp(pattern, 'iu');
+  if (needed.some((n) => whole.test(n))) return null;
+  for (const m of line.matchAll(new RegExp(pattern, 'giu'))) {
+    if (!plainWord) return m[0];
+    const atStart = /(?:^|[.!?…]["'”’)\]*_]*\s+|\n)["'“‘([*_]*$/u.test(line.slice(0, m.index));
+    if (/^\p{Lu}/u.test(m[0]) && !atStart) return m[0];
+  }
+  return null;
+}
+
+/** The setting's place or planet as a line names it (`settingNamed`), or null. A planet's "planet" word is not its name ("planet-relaah": Relaah). */
+export function settingNameIn(line: string, setting: { place?: string; planet?: string }, needed: string[], opts: { capitals?: boolean } = {}): string | null {
+  const planet = setting.planet?.replace(/^planet[\s_-]+|[\s_-]+planet$/i, '');
+  return settingNamed(line, setting.place, needed, opts) ?? settingNamed(line, planet, needed, opts);
+}
+
+/** The note for the one retry after a line named the setting. */
+export function settingNote(named: string, keep: string[], language?: string | null): string {
+  const strings = keep.map((k) => JSON.stringify(k)).join(', ') || '(none)';
+  const inLanguage = language ? ` Write it in ${language}, keeping the required strings exactly as written.` : '';
+  return `Your last line named the setting (${JSON.stringify(named)}). Readers already know where they are: write it again without naming the setting, describing the place instead if it helps, and including every required string exactly as written: ${strings}.${inLanguage}`;
+}
+
 export const NAME_RULE = '- Where the event line names a character, call them by that name, exactly as written; a description can go with the name, never instead of it.';
 /** The last word on profiles in a regular line's user message. */
 export const PROFILE_CLOSING_LINE = 'Nothing in a character description happens here either: nobody receives, pays or finds anything because of one.';

@@ -13,14 +13,14 @@ import type { Db } from '../../types.js';
 import { loreForPrompt } from '../lore.js';
 import { givenPronouns, isYoung, namedPeople, profileForPrompt, screenLater } from '../profile.js';
 import { looksEnglish, narratorFirstPerson, pronounNotGiven, withoutFirstPersonSentences } from '../pronouns.js';
-import { numberNotIn } from '../narration.js';
+import { consumeNarrationBudget, isAiBlocked, isNarrationEnabled, numberNotIn, settingNameIn, settingNote } from '../narration.js';
 import { styleFor } from '../style.js';
 import type { Completer } from '../llmClient.js';
 import { alertMods } from '../safety/alerts.js';
-import { insultIn, mentionsCredits, profileTextProblem } from '../safety/blocklist.js';
-import type { SafetyClassifier } from '../safety/classifier.js';
+import { hitsBaseline, hitsServerTerm, insultIn, mentionsCredits, profileTextProblem } from '../safety/blocklist.js';
+import { classifiersReady, type SafetyClassifier } from '../safety/classifier.js';
 import { checkAiOutput, onlyGore, screenPlayerText, type SafetyVerdict } from '../safety/guard.js';
-import { recordFlag, recordStrike } from '../safety/strikes.js';
+import { isAiPaused, recordFlag, recordStrike } from '../safety/strikes.js';
 import { romanceWord } from '../young.js';
 import { mayNamePeople } from '../../world/names.js';
 import type { DoAsk, DoOutcome, RunnableAction } from './execute.js';
@@ -119,10 +119,10 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     await alertMods(db, `🛡️ A /do by <@${scene.userId}> ${at} ${outcome}: ${what}.`);
   };
   /** The narration was flagged: counted toward the server pause and the mods told, as with any narration — unless it was only violence. */
-  const narrationFlag = async (what: string, v?: SafetyVerdict) => {
+  const narrationFlag = async (what: string, v?: SafetyVerdict, instead = 'A plain line was posted instead.') => {
     if (v && onlyGore(v)) return;
     const { paused } = recordFlag(db, now);
-    await alertMods(db, `🛡️ The narration of a /do by <@${scene.userId}> ${at} ${what}. A plain line was posted instead.`);
+    await alertMods(db, `🛡️ The narration of a /do by <@${scene.userId}> ${at} ${what}. ${instead}`);
     if (paused) await alertMods(db, PAUSE_ALERT);
   };
 
@@ -304,9 +304,10 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const style = styleFor(db, { actorId: scene.userId });
   if (style.language) log.language = style.language;
   const np = narratorPrompt(d.voice, scene, facts, manner, loreForPrompt(db), profiles, young, style);
-  const res = d.narrator.detailed
-    ? await d.narrator.detailed(np.system, np.user)
-    : { text: await d.narrator(np.system, np.user), moderated: false };
+  const ask = async (user: string) => (d.narrator.detailed
+    ? await d.narrator.detailed(np.system, user)
+    : { text: await d.narrator(np.system, user), moderated: false });
+  const res = await ask(np.user);
   if (res.moderated) {
     await narrationFlag("was blocked by the model provider's moderation");
     return fallback(['provider moderation']);
@@ -314,40 +315,77 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   if (!res.text) return fallback(['no narration']);
   output = res.text;
   const names = [...facts.keep, scene.actor, ...scene.present, ...sceneNames];
-  const english = !style.language || looksEnglish(res.text, names);
-  // The narrator is never in the scene (2026-12-17, live: "I note his unexpected joy with quiet curiosity"):
-  // a sentence where it speaks as itself is dropped when it names nothing the event must (an aside); one that
-  // does may carry the outcome ("I watch the way stay shut as Kestrel turns back"), so then the plain line
-  // (review, 2026-12-17). Every check below reads what would be posted. English only (another language has the prompt's rule).
-  let text = res.text;
-  const first = english ? narratorFirstPerson(text, names) : null;
-  const dropped = first ? [`first person ("${first}")`] : [];
-  if (first) {
-    log.narration = { dropped }; // a later fallback keeps it (review, 2026-12-17)
-    const cut = withoutFirstPersonSentences(text, names);
-    const names_ = (s: string) => facts.keep.some((k) => s.toLowerCase().includes(k.toLowerCase()));
-    if (!cut.kept || cut.dropped.some(names_)) return fallback(dropped);
-    text = cut.kept;
-  }
-  const lower = text.toLowerCase();
-  const missing = facts.keep.find((k) => !lower.includes(k.toLowerCase()));
-  if (missing) return fallback([`left out "${missing}"`]);
   const given = [...facts.keep, ...facts.facts, scene.place, scene.planet, manner ?? ''].join(' ');
-  // Behind the voice and lore screens, for free: no money the event didn't have, no insults. A plain line, not a flag.
-  if (mentionsCredits(text) && !mentionsCredits(given)) return fallback(['credits not in the event']);
   // Now that buys, sales and bets carry credits, the amounts themselves must be the event's (review, 2026-12-16) —
   // and then the facts alone vouch for numbers, not the player's "how" ("shouting I'll win 9000").
   const forNumbers = facts.facts.some(mentionsCredits) ? [...facts.keep, ...facts.facts, scene.place, scene.planet].join(' ') : given;
-  const number = numberNotIn(text, forNumbers);
-  if (number) return fallback([`number ${number} not in the event`]);
-  const insult = insultIn(text, given);
-  if (insult) return fallback([`insult ("${insult}")`]);
-  // He/she only for characters whose profiles in the prompt give it (English; another language has the rule alone).
-  // Not from the player's words: a word can't say whom it means, and their "her" for Vael let the narrator call
-  // Kestrel "she" (do-gate n4, 2026-12-16) — the plain line carries their words instead. Names are skipped. Their
-  // exact words may stand inside double quotation marks: the character saying them aloud, where "he" is never them.
-  const pronoun = english ? pronounNotGiven(text, givenPronouns(db, ids), '', names, input.text) : null;
-  if (pronoun) return fallback([`pronoun ("${pronoun}") nobody gave`]);
+  /** The free checks on a narration: the text to post, or why not; and any first-person sentences cut from it. */
+  const vet = (raw: string): { text: string; dropped: string[] } | { reasons: string[]; dropped: string[] } => {
+    const english = !style.language || looksEnglish(raw, names);
+    // The narrator is never in the scene (2026-12-17, live: "I note his unexpected joy with quiet curiosity"):
+    // a sentence where it speaks as itself is dropped when it names nothing the event must (an aside); one that
+    // does may carry the outcome ("I watch the way stay shut as Kestrel turns back"), so then the plain line
+    // (review, 2026-12-17). Every check below reads what would be posted. English only (another language has the prompt's rule).
+    let text = raw;
+    const first = english ? narratorFirstPerson(text, names) : null;
+    const dropped = first ? [`first person ("${first}")`] : [];
+    const no = (reasons: string[]) => ({ reasons, dropped });
+    if (first) {
+      const cut = withoutFirstPersonSentences(text, names);
+      const names_ = (s: string) => facts.keep.some((k) => s.toLowerCase().includes(k.toLowerCase()));
+      if (!cut.kept || cut.dropped.some(names_)) return no(dropped);
+      text = cut.kept;
+    }
+    const lower = text.toLowerCase();
+    const missing = facts.keep.find((k) => !lower.includes(k.toLowerCase()));
+    if (missing) return no([`left out "${missing}"`]);
+    // Behind the voice and lore screens, for free: no money the event didn't have, no insults. A plain line, not a flag.
+    if (mentionsCredits(text) && !mentionsCredits(given)) return no(['credits not in the event']);
+    const number = numberNotIn(text, forNumbers);
+    if (number) return no([`number ${number} not in the event`]);
+    const insult = insultIn(text, given);
+    if (insult) return no([`insult ("${insult}")`]);
+    // He/she only for characters whose profiles in the prompt give it (English; another language has the rule alone).
+    // Not from the player's words: a word can't say whom it means, and their "her" for Vael let the narrator call
+    // Kestrel "she" (do-gate n4, 2026-12-16) — the plain line carries their words instead. Names are skipped. Their
+    // exact words may stand inside double quotation marks: the character saying them aloud, where "he" is never them.
+    const pronoun = english ? pronounNotGiven(text, givenPronouns(db, ids), '', names, input.text) : null;
+    if (pronoun) return no([`pronoun ("${pronoun}") nobody gave`]);
+    return { text, dropped };
+  };
+  let checked = vet(res.text);
+  if ('reasons' in checked) {
+    if (checked.dropped.length) log.narration = { dropped: checked.dropped }; // a later fallback keeps it (review, 2026-12-17)
+    return fallback(checked.reasons);
+  }
+  // A narration that names the setting gets one retry (2026-12-17: the user, twice — the prompt's rule alone left it
+  // in 13 of 18 logged lines). It reduces, never bans: a second line naming it too is posted; one that fails keeps
+  // the first, which passed. One more model call, so it takes one more from the cap and the player's daily share.
+  // A narration holding a blocked word gets none: it goes on to the safety pass, which counts it (review). One-word
+  // names count by their capital in English only.
+  const needed = [...facts.keep, ...facts.facts, manner ?? '', input.text];
+  const capitals = { capitals: !style.language };
+  const named = settingNameIn(checked.text, scene, needed, capitals);
+  if (named) {
+    const again = !hitsBaseline(res.text) && !hitsServerTerm(db, res.text)
+      && isNarrationEnabled(db) && !isAiPaused(db, now) && !isAiBlocked(db, scene.userId)
+      && classifiersReady(d.classifiers) && (!d.narrator.ready || d.narrator.ready()) && consumeNarrationBudget(db, now, scene.userId);
+    const setting: Record<string, unknown> = { named, retried: again };
+    log.setting = setting;
+    if (again) {
+      const second = await ask(`${np.user}\n\n${settingNote(named, facts.keep, style.language)}`);
+      // A blocked retry still counts, but the first line, which passed, goes on to the safety pass (review, 2026-12-17).
+      if (second.moderated) await narrationFlag("had its retry blocked by the model provider's moderation", undefined, 'Its first line went on to the safety check instead.');
+      const next = second.text && !second.moderated ? vet(second.text) : null;
+      if (next && !('reasons' in next)) {
+        setting.replaced = checked.text; // the operator's: withheld text isn't shown to GMs
+        checked = next;
+        output = second.text;
+        setting.stillNamed = settingNameIn(next.text, scene, needed, capitals) !== null;
+      } else setting.kept = `first (${second.moderated ? 'provider moderation' : next ? next.reasons.join('; ') : 'no narration'})`;
+    }
+  }
+  const { text, dropped } = checked;
   const v = await checkAiOutput(
     db,
     text,

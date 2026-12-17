@@ -784,7 +784,19 @@ the content-safety layer (§7c) before it is posted.
   `retryNote(reason, req, language?)`: the note for one retry after a
   `missing "…"`, `too long` or `first person` rejection (asking for the line's
   language again when not English), else null. `inspectNarration(…, { lenient:
-  true })` skips just those three checks.
+  true })` skips just those three checks. `settingNamed(line, place, needed,
+  {capitals?})` (2026-12-17): the place as the line writes it — its letter and
+  digit runs with 1–3 of anything else between (dashes, spaces, a channel's
+  "🍺│"), any case, with no Latin, Cyrillic or Greek letter or digit on either
+  side (so CJK around it still matches) — unless a `needed` string holds it as
+  a whole name, else null. A one-word name with no digit counts only
+  capitalized and not at a sentence's start, and never with `capitals: false`
+  (narration in another language). `settingNameIn(line, {place, planet},
+  needed, opts)` tries the place, then the planet without a leading or
+  trailing "planet" word; `settingNote(named, keep, language?)` is the
+  retry's note.
+  `/ai audit` shows a logged `setting` as `named the place ("…"), retried`
+  (or `not retried`, `retried, named again`, `retried, kept the first (…)`).
 - **narrator.ts** — `narrate(db, req, ai: AiClients | null, now)`: checks first —
   clients + enabled, the server not safety-paused (`isAiPaused`), no `keep` name on
   a blocklist (a blocked name skips the model entirely), and with an `actorId` not
@@ -798,6 +810,15 @@ the content-safety layer (§7c) before it is posted.
   `ready()` — and `consumeNarrationBudget`; the first reply is audited `replaced`
   with reasons `[reason, 'retried']` and the same prompt plus the note is sent;
   the hourly quota counts the line once)
+  → (one setting retry, when `settingNameIn(line, req.setting, [...keep,
+  canonical], {capitals: !language})` finds a name, there was no retry
+  before and the raw reply hits neither `hitsBaseline` nor `hitsServerTerm`:
+  the same entry checks and `consumeNarrationBudget`, the prompt plus
+  `settingNote`; a second line that passes the validator replaces the first,
+  audited `replaced` with `named the setting`; else the first stays; a
+  moderated retry is audited `[provider moderation, setting retry]` and
+  flagged, its alert saying the first line went on; the verdict logs
+  `setting: {named, retried, stillNamed | kept}`)
   → `checkAiOutput` (§7c) → audit row. A
   provider moderation refusal, a validator rejection or a failed check is audited
   as `replaced` and returns null (a flagged one also `recordFlag`s and alerts the
@@ -974,7 +995,18 @@ the content-safety layer (§7c) before it is posted.
     stop) drops the sentences where the narrator speaks as itself, logged
     `narration.dropped` (kept by a later fallback too); nothing left, or a
     dropped sentence naming a `keep` → the plain line (2026-12-17, review); every later
-    check reads the trimmed text → every `keep` name present → `checkAiOutput` (≤ 600 chars) →
+    check reads the trimmed text → every `keep` name present, credits, numbers,
+    insults, pronouns (these free checks are `vet()`) → when `settingNameIn`
+    finds the place or planet (needed: keep, facts, manner, the player's
+    screened text; `capitals: !language`), one retry if the raw reply hits no
+    blocked word (`hitsBaseline`, `hitsServerTerm`), narration is on, not
+    paused, the player not GM-blocked, classifiers and narrator ready and
+    `consumeNarrationBudget` (the gate's unit covered the first call): the
+    prompt plus `settingNote`; a second line that passes `vet()` is used, else
+    the first; a moderated retry is flagged (`narrationFlag`, "its first line
+    went on"); `log.setting` = `{named, retried, stillNamed | kept,
+    replaced?}`, `replaced` holding the first line for the operator
+    (2026-12-17) → `checkAiOutput` (≤ 600 chars) →
     `{stage, privateReply, publicPost, card?}`; the public post is the narration or
     the plain line, plus `-#` subtext. With no `narration`, stage `done` posts
     `publicLine` as written (audit `posted`, else `private`) and passes `card`

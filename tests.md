@@ -803,6 +803,17 @@ style cases in `src/ai/do/run.test.ts`, `src/ai/narrator.test.ts`,
 - [ ] The `/character` sheet's posting note and `/help` mention `/edit`, ❌ and
   **Apps**; `/help` shows as a card and lists every command.
 
+## 25. The narrator names the place less, checked (2026-12-17)
+
+- [ ] Several `/do`s and arrivals in one place → most lines describe it
+  without naming it; `/ai audit` says "named the place (…)" on lines that
+  named it the first time, and how the retry went.
+- [ ] A place with a one-word name (e.g. "refinery") → "the refinery" in a
+  line isn't retried; "the Refinery" is.
+- [ ] `/do go to <a place>` you can't reach → the refusal still names it
+  without a retry; a departure still names where you're going.
+- [ ] `/gm config narration` usage → a retried line counted two calls.
+
 ## 27. Changing your profile with `/profile` (2026-12-17)
 
 - [ ] `/profile` → your sheet with menus for species, origin and demeanor (the
