@@ -767,7 +767,8 @@ the content-safety layer (§7c) before it is posted.
   interest … shown in what you notice". `SETTING_RULE` (2026-12-17, both
   prompts, after the "never say where anyone came from" rule): don't name the
   setting or its planet, describe it; the "Setting:" line stays in the user
-  message. `executeDoAction`'s facts no longer carry "at ${place}" (a refused
+  message; line narration's place rule no longer says "or setting" (review).
+  `executeDoAction`'s facts no longer carry "at ${place}" (a refused
   move "stays put"). `narratorStyle.test` strips it with the other rules added
   since the fixture. `inspectNarration` rejects an English
   line (`pronouns` given) with `first person ("I")` from

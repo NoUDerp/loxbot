@@ -66,8 +66,8 @@ location you currently occupy.
     The narrator **doesn't name the setting** or its planet (2026-12-17, the
     user: "it feels monotonous the way it keeps referencing the name of the
     location"; live `/do` lines named "landing-port-36" in most narrations): it
-    is still told where it is, to describe the place, but every line is posted
-    in that place's own channel. Both prompts say so (a prompt rule, not a code
+    is still told where it is, to describe the place, but readers already know
+    where they are. Both prompts say so (a prompt rule, not a code
     check), and a `/do`'s facts no longer end "at <place>" ("Kestrel drops 3×
     Ferrite Ore on the ground."; a refused move: "Kestrel stays put."). A
     place someone sets off for is still named.

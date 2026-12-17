@@ -46,6 +46,8 @@ const style = (s: Partial<NarrationStyle>): NarrationStyle => ({ ...DEFAULT_STYL
 const REWORDED: [now: string, before: string][] = [
   [' and, lightly, a quiet interest in the organics, shown in what you notice', ' and, lightly, your own quiet interest in the organics'],
   ['. Let a quiet interest in the organics show, lightly, in what you notice', '. Let your own quiet interest in the organics show, lightly'],
+  // The setting goes unnamed (2026-12-17, review): the place rule no longer allows naming it.
+  ['- Never name a place that is not in the event line, and never say where', '- Never name a place that is not in the event line or setting, and never say where'],
 ];
 const sansPronounRule = <T extends { system: string }>(p: T, doRule = false): T => {
   // SETTING_RULE: the setting goes unnamed (2026-12-17).
@@ -215,10 +217,13 @@ describe('review fixes (2026-12-15)', () => {
 describe('the setting goes unnamed (2026-12-17)', () => {
   // The user: "it feels monotonous the way it keeps referencing the name of the location". Every line is posted in that place's channel.
   it('both narrators are told not to name the setting or its planet, and to describe it instead', () => {
-    expect(SETTING_RULE).toBe("- Don't name the setting or its planet: the line is posted in that place's own channel, so readers know where it is. Describe the place instead, if it helps.");
+    expect(SETTING_RULE).toBe("- Don't name the setting or its planet: readers already know where they are. Describe the place instead, if it helps.");
     const line = buildNarrationPrompt('The Curious', arrival);
     expect(line.system).toContain(`${SETTING_RULE}\n`);
     expect(line.user).toContain('Setting: '); // still given, for the description
+    // No mixed signal: the old rule let the setting be named (review).
+    expect(line.system).toContain("- Never name a place that is not in the event line, and never say where\n");
+    expect(line.system).not.toContain('in the event line or setting');
     const doLine = narratorPrompt('The Curious', where, facts);
     expect(doLine.system).toContain(`${SETTING_RULE}\n`);
     expect(doLine.user).toContain(`Setting: ${where.place}`);
