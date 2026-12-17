@@ -811,7 +811,7 @@ const gm: Command = {
             console.error('recordDiscovery (gm move) failed:', error);
           }
           try {
-            await deps.announce(destId, `*${player.character_name} arrives.*`);
+            await deps.announce(destId, `*${player.character_name} arrives.*`, { kind: 'arrival', keep: [player.character_name] });
           } catch (error) {
             console.error('gm move announce failed:', error);
           }

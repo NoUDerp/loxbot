@@ -1,10 +1,10 @@
 import Database from 'better-sqlite3';
 import { ChannelType, PermissionFlagsBits, type Client } from 'discord.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { setModFeedChannelId, setSafetyAiName, setWorldAiName } from '../db/repositories/config.js';
 import { createPlayer } from '../db/repositories/players.js';
-import { aiWrittenMessage, canEmbed, feedWhere, feedWho, formatModFeed, NARRATION_COLOR, narrationMessage, postModFeed, signAsAI } from './aiIdentity.js';
+import { aiWrittenMessage, canEmbed, feedWhere, feedWho, formatModFeed, NARRATION_COLOR, narrationMessage, postModFeed, sendNarration, signAsAI } from './aiIdentity.js';
 
 function freshDb() {
   const db = new Database(':memory:');
@@ -47,6 +47,39 @@ describe('narrationMessage — narration as a card (2026-12-17)', () => {
   it('falls back to the signed line where the bot may not embed links', () => {
     const db = freshDb();
     expect(narrationMessage(db, '*Vael arrives.*', false)).toEqual(aiWrittenMessage(db, '*Vael arrives.*'));
+  });
+});
+
+describe('sendNarration', () => {
+  it('sends the card; if Discord turns it down, the signed line instead (review, 2026-12-17)', async () => {
+    const db = freshDb();
+    const ok = { send: vi.fn(async (o: unknown) => ({ id: 'm1', o })) };
+    expect(await sendNarration(ok, db, '*Vael arrives.*')).toMatchObject({ id: 'm1' });
+    expect(ok.send).toHaveBeenCalledWith(narrationMessage(db, '*Vael arrives.*'));
+
+    const refuses = { send: vi.fn(async (o: { embeds?: unknown }) => { if (o.embeds) throw new Error('Invalid Form Body'); return { id: 'm2' }; }) };
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await sendNarration(refuses, db, '*Vael arrives.*')).toEqual({ id: 'm2' });
+    expect(refuses.send).toHaveBeenLastCalledWith(aiWrittenMessage(db, '*Vael arrives.*'));
+
+    const fails = { send: vi.fn(async () => { throw new Error('Missing Access'); }) };
+    expect(await sendNarration(fails, db, 'x')).toBeNull();
+  });
+
+  it('sends the signed line straight away where the bot may not embed links', async () => {
+    const db = freshDb();
+    const me = { id: 'bot' };
+    const ch = { guild: { members: { me } }, permissionsFor: () => ({ has: () => false }), send: vi.fn(async () => ({ id: 'm3' })) };
+    await sendNarration(ch, db, '*Vael arrives.*');
+    expect(ch.send).toHaveBeenCalledTimes(1);
+    expect(ch.send).toHaveBeenCalledWith(aiWrittenMessage(db, '*Vael arrives.*'));
+  });
+
+  it("cuts a narrator's name to the 256 characters a card's author can hold", () => {
+    const db = freshDb();
+    setWorldAiName(db, 'N'.repeat(300));
+    const msg = narrationMessage(db, 'x') as { embeds: { author: { name: string } }[] };
+    expect(msg.embeds[0]!.author.name).toHaveLength(256);
   });
 });
 

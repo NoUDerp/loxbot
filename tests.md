@@ -245,8 +245,10 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
   cards with a lavender bar, the narrator's name on top and the line inside
   (also with narration off: the plain line, as a card). A weather change → a
   card, deleted after the usual time. `/do` with a hunt → a card with "Victory ·
-  …" as its footer. Deaths, mining and wanted lines stay plain signed lines and
-  still mention the player.
+  Loot: …" as its footer. A shuttle's departure and arrival lines → cards; its
+  boarding notice stays a signed line with the reaction. `/gm move` → the
+  arrival is a narrated card. Deaths, mining and wanted lines stay plain signed
+  lines and still mention the player.
 - [ ] Deny the bot **Embed Links** in one location → narration there is the
   signed line (`**The Curious** · *…*`) instead of a card.
 - [ ] 🚩 on a narration card the AI wrote → the mod-feed says "an **AI-written**

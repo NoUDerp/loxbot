@@ -61,10 +61,35 @@ export function narrationMessage(db: Db, text: string, embed = true):
   | ReturnType<typeof aiWrittenMessage> {
   if (!embed) return aiWrittenMessage(db, text);
   const cut = text.lastIndexOf(SUBTEXT);
+  // A card's author holds 256 characters; the AI name has no cap of its own.
+  const author = { name: getWorldAiName(db).slice(0, 256) };
   const card: NarrationCard = cut === -1
-    ? { color: NARRATION_COLOR, author: { name: getWorldAiName(db) }, description: text }
-    : { color: NARRATION_COLOR, author: { name: getWorldAiName(db) }, description: text.slice(0, cut), footer: { text: text.slice(cut + SUBTEXT.length) } };
+    ? { color: NARRATION_COLOR, author, description: text }
+    : { color: NARRATION_COLOR, author, description: text.slice(0, cut), footer: { text: text.slice(cut + SUBTEXT.length) } };
   return { embeds: [card], allowedMentions: NO_PINGS };
+}
+
+/**
+ * Send a narrated line: a card where the bot may embed links, else the signed
+ * line; and if Discord turns the card down, the signed line after all, so a
+ * line is never lost to its look (review, 2026-12-17). The sent message, or
+ * null if nothing could be sent. Never throws.
+ */
+export async function sendNarration<C extends { send(options: never): Promise<unknown> }>(
+  channel: C,
+  db: Db,
+  text: string,
+): Promise<Awaited<ReturnType<C['send']>> | null> {
+  type Sent = Awaited<ReturnType<C['send']>>;
+  const send = (options: unknown) => (channel.send as (o: unknown) => Promise<Sent>).call(channel, options);
+  if (canEmbed(channel)) {
+    try {
+      return await send(narrationMessage(db, text));
+    } catch (err) {
+      console.warn('Narration card refused; sending the plain line:', err);
+    }
+  }
+  return send(aiWrittenMessage(db, text)).catch(() => null);
 }
 
 /**

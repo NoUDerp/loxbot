@@ -53,6 +53,16 @@ describe('handleReportReaction', () => {
     expect(JSON.parse(listAudit(db)[0]!.verdict ?? '{}')).toMatchObject({ aiWritten: true });
   });
 
+  it("knows a /do card by its line, with the result in the card's footer", async () => {
+    setModFeedChannelId(db, 'feed');
+    recordAudit(db, { at: Date.now(), kind: 'do', output: 'Vael bests the Gravewolf in three quick strikes.', outcome: 'posted' });
+    const { reaction, feedSends } = fakeReaction({
+      messageId: 'm-do', content: '', embeds: [{ description: 'Vael bests the Gravewolf in three quick strikes.', footer: { text: 'Victory · Loot: 2× hide.' } }],
+    });
+    await handleReportReaction(reaction, reporter('u-do'));
+    expect((feedSends[0] as { content: string }).content).toContain('AI-written');
+  });
+
   it('counts one report per person per message', async () => {
     const { reaction, feedSends } = fakeReaction({});
     await handleReportReaction(reaction, reporter());

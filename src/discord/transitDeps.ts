@@ -3,7 +3,7 @@ import type { Db, TransitDeps } from '../types.js';
 import { makeVisibilityFns } from './visibility.js';
 import { refreshPresence } from './presenceDisplay.js';
 import { BOARDING_EMOJI } from '../world/transit.js';
-import { signAsAI } from './aiIdentity.js';
+import { sendNarration, signAsAI } from './aiIdentity.js';
 import { evictGuestFromRooms } from './roomThreads.js';
 
 export function buildTransitDeps(client: Client, db: Db): TransitDeps {
@@ -13,10 +13,11 @@ export function buildTransitDeps(client: Client, db: Db): TransitDeps {
     now: () => Date.now(),
     grantView,
     revokeView,
+    // Shuttle lines are narration (character names, never mentions): cards. Boarding stays a signed notice.
     async announce(channelId, message) {
       const channel = await client.channels.fetch(channelId).catch(() => null);
       if (channel && 'isSendable' in channel && channel.isSendable()) {
-        await channel.send(signAsAI(db, message)).catch(() => {});
+        await sendNarration(channel, db, message);
       }
     },
     async refreshPresence(locationId) {
