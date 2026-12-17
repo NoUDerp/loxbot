@@ -7,7 +7,7 @@
  * why (for tests and logs, never shown).
  */
 import { profileTextProblem } from '../ai/safety/blocklist.js';
-import { getMudAiName, getSafetyAiName, getWorldAiName, isCharacterPostsEnabled } from '../db/repositories/config.js';
+import { getBotName, getMudAiName, getSafetyAiName, getWorldAiName, isCharacterPostsEnabled } from '../db/repositories/config.js';
 import { getLocation } from '../db/repositories/locations.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { getRoom } from '../db/repositories/rooms.js';
@@ -95,12 +95,14 @@ const sameName = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\s+/g
 
 /**
  * Whether posting under this name would pass for someone else: the game's
- * AI voices (the narrator's name is the bot's own nickname), or another
- * active character with the same name (the review of 2026-12-14).
+ * AI voices, the bot's own name when a GM gave it one (2026-12-17; else it is
+ * the narrator's), or another active character with the same name (the
+ * review of 2026-12-14).
  */
 export function impersonates(db: Db, userId: string, name: string): boolean {
   const n = sameName(name);
-  if ([getWorldAiName(db), getMudAiName(db), getSafetyAiName(db)].some((ai) => sameName(ai) === n)) return true;
+  const voices = [getWorldAiName(db), getMudAiName(db), getSafetyAiName(db), getBotName(db) ?? ''].filter(Boolean);
+  if (voices.some((ai) => sameName(ai) === n)) return true;
   const others = db.prepare("SELECT character_name FROM players WHERE state = 'active' AND user_id != ?").all(userId) as { character_name: string }[];
   return others.some((o) => sameName(o.character_name) === n);
 }

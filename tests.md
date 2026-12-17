@@ -792,8 +792,11 @@ style cases in `src/ai/do/run.test.ts`, `src/ai/narrator.test.ts`,
 ## 26. The bot's own name (2026-12-17)
 
 - [ ] `/gm config bot-name name:Roleplay` → the bot shows as Roleplay in the
-  member list and on its posts; narration still calls the narrator The
-  Curious, and signed notices say **The Curious** · ….
+  member list and on its posts and narration cards; signed notices still say
+  **The Curious** · …, and the weather and character-sheet footers say The
+  Curious.
+- [ ] A player whose character is named Roleplay posts → it isn't reposted
+  under that name (their message stays as typed).
 - [ ] Restart the bot → it's still Roleplay.
 - [ ] `/gm config ai-name` → the bot's name stays Roleplay.
 - [ ] `/gm config bot-name` with no name → the bot wears the narrator's name

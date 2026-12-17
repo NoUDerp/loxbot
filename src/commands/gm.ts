@@ -582,9 +582,10 @@ const gm: Command = {
         setBotName(db, name);
         const worn = interaction.guild ? await syncBotNickname(interaction.guild, db) : false;
         const said = name
-          ? `The bot is called **${name}** here now. In the story the narrator is still ${getWorldAiName(db)}.`
-          : `The bot wears the narrator's name again: **${getWorldAiName(db)}**.`;
-        await interaction.editReply({ content: worn ? said : `${said} Discord didn't let me change my nickname: I need the **Change Nickname** permission.` });
+          ? `Saved: the bot's name here is **${name}**. In the story the narrator is still ${getWorldAiName(db)}.`
+          : `Saved: the bot wears the narrator's name again, **${getWorldAiName(db)}**.`;
+        // false is any refusal (most often a missing permission): the name is kept and tried again at every startup (review).
+        await interaction.editReply({ content: worn ? said : `${said} Discord didn't change my nickname yet; check that I have **Change Nickname**. I'll try again whenever I start.` });
         return;
       }
       else if (sub === 'mud-ai-name') {
