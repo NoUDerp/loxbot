@@ -916,7 +916,8 @@ the content-safety layer (§7c) before it is posted.
     an optional `manner` (≤ 15 words) — plus, at a starport only,
     `book_shuttle {destination?, cancel?}` (2026-12-17), `look_at {person}` when
     someone else is here (2026-12-17; no `manner`, as it's never narrated; in
-    clarify's `ACTIONS`, "Look at whom?"), and `look`, `roleplay {summary}`,
+    clarify's `ACTIONS`; `clarifyQuestion` adds "Vael (1) is <@id>; …", as no
+    confirmation follows), and `look`, `roleplay {summary}`,
     `clarify {action, options[], verb?}`, `cannot_do`; a tool with nothing to
     name is left out. `parseDoCall(call, scene)` → `DoAction` (ids, quantities
     clamped, walk unless vehicle asked) or `invalid`; a clarify keeps only real
@@ -965,7 +966,7 @@ the content-safety layer (§7c) before it is posted.
     the plain line, plus `-#` subtext. With no `narration`, stage `done` posts
     `publicLine` as written (audit `posted`, else `private`) and passes `card`
     on; the narrator isn't called (2026-12-17). The audit logs `look_at` by the
-    person's name. A blocklisted kept name means no public
+    person's name, and its `output` is the posted line. A blocklisted kept name means no public
     line at all (stage `silent`). One `ai_audit` row of kind `do`. The
     player's flagged words alert the mod-feed and count a strike only when
     `strikePlayer` (off: `DO_STRIKES` in `doFlow.ts`); a flagged narration

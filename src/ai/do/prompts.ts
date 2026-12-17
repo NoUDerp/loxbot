@@ -33,10 +33,10 @@ Always call exactly one tool:
 - an action tool when the player clearly wants that action and its details are clear;
 - clarify when the action is clear but which person, place, item or creature is not — list the candidates; don't guess between real options;
 - look when they want to look around or ask what is here;
-- look_at when they want to look a character over: study, inspect or size them up, or learn who they are;
+- look_at, when it is offered, when they want to look over another character here: study, inspect or size them up, or learn who they are;
 - roleplay for speech, gestures or emotions with no game effect;
 - cannot_do for anything the game has no action for here.
-A look meant to be seen (a glare, a wink, a nod) is roleplay.
+A look meant to be seen (a glare, a nod) is roleplay. Someone who isn't here can't be looked over: call cannot_do.
 
 Players misspell and write in any language: interpret generously, and use the names exactly as the tools list them.
 Whether an action works is the game's decision, not yours: if they ask to go somewhere, call move even if it may fail.
@@ -133,6 +133,11 @@ const VERB: Record<ActionName, string> = {
 
 /** The clarify question for an action, with the consume verb when known. */
 export function clarifyQuestion(action: ActionName, options: DoAction[]): string {
+  // No confirmation follows a look, so the question says whose character each is, as a risky action's does (review, 2026-12-17).
+  if (action === 'look_at') {
+    const whose = options.flatMap((o) => (o.kind === 'look_at' ? [`${o.person.label} is <@${o.person.userId}>`] : []));
+    return `${VERB.look_at} ${whose.join('; ')}.`;
+  }
   if (action === 'consume') {
     const verb = options[0]?.kind === 'consume' ? options[0].verb : undefined;
     return verb === 'drink' ? 'Drink which?' : verb === 'eat' ? 'Eat which?' : VERB.consume;

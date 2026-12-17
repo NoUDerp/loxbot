@@ -56,7 +56,8 @@ describe('/do looks someone over, as /look (2026-12-17)', () => {
     const action = parseDoCall({ name: 'clarify', args: { action: 'look_at', options: ['Vael (1)', 'Vael (2)'] }, raw: '' }, scene);
     expect(action).toMatchObject({ kind: 'clarify', action: 'look_at' });
     if (action.kind !== 'clarify') throw new Error('not clarify');
-    expect(clarifyQuestion('look_at', action.options)).toBe('Look at whom?');
+    // No confirmation follows a look, so the question says whose character each is, as a risky action's does (review).
+    expect(clarifyQuestion('look_at', action.options)).toBe('Look at whom? Vael (1) is <@vael>; Vael (2) is <@vael2>.');
     expect(action.options.map(optionLabel)).toEqual(['Vael (1)', 'Vael (2)']);
   });
 
@@ -97,7 +98,8 @@ describe('/do looks someone over, as /look (2026-12-17)', () => {
 
   it('the interpreter is told a look at someone is look_at, and a look meant to be seen is roleplay', () => {
     const { system } = interpreterPrompt('scene', 'look vael over');
-    expect(system).toContain('- look_at when they want to look a character over: study, inspect or size them up, or learn who they are;');
-    expect(system).toContain('A look meant to be seen (a glare, a wink, a nod) is roleplay.');
+    expect(system).toContain('- look_at, when it is offered, when they want to look over another character here: study, inspect or size them up, or learn who they are;');
+    expect(system).toContain('A look meant to be seen (a glare, a nod) is roleplay. Someone who isn\'t here can\'t be looked over: call cannot_do.');
+    expect(system).not.toContain('a wink, a nod'); // a wink is the young rule's (review)
   });
 });

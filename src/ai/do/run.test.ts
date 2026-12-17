@@ -498,12 +498,12 @@ describe('runDo', () => {
     expect(await runDo(deps)).toEqual({ stage: 'done', privateReply: '**Vael** noticed you looking.', publicPost: '*Vael notices Kestrel watching.*', card });
     expect(executed).toMatchObject([{ kind: 'look_at', person: { userId: 'vael' } }]);
     expect(n.seen).toHaveLength(0);
-    expect(audit().outcome).toBe('posted');
+    expect(audit()).toMatchObject({ outcome: 'posted', output: '*Vael notices Kestrel watching.*' }); // the AI log shows what was posted (review)
     expect(JSON.parse(audit().verdict!).action).toEqual({ kind: 'look_at', person: 'Vael' });
     // Unnoticed: nothing posted, the card alone.
     const quiet = setup({ narrator: n.c, interpreter: interpreter('look_at', { person: 'Vael' }).c, outcome: { ok: true, privateReply: '', card: { ...card, noticed: false } } });
     expect(await runDo(quiet.deps)).toMatchObject({ stage: 'done', privateReply: '', publicPost: null, card: { noticed: false } });
-    expect(quiet.audit().outcome).toBe('private');
+    expect(quiet.audit()).toMatchObject({ outcome: 'private', output: null });
   });
 });
 

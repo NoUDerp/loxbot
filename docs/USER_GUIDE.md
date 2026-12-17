@@ -296,7 +296,7 @@ can type up to 300 characters, in any language.
 - **Looking someone over:** "look Vael over" or "inspect Vael" works like
   `/look`. Only you see their card, and nothing is narrated. If they notice,
   you're told and the same notice card is posted. A look meant to be seen,
-  like a glare or a wink, is roleplay and is narrated.
+  like a glare or a nod, is roleplay and is narrated.
 - **Your words stay private.** What you typed is never posted. Questions such
   as "which item?" or "pay the fare?" come to you privately.
 - **One action at a time:** "walk to the market and buy bread" does only the

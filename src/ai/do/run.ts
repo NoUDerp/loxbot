@@ -274,6 +274,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   if (!outcome.narration) {
     // A code-written line (a look's notice) is posted as written; the narrator isn't asked.
     const line = outcome.publicLine ?? null;
+    output = line; // so the AI log shows what was posted (review)
     const done = finish('done', outcome.privateReply, line, line ? 'posted' : 'private');
     return outcome.card ? { ...done, card: outcome.card } : done;
   }

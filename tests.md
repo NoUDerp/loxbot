@@ -773,7 +773,9 @@ style cases in `src/ai/do/run.test.ts`, `src/ai/narrator.test.ts`,
 - [ ] The same at a character with more Perception → "**Name** noticed you
   looking." above the card, and the notice card in the channel; again within
   the hour → told again, no second card.
-- [ ] Two characters with the same name here → asked "Look at whom?".
+- [ ] Two characters with the same name here → asked "Look at whom?", with
+  whose character each is.
+- [ ] `/do look <someone elsewhere> over` → refused privately; nothing posted.
 - [ ] `/do glare at <name>` → still narrated as roleplay.
 - [ ] `/do look around` → still the place list.
 - [ ] `/look` itself is unchanged.
