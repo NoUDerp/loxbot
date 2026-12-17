@@ -115,8 +115,8 @@ sheet. The welcome says when this applies to you.
   finish the new character's form. Then your old character is deleted for
   good: money, items, places found, rooms and profile. Posts already made
   stay. The new one starts with 1,000 credits.
-  - You can't start over while travelling, aboard a flight, held in a cell or
-    wanted.
+  - You can't start over while travelling, aboard a shuttle in flight, held in a
+    cell or wanted. Starting over gives up a booked shuttle seat.
 - `/register name:<name> species:<species>` is a bare-bones fallback for
   creating a character, with no bio or traits. Use orientation if you can.
 
@@ -162,8 +162,10 @@ sheet. The welcome says when this applies to you.
 - **To board,** press **🚀 Book a seat** on the board, any time. While a
   shuttle is boarding you get a seat on it; otherwise you're booked on the next
   one, and your seat is kept for you when it starts boarding. Be at the
-  starport when it leaves. **To cancel,** press it again. Only you see the
-  reply.
+  starport when it leaves. **To cancel,** press it again (while it boards,
+  that gives up the seat you booked). Only you see the reply.
+- A booked seat only flies where it said. If a GM changes the starports and the
+  next shuttle goes somewhere else, your booking is dropped, so book again.
 - You hold one seat at a time: booking at another starport gives up the old
   one.
 - Shuttles are free. You can't board while you are **wanted** or imprisoned.
@@ -279,10 +281,16 @@ can type up to 300 characters, in any language.
 - **What it can do:** the AI picks **one** game action and the game runs it
   exactly as the slash command would. The actions are move, pick up, drop, eat
   or drink, hunt, gather, mine, look around, buy, sell, give, gamble, steal,
-  trade, accuse, apprehend, or plain roleplay such as a gesture, a line or a
-  mood. The Curious then narrates the result in the channel. Plain roleplay
-  gets no private reply, as the narration says it all; you're only told if it
-  couldn't be posted.
+  trade, accuse, apprehend, book or cancel a shuttle seat, or plain roleplay
+  such as a gesture, a line or a mood. The Curious then narrates the result in
+  the channel. Plain roleplay gets no private reply, as the narration says it
+  all; you're only told if it couldn't be posted.
+- **Shuttles:** at a starport, "book a seat on the shuttle" books the same
+  seat as the board's button, and only you see the reply. Asking again won't
+  cancel it; say "cancel my seat" for that. If the next shuttle flies
+  somewhere else, nothing is booked and you're told where it goes. Elsewhere,
+  asking to go to a place you know on another planet tells you to take a
+  shuttle, and from which starport if you know one.
 - **Your words stay private.** What you typed is never posted. Questions such
   as "which item?" or "pay the fare?" come to you privately.
 - **One action at a time:** "walk to the market and buy bread" does only the

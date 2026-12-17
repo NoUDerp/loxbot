@@ -6,6 +6,10 @@ import type { AiClients, Completer, ToolReply } from '../ai/llmClient.js';
 import { setNarrationEnabled } from '../ai/narration.js';
 import { listAudit } from '../db/repositories/aiAudit.js';
 import type { MovementDeps } from '../types.js';
+import { addDiscovery } from '../db/repositories/playerDiscoveries.js';
+import { setPlayerLocation } from '../db/repositories/players.js';
+import { getBooking } from '../db/repositories/shuttleBookings.js';
+import { createRoute } from '../db/repositories/transitRoutes.js';
 import { NOT_POSTED, performDo, performDoOutcome, type DoFlowDeps } from './doFlow.js';
 
 function clients(call: ToolReply['calls'][number] | null, narration: string | null): AiClients {
@@ -55,6 +59,34 @@ describe('performDo', () => {
   it('an action with something to say still says it, posted or not', async () => {
     const { deps } = setup({ post: async () => false });
     expect(await performDo(deps)).toBe('Dropped 2× Ferrite Ore.');
+  });
+
+  it('the live request (2026-12-17): "book a seat on the shuttle to …" at a starport books it, privately, posting nothing', async () => {
+    const ai = clients({ name: 'move', args: { destination: 'Abrogate Tavern', method: 'vehicle', manner: 'books a seat on the shuttle' }, raw: '' }, 'unused');
+    const { db, deps, posts } = setup({ text: 'book a seat on the shuttle to abrogate tavern', ai });
+    const port = { dest_location_id: '', flight_duration: 60_000, departure_interval: 300_000, boarding_window: 60_000, next_departure_at: NOW + 300_000, rotation: 0 };
+    createRoute(db, { ...port, id: 'landing-port-36', hub_location_id: 'landing-port-36', vehicle_channel_id: 'v1' });
+    createRoute(db, { ...port, id: 'abrogate-tavern', hub_location_id: 'abrogate-tavern', vehicle_channel_id: 'v2' });
+    setPlayerLocation(db, ACTOR, 'landing-port-36');
+    addDiscovery(db, ACTOR, 'abrogate-tavern', NOW);
+    expect(await performDo(deps)).toMatch(/^Seat booked on the next shuttle to \*\*Abrogate Tavern\*\*/);
+    expect(posts).toEqual([]);
+    expect(getBooking(db, ACTOR)?.dest_location_id).toBe('abrogate-tavern');
+    expect(JSON.parse(listAudit(db, 10).find((r) => r.kind === 'do')!.verdict!).stage).toBe('done');
+  });
+
+  it('book_shuttle, called as such, books through the whole /do too; asked again, the seat stays (review)', async () => {
+    const ai = clients({ name: 'book_shuttle', args: { destination: 'Abrogate Tavern' }, raw: '' }, 'unused');
+    const { db, deps, posts, tick } = setup({ text: 'catch the shuttle to abrogate tavern', ai });
+    const port = { dest_location_id: '', flight_duration: 60_000, departure_interval: 300_000, boarding_window: 60_000, next_departure_at: NOW + 300_000, rotation: 0 };
+    createRoute(db, { ...port, id: 'landing-port-36', hub_location_id: 'landing-port-36', vehicle_channel_id: 'v1' });
+    createRoute(db, { ...port, id: 'abrogate-tavern', hub_location_id: 'abrogate-tavern', vehicle_channel_id: 'v2' });
+    setPlayerLocation(db, ACTOR, 'landing-port-36');
+    expect(await performDo(deps)).toMatch(/^Seat booked on the next shuttle to \*\*Abrogate Tavern\*\*/);
+    tick(DO_COOLDOWN_MS);
+    expect(await performDo(deps)).toMatch(/^You're already booked on the next shuttle to \*\*Abrogate Tavern\*\*/);
+    expect(posts).toEqual([]);
+    expect(getBooking(db, ACTOR)?.dest_location_id).toBe('abrogate-tavern');
   });
 
   it("gives the executor the player's questions and the commands' after-effects: a steal is confirmed, picked privately, and posts nothing", async () => {

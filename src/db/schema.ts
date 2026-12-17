@@ -122,6 +122,7 @@ CREATE TABLE IF NOT EXISTS starport_boards (
 CREATE TABLE IF NOT EXISTS shuttle_bookings (
   user_id TEXT PRIMARY KEY,
   route_id TEXT NOT NULL,
+  dest_location_id TEXT,
   booked_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS flights (
@@ -354,6 +355,9 @@ export function applySchema(db: Db): void {
     .some((c) => c.name === 'biome');
   if (!hasBiome) db.exec('ALTER TABLE locations ADD COLUMN biome TEXT');
   // Additive migration: add players.imprisoned and players.charge if an older DB predates them.
+  // Where a booked seat was promised to fly (review, 2026-12-17); null on a booking made before.
+  const bookingCols = (db.prepare('PRAGMA table_info(shuttle_bookings)').all() as { name: string }[]).map((c) => c.name);
+  if (!bookingCols.includes('dest_location_id')) db.exec('ALTER TABLE shuttle_bookings ADD COLUMN dest_location_id TEXT');
   const playerCols = (db.prepare('PRAGMA table_info(players)').all() as { name: string }[]).map((c) => c.name);
   if (!playerCols.includes('imprisoned')) db.exec('ALTER TABLE players ADD COLUMN imprisoned INTEGER NOT NULL DEFAULT 0');
   if (!playerCols.includes('charge')) db.exec('ALTER TABLE players ADD COLUMN charge TEXT');

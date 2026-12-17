@@ -34,6 +34,8 @@ export type DoAction =
   | { kind: 'steal' | 'accuse' | 'apprehend'; person: ScenePerson; manner?: string }
   | { kind: 'trade'; person: ScenePerson; offer: SceneItem; offerQuantity: number; wantItemId: string; want: string; wantQuantity: number; manner?: string }
   | { kind: 'look' }
+  /** A seat on this starport's shuttle (2026-12-17); `destId` null: wherever the next one flies. */
+  | { kind: 'book_shuttle'; destId: string | null; destination: string | null; cancel: boolean }
   | { kind: 'roleplay'; summary: string }
   | { kind: 'clarify'; action: ActionName; options: DoAction[] }
   | { kind: 'refuse'; explanation?: string }
@@ -102,6 +104,17 @@ export function doTools(scene: DoScene): ToolSpec[] {
     }, ['person', 'offer', 'want']));
   add('accuse', 'Accuse another character here of a crime, before the law.', (n) => obj({ person: choice(n, 'Who to accuse') }, ['person']));
   add('apprehend', 'Take down a wanted character here.', (n) => obj({ person: choice(n, 'Who to apprehend') }, ['person']));
+  // At a starport only (2026-12-17, live: "book a seat on the shuttle to landing-port-36" became a move that failed).
+  if (scene.shuttle?.destinations.length) {
+    tools.push({
+      name: 'book_shuttle',
+      description: 'Book, board or catch the shuttle from this starport to another starport (one flies at a time, in turn), or give up a seat. This is how to fly from here.',
+      parameters: obj({
+        destination: choice(scene.shuttle.destinations.map((d) => d.name), 'The starport they want to fly to, if they named one'),
+        cancel: { type: 'boolean', description: 'true only if they want to give up or cancel their seat' },
+      }, []),
+    });
+  }
   tools.push(
     { name: 'look', description: 'Look around: who and what is here, and where paths lead.', parameters: { type: 'object', properties: {} } },
     {
@@ -225,6 +238,14 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
     }
     case 'look':
       return { kind: 'look' };
+    case 'book_shuttle': {
+      if (!scene.shuttle) return { kind: 'invalid', reason: 'not at a starport' };
+      const cancel = a.cancel === true || a.cancel === 'true';
+      if (a.destination === undefined || a.destination === null || a.destination === '' || cancel) return { kind: 'book_shuttle', destId: null, destination: null, cancel };
+      const d = pick(scene.shuttle.destinations, a.destination);
+      if (!d) return { kind: 'invalid', reason: 'unknown starport' };
+      return { kind: 'book_shuttle', destId: d.id, destination: d.name, cancel };
+    }
     case 'roleplay': {
       const summary = asPredicate(text(a.summary) ?? '', scene);
       return summary ? { kind: 'roleplay', summary } : { kind: 'invalid', reason: 'empty roleplay' };

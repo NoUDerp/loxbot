@@ -235,8 +235,9 @@ location you currently occupy.
   an action in their own words (`/do text: heading over to the refinery to check on
   the smelters`, up to 300 characters, any language). The AI picks **one** of the
   game's own actions — move, pick up, drop, eat or drink, hunt, gather, mine,
-  look around, buy, sell, give, gamble, steal, trade, accuse, apprehend, or plain
-  roleplay (a gesture, a line, a mood) — and the game runs it exactly as the
+  look around, buy, sell, give, gamble, steal, trade, accuse, apprehend, book or
+  cancel a shuttle seat, or plain roleplay (a gesture, a line, a mood) — and the
+  game runs it exactly as the
   slash command would. The Curious then narrates the result in
   the channel; **your own words are never posted**, and everything else (mood
   changes, arrival time, loot) comes to you privately. Plain roleplay has
@@ -534,7 +535,26 @@ location you currently occupy.
   when boarding opens, if you're then still active, free and not wanted.
   Pressing again cancels. You must be present, active, not imprisoned and not
   wanted to book. One seat at a time: booking at another starport gives up a
-  booking, or a seat on a boarding shuttle, there. Start over drops a booking.
+  booking, or a seat on a boarding shuttle, there. A booking flies only to the
+  starport it named: if a GM adds or removes a starport and the rotation moves,
+  it's dropped, never flown elsewhere. With nowhere left to fly, bookings go.
+  Start over drops a booking and a seat on a shuttle still boarding, and is
+  refused only once the shuttle has left; leaving the server drops a booking
+  and any seat, boarding or in flight (review,
+  2026-12-17). While boarding, the board adds that a seat booked ahead is yours
+  already (pressing would give it up).
+- **Booking with `/do`** (2026-12-17; live, "book a seat on the shuttle to
+  landing-port-36" was read as a move and failed). At a starport, `/do` can
+  book or cancel the board's own seat, privately (nothing is posted). Asking
+  twice says the seat is yours already, never cancels it. A named starport the
+  next shuttle isn't flying to books nothing, and the reply says where it does
+  fly. A move from a starport to a starport on another planet is taken as
+  booking (one on the same planet stays a walk). A booking that won't be
+  seated (wanted or held since) is refused, not "already booked". Starports
+  sharing a name are told apart by planet, on the board and in `/do`. A move
+  that can't be made to another planet says: at a starport, to book the
+  shuttle here; elsewhere, which starport on this planet you know of
+  (else "a starport") (review, 2026-12-17).
 - At departure, everyone still at the starport with a seat is sealed into the
   **shuttle channel** (no location, roleplay en route); wanderers are dropped. At
   arrival, passengers are moved to the destination starport. A departure with
@@ -862,7 +882,7 @@ chosen.
 | `/move` | Travel to a linked location; choose walk (free) or vehicle (fare) where allowed |
 | `/map` | Your fog-of-war map (private reply) |
 | `/weather` | Current weather where you stand |
-| (**🚀 Book a seat**) | Book a seat (any time) from the starport's Departures board (press again to get off) |
+| (**🚀 Book a seat**) | Book a seat (any time) from the starport's Departures board (press again to cancel or give it up) |
 | `/charter` | Fly solo to another starport on your own ship (burns fuel) |
 | `/inventory` `/drop` `/pickup` | Manage items / ground items |
 | `/mine` `/gather` | Start a harvesting session |

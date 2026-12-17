@@ -737,6 +737,30 @@ style cases in `src/ai/do/run.test.ts`, `src/ai/narrator.test.ts`,
 - [ ] Roleplay in a channel where the bot can't send messages → the private
   reply says it couldn't be posted.
 
+## 20. Booking fixes after review (2026-12-17)
+
+- [ ] Book a seat, then have a GM add a starport before boarding opens → if the
+  next shuttle now goes elsewhere, you aren't put on it.
+- [ ] Book a seat, then leave and rejoin the server and register → the new
+  character isn't flown off.
+- [ ] Get a seat on a boarding shuttle, walk away, and start over → allowed;
+  the seat is gone. Aboard a shuttle in flight → refused.
+- [ ] While a shuttle boards, the board says a seat booked ahead is yours
+  already.
+
+## 21. Booking a shuttle with `/do` (2026-12-17)
+
+- [ ] At a starport, `/do book a seat on the shuttle to <the next destination>`
+  → a private "Seat booked on the next shuttle to …"; nothing posted; the board
+  button then says "Booking cancelled." when pressed.
+- [ ] The same `/do` again → "You're already booked…", still booked.
+- [ ] `/do cancel my shuttle seat` → "Booking cancelled." (or "Seat given up."
+  while boarding).
+- [ ] With three or more starports, naming one the next shuttle isn't flying
+  to → nothing booked; the reply names where it does fly.
+- [ ] Away from a starport, `/do go to <a place on another planet>` → the reply
+  names this planet's starport.
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

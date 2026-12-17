@@ -127,7 +127,9 @@ characters present, and tracks players moving between them.
   say it in your own words ("heading over to the refinery", "drink my water",
   "hunt the rock mite"). The AI picks one of the game's safe actions, the game
   runs it, and The Curious narrates the result in the channel. Your own words are
-  never posted; any question (which item? the fare?) comes to you privately.
+  never posted; any question (which item? the fare?) comes to you privately. At
+  a starport it can also book or cancel a shuttle seat ("book a seat on the
+  shuttle"), privately.
 - **Character posts** (Tupperbox-style; on by default — see below): your
   messages in game channels (and rooms there) are reposted under your character's
   name and portrait and your original is deleted. The `/character` sheet's

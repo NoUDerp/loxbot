@@ -85,8 +85,16 @@ async function departFlight(deps: TransitDeps, route: TransitRouteRow, flight: F
   for (const u of listPassengers(db, route.id)) {
     if (!boarded.includes(u)) removePassenger(db, route.id, u);
   }
+  setNextDeparture(db, route.id, flight.depart_at + route.departure_interval);
+  if (boarded.length === 0) {
+    deleteFlight(db, route.id);
+    return;
+  }
+  // Every change to the game before the first wait on Discord: a press on the board meanwhile finds
+  // no shuttle boarding, rather than a seat on one that has gone (review, 2026-12-17).
+  setFlightPhase(db, route.id, 'in_flight');
+  for (const u of boarded) setPlayerLocation(db, u, null);
   for (const u of boarded) {
-    setPlayerLocation(db, u, null);
     try {
       await deps.revokeView(u, route.hub_location_id);
       lockOwnerRooms(db, u, route.hub_location_id);
@@ -96,12 +104,6 @@ async function departFlight(deps: TransitDeps, route: TransitRouteRow, flight: F
       console.error(`transit depart side-effect failed for ${u}:`, error);
     }
   }
-  setNextDeparture(db, route.id, flight.depart_at + route.departure_interval);
-  if (boarded.length === 0) {
-    deleteFlight(db, route.id);
-    return;
-  }
-  setFlightPhase(db, route.id, 'in_flight');
   const dest = getLocation(db, route.dest_location_id)?.name ?? 'another starport';
   try {
     await deps.announce(route.hub_location_id, `The shuttle to ${dest} departs.`);
@@ -143,12 +145,16 @@ async function arriveFlight(deps: TransitDeps, route: TransitRouteRow): Promise<
 }
 
 /**
- * Seats booked ahead go onto the shuttle that just started boarding: each
- * still active, free and not wanted. Someone away from the starport keeps the
- * seat until departure, when only those present fly (as for any passenger).
+ * Seats booked ahead go onto the shuttle that just started boarding to `destId`:
+ * each still active, free and not wanted. Someone away from the starport keeps
+ * the seat until departure, when only those present fly (as for any passenger).
+ * A booking for another starport (a GM added or removed one since, so the
+ * rotation moved) is dropped rather than flown somewhere the player wasn't
+ * told (review, 2026-12-17).
  */
-function seatBookings(db: Db, route: TransitRouteRow, now: number): void {
-  for (const userId of listBookings(db, route.id)) {
+function seatBookings(db: Db, route: TransitRouteRow, destId: string, now: number): void {
+  for (const { user_id: userId, dest_location_id: booked } of listBookings(db, route.id)) {
+    if (booked !== null && booked !== destId) continue;
     const player = getPlayer(db, userId);
     if (!player || player.state !== 'active' || !canBoardTransit(db, userId) || isWanted(db, userId, now)) continue;
     if (findPassengerRoute(db, userId)) continue; // aboard something else
@@ -166,8 +172,10 @@ async function tickRoute(deps: TransitDeps, route: TransitRouteRow): Promise<voi
     if (now < route.next_departure_at - route.boarding_window) return;
     const dest = nextDestination(deps.db, route);
     if (!dest) {
-      // Nowhere to go yet (only starport). Roll the schedule forward.
+      // Nowhere to go yet (only starport). Roll the schedule forward; a booking
+      // can't be cancelled from a greyed-out board, so it goes (review, 2026-12-17).
       setNextDeparture(deps.db, route.id, route.next_departure_at + route.departure_interval);
+      clearBookings(deps.db, route.id);
       return;
     }
     setRouteDest(deps.db, route.id, dest);
@@ -176,7 +184,7 @@ async function tickRoute(deps: TransitDeps, route: TransitRouteRow): Promise<voi
       route_id: route.id, kind: 'scheduled', phase: 'boarding',
       depart_at: route.next_departure_at, arrive_at: route.next_departure_at + route.flight_duration,
     });
-    seatBookings(deps.db, route, now);
+    seatBookings(deps.db, route, dest, now);
     return;
   }
   if (flight.phase === 'boarding' && now >= flight.depart_at) {

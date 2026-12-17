@@ -1,11 +1,12 @@
 import Database from 'better-sqlite3';
 import { describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
-import { createPlayer, getPlayer, retirePlayer, setPlayerLocation } from '../db/repositories/players.js';
+import { createPlayer, getPlayer, retirePlayer, setImprisoned, setPlayerLocation } from '../db/repositories/players.js';
 import { listBookings, setBooking } from '../db/repositories/shuttleBookings.js';
 import { markWanted } from './law.js';
 import { createRoute, getRoute } from '../db/repositories/transitRoutes.js';
-import { getFlight, listPassengers } from '../db/repositories/flights.js';
+import { addPassenger, createFlight, getFlight, listPassengers } from '../db/repositories/flights.js';
+import { toggleSeat } from './departures.js';
 import type { TransitDeps, TransitRouteRow } from '../types.js';
 import { boardFlight, reconcileTransit, tickTransit } from './transit.js';
 import { getSkill, PERCEPTION_START } from './skills.js';
@@ -121,7 +122,13 @@ describe('tickTransit (starports)', () => {
     createPlayer(deps.db, { userId: 'u2', characterName: 'Vael', species: 's', locationId: 'hub', now: 1 });
     createPlayer(deps.db, { userId: 'u3', characterName: 'Mira', species: 's', locationId: 'hub', now: 1 });
     createPlayer(deps.db, { userId: 'u4', characterName: 'Kes', species: 's', locationId: 'far', now: 1 });
-    for (const u of ['u1', 'u2', 'u3', 'u4']) setBooking(deps.db, u, 'hub', 0);
+    createPlayer(deps.db, { userId: 'u5', characterName: 'Oru', species: 's', locationId: 'hub', now: 1 });
+    createPlayer(deps.db, { userId: 'u6', characterName: 'Tam', species: 's', locationId: 'hub', now: 1 });
+    for (const u of ['u1', 'u2', 'u3', 'u4', 'u5', 'u6']) setBooking(deps.db, u, 'hub', 'dest', 0);
+    setImprisoned(deps.db, 'u5', true, 'theft');
+    // u6 is aboard another shuttle somehow: one seat at a time.
+    createFlight(deps.db, { route_id: 'dest', kind: 'scheduled', phase: 'boarding', depart_at: 9_000_000, arrive_at: 9_000_060 });
+    addPassenger(deps.db, 'dest', 'u6');
     markWanted(deps.db, { userId: 'u2', crime: 'theft', finable: 1, fine: 10, victimId: null }, 0);
     retirePlayer(deps.db, 'u3');
     deps._set(1000 - 30);
@@ -132,5 +139,55 @@ describe('tickTransit (starports)', () => {
     await tickTransit(deps); // departs
     expect(listPassengers(deps.db, 'hub')).toEqual(['u1']);
     expect(getPlayer(deps.db, 'u1')?.current_location_id).toBeNull();
+  });
+
+  it('a booking flies only where the player was told: if a starport was added and the rotation moved, it is dropped (review, 2026-12-17)', async () => {
+    const deps = makeDeps(0) as TransitDeps & { calls: string[]; _set(t: number): void };
+    setBooking(deps.db, 'u1', 'hub', 'dest', 0); // "the next shuttle to dest"
+    createRoute(deps.db, { ...dest, id: 'aaa', hub_location_id: 'aaa', vehicle_channel_id: 'veh3' }); // sorts first: the rotation now picks it
+    deps._set(1000 - 30);
+    await tickTransit(deps);
+    expect(getRoute(deps.db, 'hub')?.dest_location_id).toBe('aaa');
+    expect(listPassengers(deps.db, 'hub')).toEqual([]);
+    expect(listBookings(deps.db, 'hub')).toEqual([]);
+  });
+
+  it('a booking made before bookings named a destination still flies (null: the next shuttle)', async () => {
+    const deps = makeDeps(0) as TransitDeps & { calls: string[]; _set(t: number): void };
+    deps.db.prepare("INSERT INTO shuttle_bookings (user_id, route_id, booked_at) VALUES ('u1', 'hub', 0)").run();
+    deps._set(1000 - 30);
+    await tickTransit(deps);
+    expect(listPassengers(deps.db, 'hub')).toEqual(['u1']);
+  });
+
+  it('with nowhere left to fly, bookings go: the greyed-out board could not cancel them (review, 2026-12-17)', async () => {
+    const deps = makeDeps(0) as TransitDeps & { calls: string[]; _set(t: number): void };
+    setBooking(deps.db, 'u1', 'hub', 'dest', 0);
+    deps.db.prepare("DELETE FROM transit_routes WHERE id = 'dest'").run();
+    deps._set(1000 - 30);
+    await tickTransit(deps);
+    expect(getFlight(deps.db, 'hub')).toBeUndefined();
+    expect(listBookings(deps.db, 'hub')).toEqual([]);
+  });
+
+  it('the shuttle is in flight before departure waits on Discord: a press meanwhile finds nothing boarding (review, 2026-12-17)', async () => {
+    const deps = makeDeps(970) as TransitDeps & { calls: string[]; _set(t: number): void };
+    createPlayer(deps.db, { userId: 'u2', characterName: 'Vael', species: 's', locationId: 'hub', now: 1 });
+    await tickTransit(deps);
+    boardFlight(deps.db, 'u1', 'hub', 1000);
+    const pressed: string[] = [];
+    deps.revokeView = vi.fn(async () => {
+      pressed.push(toggleSeat(deps.db, 'u2', 'hub', 1000).message); // someone presses mid-departure
+      pressed.push(toggleSeat(deps.db, 'u1', 'hub', 1000).message); // or a passenger tries to get off
+    });
+    deps._set(1000);
+    await tickTransit(deps);
+    expect(listPassengers(deps.db, 'hub')).toEqual(['u1']);
+    expect(pressed[1]).toBe("You're aboard a shuttle already.");
+    expect(pressed[0]).not.toMatch(/^Seat booked to/); // not a seat on the shuttle that's leaving
+    (deps as never as { _set: (t: number) => void })._set(1060);
+    await tickTransit(deps);
+    expect(getPlayer(deps.db, 'u2')?.current_location_id).toBe('hub'); // u2 wasn't flown off
+    expect(getPlayer(deps.db, 'u1')?.current_location_id).toBe('dest');
   });
 });
