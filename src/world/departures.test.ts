@@ -48,7 +48,7 @@ describe('boardView', () => {
     const db = world();
     boarding(db);
     expect(boardView(db, hub(db), T0)).toEqual({
-      content: `🚀 **Departures**\nNow boarding: **Vael Dock**, departs <t:${s(T0 + 5 * MIN)}:R>. Book a seat below.`,
+      content: `🚀 **Departures**\nNow boarding: **Vael Dock**, departs <t:${s(T0 + 5 * MIN)}:R>. Book a seat below; a seat booked ahead is yours already.`,
       open: true,
     });
   });
@@ -105,7 +105,7 @@ describe('toggleSeat', () => {
       ok: true,
       message: `Seat booked on the next shuttle to **Vael Dock**: boarding opens <t:${s(T0 + 4 * MIN)}:R>, departs at <t:${s(T0 + 5 * MIN)}:t>. Be here when it leaves. Click again to cancel.`,
     });
-    expect(getBooking(db, 'u1')?.route_id).toBe('hub');
+    expect(getBooking(db, 'u1')).toMatchObject({ route_id: 'hub', dest_location_id: 'dock' }); // where it was promised to fly
     expect(listPassengers(db, 'hub')).toEqual([]);
     expect(toggleSeat(db, 'u1', 'hub', T0)).toEqual({ ok: true, message: 'Booking cancelled.' });
     expect(getBooking(db, 'u1')).toBeUndefined();

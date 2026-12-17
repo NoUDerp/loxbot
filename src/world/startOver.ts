@@ -1,7 +1,7 @@
 import type { Db } from '../types.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { getTransit } from '../db/repositories/transits.js';
-import { findPassengerRoute } from '../db/repositories/flights.js';
+import { aboardFlight } from './transit.js';
 import { registerCharacter } from '../commands/register.js';
 import { isWanted } from './law.js';
 
@@ -20,6 +20,7 @@ export const WIPED_TABLES = [
   'rooms', 'room_keys', // rooms the character owns (with everyone's keys to them), and keys it holds
   'player_skills', 'skill_gains', // Perception and what it grew from: the new character starts afresh
   'shuttle_bookings', // a seat booked ahead (the new character starts at spawn)
+  'flight_passengers', // a seat on a shuttle still boarding (a reset is refused once it has left)
 ] as const;
 
 /** Tables that name the player but stay: records about the person, not the character. */
@@ -28,7 +29,7 @@ export const KEPT_TABLES = [
   'player_drip', // a rate limit
   'corpses', // world objects; their items belong to the corpse
   'wanted', // a reset is refused while wanted; an expired mark is history
-  'transits', 'flight_passengers', // a reset is refused while travelling or aboard
+  'transits', // a reset is refused while travelling
 ] as const;
 
 /** Why this player can't start over now, or null. Checked when they press the button and again at the end. */
@@ -36,7 +37,8 @@ export function startOverProblem(db: Db, userId: string, now: number): string | 
   const player = getPlayer(db, userId);
   if (!player || player.state !== 'active') return 'you have no character to start over from';
   if (getTransit(db, userId)) return "you're travelling; start over once you arrive";
-  if (findPassengerRoute(db, userId)) return "you're aboard a flight; start over once it lands";
+  // Only once it has left: a seat on a shuttle still boarding (perhaps booked ahead) just goes (review, 2026-12-17).
+  if (aboardFlight(db, userId)) return "you're aboard a flight; start over once it lands";
   if (player.imprisoned === 1) return "you're held in a cell; start over once you're released";
   if (isWanted(db, userId, now)) return "you're wanted; start over once that's settled";
   // No wait between start-overs (the user's call, 2026-12-16).
@@ -75,6 +77,7 @@ export function startOver(db: Db, input: Parameters<typeof registerCharacter>[1]
       db.prepare('DELETE FROM player_mood WHERE user_id = ?').run(u);
       db.prepare('DELETE FROM player_skills WHERE user_id = ?').run(u);
       db.prepare('DELETE FROM shuttle_bookings WHERE user_id = ?').run(u);
+      db.prepare('DELETE FROM flight_passengers WHERE user_id = ?').run(u);
       db.prepare('DELETE FROM skill_gains WHERE user_id = ?').run(u);
       db.prepare("DELETE FROM skill_gains WHERE source = 'look' AND key = ?").run(u); // others' looks at the old character
       db.prepare('DELETE FROM players WHERE user_id = ?').run(u);

@@ -115,8 +115,8 @@ sheet. The welcome says when this applies to you.
   finish the new character's form. Then your old character is deleted for
   good: money, items, places found, rooms and profile. Posts already made
   stay. The new one starts with 1,000 credits.
-  - You can't start over while travelling, aboard a flight, held in a cell or
-    wanted.
+  - You can't start over while travelling, aboard a shuttle in flight, held in a
+    cell or wanted. Starting over gives up a booked shuttle seat.
 - `/register name:<name> species:<species>` is a bare-bones fallback for
   creating a character, with no bio or traits. Use orientation if you can.
 
@@ -162,8 +162,10 @@ sheet. The welcome says when this applies to you.
 - **To board,** press **🚀 Book a seat** on the board, any time. While a
   shuttle is boarding you get a seat on it; otherwise you're booked on the next
   one, and your seat is kept for you when it starts boarding. Be at the
-  starport when it leaves. **To cancel,** press it again. Only you see the
-  reply.
+  starport when it leaves. **To cancel,** press it again (while it boards,
+  that gives up the seat you booked). Only you see the reply.
+- A booked seat only flies where it said. If a GM changes the starports and the
+  next shuttle goes somewhere else, your booking is dropped, so book again.
 - You hold one seat at a time: booking at another starport gives up the old
   one.
 - Shuttles are free. You can't board while you are **wanted** or imprisoned.

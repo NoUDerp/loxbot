@@ -202,7 +202,7 @@ flights(route_id TEXT PK, kind TEXT='scheduled', phase TEXT,
         depart_at INTEGER, arrive_at INTEGER, message_id TEXT)  -- message_id: unused since the departures board (was the boarding message)
 flight_passengers(route_id TEXT, user_id TEXT, PK(route_id,user_id))  -- manifest = seats booked on the board
 starport_boards(route_id TEXT PK, message_id TEXT, content TEXT)  -- 2026-12-17: the board's message, and the text + button state last shown
-shuttle_bookings(user_id TEXT PK, route_id TEXT, booked_at INTEGER)  -- 2026-12-17: a seat booked ahead (one per player); seated at boarding
+shuttle_bookings(user_id TEXT PK, route_id TEXT, dest_location_id TEXT, booked_at INTEGER)  -- 2026-12-17: a seat booked ahead (one per player); seated at boarding if dest matches (null: a booking from before the column)
 ```
 
 ### Items (3A) — holder-keyed
@@ -629,9 +629,12 @@ Pure; `now`/`rng` injected; no discord.js.
   not imprisoned / not wanted), `upcomingDestination` (during a flight, the next
   in the rotation), `boardFlight(db,userId,routeId,now)`,
   `tickTransit(deps)` (per starport: open a boarding shuttle to the next
-  destination quietly and seat that starport's bookings (`seatBookings`: active,
-  free, not wanted, not aboard elsewhere; mining cancelled for those present;
-  bookings cleared); depart present passengers; arrive (with
+  destination quietly and seat that starport's bookings (`seatBookings`: booked
+  for that destination or null, active, free, not wanted, not aboard elsewhere;
+  mining cancelled for those present; bookings cleared); nowhere to fly →
+  schedule rolled forward and bookings cleared; depart present passengers
+  (phase `in_flight`, locations cleared and schedule advanced before any
+  Discord call, so a board press meanwhile finds nothing boarding); arrive (with
   `recordDiscovery`) + advance rotation; announces departure/named arrival only
   when someone's aboard, refreshes presence; then `deps.refreshBoard(route.id)`),
   `reconcileTransit(deps)` (also refreshes each board).
@@ -1555,7 +1558,7 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   route still exists), save the row, then pin (best effort). Any other error
   waits for the next tick. `boardView(db, route, now)` shows past times as
   "any moment now". Payload: content + one `🚀 Book a seat` button
-  (`SEAT_PREFIX` + route id, disabled unless boarding), `NO_PINGS`.
+  (`SEAT_PREFIX` + route id, disabled only when there's nowhere to fly), `NO_PINGS`.
   `removeBoard` (deletes message + row; `/gm starport remove`).
   `handleSeatButton(interaction, db)` → `toggleSeat`, ephemeral reply; routed
   in `interactionCreate`, so it works after a restart.
@@ -1686,12 +1689,15 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   run even if deferring the form's answer fails. `createPlayer` resets
   `created_at` when it reuses a retired row.
 - **world/startOver.ts** (2026-12-16) — `startOverProblem(db,userId,now)`
-  (no active character, `getTransit`, `findPassengerRoute`, imprisoned,
-  `isWanted`; no wait between start-overs),
+  (no active character, `getTransit`, `aboardFlight` (in flight only; a seat on
+  a shuttle still boarding is deleted with the rest), imprisoned, `isWanted`;
+  no wait between start-overs),
   `startOver(db,input,rng)`: one `db.transaction` re-checks the problem,
   deletes the player's rows in `WIPED_TABLES` (players row, player-held
   stacks and instances, discoveries, mining session, mood, owned rooms with
-  every key to them, keys held), calls `registerCharacter`, and rolls all of
+  every key to them, keys held, skills and skill gains (and others' looks at
+  the old character), a shuttle booking, a seat on a boarding shuttle), calls
+  `registerCharacter`, and rolls all of
   it back if that refuses; restores `narration_language`; returns
   `oldLocationId`, `oldRoomThreads` and `guestRoomThreads` (others' rooms it
   had keys to; orientation removes the player from those threads). `KEPT_TABLES` lists the rest; a test

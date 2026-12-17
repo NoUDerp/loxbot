@@ -729,6 +729,17 @@ style cases in `src/ai/do/run.test.ts`, `src/ai/narrator.test.ts`,
 - [ ] Narration cards show the lavender bar and the line, with no
   "The Curious" line on top.
 
+## 20. Booking fixes after review (2026-12-17)
+
+- [ ] Book a seat, then have a GM add a starport before boarding opens → if the
+  next shuttle now goes elsewhere, you aren't put on it.
+- [ ] Book a seat, then leave and rejoin the server and register → the new
+  character isn't flown off.
+- [ ] Get a seat on a boarding shuttle, walk away, and start over → allowed;
+  the seat is gone. Aboard a shuttle in flight → refused.
+- [ ] While a shuttle boards, the board says a seat booked ahead is yours
+  already.
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

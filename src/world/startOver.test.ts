@@ -7,6 +7,7 @@ import { upsertLocation } from '../db/repositories/locations.js';
 import { getPlayer, getBalance, addBalance, setImprisoned } from '../db/repositories/players.js';
 import { createTransit } from '../db/repositories/transits.js';
 import { addPassenger, createFlight } from '../db/repositories/flights.js';
+import { createRoute } from '../db/repositories/transitRoutes.js';
 import { upsertWanted } from '../db/repositories/wanted.js';
 import { registerCharacter } from '../commands/register.js';
 import { KEPT_TABLES, WIPED_TABLES, startOver, startOverProblem } from './startOver.js';
@@ -62,7 +63,11 @@ describe('startOver — what a fresh start clears', () => {
     db.prepare("INSERT INTO character_posts VALUES ('m1','u1','c1',1)").run();
     db.prepare("INSERT INTO player_drip VALUES ('u1',5,40)").run();
     db.prepare("INSERT INTO player_skills VALUES ('u1','perception',60), ('u2','perception',30)").run();
-    db.prepare("INSERT INTO shuttle_bookings VALUES ('u1','port',1), ('u2','port',1)").run();
+    db.prepare("INSERT INTO shuttle_bookings VALUES ('u1','port','dock',1), ('u2','port','dock',1)").run();
+    // A seat on a shuttle still boarding goes too; others' seats stay (review, 2026-12-17).
+    createFlight(db, { route_id: 'port', kind: 'scheduled', phase: 'boarding', depart_at: LATER * 2, arrive_at: LATER * 3, message_id: null });
+    addPassenger(db, 'port', 'u1');
+    addPassenger(db, 'port', 'u2');
     db.prepare("INSERT INTO skill_gains VALUES ('u1','perception','explore','far','',1,1), ('u2','perception','explore','far','',1,1), ('u2','perception','look','u1','2026-12-17',1,4)").run();
 
     const out = startOver(db, fresh, () => 0);
@@ -81,6 +86,7 @@ describe('startOver — what a fresh start clears', () => {
     expect(count("SELECT count(*) n FROM player_skills WHERE user_id = 'u2'")).toBe(1);
     expect(count("SELECT count(*) n FROM shuttle_bookings WHERE user_id = 'u1'")).toBe(0);
     expect(count("SELECT count(*) n FROM shuttle_bookings WHERE user_id = 'u2'")).toBe(1);
+    expect(db.prepare('SELECT user_id FROM flight_passengers').all()).toEqual([{ user_id: 'u2' }]);
     expect(count("SELECT count(*) n FROM skill_gains WHERE key = 'u1'")).toBe(0); // others' looks at the old character
     expect(count("SELECT count(*) n FROM skill_gains WHERE user_id = 'u2'")).toBe(1);
     expect(count("SELECT count(*) n FROM inventory_stacks WHERE holder_id = 'u2'")).toBe(1);
@@ -120,7 +126,11 @@ describe('startOverProblem — no escaping the law', () => {
   it('refuses while travelling, aboard a flight, held in a cell or wanted, and checks again at the end', () => {
     for (const [why, set] of [
       [/travel/, (db: Database.Database) => createTransit(db, { user_id: 'u1', from_id: 'spawn', to_id: 'far', method: 'walk', depart_at: 1, arrive_at: LATER * 2 })],
-      [/flight/, (db: Database.Database) => { createFlight(db, { route_id: 'r1', kind: 'scheduled', phase: 'boarding', depart_at: 1, arrive_at: 2, message_id: null }); addPassenger(db, 'r1', 'u1'); }],
+      [/flight/, (db: Database.Database) => {
+        createRoute(db, { id: 'r1', hub_location_id: 'r1', dest_location_id: 'far', vehicle_channel_id: 'v1', flight_duration: 60, departure_interval: 300, boarding_window: 30, next_departure_at: 1 });
+        createFlight(db, { route_id: 'r1', kind: 'scheduled', phase: 'in_flight', depart_at: 1, arrive_at: LATER * 2, message_id: null });
+        addPassenger(db, 'r1', 'u1');
+      }],
       [/cell/, (db: Database.Database) => setImprisoned(db, 'u1', true, 'theft')],
       [/wanted/, (db: Database.Database) => upsertWanted(db, { user_id: 'u1', crime: 'theft', finable: 1, fine: 10, victim_id: null, wanted_until: LATER + DAY, since: 1 })],
     ] as const) {

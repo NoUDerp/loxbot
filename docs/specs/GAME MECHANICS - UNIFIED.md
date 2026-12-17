@@ -531,7 +531,13 @@ location you currently occupy.
   when boarding opens, if you're then still active, free and not wanted.
   Pressing again cancels. You must be present, active, not imprisoned and not
   wanted to book. One seat at a time: booking at another starport gives up a
-  booking, or a seat on a boarding shuttle, there. Start over drops a booking.
+  booking, or a seat on a boarding shuttle, there. A booking flies only to the
+  starport it named: if a GM adds or removes a starport and the rotation moves,
+  it's dropped, never flown elsewhere. With nowhere left to fly, bookings go.
+  Start over or leaving the server drops a booking and a seat on a shuttle still
+  boarding; start over is refused only once the shuttle has left (review,
+  2026-12-17). While boarding, the board adds that a seat booked ahead is yours
+  already (pressing would give it up).
 - At departure, everyone still at the starport with a seat is sealed into the
   **shuttle channel** (no location, roleplay en route); wanderers are dropped. At
   arrival, passengers are moved to the destination starport. A departure with
@@ -859,7 +865,7 @@ chosen.
 | `/move` | Travel to a linked location; choose walk (free) or vehicle (fare) where allowed |
 | `/map` | Your fog-of-war map (private reply) |
 | `/weather` | Current weather where you stand |
-| (**🚀 Book a seat**) | Book a seat (any time) from the starport's Departures board (press again to get off) |
+| (**🚀 Book a seat**) | Book a seat (any time) from the starport's Departures board (press again to cancel or give it up) |
 | `/charter` | Fly solo to another starport on your own ship (burns fuel) |
 | `/inventory` `/drop` `/pickup` | Manage items / ground items |
 | `/mine` `/gather` | Start a harvesting session |

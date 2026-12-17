@@ -24,7 +24,8 @@ export function boardView(db: Db, route: TransitRouteRow, now: number): { conten
   const flight = getFlight(db, route.id);
   if (flight?.phase === 'boarding') {
     const departs = flight.depart_at > now ? at(flight.depart_at, 'R') : 'any moment now';
-    return { content: `${HEADER}\nNow boarding: **${placeName(db, route.dest_location_id)}**, departs ${departs}. Book a seat below.`, open: true };
+    // A seat booked ahead is on already, and pressing the button would give it up (review, 2026-12-17).
+    return { content: `${HEADER}\nNow boarding: **${placeName(db, route.dest_location_id)}**, departs ${departs}. Book a seat below; a seat booked ahead is yours already.`, open: true };
   }
   const opensAt = route.next_departure_at - route.boarding_window;
   const opens = opensAt > now ? at(opensAt, 'R') : 'any moment now';
@@ -71,7 +72,7 @@ export function toggleSeat(db: Db, userId: string, routeId: string, now: number)
   const elsewhere = findPassengerRoute(db, userId);
   if (elsewhere && elsewhere !== routeId && boardingFlightForRoute(db, elsewhere)) removePassenger(db, elsewhere, userId);
   if (!boarding) {
-    setBooking(db, userId, routeId, now);
+    setBooking(db, userId, routeId, next, now);
     const opensAt = route.next_departure_at - route.boarding_window;
     const opens = opensAt > now ? at(opensAt, 'R') : 'any moment now';
     return {
