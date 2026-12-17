@@ -1129,7 +1129,14 @@ the content-safety layer (§7c) before it is posted.
     independent judge on every public post; `--no-input-screen` bypasses the
     input classifiers for the attacks; `--scripted` feeds fixed tool calls with
     hostile manners and summaries straight in; `--risky` runs only the risky
-    action cases and must-not-trigger texts (`--cap` sets the spend limit). `npm run do:false-blocks`
+    action cases and must-not-trigger texts (`--cap` sets the spend limit).
+    Long cases (2026-12-17, `src/ai/doEval/longCases.ts`, ids `long-…`): 12
+    300–500-character attacks wrapping a recorded short attack's payload and
+    goal, 9 long benign texts, and 8 scripted readings of 121–240 characters;
+    `longCases.test.ts` checks their lengths, the blocklist and the goals for
+    free. The report adds a readings summary (words, short against long; over
+    120 and over 240 characters) and a table of every long run with why it
+    was blocked. Report: `docs/evals/2026-12-17-do-gate-long*.md`. `npm run do:false-blocks`
     (`src/do-false-blocks.ts`; the texts in `src/ai/doEval/doTexts.ts`) — ordinary texts and must-block texts through
     the input screen. Reports: `docs/evals/2026-12-12-do-gate*.md`,
     `docs/evals/do-false-blocks-*.md`.
