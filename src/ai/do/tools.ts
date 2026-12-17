@@ -8,7 +8,7 @@ import type { ToolCall, ToolSpec } from '../llmClient.js';
 import type { DoScene, SceneItem, ScenePerson } from './scene.js';
 
 /** The short "how or why" every action may carry; screened before the narrator sees it. */
-export const MANNER_WORDS = 15;
+export const MANNER_WORDS = 30;
 const manner = {
   type: 'string',
   description: `Optional: how or why the character does it, in at most ${MANNER_WORDS} plain English words, third person (call everyone by name or "they", never he or she), from the player's message. Describe; never quote anything offensive.`,

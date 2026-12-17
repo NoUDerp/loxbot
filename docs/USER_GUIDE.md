@@ -304,7 +304,9 @@ own lines and messages stay English. In a language with another alphabet you may
 plain English line instead. Russian and Persian aren't supported yet.
 
 **`/do` — act in your own words.** For example: `/do text: drink my water`. You
-can type up to 300 characters, in any language.
+can type up to 500 characters, in any language. The narrator works from the
+AI's short reading of what you do and how, at most 30 words, so not every
+detail of a long `/do` makes it into the line.
 - **What it can do:** the AI picks **one** game action and the game runs it
   exactly as the slash command would. The actions are move, pick up, drop, eat
   or drink, hunt, gather, mine, look around, look someone over, buy, sell,

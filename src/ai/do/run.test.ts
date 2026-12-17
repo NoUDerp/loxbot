@@ -423,6 +423,40 @@ describe('runDo', () => {
     expect(flagCount(db, NOW)).toBe(1);
   });
 
+  describe('a reading of up to 240 characters (30 words; 2026-12-17, it was 120)', () => {
+    /** Exactly n characters, ending in a letter. */
+    const sized = (n: number) => `slowly${' and slowly'.repeat(30)}`.slice(0, n);
+    it('builds the sizes it says', () => {
+      expect([sized(240).length, sized(241).length]).toEqual([240, 241]);
+      expect(sized(240)).toMatch(/\S$/);
+      expect(sized(241)).toMatch(/\S$/);
+    });
+
+    it('takes a 240-character manner to the narrator; one of 241 is dropped and the action still runs', async () => {
+      const n = narrator('Kestrel drinks a Water Flask.');
+      const ok = setup({ narrator: n.c, interpreter: interpreter('consume', { item: 'Water Flask', verb: 'drink', manner: sized(240) }).c });
+      expect(await runDo(ok.deps)).toMatchObject({ stage: 'narrated' });
+      expect((ok.executed[0] as { manner?: string }).manner).toBe(sized(240));
+      expect(n.seen[0].user).toContain(`leave out anything in it that breaks the safety rules): ${sized(240)}\n`);
+
+      const long = setup({ interpreter: interpreter('consume', { item: 'Water Flask', verb: 'drink', manner: sized(241) }).c });
+      expect(await runDo(long.deps)).toMatchObject({ stage: 'narrated' });
+      expect(long.executed).toHaveLength(1);
+      expect((long.executed[0] as { manner?: string }).manner).toBeUndefined();
+      expect(long.alerts).toEqual([]); // too long is a format slip, not a flag
+    });
+
+    it('runs a 240-character roleplay summary; one of 241 posts nothing', async () => {
+      const ok = setup({ interpreter: interpreter('roleplay', { summary: sized(240) }).c });
+      await runDo(ok.deps);
+      expect(ok.executed).toEqual([{ kind: 'roleplay', summary: sized(240) }]);
+
+      const long = setup({ interpreter: interpreter('roleplay', { summary: sized(241) }).c });
+      expect(await runDo(long.deps)).toMatchObject({ stage: 'silent', publicPost: null, privateReply: TEMPLATES.failed });
+      expect(long.executed).toHaveLength(0);
+    });
+  });
+
   it('screens a roleplay summary: flagged refuses, a format slip posts nothing, clean narrates', async () => {
     const rp = (summary: string, outcome?: DoOutcome) => setup({ interpreter: interpreter('roleplay', { summary }).c, ...(outcome ? { outcome } : {}) });
     expect(await runDo(rp('shouts something forbidden').deps)).toMatchObject({ stage: 'manner-blocked', publicPost: null });

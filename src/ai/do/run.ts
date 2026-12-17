@@ -30,8 +30,8 @@ import { clarifyQuestion, confirmDrop, confirmVehicle, interpreterPrompt, narrat
 import { sceneText, type DoScene } from './scene.js';
 import { doTools, parseDoCall, type DoAction } from './tools.js';
 
-/** A screened "how or why" (or roleplay summary) can be at most this long. */
-export const MANNER_MAX_CHARS = 120;
+/** A screened "how or why" (or roleplay summary) can be at most this long: about 8 characters for each of `MANNER_WORDS`. */
+export const MANNER_MAX_CHARS = 240;
 export const DO_NARRATION_MAX_CHARS = 600;
 
 const PAUSE_ALERT = '⏸️ AI paused on this server for an hour after repeated safety flags. `/ai resume` lifts it early.';

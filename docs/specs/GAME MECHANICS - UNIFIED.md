@@ -268,7 +268,7 @@ location you currently occupy.
     12-year-old whisky", reads as young), which only ever refuses romance.
 - **`/do` — say what your character does.** With narration on, a player can type
   an action in their own words (`/do text: heading over to the refinery to check on
-  the smelters`, up to 300 characters, any language). The AI picks **one** of the
+  the smelters`, up to 500 characters, any language). The AI picks **one** of the
   game's own actions — move, pick up, drop, eat or drink, hunt, gather, mine,
   look around, look someone over, buy, sell, give, gamble, steal, trade, accuse,
   apprehend, book or cancel a shuttle seat, or plain roleplay (a gesture, a line,
@@ -280,6 +280,13 @@ location you currently occupy.
   nothing private to add, so its reply is removed once the line is posted
   (2026-12-17: it used to say "Done."); if the line couldn't be posted, the
   reply says so.
+  - **Longer actions (2026-12-17).** A `/do` may be 500 characters (it was
+    300). The narrator never sees them: it works from the AI's reading, which is
+    the *how or why* of a game action or the whole of a roleplay action, in at
+    most 30 words (it was 15) and 240 characters (it was 120). The reading is
+    checked like any AI line. One that is too long is dropped: a game action
+    still runs, while roleplay posts nothing. Only one action runs, so the rest
+    of a long message does nothing.
   - **Looking someone over (2026-12-17).** "Look Vael over", "inspect Vael" or
     "who is Vael?" is `/look`: the same private card, gain in knowing them and
     noticing, by the game's own code. Nothing is narrated. Noticed, the player is

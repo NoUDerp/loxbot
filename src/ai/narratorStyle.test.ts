@@ -68,7 +68,7 @@ describe('the default style changes nothing (the pronoun rule, added since, asid
     expect(sansPronounRule(narratorPrompt('The Curious', where, facts, 'hungrily', 'Lore.', ['Kestrel: Tall.'], ['Ria'], DEFAULT_STYLE), true)).toEqual(BEFORE.doFull);
   });
 
-  it("the interpreter's tools (the risky actions, look_at and the pronoun wording, added since, aside)", () => {
+  it("the interpreter's tools (the risky actions, look_at, the pronoun wording and the 30-word reading, added since, aside)", () => {
     type Tool = { name: string; parameters: { properties: { action?: { enum: string[] } } } };
     // look_at: a look at someone, as /look; edit_profile: a pointer to /profile (both 2026-12-17)
     const risky = new Set<string>([...RISKY, 'look_at', 'edit_profile']);
@@ -78,7 +78,10 @@ describe('the default style changes nothing (the pronoun rule, added since, asid
     // And the "they, never he or she" in the third-person descriptions (2026-12-16, pronouns).
     const THEY = JSON.stringify(' (call everyone by name or "they", never he or she)').slice(1, -1);
     expect(JSON.stringify(now)).toContain(`third person${THEY}`);
-    expect(JSON.parse(JSON.stringify(now).split(`third person${THEY}`).join('third person'))).toEqual(BEFORE.tools);
+    // A manner or roleplay summary may run to 30 words (2026-12-17; it was 15).
+    const WORDS = ['in at most 30 plain English words', 'in at most 15 plain English words'];
+    expect(JSON.stringify(now)).toContain(WORDS[0]);
+    expect(JSON.parse(JSON.stringify(now).split(`third person${THEY}`).join('third person').split(WORDS[0]).join(WORDS[1]))).toEqual(BEFORE.tools);
   });
 });
 
