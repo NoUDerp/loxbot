@@ -66,6 +66,20 @@ function grant(db: Db, userId: string, otherId: string, source: string, key: str
   return gain;
 }
 
+/**
+ * Counting time together never stops what it counts (review, 2026-12-17): a
+ * failure here (a locked or full database) is logged and the message, `/do`,
+ * give or trade goes on.
+ */
+function quietly<T>(fallback: T, f: () => T): T {
+  try {
+    return f();
+  } catch (err) {
+    console.warn('Familiarity not counted:', err);
+    return fallback;
+  }
+}
+
 /** Both ways; what `a` gained. */
 const grantPair = (db: Db, a: string, b: string, source: string, key: string, points: number, daily: number, now: number): number =>
   db.transaction(() => {
@@ -86,6 +100,10 @@ const activeAt = (db: Db, userId: string, locationId: string) => {
  * +3 once a UTC hour per pair, 9 a day.
  */
 export function noteActivity(db: Db, userId: string, where: { channelId: string; locationId: string }, now: number): void {
+  quietly(undefined, () => activity(db, userId, where, now));
+}
+
+function activity(db: Db, userId: string, where: { channelId: string; locationId: string }, now: number): void {
   if (!activeAt(db, userId, where.locationId)) return;
   db.prepare(
     `INSERT INTO scene_activity (channel_id, user_id, location_id, at) VALUES (?, ?, ?, ?)
@@ -105,8 +123,14 @@ export function noteActivity(db: Db, userId: string, where: { channelId: string;
  * naming someone idle can't be farmed alone. What `a` gained.
  */
 export function noteInteraction(db: Db, a: string, b: string, now: number, opts: { agreed?: boolean } = {}): number {
+  return quietly(0, () => interaction(db, a, b, now, opts));
+}
+
+function interaction(db: Db, a: string, b: string, now: number, opts: { agreed?: boolean }): number {
   if (a === b) return 0;
-  const place = getPlayer(db, a)?.current_location_id;
+  const actor = getPlayer(db, a);
+  // Someone who left meanwhile is forgotten; nothing brings them back (review).
+  const place = actor?.state === 'active' ? actor.current_location_id : null;
   if (!place || !activeAt(db, b, place)) return 0;
   if (!opts.agreed) {
     const lately = db.prepare('SELECT 1 FROM scene_activity WHERE user_id = ? AND location_id = ? AND at >= ?').get(b, place, now - TOGETHER_MS);

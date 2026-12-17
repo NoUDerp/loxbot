@@ -120,7 +120,10 @@ describe('performDo', () => {
     const ai = clients({ name: 'look_at', args: { person: 'Vael' }, raw: '' }, 'The Curious muses at length.');
     const { db, deps, posts } = setup({ text: 'look vael over', ai });
     addFamiliarity(db, 'vael', ACTOR, 60);
+    noteActivity(db, 'vael', { channelId: 'main-complex', locationId: 'main-complex' }, NOW - 60_000);
     const out = await performDoOutcome(deps);
+    // It counts as /look does, and no more (review, 2026-12-17): the looker's gain alone; its notice isn't time together.
+    expect([getFamiliarity(db, ACTOR, 'vael'), getFamiliarity(db, 'vael', ACTOR)]).toEqual([4, 60]);
     expect(out.reply).toBe('**Vael** noticed you looking.');
     expect(out.embeds).toHaveLength(1);
     expect(posts).toEqual(['main-complex: *Vael notices Kestrel watching.*']);

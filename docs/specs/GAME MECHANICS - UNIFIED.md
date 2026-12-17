@@ -437,7 +437,7 @@ location you currently occupy.
   | Source | Gain | Cap a day |
   |---|---|---|
   | **Time together**: you are active in a channel (an in-character message there, reposted or not, or a posted `/do`), and they were active in the same channel (a place's, or the same room) in the last 15 minutes and are still in the place | +3 both ways | 9 |
-  | **Doing something together**: a give, a completed trade, or a posted `/do` that names them (or acts on them) | +2 both ways | 6 |
+  | **Doing something together**: a give, a completed trade, or a posted `/do` that worked and names them (or acts on them) | +2 both ways | 6 |
   | **A look**: the first `/look` (or `/do` look) at them in a UTC day | the looker only: `ceil((100 − P) / 25)` (+4 from 0, +1 from 75) | one look |
 
   A give or a `/do` counts only if they were active in the same place in the
@@ -445,8 +445,15 @@ location you currently occupy.
   regardless, since they accepted it. Out-of-character lines (`\`, `((`, `//`)
   don't count. Messages arrive only with `CHARACTER_POSTS` on (the Message
   Content intent); without it, time together comes from posted `/do` lines
-  alone. At most 19 a day per pair: about a day of steady play to Acquaintance,
-  two to Familiar, three to Well known, five or more to Known inside out.
+  alone. At most 19 a day per pair (19, 38, 56, 73, 90 after days one to five):
+  with interactions in three separate hours a day, about a day to Acquaintance,
+  two to Familiar, three to Well known, five to Known inside out; chatting
+  alone (9 a day plus a look) about twice as long.
+  A `/do` that failed (a move that can't set off) counts as time together but
+  not as doing something together. A `/do` look counts as `/look` does, its
+  notice line included (no time together, no interaction). A give or trade
+  through `/do` counts once, by its own hook. Pins, forwards and voice messages
+  aren't writing.
 - **Noticing.** The target notices if they know the looker better than the
   looker knows them (before this look's gain); two strangers never do. The
   looker is told; a narration card ("*Vael notices Derpy watching.*") is posted

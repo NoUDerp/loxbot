@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { createPlayer, retirePlayer, setPlayerLocation } from '../db/repositories/players.js';
 import { upsertLocation } from '../db/repositories/locations.js';
@@ -109,6 +109,27 @@ describe('interactions', () => {
     noteActivity(db, 'b', at('dock'), T + 2 * HOUR);
     setPlayerLocation(db, 'b', 'bar');
     expect(noteInteraction(db, 'a', 'b', T + 2 * HOUR + MIN)).toBe(0);
+  });
+
+  it('not for a character who has left meanwhile: once forgotten, nothing brings them back (review)', () => {
+    const db = world();
+    noteActivity(db, 'b', at('dock'), T);
+    retirePlayer(db, 'a');
+    forgetFamiliarity(db, 'a');
+    expect(noteInteraction(db, 'a', 'b', T + MIN)).toBe(0);
+    expect(db.prepare("SELECT count(*) n FROM familiarity WHERE user_id = 'a' OR other_id = 'a'").get()).toEqual({ n: 0 });
+  });
+
+  it('a database failure is logged, never thrown at the message, /do, give or trade it was counting (review)', () => {
+    const db = world();
+    db.exec('DROP TABLE scene_activity');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(() => noteActivity(db, 'a', at('dock'), T)).not.toThrow();
+    expect(noteInteraction(db, 'a', 'b', T, { agreed: true })).toBe(2); // the trade's count needs no activity
+    db.exec('DROP TABLE familiarity_gains');
+    expect(noteInteraction(db, 'a', 'b', T + HOUR, { agreed: true })).toBe(0);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it(`gives at most ${INTERACT_DAILY} a day per pair`, () => {

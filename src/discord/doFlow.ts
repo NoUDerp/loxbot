@@ -71,8 +71,9 @@ export async function performDoOutcome(d: DoFlowDeps): Promise<DoOutcome> {
       strikePlayer: DO_STRIKES,
     });
     const posted = result.publicPost ? await d.post(scene.locationId, result.publicPost) : false;
-    if (posted) {
+    if (posted && !result.card) {
       // A /do others saw is time together, and doing something with those it names (2026-12-17).
+      // Not a look's notice: a look counts as /look does, on its own (review).
       const at = d.movement.now();
       noteActivity(db, userId, { channelId: scene.locationId, locationId: scene.locationId }, at);
       for (const other of result.others ?? []) noteInteraction(db, userId, other, at);

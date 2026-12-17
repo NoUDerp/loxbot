@@ -705,15 +705,20 @@ Pure; `now`/`rng` injected; no discord.js.
   (the looker only, first look per UTC day). `noticesLook` (target's knowing
   of the looker > the looker's of them). `knownBest(db, user, 3)` (active
   characters only). `forgetFamiliarity` (both directions, its gains and
-  activity). `pruneFamiliarityRecords` (activity after an hour, gains and old
+  activity). Both note functions run in `quietly` (a database error is logged,
+  never thrown at the caller), and `noteInteraction` refuses an actor who is no
+  longer active (left meanwhile: forgotten for good). `pruneFamiliarityRecords` (activity after an hour, gains and old
   `skill_gains` look rows after 2 days; hourly in `guildSchedules`).
   Callers: `handleCharacterPost` (`noteActivity` for any in-character message
   in a place, via `messagePlace`/`outOfCharacter` from characterPosts.ts,
-  before the repost decision); `performDoOutcome` (when the line posted:
-  `noteActivity` in the location channel, then `noteInteraction` with
-  `DoResult.others` — the characters `involved` named or acted on, set by
-  `runDo` after the action runs); `giveOne` (after a give); `executeTrade`
-  (`agreed`, inside its transaction).
+  before the repost decision; not type `other` — pins, forwards, voice — nor
+  `system`); `performDoOutcome` (when the line posted and it isn't a look's
+  card: `noteActivity` in the location channel, then `noteInteraction` with
+  `DoResult.others` — set by `runDo` after the action runs: the characters
+  `involved` named or acted on, none when `outcome.ok` is false or for
+  `look_at`, and never a give's or trade's other party, whose own hook counts
+  it); `giveOne` (after a give); `executeTrade` (`agreed`, after its
+  transaction commits).
 - **look.ts** (2026-12-17) — `lookAt(db, looker, target, now)` → refusal, or
   `{ profile (PublicProfile: no balance/mood/location), lookerName, familiarity
   (the looker's of the target, after), gained, insights, noticed, locationId }`:

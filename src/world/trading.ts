@@ -54,9 +54,9 @@ export function executeTrade(
   db.transaction(() => {
     for (const g of give) moveOne(db, p, t, g, 'traded', now);
     for (const w of want) moveOne(db, t, p, w, 'traded', now);
-    // Both agreed to it: they come to know each other a little (2026-12-17).
-    noteInteraction(db, proposerId, targetId, now, { agreed: true });
   })();
+  // Both agreed to it: they come to know each other a little (2026-12-17); after the trade is done.
+  noteInteraction(db, proposerId, targetId, now, { agreed: true });
   return { ok: true };
 }
 

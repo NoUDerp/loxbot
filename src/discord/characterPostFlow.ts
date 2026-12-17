@@ -250,7 +250,8 @@ export async function handleCharacterPost(m: Message, now: number = Date.now()):
   const incoming = toIncoming(m);
   // Time together (2026-12-17): any in-character line in a place, reposted or not, counts as being there.
   const place = messagePlace(db, incoming);
-  if (place && !outOfCharacter(m.content)) noteActivity(db, m.author.id, { channelId: m.channelId, locationId: place.id }, now);
+  // Not a pin notice, a forward or a voice message (review): only something written.
+  if (place && incoming.type !== 'other' && !m.system && !outOfCharacter(m.content)) noteActivity(db, m.author.id, { channelId: m.channelId, locationId: place.id }, now);
   const plan = planCharacterPost(db, incoming);
   if (!plan.post) return 'left as typed';
 

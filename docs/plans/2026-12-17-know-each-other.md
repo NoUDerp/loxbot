@@ -35,9 +35,19 @@ decides time together: someone in a private room isn't with someone in the
 public channel. Message events arrive only with `CHARACTER_POSTS` on (the
 Message Content intent); without it, time together is posted `/do` lines alone.
 
-Pace, at most 19 a day per pair: one two-hour session gives about 14 (6 + 4 +
-4); a full day of steady play reaches 15 (Acquaintance); two days 35
-(Familiar); three, 55 (Well known); five, 75 (Known inside out).
+Pace, at most 19 a day per pair (19, 38, 56, 73, 90 after days one to five):
+one two-hour session gives about 14 (6 + 4 + 4); with interactions in three
+separate hours a day, a day reaches 15 (Acquaintance), two 35 (Familiar), three
+55 (Well known), five 75 (Known inside out). Chatting alone (9 a day plus a
+look) takes about twice as long.
+
+Review (2026-12-17): a `/do` look counts as `/look` only (its notice isn't time
+together, its target isn't an interaction); a failed `/do` is no interaction; a
+give or trade through `/do` counts once (its own hook); pins, forwards and
+voice messages don't count; an actor who left meanwhile isn't re-known; the
+hooks never throw at what they count (logged), and a trade counts after it
+commits. The privacy policy says messages are noted for time together even with
+character posts off.
 
 (First draft: +1/+2 a time and 6 a day each, about 16 a day only with play in
 six separate hours; raised after review so a real session moves the needle.)

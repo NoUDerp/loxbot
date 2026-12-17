@@ -139,13 +139,14 @@ sheet. The welcome says when this applies to you.
     there: +3, once an hour, up to 9 a day. Lines starting `\`, `((` or `//`
     don't count.
   - **Doing something together:** a give, a trade, or a posted `/do` that
-    involves them: +2, once an hour, up to 6 a day. A give or a `/do` counts
-    only if they've been active in your place in the last 15 minutes; a trade
-    always counts.
+    involves them and works: +2, once an hour, up to 6 a day. A give or a
+    `/do` counts only if they've been active in your place in the last 15
+    minutes; a trade always counts. A `/do` look counts as a `/look`.
   - **Looking:** your first `/look` at them each day: up to +4, less the
     better you know them. Only you learn from it.
-  - So it takes days of play to know someone well: about a day of steady play
-    to reach 15, five or more to reach 75.
+  - So it takes days of play to know someone well. Talking and doing things
+    together over a few hours a day: about a day to reach 15, five days or more
+    to reach 75. Talking alone takes about twice as long.
   - Plain messages count only if the bot can read messages (the host's
     setting that character posts need). Otherwise, posted `/do` lines, gives,
     trades and looks count.

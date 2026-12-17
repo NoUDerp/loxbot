@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { MessageType, type Message } from 'discord.js';
+import { MessageReferenceType, MessageType, type Message } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { createPlayer } from '../db/repositories/players.js';
@@ -23,11 +23,11 @@ function world() {
   setCharacterPostsEnabled(db, false); // nothing is reposted: this is about the counting
 }
 
-function message(content: string, channelId = 'dock', parentId: string | null = null): Message {
+function message(content: string, channelId = 'dock', parentId: string | null = null, over: Record<string, unknown> = {}): Message {
   return {
     inGuild: () => true, guildId: 'g1', author: { id: 'u1', bot: false }, webhookId: null, system: false, type: MessageType.Default,
     channelId, channel: parentId ? { isThread: () => true, parentId } : { isThread: () => false }, content, stickers: { size: 0 }, poll: null,
-    attachments: Object.assign(new Map(), { reduce: <T>(_f: unknown, init: T) => init }), reference: null, flags: { has: () => false },
+    attachments: Object.assign(new Map(), { reduce: <T>(_f: unknown, init: T) => init }), reference: null, flags: { has: () => false }, ...over,
   } as unknown as Message;
 }
 
@@ -49,5 +49,13 @@ describe('time together from messages (2026-12-17)', () => {
     noteActivity(db, 'u2', { channelId: 'den', locationId: 'dock' }, NOW);
     await handleCharacterPost(message('There you are.', 'den', 'dock'), NOW + 1);
     expect(getFamiliarity(db, 'u1', 'u2')).toBe(3);
+  });
+
+  it("a pin notice or a forward isn't someone writing (review)", async () => {
+    world();
+    noteActivity(db, 'u2', { channelId: 'dock', locationId: 'dock' }, NOW - 60_000);
+    await handleCharacterPost(message('', 'dock', null, { type: MessageType.ChannelPinnedMessage, system: true }), NOW);
+    await handleCharacterPost(message('', 'dock', null, { reference: { type: MessageReferenceType.Forward } }), NOW);
+    expect(getFamiliarity(db, 'u1', 'u2')).toBe(0);
   });
 });

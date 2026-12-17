@@ -30,8 +30,8 @@ controlled by the Server operator:
   actions that involve them and looks). To count those once each, the bot
   keeps who last wrote in each place for an hour, and what was counted (whom,
   with whom, when) for about two days; both are cleared every hour after that.
-  Skill points from the old Perception skill (replaced on 2026-12-17) are no
-  longer used, and go with the character.
+  Skill points from the old Perception skill (replaced on 2026-12-17), with the
+  places that raised them, are no longer used, and go with the character.
 - **What others can see with `/look`** — another player in the same place can
   see your character's profile (portrait, species, pronouns, origin, demeanor,
   bio; a bio or pronouns the safety check refused are withheld), and, the
@@ -81,6 +81,13 @@ or delete it, and a 🚩 report reaches the right person. It does **not** keep t
 text: the reposted message itself stays in Discord like any other message.
 Messages that start with `\`, `((` or `//` are left alone. Your **portrait image**
 link becomes public in those channels as the reposted message's avatar.
+
+**Wherever the bot can read messages** (the operator's setting character posts
+need), it also notes, for each message you write in a game channel, that you
+were active there and when, even if character posts are off for you or the
+server. That counts time together toward how well characters know each other
+(see Section 1). It keeps no text, only who was last active in which channel,
+for an hour.
 
 **If you report a message** by reacting 🚩 to it, loxbot records your user ID, the
 message's ID and channel, and the time, in the same 30-day log, and tells the

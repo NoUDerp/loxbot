@@ -799,6 +799,10 @@ day: see §28.
   way; to someone idle → nothing. A completed `/trade` → +2 each way even if
   they said nothing. A `/do` that waves at them, once posted → time together
   and +2; one that couldn't be posted → nothing.
+- [ ] `/do look <name> over` → the same gain as `/look`, nothing more, even
+  when noticed. A `/do` move that can't set off, naming them → time together
+  only (+3), no +2. A `/give` through `/do` → +2 once, not twice.
+- [ ] Pin a message in a game channel → doesn't count as writing.
 - [ ] Look at someone who knows you better than you know them (they have
   looked at you more) → "**X** noticed you looking." and the card in the
   channel. Two strangers → no notice.

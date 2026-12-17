@@ -274,7 +274,11 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   if (now2?.state !== 'active' || now2.current_location_id !== scene.locationId) return finish('moved', TEMPLATES.moved, null, 'private');
   const outcome = await d.execute(run);
   log.ok = outcome.ok;
-  others = involved([input.text, (run.kind === 'roleplay' ? run.summary : 'manner' in run ? run.manner : undefined) ?? '']).filter((id) => id !== scene.userId);
+  // Who comes to know the actor when the line posts (2026-12-17, review): not after a failed action; not
+  // from a look (it has its own gain, as /look); not a give's or trade's other party (giveOne and executeTrade count it).
+  const ownHook = run.kind === 'look_at' || run.kind === 'give' || run.kind === 'trade' ? run.person.userId : null;
+  others = !outcome.ok || run.kind === 'look_at' ? [] : involved([input.text, (run.kind === 'roleplay' ? run.summary : 'manner' in run ? run.manner : undefined) ?? ''])
+    .filter((id) => id !== scene.userId && id !== ownHook);
   if (!outcome.narration) {
     // A code-written line (a look's notice) is posted as written; the narrator isn't asked.
     const line = outcome.publicLine ?? null;
