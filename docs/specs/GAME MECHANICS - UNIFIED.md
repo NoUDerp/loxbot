@@ -239,7 +239,10 @@ location you currently occupy.
   roleplay (a gesture, a line, a mood) — and the game runs it exactly as the
   slash command would. The Curious then narrates the result in
   the channel; **your own words are never posted**, and everything else (mood
-  changes, arrival time, loot) comes to you privately.
+  changes, arrival time, loot) comes to you privately. Plain roleplay has
+  nothing private to add, so its reply is removed once the line is posted
+  (2026-12-17: it used to say "Done."); if the line couldn't be posted, the
+  reply says so.
   - **Only what you know.** The AI is told about places you've discovered or can
     walk to from here, never the rest of the map.
   - **Questions are private.** If it's unclear which place, item or creature you

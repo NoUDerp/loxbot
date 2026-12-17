@@ -31,6 +31,10 @@ export interface DoOutcome {
   fallbackLine?: string;
   /** Code-written subtext under the public line (e.g. a hunt's loot). */
   subtext?: string;
+  /**
+   * What only the player is told. Empty when the public line says it all
+   * (roleplay): the private reply then goes away once that line is posted.
+   */
   privateReply: string;
 }
 
@@ -287,7 +291,8 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
         ok: true,
         narration: { facts: [`${actor} ${action.summary.replace(/[.!?]+$/, '')}.`, 'This is roleplay: nothing changes in the game.'], keep: [actor] },
         fallbackLine: `*${actor} ${action.summary.replace(/[.!?]+$/, '')}.*`,
-        privateReply: 'Done.',
+        // Nothing to add to the posted line: no "Done." (the user, 2026-12-17: "It's unnecessary and fills the chat").
+        privateReply: '',
       };
   }
 }

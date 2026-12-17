@@ -280,7 +280,9 @@ can type up to 300 characters, in any language.
   exactly as the slash command would. The actions are move, pick up, drop, eat
   or drink, hunt, gather, mine, look around, buy, sell, give, gamble, steal,
   trade, accuse, apprehend, or plain roleplay such as a gesture, a line or a
-  mood. The Curious then narrates the result in the channel.
+  mood. The Curious then narrates the result in the channel. Plain roleplay
+  gets no private reply, as the narration says it all; you're only told if it
+  couldn't be posted.
 - **Your words stay private.** What you typed is never posted. Questions such
   as "which item?" or "pay the fare?" come to you privately.
 - **One action at a time:** "walk to the market and buy bread" does only the

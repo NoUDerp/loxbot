@@ -6,7 +6,8 @@ import type { DoOutcome } from './doFlow.js';
 const WAIT = 'Give it a moment — you can act again in 9s.';
 
 /** A fake /do reply: each press is answered from `presses` (null = no press before the window ends). */
-function fake(presses: (null | 'press' | 'press, update fails')[]) {
+function fake(presses: (null | 'press' | 'press, update fails')[], deleteFails = false) {
+  let deleted = 0;
   const shown: { content: string; button: { label: string; custom_id: string; disabled?: boolean } | null }[] = [];
   const updates: string[] = [];
   const waits: { time: number; filterOk: boolean; filterOther: boolean }[] = [];
@@ -31,8 +32,9 @@ function fake(presses: (null | 'press' | 'press, update fails')[]) {
       shown.push({ content: r.content, button: r.components[0]?.toJSON().components[0] ?? null });
       return message;
     }),
+    deleteReply: vi.fn(async () => { if (deleteFails) throw new Error('Unknown Message'); deleted++; }),
   };
-  return { interaction: interaction as unknown as ChatInputCommandInteraction, shown, updates, waits };
+  return { interaction: interaction as unknown as ChatInputCommandInteraction, shown, updates, waits, deleted: () => deleted };
 }
 
 function clock(start: number) {
@@ -53,6 +55,22 @@ describe('runDoWithRetry — Try again after the per-player wait (2026-12-17)', 
     });
     await runDoWithRetry(interaction, 'lift a purse', attempt, clock(0));
     expect(seen).toEqual(['attempt after 0 update(s)', 'attempt after 1 update(s)']);
+  });
+
+  it('an empty reply (roleplay: the posted line says it all) removes the reply instead of saying "Done." (2026-12-17)', async () => {
+    const { interaction, shown, deleted } = fake([]);
+    await runDoWithRetry(interaction, 'wave at vael', async () => ({ reply: '' }), clock(0));
+    expect(deleted()).toBe(1);
+    expect(shown).toEqual([]);
+    // After Try again too: the "Trying again…" line goes.
+    const again = fake(['press']);
+    const outcomes: DoOutcome[] = [{ reply: WAIT, retryAt: 0 }, { reply: '' }];
+    await runDoWithRetry(again.interaction, 'wave at vael', async () => outcomes.shift()!, clock(0));
+    expect(again.deleted()).toBe(1);
+    // If it can't be removed, it doesn't stay on "thinking…".
+    const stuck = fake([], true);
+    await runDoWithRetry(stuck.interaction, 'wave at vael', async () => ({ reply: '' }), clock(0));
+    expect(stuck.shown).toEqual([{ content: 'Posted.', button: null }]);
   });
 
   it('a reply that is not the wait is shown as it is, with no button', async () => {

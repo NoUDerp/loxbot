@@ -44,7 +44,9 @@ export async function runDoWithRetry(
       return;
     }
     if (outcome.retryAt === undefined) {
-      await interaction.editReply({ content: outcome.reply, components: [] });
+      // Nothing beyond the posted line (roleplay): the reply goes, rather than a "Done." (2026-12-17).
+      if (!outcome.reply) await interaction.deleteReply().catch(() => interaction.editReply({ content: 'Posted.', components: [] }).catch(() => {}));
+      else await interaction.editReply({ content: outcome.reply, components: [] });
       return;
     }
     if (round >= DO_RETRY_ROUNDS) {

@@ -36,7 +36,8 @@ const doCommand: Command = {
         },
         post: async (channelId, line) => {
           const channel = await interaction.client.channels.fetch(channelId).catch(() => null);
-          if (channel && 'isSendable' in channel && channel.isSendable()) await sendNarration(channel, db, line);
+          if (!channel || !('isSendable' in channel) || !channel.isSendable()) return false;
+          return (await sendNarration(channel, db, line)) !== null;
         },
       });
     };

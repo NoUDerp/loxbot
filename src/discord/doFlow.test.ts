@@ -6,7 +6,7 @@ import type { AiClients, Completer, ToolReply } from '../ai/llmClient.js';
 import { setNarrationEnabled } from '../ai/narration.js';
 import { listAudit } from '../db/repositories/aiAudit.js';
 import type { MovementDeps } from '../types.js';
-import { performDo, performDoOutcome, type DoFlowDeps } from './doFlow.js';
+import { NOT_POSTED, performDo, performDoOutcome, type DoFlowDeps } from './doFlow.js';
 
 function clients(call: ToolReply['calls'][number] | null, narration: string | null): AiClients {
   const c = (async () => 'SAFE') as Completer; // classifiers read this
@@ -35,13 +35,28 @@ function setup(over: Partial<DoFlowDeps> = {}) {
     movement,
     ask: { choice: async () => 0, yesNo: async () => true },
     hooks: evalHooks(law),
-    post: async (channelId, text) => { posts.push(`${channelId}: ${text}`); },
+    post: async (channelId, text) => { posts.push(`${channelId}: ${text}`); return true; },
     ...over,
   };
   return { db, deps, posts, law, tick: (ms: number) => { now += ms; } };
 }
 
 describe('performDo', () => {
+  it('roleplay: the posted line says it all, so there is no private reply (no "Done."); if it couldn\'t be posted, the player is told', async () => {
+    const wave = { text: 'wave at vael', ai: clients({ name: 'roleplay', args: { summary: 'waves at Vael.' }, raw: '' }, 'Kestrel waves at Vael across the hall.') };
+    const { deps, posts } = setup(wave);
+    expect(await performDo(deps)).toBe('');
+    expect(posts).toHaveLength(1);
+
+    const failed = setup({ ...wave, post: async () => false });
+    expect(await performDo(failed.deps)).toBe(NOT_POSTED);
+  });
+
+  it('an action with something to say still says it, posted or not', async () => {
+    const { deps } = setup({ post: async () => false });
+    expect(await performDo(deps)).toBe('Dropped 2× Ferrite Ore.');
+  });
+
   it("gives the executor the player's questions and the commands' after-effects: a steal is confirmed, picked privately, and posts nothing", async () => {
     const asked: string[] = [];
     const { deps, posts, law } = setup({
