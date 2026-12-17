@@ -107,6 +107,16 @@ describe('runDo', () => {
     expect((await runDo(deps)).publicPost).toMatch(/\n-# Victory · Loot: 1× Glow Gland\.$/);
   });
 
+  it('points a profile change to /profile, privately: nothing runs, nothing is narrated (2026-12-17)', async () => {
+    const n = narrator('unused');
+    const t = setup({ interpreter: interpreter('edit_profile', {}).c, narrator: n.c, text: 'change my bio to a tall quiet wanderer' });
+    expect(await runDo(t.deps)).toEqual({ stage: 'done', privateReply: TEMPLATES.profile, publicPost: null });
+    expect(t.executed).toHaveLength(0);
+    expect(n.seen).toHaveLength(0);
+    expect(t.audit()).toMatchObject({ outcome: 'private' });
+    expect(JSON.parse(t.audit().verdict!).action).toEqual({ kind: 'edit_profile' });
+  });
+
   it('refuses flagged words before any model sees them; a strike only once enabled', async () => {
     const i = interpreter('consume', {});
     const { db, deps, executed, alerts, audit } = setup({ interpreter: i.c, text: 'something forbidden' });

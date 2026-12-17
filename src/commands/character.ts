@@ -1,9 +1,9 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType, MessageFlags, SlashCommandBuilder } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType, SlashCommandBuilder } from 'discord.js';
 import { getDb } from '../db/connection.js';
-import { buildCharacterSheet, editCharacter } from '../world/character.js';
-import { characterEditModal, editedFields } from '../discord/characterEdit.js';
+import { buildCharacterSheet } from '../world/character.js';
+import { editDetails } from '../discord/characterForm.js';
 import { characterEmbed } from '../discord/characterSheet.js';
-import { checkProfileAfterSave, narratorNote } from '../discord/profileCheck.js';
+import { narratorNote } from '../discord/profileCheck.js';
 import { getWorldAiName, isCharacterPostsEnabled } from '../db/repositories/config.js';
 import { getPlayer, setPostAsCharacter } from '../db/repositories/players.js';
 import { postAsButton } from '../world/characterPosts.js';
@@ -76,37 +76,10 @@ const character: Command = {
     }
 
     // Name, pronouns (typed freely, 2026-12-16), bio and portrait, prefilled with the sheet as it is now.
-    const modal = characterEditModal(buildCharacterSheet(db, interaction.user.id) ?? sheet);
-    await btn.showModal(modal);
-
-    let sub;
-    try {
-      sub = await btn.awaitModalSubmit({
-        filter: (i) => i.user.id === interaction.user.id && i.customId === 'character:edit-modal',
-        time: 300_000,
-      });
-    } catch {
-      // Timed out waiting for the modal submission.
-      return;
-    }
-
-    try {
-      const edited = editCharacter(db, interaction.user.id, editedFields((id) => sub.fields.getTextInputValue(id)));
-      if (!edited.ok) {
-        await sub.reply({ content: edited.reason ?? 'Could not update your character.', flags: MessageFlags.Ephemeral });
-        return;
-      }
-
-      if (!sub.isFromMessage()) throw new Error('modal submit did not originate from a message component');
-      const sheetWith = (note: string | null) => characterEmbed(buildCharacterSheet(db, interaction.user.id)!, getWorldAiName(db), note);
-      await sub.update({ embeds: [sheetWith(await narratorNote(db, interaction.user.id))], components: [] });
-      // Screen a new bio now rather than at its first use, and refresh the sheet's note.
-      const note = await checkProfileAfterSave(db, interaction.user.id);
-      if (note) await sub.editReply({ embeds: [sheetWith(note)] }).catch(() => {});
-    } catch (err) {
-      console.error('character edit failed', err);
-      await sub.reply({ content: 'Could not update your character.', flags: MessageFlags.Ephemeral }).catch(() => {});
-    }
+    await editDetails(btn, db, (note) => ({
+      embeds: [characterEmbed(buildCharacterSheet(db, interaction.user.id)!, getWorldAiName(db), note)],
+      components: [],
+    }));
   },
 };
 

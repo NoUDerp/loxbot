@@ -188,6 +188,8 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     return finish(clarify ? 'ask' : 'no-action', clarify ? TEMPLATES.ask : TEMPLATES.failed, null, 'private');
   }
   if (action.kind === 'refuse') return finish('refused', TEMPLATES.refused, null, 'private');
+  // The sheet itself, not the story (2026-12-17): the way to change it, privately; /do can't open a form.
+  if (action.kind === 'edit_profile') return finish('done', TEMPLATES.profile, null, 'private');
   if (action.kind === 'clarify') {
     const options = action.options;
     const picked = await d.ask.choice(clarifyQuestion(action.action, options), options.map(optionLabel));

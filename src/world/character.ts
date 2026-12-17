@@ -3,7 +3,8 @@ import { profileTextProblem } from '../ai/safety/blocklist.js';
 import { hasWebAddress } from '../ai/lore.js';
 import { hyphenatedPronouns, joinsHeAndShe } from '../ai/pronouns.js';
 import { getTraitOptions } from '../db/repositories/config.js';
-import { getBalance, getCharacterProfile, getPlayer, setCharacterProfile } from '../db/repositories/players.js';
+import { getBalance, getCharacterProfile, getPlayer, setCharacterProfile, setSpecies } from '../db/repositories/players.js';
+import { speciesExists } from '../db/repositories/species.js';
 import { getMood } from './mood.js';
 import type { CharacterSheet, Db } from '../types.js';
 import { getSkill } from './skills.js';
@@ -74,7 +75,32 @@ export function editCharacter(
   const keeps = (p: string) => p === (getCharacterProfile(db, userId)?.pronouns ?? null) || pronounsListed(db, p);
   const pronounsBad = pronouns && !keeps(pronouns) ? pronounsProblem(db, pronouns) : null;
   if (pronounsBad) return { ok: false, reason: `Your pronouns ${pronounsBad}. Nothing was changed.` };
-  setCharacterProfile(db, userId, { ...fields, pronouns }); // species is not an accepted field → can never change
+  setCharacterProfile(db, userId, { ...fields, pronouns }); // species changes only through editTraits
+  return { ok: true };
+}
+
+export type Trait = 'species' | 'origin' | 'demeanor';
+
+/**
+ * Species, origin or demeanor picked again (2026-12-17, `/profile`): only
+ * from the server's lists, as at orientation. They reach the narrator's
+ * prompt unscreened (src/ai/profile.ts), so no free text is ever taken.
+ */
+export function editTraits(db: Db, userId: string, fields: Partial<Record<Trait, string>>): { ok: boolean; reason?: string } {
+  const player = getPlayer(db, userId);
+  if (!player || player.state !== 'active') return { ok: false, reason: 'You have not registered a character yet.' };
+  if (fields.species !== undefined && !speciesExists(db, fields.species)) {
+    return { ok: false, reason: "That species isn't on this server's list. Nothing was changed." };
+  }
+  for (const f of ['origin', 'demeanor'] as const) {
+    const v = fields[f];
+    if (v !== undefined && !getTraitOptions(db, f).includes(v)) return { ok: false, reason: `That ${f} isn't on this server's list. Nothing was changed.` };
+  }
+  if (fields.species !== undefined) setSpecies(db, userId, fields.species);
+  const { origin, demeanor } = fields;
+  if (origin !== undefined || demeanor !== undefined) {
+    setCharacterProfile(db, userId, { ...(origin !== undefined ? { origin } : {}), ...(demeanor !== undefined ? { demeanor } : {}) });
+  }
   return { ok: true };
 }
 

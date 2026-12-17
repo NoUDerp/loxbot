@@ -39,6 +39,8 @@ export type DoAction =
   /** A seat on this starport's shuttle (2026-12-17); `destId` null: wherever the next one flies. */
   | { kind: 'book_shuttle'; destId: string | null; destination: string | null; cancel: boolean }
   | { kind: 'roleplay'; summary: string }
+  /** A change to the character sheet itself (2026-12-17): the player is pointed to `/profile`; nothing runs. */
+  | { kind: 'edit_profile' }
   | { kind: 'clarify'; action: ActionName; options: DoAction[] }
   | { kind: 'refuse'; explanation?: string }
   | { kind: 'invalid'; reason: string };
@@ -122,6 +124,11 @@ export function doTools(scene: DoScene): ToolSpec[] {
   }
   tools.push(
     { name: 'look', description: 'Look around: who and what is here, and where paths lead.', parameters: { type: 'object', properties: {} } },
+    {
+      name: 'edit_profile',
+      description: "Change the player's character sheet itself, outside the story: name, pronouns, bio or description, portrait, species, origin or demeanor. The game tells them how.",
+      parameters: { type: 'object', properties: {} },
+    },
     {
       name: 'roleplay',
       description: 'Speech, a gesture or an emotion with no game effect.',
@@ -243,6 +250,8 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
     }
     case 'look':
       return { kind: 'look' };
+    case 'edit_profile':
+      return { kind: 'edit_profile' };
     case 'look_at': {
       const p = person(scene.people ?? [], a.person);
       return p ? { kind: 'look_at', person: p } : { kind: 'invalid', reason: 'unknown person' };

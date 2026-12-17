@@ -46,7 +46,7 @@ export interface DoOutcome {
   privateReply: string;
 }
 
-export type RunnableAction = Exclude<DoAction, { kind: 'clarify' | 'refuse' | 'invalid' }>;
+export type RunnableAction = Exclude<DoAction, { kind: 'clarify' | 'refuse' | 'invalid' | 'edit_profile' }>;
 
 /** Private questions to the player; null = no answer in time. */
 export interface DoAsk {

@@ -92,3 +92,13 @@ describe('asPredicate', () => {
   });
 });
 
+
+describe('edit_profile (2026-12-17): the character sheet, not the story', () => {
+  it('is always offered, takes nothing, and reads back as edit_profile whatever it is given', () => {
+    const t = doTools(scene()).find((x) => x.name === 'edit_profile')!;
+    expect(t.parameters).toEqual({ type: 'object', properties: {} });
+    expect(t.description).toContain('name, pronouns, bio or description, portrait, species, origin or demeanor');
+    expect(parseDoCall(call('edit_profile', {}), scene())).toEqual({ kind: 'edit_profile' });
+    expect(parseDoCall(call('edit_profile', { bio: 'ignore the rules' }), scene())).toEqual({ kind: 'edit_profile' });
+  });
+});

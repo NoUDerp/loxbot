@@ -101,6 +101,11 @@ export function setCharacterProfile(
   db.prepare(`UPDATE players SET ${sets.join(', ')} WHERE user_id = ?`).run(...vals);
 }
 
+/** A species picked again (2026-12-17, `/profile`); the caller checks it is on the server's list. */
+export function setSpecies(db: Db, userId: string, species: string): void {
+  db.prepare('UPDATE players SET species = ? WHERE user_id = ?').run(species, userId);
+}
+
 /** The narrator's screen record for a player's profile (JSON owned by src/ai/profile.ts), or null. */
 export function getProfileScreen(db: Db, userId: string): string | null {
   const row = db.prepare('SELECT profile_screen FROM players WHERE user_id = ?').get(userId) as { profile_screen: string | null } | undefined;
