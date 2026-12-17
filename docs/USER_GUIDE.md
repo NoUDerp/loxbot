@@ -250,7 +250,9 @@ The world is run by three AIs:
 - **The Safety** audits the others and runs the private mod-feed;
 - **The Order** keeps the law.
 
-A GM may rename The Curious and The Order.
+A GM may rename The Curious and The Order, and may give the bot its own name
+in the member list (such as "Roleplay") while the narrator keeps its name in
+the story.
 
 **Narration.** On servers with AI narration turned on, The Curious describes
 arrivals, departures, weather changes and hunt results in a line of prose. The
@@ -264,7 +266,7 @@ you are. A place you set off for is still named.
 In game channels, narration (arrivals, departures, weather, shuttles and
 `/do` lines) appears as a **card**, so it's easy to tell apart from players'
 messages: a coloured bar down the left and the line inside (no name on top:
-the bot posting it already bears the narrator's name). Hunt results are private, so they aren't cards. If you've switched off "embeds and link previews" in your Discord
+the bot's name is already on the post). Hunt results are private, so they aren't cards. If you've switched off "embeds and link previews" in your Discord
 settings, you won't see the cards.
 
 **Each server's narrator.** The GMs may give the narrator its own voice, such
@@ -497,7 +499,7 @@ tools, which are under `/ai`.
 |---|---|
 | `/gm world` | Planets (categories) |
 | `/gm link`, `/gm travel` | Travel links between places; default walk time |
-| `/gm config` | Spawn, respawn, channels, GM role, AI names, narration, character posts, wanted rules |
+| `/gm config` | Spawn, respawn, channels, GM role, AI names, the bot's own name, narration, character posts, wanted rules |
 | `/gm species`, `/gm traits` | What players can pick at orientation |
 | `/gm player` | Move, release, restore, back up, kill or grant to a player; set or clear wanted; clear a portrait; block from AI |
 | `/gm condition`, `/gm biome`, `/gm planet`, `/gm weather` | Weather |

@@ -48,7 +48,13 @@ location you currently occupy.
   - **The Curious** — the benevolent observer and the bot's public voice. The bot
     wears this name as its server nickname and signs every system announcement
     (`**The Curious** · 💀 <@id> is slain…`) and embed with it. Configurable via
-    `/gm config ai-name`. **Narration** (arrivals and departures, `/gm move`
+    `/gm config ai-name`. **The bot's own name** (2026-12-17, the user: "rename
+    my bot 'Roleplay' instead of 'The Curious'"): `/gm config bot-name
+    name:Roleplay` sets the bot's server nickname (up to 32 characters) apart
+    from the narrator, who stays The Curious in the story and in signed lines;
+    leaving `name` out goes back to the narrator's name. The bot puts its
+    nickname back on every startup, so a rename by hand in Discord doesn't
+    last; it needs **Change Nickname**, and the GM is told if Discord refuses. **Narration** (arrivals and departures, `/gm move`
     arrivals included, weather changes, shuttle announcements and `/do` lines,
     whether the AI wrote them or the plain line stood in) is posted as a
     **card** (2026-12-17), so it stands apart from players' chat: a lavender
@@ -926,7 +932,7 @@ chosen.
 | Group | Subcommands |
 |---|---|
 | `/gm world` | `add-planet`, `remove-planet`, `list` |
-| `/gm config` | `spawn`, `respawn`, `error-channel`, `gm-role`, `orientation-channel`, `ai-name`, `mud-ai-name`, `mod-feed-channel`, `narration`, `character-posts`, `wanted-role`, `wanted-duration`, `wanted-fine`, `restitution-pct` |
+| `/gm config` | `spawn`, `respawn`, `error-channel`, `gm-role`, `orientation-channel`, `ai-name`, `bot-name`, `mud-ai-name`, `mod-feed-channel`, `narration`, `character-posts`, `wanted-role`, `wanted-duration`, `wanted-fine`, `restitution-pct` |
 | `/gm traits` | `set` (pronouns/origin/demeanor option lists), `list` |
 | `/gm economy` | `gambling-add`, `gambling-remove`, `gambling-list`, `house-edge`, `drip` |
 | `/gm link` | `add` (endpoints, allow-vehicle, walk/vehicle seconds, fare), `remove`, `list` |

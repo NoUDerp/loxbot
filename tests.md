@@ -789,6 +789,17 @@ style cases in `src/ai/do/run.test.ts`, `src/ai/narrator.test.ts`,
 - [ ] `/do go to <a place on another planet>` → the refusal still names that
   place.
 
+## 26. The bot's own name (2026-12-17)
+
+- [ ] `/gm config bot-name name:Roleplay` → the bot shows as Roleplay in the
+  member list and on its posts; narration still calls the narrator The
+  Curious, and signed notices say **The Curious** · ….
+- [ ] Restart the bot → it's still Roleplay.
+- [ ] `/gm config ai-name` → the bot's name stays Roleplay.
+- [ ] `/gm config bot-name` with no name → the bot wears the narrator's name
+  again.
+- [ ] Without Change Nickname → the reply says the permission is needed.
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

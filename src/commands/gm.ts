@@ -45,6 +45,8 @@ import {
   setDripCapPerWindow,
   setDripWindowSeconds,
   setWorldAiName,
+  getWorldAiName,
+  setBotName,
   setMudAiName,
   setModFeedChannelId,
   isCharacterPostsEnabled,
@@ -188,6 +190,8 @@ const gm: Command = {
           .addChannelOption((o) => o.setName('channel').setDescription('Orientation channel').setRequired(true).addChannelTypes(ChannelType.GuildText)))
         .addSubcommand((s) => s.setName('ai-name').setDescription("Set the bot's in-story AI name")
           .addStringOption((o) => o.setName('name').setDescription('AI name').setRequired(true)))
+        .addSubcommand((s) => s.setName('bot-name').setDescription("Set the bot's own display name; the narrator keeps its in-story name")
+          .addStringOption((o) => o.setName('name').setDescription("The bot's name here; leave out to wear the narrator's name again").setMaxLength(32)))
         .addSubcommand((s) => s.setName('mud-ai-name').setDescription('Set the reserved MUD voice name')
           .addStringOption((o) => o.setName('name').setDescription('MUD AI name').setRequired(true)))
         .addSubcommand((s) => s.setName('mod-feed-channel').setDescription('Set the private mod-feed channel')
@@ -571,6 +575,16 @@ const gm: Command = {
         setWorldAiName(db, interaction.options.getString('name', true));
         if (interaction.guild) await syncBotNickname(interaction.guild, db);
         await interaction.editReply({ content: 'AI name set.' });
+        return;
+      }
+      else if (sub === 'bot-name') {
+        const name = interaction.options.getString('name')?.trim() || null;
+        setBotName(db, name);
+        const worn = interaction.guild ? await syncBotNickname(interaction.guild, db) : false;
+        const said = name
+          ? `The bot is called **${name}** here now. In the story the narrator is still ${getWorldAiName(db)}.`
+          : `The bot wears the narrator's name again: **${getWorldAiName(db)}**.`;
+        await interaction.editReply({ content: worn ? said : `${said} Discord didn't let me change my nickname: I need the **Change Nickname** permission.` });
         return;
       }
       else if (sub === 'mud-ai-name') {
