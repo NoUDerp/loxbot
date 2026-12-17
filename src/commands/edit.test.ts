@@ -17,11 +17,12 @@ const edit = (await import('./edit.js')).default;
 
 const post = (id: string, content: string) => ({ id, channelId: 'c1', content, attachments: { size: 0 }, inGuild: () => true });
 
-function fake(opts: { messages: Record<string, ReturnType<typeof post>>; submit?: string; channelId?: string }) {
+function fake(opts: { messages: Record<string, ReturnType<typeof post>>; submit?: string; channelId?: string; fail?: Record<string, unknown>; content?: boolean }) {
   const sub = { fields: { getTextInputValue: () => opts.submit ?? '' }, reply: vi.fn(async () => {}), deferReply: vi.fn(async () => {}), editReply: vi.fn(async () => {}) };
-  const fetch = vi.fn(async (id: string) => { const m = opts.messages[id]; if (!m) throw new Error('Unknown Message'); return m; });
+  const fetch = vi.fn(async (id: string) => { if (opts.fail?.[id]) throw opts.fail[id]; const m = opts.messages[id]; if (!m) throw Object.assign(new Error('Unknown Message'), { code: 10008 }); return m; });
   const i = {
     guildId: 'g1', id: 'i1', user: { id: 'writer' }, channelId: opts.channelId ?? 'c1', channel: { messages: { fetch } },
+    client: { options: { intents: { has: () => opts.content !== false } } },
     reply: vi.fn(async () => {}), showModal: vi.fn(async () => {}), awaitModalSubmit: vi.fn(async () => sub),
   };
   return { i, sub, fetch, run: () => edit.execute(i as never) };
@@ -66,5 +67,36 @@ describe('/edit — your latest character post here (2026-12-17)', () => {
     await f.run();
     expect(findCharacterPost(db, 'gone')).toBeUndefined();
     expect(shown(f.i)).toBe('Still here.');
+  });
+
+  it("keeps the record when Discord fails for another reason (no access, an outage), and says so (review, 2026-12-17)", async () => {
+    recordCharacterPost(db, { messageId: 'kept', userId: 'writer', channelId: 'c1', at: 1 });
+    recordCharacterPost(db, { messageId: 'latest', userId: 'writer', channelId: 'c1', at: 2 });
+    const f = fake({ messages: { kept: post('kept', 'Older.') }, fail: { latest: Object.assign(new Error('Missing Access'), { code: 50001 }) } });
+    await f.run();
+    expect(findCharacterPost(db, 'latest')).toBeDefined();
+    expect(f.i.showModal).not.toHaveBeenCalled(); // not the older post instead
+    expect(f.i.reply).toHaveBeenCalledWith({ content: "I can't open your latest post right now. To edit it, right-click or long-press it → **Apps** → **Edit character post**.", flags: MessageFlags.Ephemeral });
+  });
+
+  it('asks Discord for its latest posts all at once, so the form opens in time', async () => {
+    for (const [n, id] of ['a', 'b', 'c'].entries()) recordCharacterPost(db, { messageId: id, userId: 'writer', channelId: 'c1', at: n });
+    const f = fake({ messages: { a: post('a', 'A.') } });
+    let open = 0;
+    let most = 0;
+    const inner = f.fetch.getMockImplementation()!;
+    f.fetch.mockImplementation(async (id: string) => { open++; most = Math.max(most, open); await new Promise((r) => setTimeout(r, 5)); open--; return inner(id); });
+    await f.run();
+    expect(most).toBe(3);
+    expect(shown(f.i)).toBe('A.');
+  });
+
+  it("without the text of messages, it points to the menu instead of opening an empty form", async () => {
+    recordCharacterPost(db, { messageId: 'p', userId: 'writer', channelId: 'c1', at: 1 });
+    const f = fake({ messages: { p: post('p', 'Text.') }, content: false });
+    await f.run();
+    expect(f.fetch).not.toHaveBeenCalled();
+    expect(f.i.showModal).not.toHaveBeenCalled();
+    expect(f.i.reply).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining('Edit character post') }));
   });
 });

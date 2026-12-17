@@ -388,7 +388,7 @@ and each player can turn it off for themselves.
 - **Editing and deleting.** Discord's own Edit and Delete don't work on a
   repost, because the bot posted it. Instead:
   - `/edit` edits your latest post in that channel;
-  - react ❌ to delete a post (yours, or any if you can manage messages);
+  - react ❌ on your own post to delete it;
   - right-click (or long-press on mobile) a post → **Apps**:
     - **Who posted this?** — anyone can check; only you see the answer;
     - **Edit character post** — only the author;

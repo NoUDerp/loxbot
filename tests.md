@@ -797,8 +797,9 @@ style cases in `src/ai/do/run.test.ts`, `src/ai/narrator.test.ts`,
   right-click (or long-press) menu for older posts.
 - [ ] In a room (thread), `/edit` edits your latest post in that room.
 - [ ] React ❌ on your own post → it's deleted.
-- [ ] React ❌ on someone else's post → nothing happens; a moderator's ❌ →
-  deleted.
+- [ ] React ❌ on someone else's post → nothing happens, a moderator's too;
+  the moderator's right-click **Delete character post** still works.
+- [ ] A moderator reacts ❌ on a public `/ping` reply → it stays.
 - [ ] The `/character` sheet's posting note and `/help` mention `/edit`, ❌ and
   **Apps**; `/help` shows as a card and lists every command.
 

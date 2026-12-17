@@ -880,10 +880,12 @@ chosen.
 - **Quicker (2026-12-17).** Discord's own Edit and Delete don't work on a
   repost (it is the webhook's message), so: **`/edit`** opens the same edit
   form for your latest post in the channel (or room) you're in; a post
-  deleted while the bot was away is skipped, up to 3 back. **❌** on a post
-  deletes it, if it's yours or you can manage messages there (past 180 days,
-  only the latter); anyone else's ❌ is just a reaction. The `/character`
-  sheet's posting note and `/help` say so.
+  deleted while the bot was away is skipped, up to 3 back (if Discord can't be
+  reached, it says so and points to the menu). **❌** on your own post deletes
+  it; anyone else's ❌, a moderator's too, is just a reaction (moderators, and
+  posts past 180 days, use the Delete menu). The `/character` sheet's posting
+  note and `/help` say so. A slash command's public reply isn't a post: the
+  menus, ❌ and 🚩 treat it as the bot's own message.
 - **🚩** on a character post reports the player who wrote it, not the bot.
 - **Kept:** which post is whose, for 180 days (not the text), and forgotten
   as soon as the post is deleted. After 180 days "Who posted this?" says it's

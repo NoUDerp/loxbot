@@ -233,6 +233,8 @@ describe('the review of 2026-12-14', () => {
     expect(isOwnWebhookPost({ webhookId: 'w', applicationId: 'other' }, 'app')).toBe(false);
     expect(isOwnWebhookPost({ webhookId: 'w', applicationId: null }, undefined)).toBe(false);
     expect(isOwnWebhookPost({ webhookId: null, applicationId: 'app' }, 'app')).toBe(false);
+    // A slash command's public reply carries the app's own id as its webhook id (review, 2026-12-17).
+    expect(isOwnWebhookPost({ webhookId: 'app', applicationId: 'app' }, 'app')).toBe(false);
   });
 });
 

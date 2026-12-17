@@ -230,9 +230,13 @@ export async function hookForPost(m: Message<true>): Promise<HookPort | null> {
   return cache.find(hookChannel(channel as TextChannel, appId));
 }
 
-/** Whether a message is a character post by this bot's webhook, recorded or not (the record lasts 180 days). */
+/**
+ * Whether a message is a character post by this bot's webhook, recorded or not
+ * (the record lasts 180 days). A slash command's public reply has the app's own
+ * id as its webhook id: that's no post, and not a member's to delete (review, 2026-12-17).
+ */
 export function isOwnWebhookPost(m: Pick<Message, 'webhookId' | 'applicationId'>, appId: string | undefined): boolean {
-  return !!m.webhookId && !!appId && m.applicationId === appId;
+  return !!m.webhookId && !!appId && m.applicationId === appId && m.webhookId !== appId;
 }
 
 /** The once-per-restart line to the mod-feed when the bot can't post as characters in a channel. */

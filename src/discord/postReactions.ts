@@ -1,4 +1,4 @@
-import { PermissionFlagsBits, type MessageReaction, type PartialMessageReaction, type PartialUser, type User } from 'discord.js';
+import { type MessageReaction, type PartialMessageReaction, type PartialUser, type User } from 'discord.js';
 import { getDb } from '../db/connection.js';
 import { findCharacterPost } from '../db/repositories/characterPosts.js';
 import { isOwnWebhookPost } from './characterPostFlow.js';
@@ -6,9 +6,10 @@ import { deleteCharacterPost } from './postActions.js';
 
 /**
  * ❌ on a character post deletes it (2026-12-17), as on other proxy bots:
- * Discord's own Delete doesn't work on a repost. Its author, or anyone who can
- * manage messages there; past the 180-day record, only the latter. From anyone
- * else, a ❌ is just a reaction, and it's left alone.
+ * Discord's own Delete doesn't work on a repost. Its author's ❌ only: from
+ * anyone else, moderators too, a ❌ is just a reaction ("no", "wrong"), and an
+ * instant delete with no log would be a trap (review, 2026-12-17). Moderators,
+ * and posts past the 180-day record, have the **Delete character post** menu.
  */
 export const DELETE_EMOJI = '❌';
 
@@ -24,10 +25,6 @@ export async function handleDeleteReaction(reaction: MessageReaction | PartialMe
   const message = reaction.message;
   if (!message.inGuild() || !isOwnWebhookPost(message, reaction.client.application?.id)) return;
   const db = getDb(message.guildId);
-  const post = findCharacterPost(db, message.id);
-  if (post?.userId !== user.id) {
-    const member = await message.guild.members.fetch(user.id).catch(() => null);
-    if (!member?.permissionsIn(message.channel).has(PermissionFlagsBits.ManageMessages)) return;
-  }
+  if (findCharacterPost(db, message.id)?.userId !== user.id) return;
   await deleteCharacterPost(db, message);
 }

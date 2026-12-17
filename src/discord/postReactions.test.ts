@@ -15,11 +15,11 @@ vi.mock('./characterPostFlow.js', async (importOriginal) => ({
 }));
 const { DELETE_EMOJI, handleDeleteReaction } = await import('./postReactions.js');
 
-function fakeReaction(opts: { messageId: string; emoji?: string; mods?: string[]; ownWebhook?: boolean; threadId?: string; partial?: boolean }) {
+function fakeReaction(opts: { messageId: string; emoji?: string; mods?: string[]; ownWebhook?: boolean; webhookId?: string; threadId?: string; partial?: boolean }) {
   const mods = opts.mods ?? [];
   const message = {
     partial: false, guildId: 'g1', channelId: 'c1', id: opts.messageId, threadId: opts.threadId,
-    webhookId: opts.ownWebhook === false ? null : 'hook', applicationId: opts.ownWebhook === false ? null : 'app',
+    webhookId: opts.ownWebhook === false ? null : opts.webhookId ?? 'hook', applicationId: opts.ownWebhook === false ? null : 'app',
     inGuild: () => true, delete: vi.fn(async () => {}), fetch: vi.fn(async () => message),
     guild: { members: { fetch: vi.fn(async (id: string) => ({ permissionsIn: () => ({ has: (p: bigint) => mods.includes(id) && p === PermissionFlagsBits.ManageMessages }) })) } },
     channel: {},
@@ -49,24 +49,17 @@ describe('❌ on a character post (2026-12-17)', () => {
     expect(findCharacterPost(db, 'p1')).toBeUndefined();
   });
 
-  it('anyone else leaves it alone (a ❌ is also just a reaction); someone who can manage messages deletes it', async () => {
+  it("anyone else's ❌ is just a reaction, a moderator's too (they have the menu); and past the 180-day record, nobody's", async () => {
     const stranger = fakeReaction({ messageId: 'p1' });
     await handleDeleteReaction(stranger.reaction, by('stranger'));
-    expect(hook.deleteMessage).not.toHaveBeenCalled();
-    expect(findCharacterPost(db, 'p1')).toBeDefined();
     const mod = fakeReaction({ messageId: 'p1', mods: ['mod'] });
     await handleDeleteReaction(mod.reaction, by('mod'));
-    expect(hook.deleteMessage).toHaveBeenCalledWith('p1', undefined);
-    expect(findCharacterPost(db, 'p1')).toBeUndefined();
-  });
-
-  it("past the 180-day record, only a moderator can (the author isn't known)", async () => {
-    const player = fakeReaction({ messageId: 'old1' });
-    await handleDeleteReaction(player.reaction, by('writer'));
+    const old = fakeReaction({ messageId: 'old1', mods: ['mod'] });
+    await handleDeleteReaction(old.reaction, by('writer'));
+    await handleDeleteReaction(old.reaction, by('mod'));
     expect(hook.deleteMessage).not.toHaveBeenCalled();
-    const mod = fakeReaction({ messageId: 'old1', mods: ['mod'] });
-    await handleDeleteReaction(mod.reaction, by('mod'));
-    expect(hook.deleteMessage).toHaveBeenCalledWith('old1', undefined);
+    expect([stranger, mod, old].some((r) => r.message.delete.mock.calls.length)).toBe(false);
+    expect(findCharacterPost(db, 'p1')).toBeDefined();
   });
 
   it("falls back to the bot's own delete if the webhook can't", async () => {
@@ -91,6 +84,10 @@ describe('❌ on a character post (2026-12-17)', () => {
     const plain = fakeReaction({ messageId: 'p1', ownWebhook: false });
     await handleDeleteReaction(plain.reaction, by('writer'));
     expect(plain.message.delete).not.toHaveBeenCalled();
+    // A command's public reply carries the app's own id as its webhook id: not a post (review, 2026-12-17).
+    const reply = fakeReaction({ messageId: 'p1', webhookId: 'app' });
+    await handleDeleteReaction(reply.reaction, by('writer'));
+    expect(reply.message.delete).not.toHaveBeenCalled();
     expect(hook.deleteMessage).not.toHaveBeenCalled();
     expect(findCharacterPost(db, 'p1')).toBeDefined();
   });

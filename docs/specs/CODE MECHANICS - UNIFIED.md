@@ -1862,8 +1862,16 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
 - **❌ on a character post** (`src/discord/postReactions.ts`, from
   `messageReactionAdd` after the 🚩 handler, 2026-12-17): `handleDeleteReaction`
   deletes this bot's webhook post when the reactor wrote it
-  (`findCharacterPost`) or has Manage Messages in the channel
-  (`member.permissionsIn`); else nothing. `postAsButton`'s on-note says so.
+  (`findCharacterPost`); anyone else's ❌, a moderator's too, does nothing
+  (review: a casual ❌ meaning "no" would delete with no log; they have the
+  menu). `postAsButton`'s on-note says so. `isOwnWebhookPost` also requires
+  `webhookId !== appId`: an interaction reply carries the app's id as its
+  webhook id, and isn't a post (review, 2026-12-17).
+- **`/edit`** (`src/commands/edit.ts`): `latestCharacterPosts(…, 3)` fetched
+  at once (the form must open within 3 seconds); a record is forgotten only on
+  Unknown Message (10008), and any other failure answers "can't open it right
+  now" instead of editing an older post. Without the Message Content intent
+  (`readsMessages`) it points to the menu, since a fetched post would be empty.
 - **Events (`src/events/`):** `channelCreate`, `channelUpdate`, `channelDelete`
   (location auto-sync via `locationSync`, scoped to the channel's guild DB),
   `guildMemberAdd` (greet a joiner via `greetNewMember` — needs the GuildMembers
