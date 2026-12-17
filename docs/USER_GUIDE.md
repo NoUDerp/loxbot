@@ -281,8 +281,14 @@ can type up to 300 characters, in any language.
 - **What it can do:** the AI picks **one** game action and the game runs it
   exactly as the slash command would. The actions are move, pick up, drop, eat
   or drink, hunt, gather, mine, look around, buy, sell, give, gamble, steal,
-  trade, accuse, apprehend, or plain roleplay such as a gesture, a line or a
-  mood. The Curious then narrates the result in the channel.
+  trade, accuse, apprehend, book or cancel a shuttle seat, or plain roleplay
+  such as a gesture, a line or a mood. The Curious then narrates the result in
+  the channel.
+- **Shuttles:** at a starport, "book a seat on the shuttle" books the same
+  seat as the board's button, and only you see the reply. Asking again won't
+  cancel it; say "cancel my seat" for that. If the next shuttle flies
+  somewhere else, nothing is booked and you're told where it goes. Elsewhere,
+  asking to go to another planet tells you which starport to head for.
 - **Your words stay private.** What you typed is never posted. Questions such
   as "which item?" or "pay the fare?" come to you privately.
 - **One action at a time:** "walk to the market and buy bread" does only the

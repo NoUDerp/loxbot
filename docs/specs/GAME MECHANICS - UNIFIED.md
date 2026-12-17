@@ -235,8 +235,9 @@ location you currently occupy.
   an action in their own words (`/do text: heading over to the refinery to check on
   the smelters`, up to 300 characters, any language). The AI picks **one** of the
   game's own actions — move, pick up, drop, eat or drink, hunt, gather, mine,
-  look around, buy, sell, give, gamble, steal, trade, accuse, apprehend, or plain
-  roleplay (a gesture, a line, a mood) — and the game runs it exactly as the
+  look around, buy, sell, give, gamble, steal, trade, accuse, apprehend, book or
+  cancel a shuttle seat, or plain roleplay (a gesture, a line, a mood) — and the
+  game runs it exactly as the
   slash command would. The Curious then narrates the result in
   the channel; **your own words are never posted**, and everything else (mood
   changes, arrival time, loot) comes to you privately.
@@ -538,6 +539,14 @@ location you currently occupy.
   boarding; start over is refused only once the shuttle has left (review,
   2026-12-17). While boarding, the board adds that a seat booked ahead is yours
   already (pressing would give it up).
+- **Booking with `/do`** (2026-12-17; live, "book a seat on the shuttle to
+  landing-port-36" was read as a move and failed). At a starport, `/do` can
+  book or cancel the board's own seat, privately (nothing is posted). Asking
+  twice says the seat is yours already, never cancels it. A named starport the
+  next shuttle isn't flying to books nothing, and the reply says where it does
+  fly. A move from a starport to another starport is taken as booking. Away
+  from a starport, a move to another planet says which starport on this one
+  shuttles leave from.
 - At departure, everyone still at the starport with a seat is sealed into the
   **shuttle channel** (no location, roleplay en route); wanderers are dropped. At
   arrival, passengers are moved to the destination starport. A departure with

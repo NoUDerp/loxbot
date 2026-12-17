@@ -740,6 +740,19 @@ style cases in `src/ai/do/run.test.ts`, `src/ai/narrator.test.ts`,
 - [ ] While a shuttle boards, the board says a seat booked ahead is yours
   already.
 
+## 21. Booking a shuttle with `/do` (2026-12-17)
+
+- [ ] At a starport, `/do book a seat on the shuttle to <the next destination>`
+  → a private "Seat booked on the next shuttle to …"; nothing posted; the board
+  button then says "Booking cancelled." when pressed.
+- [ ] The same `/do` again → "You're already booked…", still booked.
+- [ ] `/do cancel my shuttle seat` → "Booking cancelled." (or "Seat given up."
+  while boarding).
+- [ ] With three or more starports, naming one the next shuttle isn't flying
+  to → nothing booked; the reply names where it does fly.
+- [ ] Away from a starport, `/do go to <a place on another planet>` → the reply
+  names this planet's starport.
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

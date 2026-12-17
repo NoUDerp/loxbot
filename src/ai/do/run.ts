@@ -85,6 +85,7 @@ function describe(a: DoAction): unknown {
     case 'hunt': return { kind: a.kind, creature: a.creature, manner: a.manner };
     case 'harvest': return { kind: a.kind, method: a.method, resource: a.resource, manner: a.manner };
     case 'clarify': return { kind: a.kind, action: a.action, options: a.options.map(optionLabel) };
+    case 'book_shuttle': return { kind: a.kind, destination: a.destination, cancel: a.cancel };
     case 'buy': case 'sell': return { kind: a.kind, item: a.item, quantity: a.quantity, unitPrice: a.unitPrice, manner: a.manner };
     case 'give': return { kind: a.kind, person: a.person.name, item: a.item.name, quantity: a.quantity, manner: a.manner };
     case 'gamble': return { kind: a.kind, game: a.game, bet: a.bet, manner: a.manner };

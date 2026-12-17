@@ -45,16 +45,85 @@ export function boardView(db: Db, route: TransitRouteRow, now: number): { conten
 
 const ANY_TIME = 'Book a seat any time.';
 
+/** Where a seat taken now would fly: the shuttle boarding, else the next one; null: nowhere yet. */
+export function seatDestination(db: Db, route: TransitRouteRow): string | null {
+  return boardingFlightForRoute(db, route.id) ? route.dest_location_id : upcomingDestination(db, route);
+}
+
+/** A seat taken or booked: on the shuttle boarding now, or booked ahead on the next. `already`: the player had it. */
+export type SeatResult =
+  | { ok: true; kind: 'seat'; destId: string; departAt: number; already?: boolean }
+  | { ok: true; kind: 'booked'; destId: string; opensAt: number; departAt: number; already?: boolean }
+  | { ok: false; reason: string };
+
+/**
+ * Take a seat on a starport's shuttle boarding now, or book one ahead on its
+ * next: never gives one up (the board's button and `/do` both book through
+ * this; 2026-12-17). One seat at a time: a booking, or a seat on a boarding
+ * shuttle, at another starport is given up.
+ */
+export function bookSeat(db: Db, userId: string, routeId: string, now: number): SeatResult {
+  const route = getRoute(db, routeId);
+  if (!route) return { ok: false, reason: 'This starport no longer runs shuttles.' };
+  const boarding = boardingFlightForRoute(db, routeId);
+  const destId = seatDestination(db, route);
+  const opensAt = route.next_departure_at - route.boarding_window;
+  if (boarding && listPassengers(db, routeId).includes(userId)) return { ok: true, kind: 'seat', destId: route.dest_location_id, departAt: boarding.depart_at, already: true };
+  const booking = getBooking(db, userId);
+  if (!boarding && destId && booking?.route_id === routeId && booking.dest_location_id === destId) {
+    return { ok: true, kind: 'booked', destId, opensAt, departAt: route.next_departure_at, already: true };
+  }
+  if (aboardFlight(db, userId)) return { ok: false, reason: "You're aboard a shuttle already." };
+  const refusal = shuttleRefusal(db, userId, route, now);
+  if (refusal) return { ok: false, reason: refusal };
+  if (!destId) return { ok: false, reason: 'No other starports to fly to yet.' };
+  deleteBooking(db, userId);
+  const elsewhere = findPassengerRoute(db, userId);
+  if (elsewhere && elsewhere !== routeId && boardingFlightForRoute(db, elsewhere)) removePassenger(db, elsewhere, userId);
+  if (!boarding) {
+    setBooking(db, userId, routeId, destId, now);
+    return { ok: true, kind: 'booked', destId, opensAt, departAt: route.next_departure_at };
+  }
+  const res = boardFlight(db, userId, routeId, now);
+  if (!res.ok) return { ok: false, reason: res.reason ?? "You can't board right now." };
+  return { ok: true, kind: 'seat', destId, departAt: boarding.depart_at };
+}
+
+/** Give up a booking, or a seat on a shuttle still boarding, wherever it is. */
+export function cancelSeat(db: Db, userId: string): { ok: boolean; message: string } {
+  const seat = findPassengerRoute(db, userId);
+  if (seat && boardingFlightForRoute(db, seat)) {
+    removePassenger(db, seat, userId);
+    deleteBooking(db, userId);
+    return { ok: true, message: 'Seat given up.' };
+  }
+  if (getBooking(db, userId)) {
+    deleteBooking(db, userId);
+    return { ok: true, message: 'Booking cancelled.' };
+  }
+  if (aboardFlight(db, userId)) return { ok: false, message: 'The shuttle has left; you\'re aboard it.' };
+  return { ok: false, message: 'You have no shuttle seat to give up.' };
+}
+
+/** The reply for a seat taken or booked; `cancel` says how to give it up (the button, or `/do`). */
+export function seatMessage(db: Db, r: Extract<SeatResult, { ok: true }>, now: number, cancel: string): string {
+  const to = `**${placeName(db, r.destId)}**`;
+  if (r.kind === 'seat') {
+    const departs = r.departAt > now ? at(r.departAt, 'R') : 'any moment now';
+    return `${r.already ? 'You already have a seat' : 'Seat booked'} to ${to}, departing ${departs}. ${cancel}`;
+  }
+  const opens = r.opensAt > now ? at(r.opensAt, 'R') : 'any moment now';
+  return `${r.already ? "You're already booked" : 'Seat booked'} on the next shuttle to ${to}: boarding opens ${opens}, departs at ${at(r.departAt, 't')}. Be here when it leaves. ${cancel}`;
+}
+
 /**
  * The board's button, at any time: a seat on the shuttle boarding now, or one
- * booked ahead on the next; pressed again, given up. One seat at a time: a
- * booking (or a seat on a boarding shuttle) at another starport is given up.
+ * booked ahead on the next; pressed again, given up.
  */
 export function toggleSeat(db: Db, userId: string, routeId: string, now: number): { ok: boolean; message: string } {
   const route = getRoute(db, routeId);
   if (!route) return { ok: false, message: 'This starport no longer runs shuttles.' };
-  const boarding = boardingFlightForRoute(db, routeId);
-  if (boarding && listPassengers(db, routeId).includes(userId)) {
+  if (boardingFlightForRoute(db, routeId) && listPassengers(db, routeId).includes(userId)) {
     removePassenger(db, routeId, userId);
     return { ok: true, message: 'Seat given up.' };
   }
@@ -62,26 +131,7 @@ export function toggleSeat(db: Db, userId: string, routeId: string, now: number)
     deleteBooking(db, userId);
     return { ok: true, message: 'Booking cancelled.' };
   }
-  if (aboardFlight(db, userId)) return { ok: false, message: "You're aboard a shuttle already." };
-  const refusal = shuttleRefusal(db, userId, route, now);
-  if (refusal) return { ok: false, message: refusal };
-  const next = boarding ? route.dest_location_id : upcomingDestination(db, route);
-  if (!next) return { ok: false, message: 'No other starports to fly to yet.' };
-  // One seat at a time.
-  deleteBooking(db, userId);
-  const elsewhere = findPassengerRoute(db, userId);
-  if (elsewhere && elsewhere !== routeId && boardingFlightForRoute(db, elsewhere)) removePassenger(db, elsewhere, userId);
-  if (!boarding) {
-    setBooking(db, userId, routeId, next, now);
-    const opensAt = route.next_departure_at - route.boarding_window;
-    const opens = opensAt > now ? at(opensAt, 'R') : 'any moment now';
-    return {
-      ok: true,
-      message: `Seat booked on the next shuttle to **${placeName(db, next)}**: boarding opens ${opens}, departs at ${at(route.next_departure_at, 't')}. Be here when it leaves. Click again to cancel.`,
-    };
-  }
-  const res = boardFlight(db, userId, routeId, now);
-  if (!res.ok) return { ok: false, message: res.reason ?? "You can't board right now." };
-  const flight = getFlight(db, routeId)!;
-  return { ok: true, message: `Seat booked to **${placeName(db, route.dest_location_id)}**, departing ${at(flight.depart_at, 'R')}. Click again to give it up.` };
+  const r = bookSeat(db, userId, routeId, now);
+  if (!r.ok) return { ok: false, message: r.reason };
+  return { ok: true, message: seatMessage(db, r, now, r.kind === 'seat' ? 'Click again to give it up.' : 'Click again to cancel.') };
 }

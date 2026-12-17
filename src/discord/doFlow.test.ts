@@ -6,6 +6,10 @@ import type { AiClients, Completer, ToolReply } from '../ai/llmClient.js';
 import { setNarrationEnabled } from '../ai/narration.js';
 import { listAudit } from '../db/repositories/aiAudit.js';
 import type { MovementDeps } from '../types.js';
+import { addDiscovery } from '../db/repositories/playerDiscoveries.js';
+import { setPlayerLocation } from '../db/repositories/players.js';
+import { getBooking } from '../db/repositories/shuttleBookings.js';
+import { createRoute } from '../db/repositories/transitRoutes.js';
 import { performDo, performDoOutcome, type DoFlowDeps } from './doFlow.js';
 
 function clients(call: ToolReply['calls'][number] | null, narration: string | null): AiClients {
@@ -42,6 +46,20 @@ function setup(over: Partial<DoFlowDeps> = {}) {
 }
 
 describe('performDo', () => {
+  it('the live request (2026-12-17): "book a seat on the shuttle to …" at a starport books it, privately, posting nothing', async () => {
+    const ai = clients({ name: 'move', args: { destination: 'Abrogate Tavern', method: 'vehicle', manner: 'books a seat on the shuttle' }, raw: '' }, 'unused');
+    const { db, deps, posts } = setup({ text: 'book a seat on the shuttle to abrogate tavern', ai });
+    const port = { dest_location_id: '', flight_duration: 60_000, departure_interval: 300_000, boarding_window: 60_000, next_departure_at: NOW + 300_000, rotation: 0 };
+    createRoute(db, { ...port, id: 'landing-port-36', hub_location_id: 'landing-port-36', vehicle_channel_id: 'v1' });
+    createRoute(db, { ...port, id: 'abrogate-tavern', hub_location_id: 'abrogate-tavern', vehicle_channel_id: 'v2' });
+    setPlayerLocation(db, ACTOR, 'landing-port-36');
+    addDiscovery(db, ACTOR, 'abrogate-tavern', NOW);
+    expect(await performDo(deps)).toMatch(/^Seat booked on the next shuttle to \*\*Abrogate Tavern\*\*/);
+    expect(posts).toEqual([]);
+    expect(getBooking(db, ACTOR)?.dest_location_id).toBe('abrogate-tavern');
+    expect(JSON.parse(listAudit(db, 10).find((r) => r.kind === 'do')!.verdict!).stage).toBe('done');
+  });
+
   it("gives the executor the player's questions and the commands' after-effects: a steal is confirmed, picked privately, and posts nothing", async () => {
     const asked: string[] = [];
     const { deps, posts, law } = setup({

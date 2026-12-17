@@ -7,7 +7,10 @@
  */
 import { getItemDef } from '../../db/repositories/itemDefs.js';
 import { getPlayer } from '../../db/repositories/players.js';
-import type { MovementDeps, TradeItem } from '../../types.js';
+import { getLocation } from '../../db/repositories/locations.js';
+import { getRoute, listStarports } from '../../db/repositories/transitRoutes.js';
+import type { Db, MovementDeps, TradeItem } from '../../types.js';
+import { bookSeat, cancelSeat, seatDestination, seatMessage } from '../../world/departures.js';
 import { formatDeltas } from '../../discord/moodFormat.js';
 import { departFor } from '../../world/depart.js';
 import { applyEncounterDeath, resolveEncounter } from '../../world/encounters.js';
@@ -95,18 +98,58 @@ export function describeScene(s: DoScene): string {
   ].join('\n');
 }
 
+const SHUTTLE_CANCEL = 'To give it up, press the button on the departures board, or say so with /do.';
+
+/**
+ * A seat on the shuttle from the starport here, through `/do` (2026-12-17):
+ * the board's own booking, never a toggle (asked twice, it says the seat is
+ * already yours). Private, like the board's button: nothing is posted. A
+ * named starport the next shuttle isn't flying to books nothing.
+ */
+function shuttleSeat(scene: DoScene, want: { destId: string | null; destination: string | null; cancel: boolean }, db: Db, now: number): DoOutcome {
+  const route = scene.shuttle ? getRoute(db, scene.shuttle.routeId) : undefined;
+  if (want.cancel) {
+    const r = cancelSeat(db, scene.userId);
+    return { ok: r.ok, privateReply: r.message };
+  }
+  if (!route) return { ok: false, privateReply: "Shuttles leave from a starport, and you aren't at one." };
+  const next = seatDestination(db, route);
+  if (want.destId && next && next !== want.destId) {
+    const name = (id: string) => getLocation(db, id)?.name ?? 'another starport';
+    return { ok: false, privateReply: `The next shuttle from here flies to **${name(next)}**, not **${name(want.destId)}**, so nothing was booked. Shuttles from here serve the other starports in turn.` };
+  }
+  const r = bookSeat(db, scene.userId, route.id, now);
+  if (!r.ok) return { ok: false, privateReply: r.reason };
+  return { ok: true, privateReply: seatMessage(db, r, now, SHUTTLE_CANCEL) };
+}
+
+/** For a move that can't be made to another planet: where shuttles leave from on this one, if anywhere. */
+function shuttleHint(db: Db, scene: DoScene, placeId: string): string {
+  const here = getLocation(db, scene.locationId);
+  const there = getLocation(db, placeId);
+  if (!here || !there || here.planet === there.planet) return '';
+  const port = listStarports(db).map((r) => getLocation(db, r.hub_location_id)).find((l) => l && l.planet === here.planet);
+  return port ? ` To reach another planet, take a shuttle from ${port.name}.` : '';
+}
+
 export async function executeDoAction(scene: DoScene, action: RunnableAction, ctx: ExecuteContext): Promise<DoOutcome> {
   const { actor, userId, place } = scene;
   const db = ctx.movement.db;
   switch (action.kind) {
+    case 'book_shuttle':
+      return shuttleSeat(scene, action, db, ctx.now);
     case 'move': {
+      // "Fly to <another starport>" read as a move (live, 2026-12-17): from a starport, that's a shuttle seat.
+      if (!action.reachable && scene.shuttle?.destinations.some((d) => d.id === action.placeId)) {
+        return shuttleSeat(scene, { destId: action.placeId, destination: action.place, cancel: false }, db, ctx.now);
+      }
       const r = await departFor(ctx.movement, userId, action.placeId, action.method);
       if (!r.ok) {
         return {
           ok: false,
           narration: { facts: [`${actor} tries to set off for ${action.place} but cannot go.`, `Why: ${r.reason ?? 'the way is closed'}`, `${actor} stays at ${place}.`], keep: [actor, action.place] },
           fallbackLine: `*${actor} can't set off for ${action.place}.*`,
-          privateReply: `Cannot move: ${r.reason ?? 'the way is closed'}.`,
+          privateReply: `Cannot move: ${r.reason ?? 'the way is closed'}.${shuttleHint(db, scene, action.placeId)}`,
         };
       }
       const harvest = r.harvested ? ` You stop harvesting and pocket ${r.harvested}.` : '';

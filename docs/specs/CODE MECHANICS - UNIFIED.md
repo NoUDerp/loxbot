@@ -641,11 +641,16 @@ Pure; `now`/`rng` injected; no discord.js.
 - **departures.ts** (2026-12-17) — `boardView(db, route)` → `{ content, open }`
   (waiting / boarding / in flight / no destination; Discord timestamps
   `<t:…:R>`/`<t:…:t>`, so the text changes only with the state), and
-  `toggleSeat(db, user, routeId, now)`, at any time: a seat on the boarding
-  shuttle or a booking on this starport is given up; else (not aboard,
-  `shuttleRefusal` passes, a destination exists) any booking or boarding seat
-  elsewhere is dropped and it's `boardFlight` while boarding, `setBooking`
-  otherwise. `boardView` keeps the button on whenever there's a destination
+  `bookSeat(db, user, routeId, now)` → `SeatResult` (2026-12-17; never gives a
+  seat up: a seat or matching booking already held is `already`; else not
+  aboard, `shuttleRefusal` passes, a destination (`seatDestination`: the
+  boarding shuttle's, else `upcomingDestination`) exists; any booking or
+  boarding seat elsewhere is dropped and it's `boardFlight` while boarding,
+  `setBooking` with the destination otherwise), `cancelSeat(db, user)` (a seat
+  on a boarding shuttle, else a booking, anywhere), `seatMessage(db, r, now,
+  cancel)`. `toggleSeat(db, user, routeId, now)`, the button, at any time: a
+  seat on the boarding shuttle or a booking on this starport is given up; else
+  `bookSeat`. `boardView` keeps the button on whenever there's a destination
   (`upcomingDestination`).
 - **locationSync.ts** — `syncChannelCreated` / `syncChannelRenamed` (planet =
   slugified category name, place = slugified channel name; any channel in a
@@ -897,13 +902,16 @@ the content-safety layer (§7c) before it is posted.
     player has discovered or can walk to — fog of war — with `reachable`, people
     here, carried/ground items as `SceneItem {name, display, ref:
     stack|instance, quantity}`, carried consumables, credits, huntable
-    creatures, harvestable resources). `name` is made unique for the model
+    creatures, harvestable resources; at a starport, `shuttle: SceneShuttle
+    {routeId, next, boarding, destinations (every other starport), seat}` and
+    a scene line saying where the next shuttle flies). `name` is made unique for the model
     ("Name (unique)", "Place (Planet)"); `display` is the game's name, used in
     facts, kept names and plain lines. `sceneText` renders it.
   - **tools.ts** — `doTools(scene)`: `move` (any known place; `method`
     walk|vehicle), `pick_up`, `drop`, `consume` (`verb` eat|drink), `hunt`,
     `gather`, `mine` — each naming argument an `enum` of scene names, each with
-    an optional `manner` (≤ 15 words) — plus `look`, `roleplay {summary}`,
+    an optional `manner` (≤ 15 words) — plus, at a starport only,
+    `book_shuttle {destination?, cancel?}` (2026-12-17), and `look`, `roleplay {summary}`,
     `clarify {action, options[], verb?}`, `cannot_do`; a tool with nothing to
     name is left out. `parseDoCall(call, scene)` → `DoAction` (ids, quantities
     clamped, walk unless vehicle asked) or `invalid`; a clarify keeps only real
@@ -921,6 +929,11 @@ the content-safety layer (§7c) before it is posted.
     `DoOutcome {ok, narration?: {facts, keep}, fallbackLine?, subtext?,
     privateReply}`; no `narration` for moves, looks, deaths and failures that
     need no public line. `describeScene` is the code-written look.
+    `book_shuttle` → `shuttleSeat` (private only: `cancelSeat`, or `bookSeat`
+    unless a named starport isn't the live next destination); a `move` that
+    can't be walked, from a starport to another starport, goes there too; a
+    failed `move` to another planet adds where shuttles leave from on this
+    one (`shuttleHint`).
   - **run.ts** — `runDo(deps)`: `screenPlayerText` (a gore-only flag goes on,
     `log.input.passedAsGore`; names and bios keep the strict screen, as the
     pass is here) → `withTools` → `parseDoCall`

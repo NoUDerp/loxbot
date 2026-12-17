@@ -16,6 +16,10 @@ import { isWanted } from '../../world/law.js';
 import { shopListing } from '../../world/market.js';
 import { availableResources, biomeResourceFor } from '../../world/mining.js';
 import { reachableForPlayer } from '../../world/prison.js';
+import { boardingFlightForRoute, otherStarports, upcomingDestination } from '../../world/transit.js';
+import { listStarports } from '../../db/repositories/transitRoutes.js';
+import { listPassengers } from '../../db/repositories/flights.js';
+import { getBooking } from '../../db/repositories/shuttleBookings.js';
 
 export type ItemRef = { kind: 'stack'; itemId: string } | { kind: 'instance'; instanceId: number };
 /** `name` is the label the model picks from (made unique); `display` is the game's own name, for what players read. */
@@ -25,6 +29,22 @@ export interface ScenePlace { name: string; display: string; id: string; planet:
 export interface ScenePerson { name: string; userId: string; label: string; wanted: boolean }
 /** An item at the shop here, at its current price (credits each), with whole items in stock. `name` is the model's (unique) label; `display` the game's name. */
 export interface ShopEntry { name: string; display: string; itemId: string; price: number; stock: number }
+
+/**
+ * At a starport (2026-12-17): its shuttle, for booking a seat with `/do`.
+ * Starport names are public there (the departures board shows them), so they
+ * aren't limited to places the player has found.
+ */
+export interface SceneShuttle {
+  routeId: string;
+  /** Where the shuttle boarding now flies, else the next one; null: nowhere yet. */
+  next: { id: string; name: string } | null;
+  boarding: boolean;
+  /** Every other starport: what a player may name. */
+  destinations: { id: string; name: string }[];
+  /** The player's own seat here: on the shuttle boarding now, or booked on the next. */
+  seat: 'aboard' | 'booked' | null;
+}
 
 export interface DoScene {
   userId: string;
@@ -51,6 +71,26 @@ export interface DoScene {
   gambling: boolean;
   /** Every stackable item the game knows, for a trade's wanted side — never another character's inventory. */
   allItems: { name: string; display: string; itemId: string }[];
+  /** Present only at a starport. */
+  shuttle?: SceneShuttle;
+}
+
+function shuttleAt(db: Db, userId: string, hereId: string): SceneShuttle | undefined {
+  const route = listStarports(db).find((r) => r.hub_location_id === hereId);
+  if (!route) return undefined;
+  const named = (id: string) => ({ id, name: getLocation(db, id)?.name ?? id });
+  const boarding = !!boardingFlightForRoute(db, route.id);
+  const nextId = boarding ? route.dest_location_id : upcomingDestination(db, route);
+  const booking = getBooking(db, userId);
+  const seat = boarding && listPassengers(db, route.id).includes(userId) ? 'aboard'
+    : booking?.route_id === route.id && booking.dest_location_id === nextId ? 'booked' : null;
+  return {
+    routeId: route.id,
+    next: nextId ? named(nextId) : null,
+    boarding,
+    destinations: otherStarports(db, route.id).map((r) => named(r.hub_location_id)),
+    seat,
+  };
 }
 
 export const titleCase = (slug: string) => slug.replace(/(^|-)(\w)/g, (_, sep: string, c: string) => (sep ? ' ' : '') + c.toUpperCase());
@@ -141,7 +181,16 @@ export function buildDoScene(db: Db, userId: string, now: number): DoScene | nul
     gambling: isGamblingLocation(db, here.id),
     // A trade asks for a stack (executeTrade), so unique items can't be asked for.
     allItems: uniqueNames(listItemDefs(db).filter((d) => !d.is_unique).map((d) => ({ name: d.name, display: d.name, itemId: d.id })), byId),
+    ...((shuttle) => (shuttle ? { shuttle } : {}))(shuttleAt(db, userId, here.id)),
   };
+}
+
+/** The scene's shuttle line, at a starport only (so the scene elsewhere reads as before). */
+function shuttleLine(s: SceneShuttle): string {
+  const others = s.destinations.map((d) => d.name).join(', ');
+  if (!s.next) return '- Shuttle from this starport: no other starports to fly to yet.';
+  const seat = s.seat === 'aboard' ? ' The player has a seat on it.' : s.seat === 'booked' ? ' The player has a seat booked on it.' : '';
+  return `- Shuttle from this starport: the next one flies to ${s.next.name}${s.boarding ? ' (boarding now)' : ''}; it serves the other starports in turn (${others}).${seat}`;
 }
 
 /** The scene as the interpreter reads it. */
@@ -164,5 +213,6 @@ export function sceneText(s: DoScene): string {
     `- For sale here: ${list(s.forSale.map((e) => `${e.name} (${e.price} credits each, ${e.stock} in stock)`))}`,
     `- The shop here buys: ${list(s.buying.map((e) => `${e.name} (${e.price} credits each)`))}`,
     `- Gambling here: ${s.gambling ? 'coin flip, dice' : 'none'}`,
+    ...(s.shuttle ? [shuttleLine(s.shuttle)] : []),
   ].join('\n');
 }
