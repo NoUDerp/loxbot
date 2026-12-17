@@ -7,7 +7,7 @@ import { upsertLocation, retireLocation } from '../db/repositories/locations.js'
 import { getPlayer, getBalance, getCharacterProfile, retirePlayer, addBalance } from '../db/repositories/players.js';
 import { getLastPlayAt } from '../db/repositories/mood.js';
 import { adjustMood, getMood, playAction } from '../world/mood.js';
-import { registerCharacter } from './register.js';
+import { registerCharacter, whereToStart } from './register.js';
 
 function world() {
   const db = new Database(':memory:');
@@ -156,5 +156,17 @@ describe('registerCharacter profile + starter', () => {
     expect(res.ok).toBe(true);
     expect(getMood(db, 'u1')).toEqual({ happiness: 50, energy: 50, comfort: 50, sociability: 50 });
     expect(getLastPlayAt(db, 'u1')).toBe(0);
+  });
+});
+
+describe('whereToStart — what a new character is told after the welcome', () => {
+  it('links the channel they start in, and says what to do there', () => {
+    expect(whereToStart('123', false)).toBe(
+      "You're in <#123>: go there to begin. Its pinned roster shows who's here; "
+      + "`/move` takes you onward, `/map` shows the places you've found, and `/character` shows your sheet.",
+    );
+    expect(whereToStart('9', true)).toBe(
+      "Your cell is <#9>: go there to begin. Until you're released, `/move` reaches only the prison's places; `/character` shows your sheet.",
+    );
   });
 });

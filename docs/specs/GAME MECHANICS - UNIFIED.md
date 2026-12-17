@@ -275,7 +275,10 @@ location you currently occupy.
   multiple-choice **traits** (pronouns, origin, demeanor; pronouns optional),
   then a short form for your **name**, your **pronouns** (a free box, starting
   from the menu's pick; empty for none), a freeform **bio**, and a **portrait
-  image URL**.
+  image URL**. The reply (2026-12-17) links the channel you start in and says
+  what to do there (the roster, `/move`, `/map`, `/character`; in a cell,
+  that `/move` reaches only the prison's places until release). `/register`'s
+  reply links it too.
 - **Starting over from scratch (2026-12-16).** A player with a character who
   presses Begin Orientation is asked first: **Start over** or **Keep my
   character**. Choosing Start over runs the same wizard, and the old character

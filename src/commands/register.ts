@@ -62,6 +62,17 @@ export function registerCharacter(
   return { ok: true, message, spawnId: placement.locationId, imprisoned: placement.imprisoned };
 }
 
+/**
+ * Where a new character starts, as a channel link, and what to do there
+ * (2026-12-17: players weren't sure where they were after orientation).
+ */
+export function whereToStart(spawnId: string, imprisoned: boolean): string {
+  return imprisoned
+    ? `Your cell is <#${spawnId}>: go there to begin. Until you're released, \`/move\` reaches only the prison's places; \`/character\` shows your sheet.`
+    : `You're in <#${spawnId}>: go there to begin. Its pinned roster shows who's here; `
+      + "`/move` takes you onward, `/map` shows the places you've found, and `/character` shows your sheet.";
+}
+
 const register: Command = {
   data: new SlashCommandBuilder()
     .setName('register')
@@ -85,7 +96,7 @@ const register: Command = {
       console.error('recordDiscovery (register) failed:', error);
     }
     await refreshPresence(interaction.client, db, result.spawnId).catch(() => {});
-    await interaction.editReply({ content: result.message });
+    await interaction.editReply({ content: `${result.message}\n\n${whereToStart(result.spawnId, !!result.imprisoned)}` });
   },
 };
 

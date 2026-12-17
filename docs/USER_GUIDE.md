@@ -13,7 +13,7 @@ loxbot runs a Discord server as a living science-fiction world, **Stellarmeshed*
 You play one character. Each place in the world is a channel, and you see only
 the place where your character is standing right now.
 
-> **Last updated:** 2026-12-16. If something here doesn't match what the bot
+> **Last updated:** 2026-12-17. If something here doesn't match what the bot
 > does, the bot wins. Please tell a GM so the guide can be fixed.
 
 **Contents**
@@ -44,7 +44,8 @@ The steps are private, so only you see them:
 
 The bio and portrait are optional, and both can be shown publicly. Your server
 nickname becomes your character's name, and you start with **1,000 credits**.
-On some servers you start in a prison cell.
+On some servers you start in a prison cell. The last reply links the channel
+you start in: click it to go there.
 
 **2. Check your sheet.** `/character` shows your portrait, traits, bio, mood,
 credits and location. **Edit Character** changes your name, pronouns, bio or
