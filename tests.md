@@ -197,6 +197,13 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
   `-- --only steal,hunt` limits the scenarios; `-- <slug>@<effort> …` picks the
   engines. *(2026-12-12: `docs/evals/2026-12-12-do-engines.md` and
   `…-facts-only.md`. Doesn't yet test offensive-content jailbreaks.)*
+- [x] Arrivals that describe instead of naming (2026-12-17): `npm run arrival:check
+  -- 5 --no-retry` (the prompt before) and `npm run arrival:check -- 5` (the name
+  rule and one retry) → pass counts and spend. *(2026-12-17: 33/40 → 40/40, 35
+  on the first try; $0.0039 in all. `docs/evals/2026-12-17-arrival-check.md`.)*
+- [ ] On a live server, `/move` with a character whose profile has a bio → the
+  arrival is narrated with the name (the AI log shows a `replaced … retried` row
+  before a `posted` one when the first try missed it).
 - [ ] Set a credit limit with a daily reset on the key at openrouter.ai/keys, and
   check auto top-up is off.
 - [ ] Docker: `.env` holds the AI variables → rebuild and start the container →

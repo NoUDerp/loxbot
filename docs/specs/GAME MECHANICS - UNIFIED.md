@@ -59,7 +59,12 @@ location you currently occupy.
   still decides everything — the AI only describes what already happened, must
   repeat the facts (names, destinations, the creature), never says where someone
   came from, and hunt loot is always listed by the game beneath the prose. If the
-  AI is slow, unsure, or unavailable, the ordinary line is posted instead.
+  AI is slow, unsure, or unavailable, the ordinary line is posted instead. A line
+  that leaves out a name it must keep (an arrival describing "a glossy black
+  corvid" instead of naming Vael), or runs too long, gets one more try, told
+  what it missed; that second call counts against the daily cap like any call
+  (2026-12-17: arrivals on a live server kept falling back to "Derpy arrives.";
+  a paid check went from 33 of 40 arrivals narrated to 40 of 40).
   Lines the AI may have written never ping anyone: a mention in them shows as a
   name but sends no notification.
   Spending is capped at several levels: each player's actions are narrated at

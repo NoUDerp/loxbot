@@ -101,6 +101,70 @@ describe('narrate', () => {
   });
 });
 
+/** A completer that answers each call with the next reply, the last one repeating. */
+function sequence(...replies: (string | null)[]): Completer & { calls: { system: string; user: string }[] } {
+  const calls: { system: string; user: string }[] = [];
+  const fn = (async (system: string, user: string) => {
+    calls.push({ system, user });
+    return replies[Math.min(calls.length, replies.length) - 1] ?? null;
+  }) as Completer & { calls: typeof calls };
+  fn.calls = calls;
+  return fn;
+}
+
+describe('narrate — one retry for a missing name (live arrivals, 2026-12-17)', () => {
+  it('tries once more when the line leaves out a required string, saying which, and posts the second line', async () => {
+    const db = freshDb();
+    const c = sequence('A glossy black corvid lands lightly.', 'Vael lands lightly, brass ring glinting.');
+    expect(await narrate(db, arrival, ai(c), NOW)).toBe('Vael lands lightly, brass ring glinting.');
+    expect(c.calls).toHaveLength(2);
+    expect(c.calls[1].system).toBe(c.calls[0].system);
+    expect(c.calls[1].user.startsWith(c.calls[0].user)).toBe(true);
+    expect(c.calls[1].user).toContain('Your last line left out "Vael"');
+    expect(getNarrationUsage(db, NOW).count).toBe(2); // each call counts against the server's cap
+    const audit = listAudit(db, 10).map((r) => r.outcome);
+    expect(audit.sort()).toEqual(['posted', 'replaced']);
+  });
+
+  it('retries once only, and falls back if the second line misses too', async () => {
+    const c = sequence('A stranger arrives.');
+    expect(await narrate(freshDb(), arrival, ai(c), NOW)).toBeNull();
+    expect(c.calls).toHaveLength(2);
+  });
+
+  it('never retries a content or safety failure (no shopping for a pass)', async () => {
+    const link = sequence('Vael arrives, see https://example.com');
+    expect(await narrate(freshDb(), arrival, ai(link), NOW)).toBeNull();
+    expect(link.calls).toHaveLength(1);
+    const unsafe = sequence('Vael arrives.');
+    expect(await narrate(freshDb(), arrival, ai(unsafe, [judge('UNSAFE')]), NOW)).toBeNull();
+    expect(unsafe.calls).toHaveLength(1);
+  });
+
+  it("doesn't retry past the server's daily cap, or when the completer can't call right now", async () => {
+    const db = freshDb();
+    setNarrationDailyCap(db, 1);
+    const c = sequence('A stranger arrives.', 'Vael arrives.');
+    expect(await narrate(db, arrival, ai(c), NOW)).toBeNull();
+    expect(c.calls).toHaveLength(1);
+
+    const busy = sequence('A stranger arrives.', 'Vael arrives.');
+    let ready = 1;
+    (busy as Completer).ready = () => ready-- > 0;
+    expect(await narrate(freshDb(), arrival, ai(busy), NOW)).toBeNull();
+    expect(busy.calls).toHaveLength(1);
+  });
+
+  it("a retry is the same line for the player's hourly limit", async () => {
+    const db = freshDb();
+    setNarrationPlayerHourly(db, 1);
+    createPlayer(db, { userId: 'u1', characterName: 'Vael', species: 'human', locationId: 'L', now: 0 });
+    const c = sequence('A stranger arrives.', 'Vael arrives, shaking off the rain.');
+    expect(await narrate(db, { ...arrival, actorId: 'u1' }, ai(c), NOW)).toBe('Vael arrives, shaking off the rain.');
+    expect(c.calls).toHaveLength(2);
+  });
+});
+
 describe('narrate — per-player limits', () => {
   const byVael: NarrationRequest = { ...arrival, actorId: 'u-vael' };
   const byKor: NarrationRequest = { kind: 'arrival', canonical: '*Kor arrives.*', keep: ['Kor'], actorId: 'u-kor' };

@@ -681,13 +681,22 @@ the content-safety layer (§7c) before it is posted.
   Arabic-Indic, Bengali, full-width — as 0–9 first, so a line in another
   language can't slip an amount past it). `inspectNarration` is the same check returning
   `{ line, reason? }` (used by the smoke script to say why a model's reply failed).
+  `NAME_RULE` (2026-12-17, line narration only): call each character by the
+  name the event line uses; a description goes with the name, never instead of
+  it. `retryNote(reason, req)`: the note for one retry after a `missing "…"` or
+  `too long` rejection, else null (a content or safety failure is never
+  retried).
 - **narrator.ts** — `narrate(db, req, ai: AiClients | null, now)`: checks first —
   clients + enabled, the server not safety-paused (`isAiPaused`), no `keep` name on
   a blocklist (a blocked name skips the model entirely), and with an `actorId` not
   GM-blocked and under the hourly quota (`canTake`), then the narrator's and every
   classifier's `ready()` — then spends: server cap + the player's daily share
   (`consumeNarrationBudget`), then the hourly quota (`tryTake`); then prompt →
-  narrator (`detailed`) → validate → `checkAiOutput` (§7c) → audit row. A
+  narrator (`detailed`) → validate → (one retry: when `retryNote` gives a note,
+  the narrator is `ready()` and `consumeNarrationBudget` allows a second call,
+  the first reply is audited `replaced` with reasons `[reason, 'retried']` and
+  the same prompt plus the note is sent; the hourly quota counts the line once)
+  → `checkAiOutput` (§7c) → audit row. A
   provider moderation refusal, a validator rejection or a failed check is audited
   as `replaced` and returns null (a flagged one also `recordFlag`s and alerts the
   mod-feed, unless the flag is `onlyGore`); a passing line is audited as `posted`. No `await` between `ready()` and the call, so no

@@ -12,6 +12,7 @@ import {
   isAiBlocked,
   isNarrationEnabled,
   NARRATION_MAX_CHARS,
+  retryNote,
   type NarrationRequest,
 } from './narration.js';
 import { loreForPrompt } from './lore.js';
@@ -91,29 +92,43 @@ export async function narrate(
     const style = styleFor(db, { actorId: actor });
     const { system, user } = buildNarrationPrompt(getWorldAiName(db), req, loreForPrompt(db), profile ? [profile] : [], style);
     const lang = style.language ? { language: style.language } : {};
-    const res = ai.narrator.detailed
-      ? await ai.narrator.detailed(system, user)
-      : { text: await ai.narrator(system, user), moderated: false };
     const audit = (e: Pick<AuditEntry, 'output' | 'verdict' | 'outcome'>) =>
       recordAudit(db, { at: now, kind: 'narration', userId: actor, locationId: req.locationId, input: req.canonical, ...e, verdict: { ...(e.verdict as object), ...lang } });
-    if (res.moderated) {
-      audit({ outcome: 'replaced', verdict: { reasons: ['provider moderation'] } });
-      await flagged(db, now, `A narrated line${where(req)} was blocked by the model provider's moderation.`);
-      return null;
+    /** One model call and the validator; null text: moderated (handled here) or no reply. */
+    const attempt = async (prompt: string) => {
+      const res = ai.narrator.detailed
+        ? await ai.narrator.detailed(system, prompt)
+        : { text: await ai.narrator(system, prompt), moderated: false };
+      if (res.moderated) {
+        audit({ outcome: 'replaced', verdict: { reasons: ['provider moderation'] } });
+        await flagged(db, now, `A narrated line${where(req)} was blocked by the model provider's moderation.`);
+        return null;
+      }
+      if (!res.text) return null;
+      // He/she only where the actor's profile gives it (English; another language has the rule alone).
+      // In another language only when the line came out in English anyway (the check's words are English).
+      const english = !style.language || looksEnglish(res.text, req.keep);
+      return { text: res.text, ...inspectNarration(res.text, req, english ? givenPronouns(db, actor ? [actor] : []) : null) };
+    };
+    let res = await attempt(user);
+    if (!res) return null;
+    // One retry, only for a left-out required string or a long line (2026-12-17: arrivals described
+    // the character instead of naming them). It is a model call like any other: the server's cap and
+    // the player's daily share count it; the hourly limit counts lines, so not again.
+    const note = res.line ? null : retryNote(res.reason, req);
+    if (note && (!ai.narrator.ready || ai.narrator.ready()) && consumeNarrationBudget(db, now, actor)) {
+      audit({ output: res.text, outcome: 'replaced', verdict: { reasons: [res.reason, 'retried'] } });
+      res = await attempt(`${user}\n\n${note}`);
+      if (!res) return null;
     }
-    if (!res.text) return null;
-    // He/she only where the actor's profile gives it (English; another language has the rule alone).
-    // In another language only when the line came out in English anyway (the check's words are English).
-    const english = !style.language || looksEnglish(res.text, req.keep);
-    const valid = inspectNarration(res.text, req, english ? givenPronouns(db, actor ? [actor] : []) : null);
-    if (!valid.line) {
-      audit({ output: res.text, outcome: 'replaced', verdict: { reasons: [valid.reason] } });
+    if (!res.line) {
+      audit({ output: res.text, outcome: 'replaced', verdict: { reasons: [res.reason] } });
       return null;
     }
     const s = req.setting ?? {};
     const verdict = await checkAiOutput(
       db,
-      valid.line,
+      res.line,
       { maxChars: NARRATION_MAX_CHARS, singleLine: true, canonical: req.canonical, facts: [...req.keep, s.place, s.planet, s.weather].join(' '), language: style.language },
       ai.safety,
     );
