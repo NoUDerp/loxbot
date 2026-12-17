@@ -253,8 +253,8 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
   cards with a lavender bar, the narrator's name on top and the line inside
   (also with narration off: the plain line, as a card). A weather change → a
   card, deleted after the usual time. `/do` with a hunt → a card with "Victory ·
-  Loot: …" as its footer. A shuttle's departure and arrival lines → cards; its
-  boarding notice stays a signed line with the reaction. `/gm move` → the
+  Loot: …" as its footer. A shuttle's departure and arrival lines → cards
+  (boarding has no post: see the departures board). `/gm move` → the
   arrival is a narrated card. Deaths, mining and wanted lines stay plain signed
   lines and still mention the player.
 - [ ] Deny the bot **Embed Links** in one location → narration there is the
@@ -287,8 +287,8 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
   with ◀️ ▶️ buttons; ▶️ shows the rest, and an item from the second page drops.
 - [ ] Remove the bot's **Add Reactions** permission in one channel → `/move`
   there falls back to a private dropdown. Restore the permission afterwards.
-- [ ] Shuttle boarding by reaction still works, and reacting to a question with
-  the boarding emoji does nothing.
+- [ ] Shuttle boarding is by the departures board's **Book a seat** button;
+  reacting 🚀 to anything does nothing.
 - [ ] The bot sends **no direct messages**: `/map` shows the map on your private
   reply (a long map arrives as several private messages), and a timed `/move`
   gives the arrival time on its reply.
@@ -684,6 +684,28 @@ style cases in `src/ai/do/run.test.ts`, `src/ai/narrator.test.ts`,
 - [ ] Move somewhere new (on foot or by shuttle) → Perception +1; back again →
   nothing.
 - [ ] Start over → Perception back to 10 (11 after spawning).
+
+## 17. Departures board (2026-12-17)
+
+- [ ] Start the bot with a starport → its channel gets one **Departures**
+  message, pinned: "Next shuttle: **X**. Boarding opens in …, departs at …",
+  with a greyed-out **🚀 Book a seat**. The countdown moves on its own.
+- [ ] When boarding opens → the same message now says "Now boarding: **X**,
+  departs in …" and the button lights up. **No new message** in the channel,
+  and no unread mark for it.
+- [ ] Press **Book a seat** → a private "Seat booked to **X** …". Press again →
+  "Seat given up." Book again and wait → you're sealed into the shuttle at
+  departure; the board says "The shuttle to **X** is in flight …", then the
+  next shuttle.
+- [ ] Press it while wanted, or from another starport's old board → a private
+  refusal, no seat.
+- [ ] Delete the board message → a new one appears within a tick (15 s).
+- [ ] Restart the bot mid-boarding → the same board stays (edited, not
+  reposted) and its button still works.
+- [ ] `/gm starport remove` → its board is deleted. `/gm starport depart` → the
+  board shows boarding right away.
+- [ ] Without **Manage Messages** → the board is posted but not pinned, and
+  still works.
 
 ## Regression smoke (any release)
 

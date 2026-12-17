@@ -11,14 +11,6 @@ export function createFlight(db: Db, row: FlightRow): void {
   ).run({ message_id: null, ...row });
 }
 
-export function setFlightMessage(db: Db, routeId: string, messageId: string): void {
-  db.prepare('UPDATE flights SET message_id = ? WHERE route_id = ?').run(messageId, routeId);
-}
-
-export function getFlightByMessageId(db: Db, messageId: string): FlightRow | undefined {
-  return db.prepare('SELECT * FROM flights WHERE message_id = ?').get(messageId) as FlightRow | undefined;
-}
-
 export function getFlight(db: Db, routeId: string): FlightRow | undefined {
   return db.prepare('SELECT * FROM flights WHERE route_id = ?').get(routeId) as FlightRow | undefined;
 }

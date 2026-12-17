@@ -110,6 +110,13 @@ CREATE TABLE IF NOT EXISTS transit_routes (
   charter_fuel_cost INTEGER NOT NULL DEFAULT 0,
   rotation INTEGER NOT NULL DEFAULT 0
 );
+-- A starport's departures board (2026-12-17): its one message, and the text and
+-- button state last posted, so an unchanged board costs no Discord calls.
+CREATE TABLE IF NOT EXISTS starport_boards (
+  route_id TEXT PRIMARY KEY,
+  message_id TEXT NOT NULL,
+  content TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS flights (
   route_id TEXT PRIMARY KEY,
   kind TEXT NOT NULL DEFAULT 'scheduled',

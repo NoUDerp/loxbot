@@ -1,0 +1,94 @@
+import Database from 'better-sqlite3';
+import { describe, expect, it } from 'vitest';
+import { applySchema } from '../db/schema.js';
+import { upsertLocation } from '../db/repositories/locations.js';
+import { createPlayer, setPlayerLocation } from '../db/repositories/players.js';
+import { createRoute, getRoute } from '../db/repositories/transitRoutes.js';
+import { createFlight, listPassengers, setFlightPhase } from '../db/repositories/flights.js';
+import { markWanted } from './law.js';
+import type { TransitRouteRow } from '../types.js';
+import { boardView, toggleSeat } from './departures.js';
+
+const MIN = 60_000;
+const T0 = Date.UTC(2026, 11, 17, 14, 0);
+const s = (ms: number) => Math.floor(ms / 1000);
+const port = (id: string, extra: Partial<TransitRouteRow> = {}): TransitRouteRow => ({
+  id, hub_location_id: id, dest_location_id: '', vehicle_channel_id: `${id}-veh`,
+  flight_duration: MIN, departure_interval: 5 * MIN, boarding_window: MIN, next_departure_at: T0 + 5 * MIN,
+  charter_fuel_cost: 0, rotation: 0, ...extra,
+});
+
+function world() {
+  const db = new Database(':memory:');
+  applySchema(db);
+  upsertLocation(db, { id: 'hub', planet: 'retaw', place: 'port', name: 'Retaw Port', now: 0 });
+  upsertLocation(db, { id: 'dock', planet: 'vael', place: 'dock', name: 'Vael Dock', now: 0 });
+  createRoute(db, port('hub'));
+  createRoute(db, port('dock', { next_departure_at: T0 + 99 * MIN }));
+  createPlayer(db, { userId: 'u1', characterName: 'Derpy', species: 'human', locationId: 'hub', now: 0 });
+  return db;
+}
+const hub = (db: Database.Database) => getRoute(db, 'hub')!;
+function boarding(db: Database.Database) {
+  db.prepare("UPDATE transit_routes SET dest_location_id = 'dock' WHERE id = 'hub'").run();
+  createFlight(db, { route_id: 'hub', kind: 'scheduled', phase: 'boarding', depart_at: T0 + 5 * MIN, arrive_at: T0 + 6 * MIN });
+}
+
+describe('boardView', () => {
+  it('waiting: names the next destination, when boarding opens and when it departs; the button is off', () => {
+    const db = world();
+    expect(boardView(db, hub(db))).toEqual({
+      content: `🚀 **Departures**\nNext shuttle: **Vael Dock**. Boarding opens <t:${s(T0 + 4 * MIN)}:R>, departs at <t:${s(T0 + 5 * MIN)}:t>.`,
+      open: false,
+    });
+  });
+
+  it('boarding: says so, with the departure countdown; the button is on', () => {
+    const db = world();
+    boarding(db);
+    expect(boardView(db, hub(db))).toEqual({
+      content: `🚀 **Departures**\nNow boarding: **Vael Dock**, departs <t:${s(T0 + 5 * MIN)}:R>. Book a seat below.`,
+      open: true,
+    });
+  });
+
+  it('in flight: names where it went and when boarding next opens', () => {
+    const db = world();
+    boarding(db);
+    setFlightPhase(db, 'hub', 'in_flight');
+    db.prepare('UPDATE transit_routes SET next_departure_at = ? WHERE id = ?').run(T0 + 10 * MIN, 'hub');
+    expect(boardView(db, hub(db))).toEqual({
+      content: `🚀 **Departures**\nThe shuttle to **Vael Dock** is in flight. Next boarding opens <t:${s(T0 + 9 * MIN)}:R>.`,
+      open: false,
+    });
+  });
+
+  it('with nowhere to fly, says so (and has no times that would change)', () => {
+    const db = world();
+    db.prepare("DELETE FROM transit_routes WHERE id = 'dock'").run();
+    expect(boardView(db, hub(db))).toEqual({ content: '🚀 **Departures**\nNo other starports to fly to yet.', open: false });
+  });
+});
+
+describe('toggleSeat', () => {
+  it('books a seat, then gives it up', () => {
+    const db = world();
+    boarding(db);
+    expect(toggleSeat(db, 'u1', 'hub', T0)).toEqual({ ok: true, message: `Seat booked to **Vael Dock**, departing <t:${s(T0 + 5 * MIN)}:R>. Click again to give it up.` });
+    expect(listPassengers(db, 'hub')).toEqual(['u1']);
+    expect(toggleSeat(db, 'u1', 'hub', T0)).toEqual({ ok: true, message: 'Seat given up.' });
+    expect(listPassengers(db, 'hub')).toEqual([]);
+  });
+
+  it('refuses outside boarding, away from the starport, and when wanted', () => {
+    const db = world();
+    expect(toggleSeat(db, 'u1', 'hub', T0)).toMatchObject({ ok: false, message: expect.stringMatching(/boarding/i) });
+    boarding(db);
+    setPlayerLocation(db, 'u1', 'dock');
+    expect(toggleSeat(db, 'u1', 'hub', T0)).toMatchObject({ ok: false, message: expect.stringMatching(/at the starport/) });
+    setPlayerLocation(db, 'u1', 'hub');
+    markWanted(db, { userId: 'u1', crime: 'theft', finable: 1, fine: 10, victimId: null }, T0);
+    expect(toggleSeat(db, 'u1', 'hub', T0)).toMatchObject({ ok: false, message: expect.stringMatching(/wanted/) });
+    expect(toggleSeat(db, 'u1', 'nowhere', T0)).toMatchObject({ ok: false });
+  });
+});

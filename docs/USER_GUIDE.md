@@ -156,8 +156,11 @@ sheet. The welcome says when this applies to you.
 ### Starports, shuttles and ships
 - Some places are **starports**. A shuttle leaves on a schedule for another
   starport.
-- **To board,** react 🚀 to the boarding message. **To get off,** remove your
-  reaction.
+- Each starport has a pinned **Departures** board: where the next shuttle
+  goes, when boarding opens and when it leaves. It updates itself; nothing new
+  is posted when a shuttle boards.
+- **To board,** press **🚀 Book a seat** on the board while it says "Now
+  boarding". **To get off,** press it again. Only you see the reply.
 - Shuttles are free. You can't board while you are **wanted** or imprisoned.
 - `/charter` flies your own ship from a starport to any other starport when you
   like. It burns fuel. Wanted characters may charter; imprisoned characters
@@ -407,7 +410,7 @@ Full details: [Privacy Policy](PRIVACY_POLICY.md) and
 | `/move` | Travel to a linked place |
 | `/map` | Your private map |
 | `/weather` | Weather where you are |
-| 🚀 reaction | Board a shuttle |
+| **🚀 Book a seat** (starport's Departures board) | Board a shuttle, or press again to get off |
 | `/charter` | Fly your own ship to another starport (uses fuel) |
 | `/inventory` | What you carry |
 | `/drop`, `/pickup` | Put down or take up an item here |
@@ -475,7 +478,7 @@ tools, which are under `/ai`.
 | `/gm player` | Move, release, restore, back up, kill or grant to a player; set or clear wanted; clear a portrait; block from AI |
 | `/gm condition`, `/gm biome`, `/gm planet`, `/gm weather` | Weather |
 | `/gm map` | Map detail threshold |
-| `/gm starport`, `/gm ship`, `/gm charter` | Shuttles, ships and fuel |
+| `/gm starport`, `/gm ship`, `/gm charter` | Shuttles (each starport gets a pinned Departures board; `interval:` sets how often shuttles leave), ships and fuel |
 | `/gm prison` | Prison planet and cells |
 | `/gm item`, `/gm shop`, `/gm resource`, `/gm node`, `/gm recipe` | Items, shops, harvesting, crafting |
 | `/gm encounter`, `/gm spawn` | Hunts and ruins |

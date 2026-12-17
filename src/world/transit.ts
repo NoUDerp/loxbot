@@ -1,10 +1,10 @@
-import { getPlayer, listActivePlayersAt, setPlayerLocation } from '../db/repositories/players.js';
+import { getPlayer, setPlayerLocation } from '../db/repositories/players.js';
 import { getLocation } from '../db/repositories/locations.js';
 import { isWanted } from './law.js';
 import { canBoardTransit } from './prison.js';
 import {
   addPassenger, clearPassengers, createFlight, deleteFlight, findPassengerRoute,
-  getFlight, listPassengers, removePassenger, setFlightMessage, setFlightPhase,
+  getFlight, listPassengers, removePassenger, setFlightPhase,
 } from '../db/repositories/flights.js';
 import {
   getRoute, listStarports, setNextDeparture, setRotation, setRouteDest,
@@ -13,9 +13,6 @@ import { recordDiscovery } from './discovery.js';
 import { cancelSession } from './mining.js';
 import { lockOwnerRooms, unlockOwnerRooms } from './rooms.js';
 import type { Db, FlightRow, TransitDeps, TransitRouteRow } from '../types.js';
-
-/** The reaction players add to a boarding message to board the shuttle. */
-export const BOARDING_EMOJI = '🚀';
 
 /** All starports other than the given one (a shuttle's possible destinations). */
 export function otherStarports(db: Db, starportId: string): TransitRouteRow[] {
@@ -44,7 +41,7 @@ export function aboardFlight(db: Db, userId: string): { route: TransitRouteRow; 
   return { route, flight };
 }
 
-/** Add a player to a starport's currently-boarding shuttle (reaction or fallback). */
+/** Add a player to a starport's currently-boarding shuttle (the departures board's button). */
 export function boardFlight(db: Db, userId: string, routeId: string, now: number): { ok: boolean; reason?: string } {
   const route = getRoute(db, routeId);
   if (!route) return { ok: false, reason: 'No such starport.' };
@@ -61,11 +58,6 @@ export function boardFlight(db: Db, userId: string, routeId: string, now: number
   cancelSession(db, userId, now);
   addPassenger(db, routeId, userId);
   return { ok: true };
-}
-
-/** Remove a player from a boarding shuttle (e.g. they removed their reaction). */
-export function unboardFlight(db: Db, userId: string, routeId: string): void {
-  if (boardingFlightForRoute(db, routeId)) removePassenger(db, routeId, userId);
 }
 
 async function departFlight(deps: TransitDeps, route: TransitRouteRow, flight: FlightRow): Promise<void> {
@@ -146,22 +138,11 @@ async function tickRoute(deps: TransitDeps, route: TransitRouteRow): Promise<voi
       return;
     }
     setRouteDest(deps.db, route.id, dest);
+    // Boarding opens quietly: the starport's departures board says so (no new post).
     createFlight(deps.db, {
       route_id: route.id, kind: 'scheduled', phase: 'boarding',
       depart_at: route.next_departure_at, arrive_at: route.next_departure_at + route.flight_duration,
     });
-    if (listActivePlayersAt(deps.db, route.hub_location_id).length > 0) {
-      const destName = getLocation(deps.db, dest)?.name ?? 'another starport';
-      try {
-        const messageId = await deps.openBoarding?.(
-          route.hub_location_id,
-          `${BOARDING_EMOJI} A shuttle to **${destName}** is boarding — react ${BOARDING_EMOJI} to board (remove to cancel).`,
-        );
-        if (messageId) setFlightMessage(deps.db, route.id, messageId);
-      } catch (error) {
-        console.error(`transit boarding announce failed for ${route.id}:`, error);
-      }
-    }
     return;
   }
   if (flight.phase === 'boarding' && now >= flight.depart_at) {
@@ -176,6 +157,7 @@ export async function tickTransit(deps: TransitDeps): Promise<void> {
   for (const route of listStarports(deps.db)) {
     try {
       await tickRoute(deps, route);
+      await deps.refreshBoard?.(route.id);
     } catch (error) {
       console.error(`transit tick failed for starport ${route.id}:`, error);
     }
@@ -202,6 +184,7 @@ export async function reconcileTransit(deps: TransitDeps): Promise<void> {
         while (next <= now) next += route.departure_interval;
         setNextDeparture(deps.db, route.id, next);
       }
+      await deps.refreshBoard?.(route.id);
     } catch (error) {
       console.error(`transit reconcile failed for starport ${route.id}:`, error);
     }

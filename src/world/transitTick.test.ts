@@ -5,7 +5,7 @@ import { createPlayer, getPlayer, setPlayerLocation } from '../db/repositories/p
 import { createRoute, getRoute } from '../db/repositories/transitRoutes.js';
 import { getFlight, listPassengers } from '../db/repositories/flights.js';
 import type { TransitDeps, TransitRouteRow } from '../types.js';
-import { boardFlight, tickTransit } from './transit.js';
+import { boardFlight, reconcileTransit, tickTransit } from './transit.js';
 import { getSkill, PERCEPTION_START } from './skills.js';
 
 // Two starports; the hub's shuttle rotates to the only other starport ("dest").
@@ -42,6 +42,15 @@ describe('tickTransit (starports)', () => {
     await tickTransit(deps);
     expect(getFlight(deps.db, 'hub')?.phase).toBe('boarding');
     expect(getRoute(deps.db, 'hub')?.dest_location_id).toBe('dest'); // rotation picked the other starport
+  });
+
+  it('opens boarding quietly (no post; the board shows it) and refreshes every starport\'s board each tick', async () => {
+    const deps = makeDeps(1000 - 30);
+    const boards: string[] = [];
+    deps.refreshBoard = vi.fn(async (id: string) => void boards.push(id));
+    await tickTransit(deps);
+    expect(deps.calls).toEqual([]); // no announce, no message of any kind
+    expect(boards.sort()).toEqual(['dest', 'hub']);
   });
 
   it('departs boarded hub players into the vehicle and advances the schedule', async () => {
@@ -95,5 +104,13 @@ describe('tickTransit (starports)', () => {
     // Landing counts as standing there: discovered, and Perception's +1 for a new place.
     expect(deps.db.prepare("SELECT 1 FROM player_discoveries WHERE user_id = 'u1' AND location_id = 'dest'").get()).toBeTruthy();
     expect(getSkill(deps.db, 'u1', 'perception')).toBe(PERCEPTION_START + 1);
+  });
+
+  it('refreshes every board on startup too', async () => {
+    const deps = makeDeps(1000 - 30);
+    const boards: string[] = [];
+    deps.refreshBoard = vi.fn(async (id: string) => void boards.push(id));
+    await reconcileTransit(deps);
+    expect(boards.sort()).toEqual(['dest', 'hub']);
   });
 });

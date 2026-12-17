@@ -32,7 +32,7 @@ describe('shuttle lines (2026-12-17)', () => {
       embeds: [{ color: NARRATION_COLOR, author: { name: 'The Curious' }, description: 'A shuttle arrives, carrying Vael.' }],
       allowedMentions: { parse: [] },
     });
-    await deps.openBoarding('c1', 'Boarding for the shuttle to the Dunes.');
-    expect(send).toHaveBeenLastCalledWith('**The Curious** · Boarding for the shuttle to the Dunes.');
+    expect('openBoarding' in deps).toBe(false); // boarding is on the departures board now, never a new post
+    expect(typeof deps.refreshBoard).toBe('function');
   });
 });

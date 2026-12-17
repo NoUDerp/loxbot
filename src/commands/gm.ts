@@ -100,6 +100,7 @@ import {
 import { formatUsd } from '../ai/spend.js';
 import { readsMessages } from '../lib/intents.js';
 import type { Command, Db } from '../types.js';
+import { removeBoard } from '../discord/departuresBoard.js';
 
 export function makeRouteId(hubId: string, destId: string): string {
   return `${hubId}:${destId}`;
@@ -925,6 +926,7 @@ const gm: Command = {
         deleteFlight(db, location);
         clearPassengers(db, location);
         removeRoute(db, location);
+        await removeBoard(interaction.client, db, location);
         message = 'Starport removed.';
       } else if (sub === 'list') {
         const ports = listStarports(db);
