@@ -292,8 +292,20 @@ describe('inspectNarration — the narrator never speaks as itself (2026-12-17)'
     expect(inspectNarration('Vael arrives, rain on a grey coat.', req, new Set()).line).toBe('Vael arrives, rain on a grey coat.');
     expect(inspectNarration('Vael llega y yo lo veo.', req, null).line).not.toBeNull(); // another language: the prompt's rule alone
   });
+
+  it("reads speech that opens or closes the line as the speaker's, and a line wrapped whole in quotes as the narrator's (review)", () => {
+    expect(inspectNarration('"I\'m back," Vael announces, shaking rain from a grey coat.', req, new Set()).reason).toBeUndefined();
+    expect(inspectNarration('Vael steps off the shuttle, muttering, "Home at last, my friends."', req, new Set()).reason).toBeUndefined();
+    expect(inspectNarration('"I watch Vael arrive, rain on a grey coat."', req, new Set())).toEqual({ line: null, reason: 'first person ("I")' });
+  });
+
+  it("takes a place's or planet's slug words as its name: Kestrel I is no narrator's I (review)", () => {
+    const there = { ...req, setting: { place: 'dock', planet: 'kestrel-i' } };
+    expect(inspectNarration('Vael arrives under the pale sky of Kestrel I.', there, new Set()).reason).toBeUndefined();
+  });
   it('tells the model so on the retry', () => {
-    expect(retryNote('first person ("I")', req)).toMatch(/^Your last line spoke as yourself \("I"\)\. .*third person.*"Vael"/);
+    expect(retryNote('first person ("I")', req)).toMatch(/^Your last line spoke as yourself \("I"\)\. .*keeping the event line's point of view.*"Vael"/);
+    expect(retryNote('first person ("I")', req)).not.toMatch(/third person/); // a hunt's line is the player's own: "You best the mite!" (review)
   });
 });
 

@@ -185,22 +185,31 @@ export function narratorFirstPerson(text: string, names: readonly string[] = [])
   return null;
 }
 
+/** A title or initial before a full stop ("Dr. Orin", "I.D."): not the end of a sentence (review, 2026-12-17). */
+const ABBREVIATION = /(?:^|[^\p{L}])(?:Mr|Mrs|Ms|Dr|St|Jr|Sr|Prof|Capt|Cpt|Lt|Sgt|Col|Gen|Cmdr|Adm|vs|etc|\p{Lu})$/u;
+
 /**
- * The text without its sentences where the narrator speaks as itself (a `/do`
- * narration of 2–3 sentences keeps the rest). Sentences end at . ! ? or …
- * outside quoted speech; an empty string if none is left.
+ * A text's sentences where the narrator speaks as itself, dropped, and the
+ * rest kept (a `/do` narration of 2–3 sentences; '' if none is left).
+ * Sentences end at . ! ? or …, and any closing quote after it, outside quoted
+ * speech; a title or initial's full stop doesn't end one.
  */
-export function withoutFirstPersonSentences(text: string, names: readonly string[] = []): string {
+export function withoutFirstPersonSentences(text: string, names: readonly string[] = []): { kept: string; dropped: string[] } {
   const spans = quotedSpans(text);
   const sentences: string[] = [];
   let start = 0;
   for (const m of text.matchAll(/[.!?…]+["”’)]*\s+/g)) {
-    if (spans.some(([a, b]) => m.index! > a && m.index! < b)) continue;
+    // Where the sentence would end (after a closing quote): inside a quotation, it goes on (review, 2026-12-17).
+    const end = m.index! + m[0].trimEnd().length;
+    if (spans.some(([a, b]) => end > a && end < b)) continue;
+    if (m[0].startsWith('.') && !m[0].startsWith('..') && ABBREVIATION.test(text.slice(start, m.index!))) continue;
     sentences.push(text.slice(start, m.index! + m[0].length));
     start = m.index! + m[0].length;
   }
   sentences.push(text.slice(start));
-  return sentences.map((s) => s.trim()).filter((s) => s && !narratorFirstPerson(s, names)).join(' ');
+  const all = sentences.map((s) => s.trim()).filter(Boolean);
+  const dropped = all.filter((s) => narratorFirstPerson(s, names));
+  return { kept: all.filter((s) => !dropped.includes(s)).join(' '), dropped };
 }
 
 /** English function words no other narration language uses as words ("as" is Portuguese; "he" is Spanish). */

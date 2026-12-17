@@ -304,14 +304,20 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const names = [...facts.keep, scene.actor, ...scene.present, ...sceneNames];
   const english = !style.language || looksEnglish(res.text, names);
   // The narrator is never in the scene (2026-12-17, live: "I note his unexpected joy with quiet curiosity"):
-  // a sentence where it speaks as itself is dropped, if the rest still says everything; otherwise the plain line.
-  // Every check below reads what would be posted. English only (another language has the prompt's rule).
+  // a sentence where it speaks as itself is dropped when it names nothing the event must (an aside); one that
+  // does may carry the outcome ("I watch the way stay shut as Kestrel turns back"), so then the plain line
+  // (review, 2026-12-17). Every check below reads what would be posted. English only (another language has the prompt's rule).
   let text = res.text;
   const first = english ? narratorFirstPerson(text, names) : null;
   const dropped = first ? [`first person ("${first}")`] : [];
-  if (first) text = withoutFirstPersonSentences(text, names);
+  if (first) {
+    log.narration = { dropped }; // a later fallback keeps it (review, 2026-12-17)
+    const cut = withoutFirstPersonSentences(text, names);
+    const names_ = (s: string) => facts.keep.some((k) => s.toLowerCase().includes(k.toLowerCase()));
+    if (!cut.kept || cut.dropped.some(names_)) return fallback(dropped);
+    text = cut.kept;
+  }
   const lower = text.toLowerCase();
-  if (first && (!text || facts.keep.some((k) => !lower.includes(k.toLowerCase())))) return fallback(dropped);
   const missing = facts.keep.find((k) => !lower.includes(k.toLowerCase()));
   if (missing) return fallback([`left out "${missing}"`]);
   const given = [...facts.keep, ...facts.facts, scene.place, scene.planet, manner ?? ''].join(' ');

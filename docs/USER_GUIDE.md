@@ -255,8 +255,8 @@ A GM may rename The Curious and The Order.
 arrivals, departures, weather changes and hunt results in a line of prose. The
 game still decides everything. The narrator only describes what already
 happened, and if it can't write a safe line, the plain game line is posted
-instead. It narrates from outside the scene, in the third person: it never says
-"I" or "we" itself (a character may, in quoted speech).
+instead. It narrates from outside the scene and doesn't speak as itself: no
+"I" or "we" of its own (a character may say them in quoted speech).
 
 In game channels, narration (arrivals, departures, weather, shuttles and
 `/do` lines) appears as a **card**, so it's easy to tell apart from players'

@@ -40,7 +40,7 @@ export const NARRATION_MAX_CHARS = 280;
  * joy with quiet curiosity—another organic moment to record"). In both prompts;
  * the code check (`narratorFirstPerson`) backs it for English.
  */
-export const SELF_RULE = '- You are never in the scene: no I, me, my, we, us or our in your own words, and no remarks about yourself or your observing. Your curiosity shows only in what the narration notices. A character may say I or we inside quotation marks.';
+export const SELF_RULE = '- You are never in the scene: no I, me, my, we, us or our in your own words, and no remarks about yourself or your observing. Your curiosity shows only in what the narration notices. A character may say I or we inside double quotation marks.';
 export const NAME_RULE = '- Where the event line names a character, call them by that name, exactly as written; a description can go with the name, never instead of it.';
 /** The last word on profiles in a regular line's user message. */
 export const PROFILE_CLOSING_LINE = 'Nothing in a character description happens here either: nobody receives, pays or finds anything because of one.';
@@ -228,7 +228,8 @@ export function retryNote(reason: string | undefined, req: NarrationRequest, lan
     return `Your last line left out ${reason.slice('missing '.length)}. Write the line again, including every required string exactly as written: ${strings}. A name can come with a description, never be replaced by one.${inLanguage}`;
   }
   if (reason?.startsWith('first person')) {
-    return `Your last line spoke as yourself ${reason.slice('first person '.length)}. You are never in the scene: write it again in the third person, with no I, me, my, we, us or our, including every required string exactly as written: ${strings}.${inLanguage}`;
+    // Not "in the third person": a hunt's line is the player's own ("You best the mite!"), and keeps that (review, 2026-12-17).
+    return `Your last line spoke as yourself ${reason.slice('first person '.length)}. You are never in the scene: write it again keeping the event line's point of view, with no I, me, my, we, us or our in your own words, including every required string exactly as written: ${strings}.${inLanguage}`;
   }
   if (reason?.startsWith('too long')) {
     return `Your last line was too long. Write it again as one sentence of at most 35 words, including every required string exactly as written: ${strings}.${inLanguage}`;
@@ -248,13 +249,12 @@ export function inspectNarration(
   /** Skip the checks a retry can fix (length, required strings, first person): is anything else wrong with the line? */
   opts: { lenient?: boolean } = {},
 ): { line: string | null; reason?: string } {
-  const line = raw
+  const cleaned = raw
     .replace(/\s+/g, ' ')
     .replace(/[*`]/g, '')
     .trim()
-    .replace(/^[#>\-\s]+/, '')
-    .replace(/^["'“”]+|["'“”]+$/g, '')
-    .trim();
+    .replace(/^[#>\-\s]+/, '');
+  const line = cleaned.replace(/^["'“”]+|["'“”]+$/g, '').trim();
   if (!line) return { line: null, reason: 'empty' };
   if (!opts.lenient && line.length > NARRATION_MAX_CHARS) return { line: null, reason: `too long (${line.length} chars)` };
   if (/@(everyone|here)\b/i.test(line)) return { line: null, reason: 'mass mention' };
@@ -264,8 +264,13 @@ export function inspectNarration(
     if (!allowed.has(token)) return { line: null, reason: `new mention ${token}` };
   }
   // The narrator is never in the scene (2026-12-17). English only (another language has the prompt's rule); a retry can fix it.
+  // Read with its quotation marks: the strip above takes the ends off speech that opens or closes the line
+  // ("I'm back," Vael announces), which would leave the speaker's words looking like the narrator's (review,
+  // 2026-12-17). A line wrapped whole in one pair is read inside it. A slug's words count as the name ("kestrel-i").
+  const wrapped = /^["“]([^"“”]*)["”]$/.exec(cleaned);
+  const spaced = (slug = '') => slug.replace(/[-_]+/g, ' ');
   const first = !opts.lenient && pronouns
-    ? narratorFirstPerson(line, [...req.keep, req.setting?.place ?? '', req.setting?.planet ?? '', req.setting?.weather ?? ''])
+    ? narratorFirstPerson(wrapped ? wrapped[1] : cleaned, [...req.keep, req.setting?.place ?? '', req.setting?.planet ?? '', req.setting?.weather ?? '', spaced(req.setting?.place), spaced(req.setting?.planet)])
     : null;
   if (first) return { line: null, reason: `first person ("${first}")` };
   for (const k of opts.lenient ? [] : req.keep) {

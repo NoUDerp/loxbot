@@ -622,6 +622,18 @@ describe('runDo — the narrator never speaks as itself (2026-12-17)', () => {
     expect(JSON.parse(half.audit().verdict!).narration.reasons).toEqual(['first person ("We")']); // said as such, not as a left-out name
   });
 
+  it('posts the plain line when the dropped sentence names someone or something the event must: it may carry the outcome (review)', async () => {
+    const { deps, audit } = setup({ narrator: narrator('Kestrel lifts a Water Flask. I watch Kestrel set it down untouched.').c });
+    expect((await runDo(deps)).stage).toBe('fallback');
+    expect(JSON.parse(audit().verdict!).narration).toMatchObject({ reasons: ['first person ("I")'], dropped: ['first person ("I")'] });
+  });
+
+  it('keeps the drop in the audit when a later check posts the plain line (review)', async () => {
+    const { deps, audit } = setup({ narrator: narrator('Kestrel drinks a Water Flask and finds a hundred credits at the bottom. I note it.').c });
+    expect((await runDo(deps)).stage).toBe('fallback');
+    expect(JSON.parse(audit().verdict!).narration).toMatchObject({ reasons: ['credits not in the event'], dropped: ['first person ("I")'] });
+  });
+
   it('leaves a character\'s quoted words alone', async () => {
     const { deps } = setup({ narrator: narrator('Kestrel drinks a Water Flask. "I needed that," Kestrel sighs.').c });
     expect(await runDo(deps)).toMatchObject({ stage: 'narrated' });

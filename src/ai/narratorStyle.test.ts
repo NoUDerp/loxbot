@@ -193,6 +193,8 @@ describe('review fixes (2026-12-15)', () => {
     expect(high).toContain('within the same length. Let a quiet interest in the organics show, lightly, in what you notice. No game words');
     const low = narratorPrompt('The Curious', where, facts, undefined, null, [], [], style({ creativity: 'low' })).system;
     expect(low).toContain('with at most a touch of atmosphere. Let a quiet interest in the organics show, lightly, in what you notice. No game words');
+    // The default (medium) too: the snapshot maps it back, so it's pinned here (review, 2026-12-17).
+    expect(narratorPrompt('The Curious', where, facts, undefined, null, [], [], DEFAULT_STYLE).system).toContain('and, lightly, a quiet interest in the organics, shown in what you notice');
     const voiced = narratorPrompt('The Curious', where, facts, undefined, null, [], [], style({ creativity: 'high', voice: 'Wry.' })).system;
     expect(voiced).toContain('within the same length, in the manner described above. No game words');
   });

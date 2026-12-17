@@ -240,8 +240,12 @@ describe('narratorFirstPerson / withoutFirstPersonSentences — the narrator nev
   });
 
   it('drops only the sentences where the narrator speaks as itself', () => {
-    expect(withoutFirstPersonSentences(live)).toBe('Derpy\'s gruff voice cuts through the hum as Derpy throws both arms wide. "Hell yes, this is great!" Derpy yells, grinning.');
-    expect(withoutFirstPersonSentences('I watch. We wait.')).toBe('');
-    expect(withoutFirstPersonSentences('Vael waits. "I will go," Vael says.')).toBe('Vael waits. "I will go," Vael says.');
+    expect(withoutFirstPersonSentences(live).kept).toBe('Derpy\'s gruff voice cuts through the hum as Derpy throws both arms wide. "Hell yes, this is great!" Derpy yells, grinning.');
+    expect(withoutFirstPersonSentences('I watch. We wait.')).toEqual({ kept: '', dropped: ['I watch.', 'We wait.'] });
+    // A sentence ends after a closing quote; a title's or initial's full stop ends none (review).
+    expect(withoutFirstPersonSentences('Vael says, "We go." I watch the hatch close.')).toEqual({ kept: 'Vael says, "We go."', dropped: ['I watch the hatch close.'] });
+    expect(withoutFirstPersonSentences('I watch Dr. Orin wave as Kestrel leaves. The bay hums.')).toEqual({ kept: 'The bay hums.', dropped: ['I watch Dr. Orin wave as Kestrel leaves.'] });
+    expect(withoutFirstPersonSentences('I check the I.D. card Kestrel shows. The bay hums.').kept).toBe('The bay hums.');
+    expect(withoutFirstPersonSentences('Vael waits. "I will go," Vael says.').kept).toBe('Vael waits. "I will go," Vael says.');
   });
 });
