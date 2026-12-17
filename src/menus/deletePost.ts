@@ -1,7 +1,8 @@
 import { ApplicationCommandType, ContextMenuCommandBuilder, PermissionFlagsBits } from 'discord.js';
 import { getDb } from '../db/connection.js';
-import { findCharacterPost, forgetCharacterPost } from '../db/repositories/characterPosts.js';
-import { hookForPost, isOwnWebhookPost, postPlace } from '../discord/characterPostFlow.js';
+import { findCharacterPost } from '../db/repositories/characterPosts.js';
+import { isOwnWebhookPost } from '../discord/characterPostFlow.js';
+import { deleteCharacterPost } from '../discord/postActions.js';
 import type { MenuCommand } from '../types.js';
 
 /** Right-click → Apps → "Delete character post": its author, or anyone who can manage messages. */
@@ -22,10 +23,7 @@ const deletePost: MenuCommand = {
       return;
     }
     // Through the webhook that wrote it; the bot's own Manage Messages if that fails.
-    const hook = await hookForPost(message).catch(() => null);
-    const viaHook = hook ? await hook.deleteMessage(message.id, postPlace(message).threadId).then(() => true, () => false) : false;
-    if (!viaHook) await message.delete();
-    forgetCharacterPost(db, message.id);
+    await deleteCharacterPost(db, message);
     await interaction.editReply({ content: 'Deleted.' });
   },
 };

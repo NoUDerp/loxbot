@@ -20,6 +20,12 @@ export interface Command {
    * `ephemeral: false` for a command whose reply should be public.
    */
   ephemeral?: boolean;
+  /**
+   * false: the router doesn't defer, so the handler's first reply can be a form
+   * (`/edit`, 2026-12-17). It must then answer within 3 seconds, with
+   * interaction.reply or showModal.
+   */
+  defer?: false;
   execute: (interaction: ChatInputCommandInteraction) => Promise<void> | void;
 }
 

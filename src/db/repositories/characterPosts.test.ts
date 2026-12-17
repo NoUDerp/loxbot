@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { applySchema } from '../schema.js';
 import {
-  CHARACTER_POST_RETENTION_MS, findCharacterPost, forgetCharacterPost, pruneCharacterPosts, recordCharacterPost,
+  CHARACTER_POST_RETENTION_MS, findCharacterPost, forgetCharacterPost, latestCharacterPosts, pruneCharacterPosts, recordCharacterPost,
 } from './characterPosts.js';
 import { isCharacterPostsEnabled, setCharacterPostsEnabled } from './config.js';
 import { createPlayer, getPlayer, setPostAsCharacter } from './players.js';
@@ -19,6 +19,18 @@ describe('character posts record', () => {
     recordCharacterPost(db, { messageId: 'm1', userId: 'u1', channelId: 'c1', at: 5 });
     expect(findCharacterPost(db, 'm1')).toEqual({ messageId: 'm1', userId: 'u1', channelId: 'c1', at: 5 });
     expect(findCharacterPost(db, 'm2')).toBeUndefined();
+  });
+
+  it("finds a player's latest posts in one channel, newest first (for /edit, 2026-12-17)", () => {
+    const db = fresh();
+    recordCharacterPost(db, { messageId: 'a', userId: 'u1', channelId: 'c1', at: 1 });
+    recordCharacterPost(db, { messageId: 'b', userId: 'u1', channelId: 'c1', at: 3 });
+    recordCharacterPost(db, { messageId: 'c', userId: 'u1', channelId: 'c2', at: 4 }); // another channel
+    recordCharacterPost(db, { messageId: 'd', userId: 'u2', channelId: 'c1', at: 5 }); // another player
+    recordCharacterPost(db, { messageId: 'e', userId: 'u1', channelId: 'c1', at: 3 }); // same time: the later record
+    expect(latestCharacterPosts(db, 'u1', 'c1', 5).map((p) => p.messageId)).toEqual(['e', 'b', 'a']);
+    expect(latestCharacterPosts(db, 'u1', 'c1', 1).map((p) => p.messageId)).toEqual(['e']);
+    expect(latestCharacterPosts(db, 'u3', 'c1', 5)).toEqual([]);
   });
 
   it('forgets a deleted post', () => {

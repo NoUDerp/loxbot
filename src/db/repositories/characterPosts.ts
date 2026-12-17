@@ -26,6 +26,14 @@ export function findCharacterPost(db: Db, messageId: string): CharacterPost | un
   return row && { messageId: row.message_id, userId: row.user_id, channelId: row.channel_id, at: row.at };
 }
 
+/** A player's latest posts in one channel (or thread), newest first: for `/edit` (2026-12-17). */
+export function latestCharacterPosts(db: Db, userId: string, channelId: string, limit: number): CharacterPost[] {
+  const rows = db.prepare(
+    'SELECT message_id, user_id, channel_id, at FROM character_posts WHERE user_id = ? AND channel_id = ? ORDER BY at DESC, rowid DESC LIMIT ?',
+  ).all(userId, channelId, limit) as { message_id: string; user_id: string; channel_id: string; at: number }[];
+  return rows.map((r) => ({ messageId: r.message_id, userId: r.user_id, channelId: r.channel_id, at: r.at }));
+}
+
 export function forgetCharacterPost(db: Db, messageId: string): void {
   db.prepare('DELETE FROM character_posts WHERE message_id = ?').run(messageId);
 }

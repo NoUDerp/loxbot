@@ -96,21 +96,26 @@ const interactionCreate: BotEvent = {
     // ("Unknown interaction", 10062). Handlers respond via interaction.editReply.
     // Ephemeral by default; a command can opt into a public reply with
     // `ephemeral: false`.
-    await interaction.deferReply(
-      command.ephemeral === false ? {} : { flags: MessageFlags.Ephemeral },
-    );
+    // A command that opens a form (`defer: false`) answers for itself.
+    if (command.defer !== false) {
+      await interaction.deferReply(
+        command.ephemeral === false ? {} : { flags: MessageFlags.Ephemeral },
+      );
+    }
 
     try {
       await command.execute(interaction);
     } catch (error) {
       console.error(`Error running /${interaction.commandName}:`, error);
       const content = 'Something went wrong running that command.';
-      // We always defer above, so the reply already exists — edit it. Fall back
-      // to followUp only if the handler somehow fully consumed the reply.
-      if (interaction.replied) {
+      // Deferred above (unless `defer: false`): edit that reply. Fall back to
+      // followUp if the handler already answered, or reply if nothing has.
+      if (interaction.deferred && !interaction.replied) {
+        await interaction.editReply({ content }).catch(() => {});
+      } else if (interaction.replied || interaction.deferred) {
         await interaction.followUp({ content, flags: MessageFlags.Ephemeral }).catch(() => {});
       } else {
-        await interaction.editReply({ content }).catch(() => {});
+        await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => {});
       }
     }
   },

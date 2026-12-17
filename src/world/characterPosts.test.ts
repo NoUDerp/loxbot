@@ -124,6 +124,8 @@ describe("the sheet's switch", () => {
     expect(on.note).toContain('**Vael\\_\\***');
     expect(on.note).toContain('`\\`, `((` or `//`');
     expect(on.note).toMatch(/anyone there can see/);
+    // Discord's own Edit and Delete don't work on a repost: say what does (2026-12-17).
+    expect(on.note).toContain('To edit or delete a post, right-click or long-press it → **Apps**; `/edit` edits your latest; react ❌ to delete.');
   });
 
   it("doesn't claim posting while the bot can't read messages: the switch is kept for when it can", () => {

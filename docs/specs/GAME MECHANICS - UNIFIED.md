@@ -877,6 +877,15 @@ chosen.
 - **Right-click a post → Apps:** **Who posted this?** (anyone, privately),
   **Edit character post** (only you; the same checks as a new post) and
   **Delete character post** (you, or anyone who can manage messages).
+- **Quicker (2026-12-17).** Discord's own Edit and Delete don't work on a
+  repost (it is the webhook's message), so: **`/edit`** opens the same edit
+  form for your latest post in the channel (or room) you're in; a post
+  deleted while the bot was away is skipped, up to 3 back (if Discord can't be
+  reached, it says so and points to the menu). **❌** on your own post deletes
+  it; anyone else's ❌, a moderator's too, is just a reaction (moderators, and
+  posts past 180 days, use the Delete menu). The `/character` sheet's posting
+  note and `/help` say so. A slash command's public reply isn't a post: the
+  menus, ❌ and 🚩 treat it as the bot's own message.
 - **🚩** on a character post reports the player who wrote it, not the bot.
 - **Kept:** which post is whose, for 180 days (not the text), and forgotten
   as soon as the post is deleted. After 180 days "Who posted this?" says it's
@@ -900,6 +909,7 @@ chosen.
 | `/character [language]` | View your character sheet (with Perception); Edit name/bio/portrait; with character posts on, **Post as <name>**; `language:` your own narration language (or server default) |
 | `/look who` | Look over another character in your place: whole profile, plus what your Perception notices (§2) |
 | (right-click a message → Apps) | **Who posted this?**, **Edit character post**, **Delete character post** |
+| `/edit` | Edit your latest character post in this channel (2026-12-17) |
 | `/register name species` | Fallback character creation (no bio/traits/nickname) |
 | `/do text:<…>` | Say what your character does in your own words; the AI picks one game action (risky ones ask you first) and narrates it (when narration is on) |
 | `/move` | Travel to a linked location; choose walk (free) or vehicle (fare) where allowed |
@@ -919,7 +929,7 @@ chosen.
 | `/hunt` `/pillage` | Fight a monster / raid a ruin |
 | `/loot` | Loot a corpse at your location |
 | `/wanted` `/accuse` `/apprehend` `/payfine` | Law: inspect, flag, take down, settle |
-| `/help` `/ping` | Help / liveness |
+| `/help` `/ping` | Help (an embed; with character posts on, how to edit or delete one) / liveness |
 
 ### GM commands (all require the configured GM role)
 
