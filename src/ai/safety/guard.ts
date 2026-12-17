@@ -107,7 +107,8 @@ export async function checkAiOutput(
   return { ok: true, text, reasons: [], flagged: false, classifier: judged.verdicts };
 }
 
-export const PLAYER_TEXT_MAX_CHARS = 300;
+/** How much a player may type into `/do` (500 since 2026-12-17; Discord allows up to 6,000). */
+export const PLAYER_TEXT_MAX_CHARS = 500;
 
 export async function screenPlayerText(
   db: Db,

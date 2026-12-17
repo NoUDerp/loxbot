@@ -867,6 +867,23 @@ day: see §28.
 - [ ] Higher tiers take days of play: 15 a condition, 35 wealth, 55 gear, 75
   two phrases (unit tests cover each tier; at most 19 a day per pair).
 
+## 29. Longer `/do` text and a longer reading (2026-12-17)
+
+- [ ] Restart the bot, then type `/do text:` → Discord lets you type up to 500
+  characters, and stops at 500 (it was 300). Global registration can take a
+  while to reach every server.
+- [ ] A `/do` of about 450 characters describing one action with detail ("drink
+  my water slowly, because …") → the action runs, and the narration carries
+  more of the *how or why* than before (the reading is now up to 30 words).
+- [ ] A long roleplay `/do` (a gesture and a line, about 400 characters) → the
+  narration covers it; if narration fails, the plain line in italics is the
+  reading, up to about 30 words.
+- [ ] A long `/do` asking for two actions ("walk to the market and buy bread
+  and …") → only the first runs, as before.
+- [ ] A long `/do` with one off-limits phrase at the end → refused, as with a
+  short one (the whole text is screened).
+- [ ] `/ai audit` → the long input shows its first 140 characters, then "…".
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

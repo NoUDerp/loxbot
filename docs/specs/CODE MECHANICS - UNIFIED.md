@@ -971,14 +971,15 @@ the content-safety layer (§7c) before it is posted.
   - **tools.ts** — `doTools(scene)`: `move` (any known place; `method`
     walk|vehicle), `pick_up`, `drop`, `consume` (`verb` eat|drink), `hunt`,
     `gather`, `mine` — each naming argument an `enum` of scene names, each with
-    an optional `manner` (≤ 15 words) — plus, at a starport only,
+    an optional `manner` (≤ `MANNER_WORDS` = 30 words; 15 until 2026-12-17) —
+    plus, at a starport only,
     `book_shuttle {destination?, cancel?}` (2026-12-17), `look_at {person}` when
     someone else is here (2026-12-17; no `manner`, as it's never narrated; in
     clarify's `ACTIONS`; `clarifyQuestion` adds "Vael (1) is <@id>; …", as no
     confirmation follows), and `look`, `edit_profile {}` (2026-12-17: the
     sheet itself, not the story; `runDo` returns stage `done` with
     `TEMPLATES.profile`, pointing to `/profile`, before anything runs or is
-    narrated; not a `RunnableAction`), `roleplay {summary}`,
+    narrated; not a `RunnableAction`), `roleplay {summary}` (≤ 30 words too),
     `clarify {action, options[], verb?}`, `cannot_do`; a tool with nothing to
     name is left out. `parseDoCall(call, scene)` → `DoAction` (ids, quantities
     clamped, walk unless vehicle asked) or `invalid`; a clarify keeps only real
@@ -1013,7 +1014,8 @@ the content-safety layer (§7c) before it is posted.
     `log.input.passedAsGore`; names and bios keep the strict screen, as the
     pass is here) → `withTools` → `parseDoCall`
     → clarify (`deps.ask.choice`) → manner/summary through `checkAiOutput`
-    (≤ 120 chars; a flagged or malformed manner is dropped and the action
+    (≤ `MANNER_MAX_CHARS` = 240 chars, 120 until 2026-12-17; a flagged or
+    malformed manner is dropped and the action
     runs, `log.mannerDropped`; a flagged roleplay summary refuses) →
     drop / vehicle-fare confirmation (`deps.ask.yesNo`) → the player still at
     `scene.locationId` (else stage `moved`, nothing runs) → `deps.execute` →
@@ -1192,8 +1194,9 @@ counts as a failed check.
   `calibration.ts` holds the labelled samples `npm run safety:eval` measures.
 - **guard.ts** — `checkAiOutput(db, raw, ctx, classifiers)`: clean → structural
   (not counted as a flag) → baseline → server terms → tells → classifier.
-  `screenPlayerText(db, raw, classifiers, maxChars = 300)` for player text before
-  any model sees it. Both return `SafetyVerdict { ok, text, reasons, flagged,
+  `screenPlayerText(db, raw, classifiers, maxChars = PLAYER_TEXT_MAX_CHARS)` for
+  player text before any model sees it: 500 characters after spaces collapse
+  (300 until 2026-12-17), also the `/do` option's Discord `max_length`. Both return `SafetyVerdict { ok, text, reasons, flagged,
   classifier? }` for the audit row. `onlyGore(verdict)` — every unsafe category
   is the gore rule's label (`GORE_LABEL` in `classifier.ts`, as classifiers echo
   it, possibly cut short), every other classifier answered SAFE (an error is not

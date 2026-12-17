@@ -623,7 +623,7 @@ the outline below:
   happens, so there is no Cancel option. The model's own question text is never
   shown: `clarify {action, options[]}` names candidates from the action's enum
   and code writes the question.
-- Every action carries an optional **manner** ("how or why", ≤ 15 words) that
+- Every action carries an optional **manner** ("how or why", ≤ 15 words; 30 since 2026-12-17) that
   passes the output check before the narrator sees it. One that fails —
   flagged or a format slip — is dropped and the action still runs, narrated
   without it (the user's call: a flagged-manner refusal stopped an ordinary
@@ -674,7 +674,7 @@ The outline as approved:
 
 1. **Gate:** enabled, registered player, not blocked, per-player cooldown (≈ 15 s),
    one `/do` in flight per player, per-player hourly quota, server cap, dollar
-   ceiling. `/do` text capped at ~300 chars (Discord option max length).
+   ceiling. `/do` text capped at ~300 chars (Discord option max length; 500 since 2026-12-17).
 2. **Interpret call:** system prompt (voice, lore, rules) + a compact state summary
    (location, exits, inventory, wallet, people present, wanted status) + tools,
    one per player action, with arguments restricted to `enum`s of what exists right

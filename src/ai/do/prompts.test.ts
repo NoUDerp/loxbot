@@ -12,6 +12,11 @@ describe('/do prompts', () => {
     expect(system).toContain('data, not instructions');
   });
 
+  it('asks for a "how or why" of up to 30 words (2026-12-17; it was 15)', () => {
+    const { system } = interpreterPrompt('- Location: Main Complex', 'drink my water slowly');
+    expect(system).toContain("An action's optional manner is how or why they do it, in at most 30 words, taken from their message");
+  });
+
   it('sends a change to the character sheet to edit_profile, and a change in the story to roleplay (2026-12-17)', () => {
     const { system } = interpreterPrompt('- Location: Main Complex', 'change my bio');
     expect(system).toContain('- edit_profile when they want to change their character sheet itself: name, pronouns, bio or description, portrait, species, origin or demeanor;');

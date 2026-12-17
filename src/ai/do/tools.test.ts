@@ -30,6 +30,15 @@ describe('doTools', () => {
     const clarify = tools.find((t) => t.name === 'clarify')!.parameters as { properties: { action: { enum: string[] } } };
     expect(clarify.properties.action.enum).not.toContain('hunt');
   });
+
+  it('lets a manner or a roleplay summary run to 30 words (2026-12-17; it was 15)', () => {
+    const tools = doTools(scene());
+    const field = (tool: string, name: string) =>
+      (tools.find((t) => t.name === tool)!.parameters as { properties: Record<string, { description: string }> }).properties[name].description;
+    expect(field('consume', 'manner')).toContain('in at most 30 plain English words');
+    expect(field('move', 'manner')).toContain('in at most 30 plain English words');
+    expect(field('roleplay', 'summary')).toContain('in at most 30 plain English words');
+  });
 });
 
 describe('parseDoCall', () => {
