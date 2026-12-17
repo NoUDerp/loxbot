@@ -89,6 +89,34 @@ describe('performDo', () => {
     expect(getBooking(db, ACTOR)?.dest_location_id).toBe('abrogate-tavern');
   });
 
+  it('the live request (2026-12-17): "look vael over" shows the /look card privately; unnoticed, no words and nothing posted', async () => {
+    const ai = clients({ name: 'look_at', args: { person: 'Vael' }, raw: '' }, 'unused');
+    const { deps, posts } = setup({ text: 'look vael over', ai, post: async () => false });
+    const out = await performDoOutcome(deps);
+    // The card is the answer: not "couldn't be posted", though nothing was.
+    expect(out.reply).toBe('');
+    const card = out.embeds?.[0]?.toJSON() as { title: string; description: string; footer: { text: string } };
+    expect(card.title).toBe('Vael');
+    expect(card.description).toBe('*No bio.*');
+    expect(card.footer.text).toMatch(/^Your Perception: \d+ \(\w+\) · \+\d+ from this look · The Curious$/);
+    expect(posts).toEqual([]);
+  });
+
+  it('a noticed look tells the player and posts the notice as written, as /look does', async () => {
+    const ai = clients({ name: 'look_at', args: { person: 'Vael' }, raw: '' }, 'The Curious muses at length.');
+    const { db, deps, posts } = setup({ text: 'look vael over', ai });
+    db.prepare("INSERT INTO player_skills (user_id, skill, points) VALUES ('vael', 'perception', 60)").run();
+    const out = await performDoOutcome(deps);
+    expect(out.reply).toBe('**Vael** noticed you looking.');
+    expect(out.embeds).toHaveLength(1);
+    expect(posts).toEqual(['main-complex: *Vael notices Kestrel watching.*']);
+  });
+
+  it('other actions carry no card', async () => {
+    const { deps } = setup();
+    expect((await performDoOutcome(deps)).embeds).toBeUndefined();
+  });
+
   it("gives the executor the player's questions and the commands' after-effects: a steal is confirmed, picked privately, and posts nothing", async () => {
     const asked: string[] = [];
     const { deps, posts, law } = setup({

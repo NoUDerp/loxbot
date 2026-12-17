@@ -765,6 +765,19 @@ style cases in `src/ai/do/run.test.ts`, `src/ai/narrator.test.ts`,
 - [ ] Away from a starport, `/do go to <a place on another planet>` → the reply
   names this planet's starport.
 
+## 22. Looking someone over with `/do` (2026-12-17)
+
+- [ ] With another character here, `/do look <name> over` (or `inspect <name>`)
+  → the same private card as `/look`, with no words above it; nothing posted
+  or narrated; Perception goes up as with `/look`.
+- [ ] The same at a character with more Perception → "**Name** noticed you
+  looking." above the card, and the notice card in the channel; again within
+  the hour → told again, no second card.
+- [ ] Two characters with the same name here → asked "Look at whom?".
+- [ ] `/do glare at <name>` → still narrated as roleplay.
+- [ ] `/do look around` → still the place list.
+- [ ] `/look` itself is unchanged.
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

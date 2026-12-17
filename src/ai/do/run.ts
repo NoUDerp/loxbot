@@ -24,6 +24,7 @@ import { recordFlag, recordStrike } from '../safety/strikes.js';
 import { romanceWord } from '../young.js';
 import { mayNamePeople } from '../../world/names.js';
 import type { DoAsk, DoOutcome, RunnableAction } from './execute.js';
+import type { LookSeen } from '../../world/look.js';
 import { confirmRisky } from './risky.js';
 import { clarifyQuestion, confirmDrop, confirmVehicle, interpreterPrompt, narratorPrompt, optionLabel, TEMPLATES } from './prompts.js';
 import { sceneText, type DoScene } from './scene.js';
@@ -65,6 +66,8 @@ export interface DoResult {
   privateReply: string;
   /** The channel post — narration or a plain line, plus any subtext — or null. */
   publicPost: string | null;
+  /** A look at someone: the `/look` card, for the private reply. */
+  card?: LookSeen;
 }
 
 const reasonsOf = (v: SafetyVerdict) => ({
@@ -90,6 +93,7 @@ function describe(a: DoAction): unknown {
     case 'give': return { kind: a.kind, person: a.person.name, item: a.item.name, quantity: a.quantity, manner: a.manner };
     case 'gamble': return { kind: a.kind, game: a.game, bet: a.bet, manner: a.manner };
     case 'steal': case 'accuse': case 'apprehend': return { kind: a.kind, person: a.person.name, manner: a.manner };
+    case 'look_at': return { kind: a.kind, person: a.person.name };
     case 'trade': return { kind: a.kind, person: a.person.name, offer: a.offer.name, offerQuantity: a.offerQuantity, want: a.want, wantQuantity: a.wantQuantity, manner: a.manner };
     default: return a;
   }
@@ -267,7 +271,12 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   if (now2?.state !== 'active' || now2.current_location_id !== scene.locationId) return finish('moved', TEMPLATES.moved, null, 'private');
   const outcome = await d.execute(run);
   log.ok = outcome.ok;
-  if (!outcome.narration) return finish('done', outcome.privateReply, null, 'private');
+  if (!outcome.narration) {
+    // A code-written line (a look's notice) is posted as written; the narrator isn't asked.
+    const line = outcome.publicLine ?? null;
+    const done = finish('done', outcome.privateReply, line, line ? 'posted' : 'private');
+    return outcome.card ? { ...done, card: outcome.card } : done;
+  }
 
   // 7. Narration from the facts, through the output pass; else the plain line.
   const facts = outcome.narration;
