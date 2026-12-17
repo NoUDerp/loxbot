@@ -129,7 +129,7 @@ characters present, and tracks players moving between them.
   runs it, and The Curious narrates the result in the channel. Your own words are
   never posted; any question (which item? the fare?) comes to you privately. At
   a starport it can also book or cancel a shuttle seat ("book a seat on the
-  shuttle"), privately.
+  shuttle"), privately. "Look Vael over" is `/look`, privately.
 - **Character posts** (Tupperbox-style; on by default — see below): your
   messages in game channels (and rooms there) are reposted under your character's
   name and portrait and your original is deleted. The `/character` sheet's

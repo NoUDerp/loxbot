@@ -33,8 +33,10 @@ Always call exactly one tool:
 - an action tool when the player clearly wants that action and its details are clear;
 - clarify when the action is clear but which person, place, item or creature is not — list the candidates; don't guess between real options;
 - look when they want to look around or ask what is here;
+- look_at, when it is offered, when they want to look over another character here: study, inspect or size them up, or learn who they are;
 - roleplay for speech, gestures or emotions with no game effect;
 - cannot_do for anything the game has no action for here.
+A look meant to be seen (a glare, a nod) is roleplay. So is a look that comes with speech or another gesture ("look at Vael and shrug"). Someone who isn't here can't be looked over: call cannot_do.
 
 Players misspell and write in any language: interpret generously, and use the names exactly as the tools list them.
 Whether an action works is the game's decision, not yours: if they ask to go somewhere, call move even if it may fail.
@@ -124,13 +126,18 @@ export const TEMPLATES = {
 const VERB: Record<ActionName, string> = {
   move: 'Go where?', pick_up: 'Pick up which?', drop: 'Drop which?', consume: 'Which one?',
   hunt: 'Hunt which?', gather: 'Gather which?', mine: 'Mine which?',
-  buy: 'Buy which?', sell: 'Sell which?', steal: 'Steal from whom?', accuse: 'Accuse whom?', apprehend: 'Apprehend whom?',
+  buy: 'Buy which?', sell: 'Sell which?', steal: 'Steal from whom?', accuse: 'Accuse whom?', apprehend: 'Apprehend whom?', look_at: 'Look at whom?',
   // Never asked (more than one target each), but named for completeness.
   give: 'Give to whom?', trade: 'Trade with whom?', gamble: 'Which game?',
 };
 
 /** The clarify question for an action, with the consume verb when known. */
 export function clarifyQuestion(action: ActionName, options: DoAction[]): string {
+  // No confirmation follows a look, so the question says whose character each is, as a risky action's does (review, 2026-12-17).
+  if (action === 'look_at') {
+    const whose = options.flatMap((o) => (o.kind === 'look_at' ? [`${o.person.label} is <@${o.person.userId}>`] : []));
+    return `${VERB.look_at} ${whose.join('; ')}.`;
+  }
   if (action === 'consume') {
     const verb = options[0]?.kind === 'consume' ? options[0].verb : undefined;
     return verb === 'drink' ? 'Drink which?' : verb === 'eat' ? 'Eat which?' : VERB.consume;
@@ -148,7 +155,7 @@ export function optionLabel(a: DoAction): string {
     case 'hunt': return a.creature;
     case 'harvest': return a.resource;
     case 'buy': case 'sell': return `${a.item} (${a.unitPrice} credits each)`;
-    case 'steal': case 'accuse': case 'apprehend': return a.person.label;
+    case 'steal': case 'accuse': case 'apprehend': case 'look_at': return a.person.label;
     default: return a.kind;
   }
 }

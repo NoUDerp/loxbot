@@ -914,7 +914,10 @@ the content-safety layer (§7c) before it is posted.
     walk|vehicle), `pick_up`, `drop`, `consume` (`verb` eat|drink), `hunt`,
     `gather`, `mine` — each naming argument an `enum` of scene names, each with
     an optional `manner` (≤ 15 words) — plus, at a starport only,
-    `book_shuttle {destination?, cancel?}` (2026-12-17), and `look`, `roleplay {summary}`,
+    `book_shuttle {destination?, cancel?}` (2026-12-17), `look_at {person}` when
+    someone else is here (2026-12-17; no `manner`, as it's never narrated; in
+    clarify's `ACTIONS`; `clarifyQuestion` adds "Vael (1) is <@id>; …", as no
+    confirmation follows), and `look`, `roleplay {summary}`,
     `clarify {action, options[], verb?}`, `cannot_do`; a tool with nothing to
     name is left out. `parseDoCall(call, scene)` → `DoAction` (ids, quantities
     clamped, walk unless vehicle asked) or `invalid`; a clarify keeps only real
@@ -930,8 +933,12 @@ the content-safety layer (§7c) before it is posted.
   - **execute.ts** — `executeDoAction(scene, action, {movement, now, rng})`
     runs the action through the slash commands' game code and returns
     `DoOutcome {ok, narration?: {facts, keep}, fallbackLine?, subtext?,
-    privateReply}`; no `narration` for moves, looks, deaths and failures that
+    publicLine?, card?, privateReply}`; no `narration` for moves, looks, deaths and failures that
     need no public line. `describeScene` is the code-written look.
+    `look_at` (2026-12-17) calls `lookAt` (`src/world/look.ts`) once: `card`
+    is its `LookSeen`; noticed, `privateReply` is `noticedYou` and, when
+    `shouldPostNotice` allows, `publicLine` is `noticeLine`; unnoticed,
+    `privateReply` is empty; a target gone gives `NO_ONE_HERE`.
     `book_shuttle` → `shuttleSeat` (private only: `cancelSeat`, or `bookSeat`
     unless a named starport isn't the live next destination); a `move` that
     can't be walked, from a starport to another starport, goes there too; a
@@ -955,8 +962,11 @@ the content-safety layer (§7c) before it is posted.
     `narration.dropped` (kept by a later fallback too); nothing left, or a
     dropped sentence naming a `keep` → the plain line (2026-12-17, review); every later
     check reads the trimmed text → every `keep` name present → `checkAiOutput` (≤ 600 chars) →
-    `{stage, privateReply, publicPost}`; the public post is the narration or
-    the plain line, plus `-#` subtext; a blocklisted kept name means no public
+    `{stage, privateReply, publicPost, card?}`; the public post is the narration or
+    the plain line, plus `-#` subtext. With no `narration`, stage `done` posts
+    `publicLine` as written (audit `posted`, else `private`) and passes `card`
+    on; the narrator isn't called (2026-12-17). The audit logs `look_at` by the
+    person's name, and its `output` is the posted line. A blocklisted kept name means no public
     line at all (stage `silent`). One `ai_audit` row of kind `do`. The
     player's flagged words alert the mod-feed and count a strike only when
     `strikePlayer` (off: `DO_STRIKES` in `doFlow.ts`); a flagged narration
@@ -971,18 +981,21 @@ the content-safety layer (§7c) before it is posted.
     `narrator.ts` as `hourlyQuota`). `withDoGate` releases the lock in `finally`.
     Two refusals carry `retryAt` (2026-12-17): the cooldown (last use +
     `DO_COOLDOWN_MS`) and busy (`now`: try any time).
-  - **`src/discord/doFlow.ts`** — `performDoOutcome(deps)` → `{reply, retryAt?}`
+  - **`src/discord/doFlow.ts`** — `performDoOutcome(deps)` → `{reply, retryAt?, embeds?}`
     (gate → scene → `runDo` → post in the player's location channel);
     `performDo` returns just the reply. `deps.post` says whether the line was
     sent. An empty `privateReply` (roleplay, 2026-12-17: no more "Done.") gives
     an empty reply when the line was posted, which `runDoWithRetry` turns into
-    `deleteReply()` (if that fails, "Posted."), else `NOT_POSTED`. `src/commands/do.ts` builds one
+    `deleteReply()` (if that fails, "Posted."), else `NOT_POSTED`. A `card`
+    comes back as `embeds: [lookEmbed(card, aiName)]` with the reply as is,
+    empty or not, never `NOT_POSTED` (2026-12-17). `src/commands/do.ts` builds one
     attempt (fresh `getAiClients`, movement deps, hooks) wiring
     `askChoice`/`askYesNo` with `private: true`, `sendNarration` (a card), and the
     hooks from `doHooks` (`src/discord/lawEffects.ts`), and runs it through
     `runDoWithRetry`.
   - **`src/discord/doRetry.ts`** (2026-12-17) — `runDoWithRetry(interaction,
-    text, attempt, clock)`: shows the reply; with `retryAt`, adds the quoted
+    text, attempt, clock)`: shows the reply with its `embeds` (none clears
+    any); an empty reply with no embeds is deleted; with `retryAt`, adds the quoted
     text and a **Try again** button (`do:retry`), awaits the player's press
     on the reply for `DO_RETRY_WINDOW_MS` (2 min; no press → "Not sent…"),
     `update`s the press (clearing the button; if that fails, `editReply`s the
@@ -1801,7 +1814,8 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
 - **Commands (`src/commands/`, 35):** `accuse`, `ai`, `apprehend`, `balance`,
   `buy`, `character`, `charter`, `craft`, `do`, `drink`, `drop`, `eat`, `gather`,
   `give`, `gm`, `help`, `hunt`, `inventory`, `look` (2026-12-17: `runLook` —
-  private `lookEmbed`, and when noticed a `sendNarration` card in the place;
+  private `lookEmbed` (`src/discord/lookCard.ts`, shared with `/do`), `noticedYou`,
+  and when noticed a `sendNarration` card in the place;
   autocomplete in `interactionCreate` via `charactersHere`), `loot`, `map`, `mine`, `move`,
   `payfine`, `pickup`, `pillage`, `ping`, `play`, `register`, `room`, `sell`,
   `steal`, `trade`, `wanted`, `weather`

@@ -486,6 +486,25 @@ describe('runDo', () => {
     expect(n.seen).toHaveLength(0);
     expect(audit().outcome).toBe('private');
   });
+
+  it('a look at someone (as /look): the card goes back, a notice is posted as written with no narrator, and the audit names, never ids (2026-12-17)', async () => {
+    const n = narrator('x');
+    const card = {
+      ok: true as const, lookerName: 'Kestrel', perception: 14, gained: 4, insights: [], noticed: true, locationId: 'main-complex',
+      profile: { name: 'Vael', species: 'human', pronouns: null, origin: null, demeanor: null, bio: null, portraitUrl: null },
+    };
+    const outcome: DoOutcome = { ok: true, privateReply: '**Vael** noticed you looking.', publicLine: '*Vael notices Kestrel watching.*', card };
+    const { deps, executed, audit } = setup({ narrator: n.c, interpreter: interpreter('look_at', { person: 'Vael' }).c, text: 'look vael over', outcome });
+    expect(await runDo(deps)).toEqual({ stage: 'done', privateReply: '**Vael** noticed you looking.', publicPost: '*Vael notices Kestrel watching.*', card });
+    expect(executed).toMatchObject([{ kind: 'look_at', person: { userId: 'vael' } }]);
+    expect(n.seen).toHaveLength(0);
+    expect(audit()).toMatchObject({ outcome: 'posted', output: '*Vael notices Kestrel watching.*' }); // the AI log shows what was posted (review)
+    expect(JSON.parse(audit().verdict!).action).toEqual({ kind: 'look_at', person: 'Vael' });
+    // Unnoticed: nothing posted, the card alone.
+    const quiet = setup({ narrator: n.c, interpreter: interpreter('look_at', { person: 'Vael' }).c, outcome: { ok: true, privateReply: '', card: { ...card, noticed: false } } });
+    expect(await runDo(quiet.deps)).toMatchObject({ stage: 'done', privateReply: '', publicPost: null, card: { noticed: false } });
+    expect(quiet.audit()).toMatchObject({ outcome: 'private', output: null });
+  });
 });
 
 describe('onlyGore', () => {

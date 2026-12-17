@@ -1,4 +1,4 @@
-import { ComponentType, type ChatInputCommandInteraction } from 'discord.js';
+import { ComponentType, EmbedBuilder, type ChatInputCommandInteraction } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 import { DO_RETRY_ID, DO_RETRY_ROUNDS, DO_RETRY_WINDOW_MS, runDoWithRetry } from './doRetry.js';
 import type { DoOutcome } from './doFlow.js';
@@ -71,6 +71,20 @@ describe('runDoWithRetry — Try again after the per-player wait (2026-12-17)', 
     const stuck = fake([], true);
     await runDoWithRetry(stuck.interaction, 'wave at vael', async () => ({ reply: '' }), clock(0));
     expect(stuck.shown).toEqual([{ content: 'Posted.', button: null }]);
+  });
+
+  it('a look card with no words (an unnoticed look) is shown, not removed (2026-12-17)', async () => {
+    const { interaction, shown, deleted } = fake([]);
+    const embed = new EmbedBuilder().setTitle('Vael');
+    await runDoWithRetry(interaction, 'look vael over', async () => ({ reply: '', embeds: [embed] }), clock(0));
+    expect(deleted()).toBe(0);
+    expect(shown).toEqual([{ content: '', button: null }]);
+    const edit = (interaction.editReply as unknown as { mock: { calls: [{ embeds?: EmbedBuilder[] }][] } }).mock.calls[0]![0];
+    expect(edit.embeds).toEqual([embed]);
+    // A reply without a card clears any embed.
+    const plain = fake([]);
+    await runDoWithRetry(plain.interaction, 'lift the shard', async () => ({ reply: 'You lift Data Shard.' }), clock(0));
+    expect((plain.interaction.editReply as unknown as { mock: { calls: [{ embeds?: unknown[] }][] } }).mock.calls[0]![0].embeds).toEqual([]);
   });
 
   it('a reply that is not the wait is shown as it is, with no button', async () => {

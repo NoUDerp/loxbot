@@ -51,7 +51,13 @@ export type LookOutcome =
       locationId: string;
     };
 
-const NEED_CHARACTER = 'You need a character in a place to look around: make one with the orientation button or `/register`.';
+/** A look that worked: what `/look` and `/do` show (src/discord/lookCard.ts). */
+export type LookSeen = Extract<LookOutcome, { ok: true }>;
+
+/** What the looker is told when the target noticed. */
+export const noticedYou = (targetName: string): string => `**${targetName}** noticed you looking.`;
+
+const NEED_CHARACTER ='You need a character in a place to look around: make one with the orientation button or `/register`.';
 
 export function lookAt(db: Db, lookerId: string, targetId: string, now: number): LookOutcome {
   const looker = getPlayer(db, lookerId);

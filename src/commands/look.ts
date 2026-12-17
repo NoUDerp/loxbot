@@ -1,36 +1,10 @@
-import { EmbedBuilder, SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js';
+import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js';
 import { getDb } from '../db/connection.js';
 import { getWorldAiName } from '../db/repositories/config.js';
 import { NO_PINGS, sendNarration } from '../discord/aiIdentity.js';
-import { findTarget, lookAt, noticeLine, shouldPostNotice, type LookOutcome } from '../world/look.js';
-import { perceptionTier } from '../world/skills.js';
+import { lookEmbed } from '../discord/lookCard.js';
+import { findTarget, lookAt, noticedYou, noticeLine, shouldPostNotice } from '../world/look.js';
 import type { Command, Db } from '../types.js';
-
-/**
- * The private card for a look: the whole profile, what Perception noticed, and
- * the looker's own Perception. No balance, mood numbers or location.
- */
-export function lookEmbed(out: Extract<LookOutcome, { ok: true }>, aiName: string): EmbedBuilder {
-  const p = out.profile;
-  const embed = new EmbedBuilder()
-    .setTitle(p.name)
-    .setDescription(p.bio ?? '*No bio.*')
-    .addFields(
-      { name: 'Species', value: p.species, inline: true },
-      { name: 'Pronouns', value: p.pronouns ?? '—', inline: true },
-      { name: 'Origin', value: p.origin ?? '—', inline: true },
-      { name: 'Demeanor', value: p.demeanor ?? '—', inline: true },
-    );
-  embed.addFields({
-    name: 'What you notice',
-    value: out.insights.length ? out.insights.join('\n') : '*Nothing more. A sharper eye (Perception 15+) would read more.*',
-    inline: false,
-  });
-  if (p.portraitUrl) embed.setThumbnail(p.portraitUrl);
-  const gain = out.gained > 0 ? ` · +${out.gained} from this look` : '';
-  embed.setFooter({ text: `Your Perception: ${out.perception} (${perceptionTier(out.perception)})${gain} · ${aiName}` });
-  return embed;
-}
 
 /** The command, with the database and clock passed in (tests pass their own). */
 export async function runLook(interaction: ChatInputCommandInteraction, db: Db, now: number = Date.now()): Promise<void> {
@@ -47,7 +21,7 @@ export async function runLook(interaction: ChatInputCommandInteraction, db: Db, 
   }
   let content = '';
   if (out.noticed) {
-    content = `**${out.profile.name}** noticed you looking.`;
+    content = noticedYou(out.profile.name);
     // A public card in the place, at most once an hour for this pair.
     if (shouldPostNotice(db, interaction.user.id, targetId, now)) {
       const channel = await interaction.client.channels.fetch(out.locationId).catch(() => null);

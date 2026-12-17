@@ -17,6 +17,7 @@ import { applyEncounterDeath, resolveEncounter } from '../../world/encounters.js
 import { resolveGamble } from '../../world/gambling.js';
 import { dropInstance, dropStack, holderContents, pickUpInstance, pickUpStack } from '../../world/inventory.js';
 import { accuse, apprehend } from '../../world/law.js';
+import { lookAt, noticedYou, noticeLine, shouldPostNotice, type LookSeen } from '../../world/look.js';
 import { buy, sell, shopListing } from '../../world/market.js';
 import { startSession } from '../../world/mining.js';
 import { consumeForMood } from '../../world/mood.js';
@@ -34,6 +35,10 @@ export interface DoOutcome {
   fallbackLine?: string;
   /** Code-written subtext under the public line (e.g. a hunt's loot). */
   subtext?: string;
+  /** Posted as written, with no narration (a look's notice): only for an action with no narration. */
+  publicLine?: string;
+  /** A look at someone: the `/look` card, shown with the private reply. */
+  card?: LookSeen;
   /**
    * What only the player is told. Empty when the public line says it all
    * (roleplay): the private reply then goes away once that line is posted.
@@ -342,6 +347,19 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
     }
     case 'look':
       return { ok: true, privateReply: describeScene(scene) };
+    case 'look_at': {
+      // The game's own /look, once (it grants Perception): the card, and the notice under the same limits.
+      const out = lookAt(db, userId, action.person.userId, ctx.now);
+      if (!out.ok) return { ok: false, privateReply: out.message };
+      const notice = out.noticed && shouldPostNotice(db, userId, action.person.userId, ctx.now);
+      return {
+        ok: true,
+        card: out,
+        // Unnoticed, the card says it all, as with /look.
+        privateReply: out.noticed ? noticedYou(out.profile.name) : '',
+        ...(notice ? { publicLine: noticeLine(out.profile.name, out.lookerName) } : {}),
+      };
+    }
     case 'roleplay':
       return {
         ok: true,

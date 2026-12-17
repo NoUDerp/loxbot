@@ -124,7 +124,8 @@ sheet. The welcome says when this applies to you.
 
 - `/look who:<character>` shows another character in your place: their
   portrait, species, pronouns, origin, demeanor and bio. Only you see it. A bio
-  or pronouns the safety check refused stay hidden.
+  or pronouns the safety check refused stay hidden. `/do look Vael over` does
+  the same.
 - **Perception** decides what else you notice. It starts at 10 (11 once you've
   stood in your first place) and goes up to 100; your sheet shows it.
   - At 15, you notice how they seem ("Vael looks worn out").
@@ -280,8 +281,9 @@ plain English line instead. Russian and Persian aren't supported yet.
 can type up to 300 characters, in any language.
 - **What it can do:** the AI picks **one** game action and the game runs it
   exactly as the slash command would. The actions are move, pick up, drop, eat
-  or drink, hunt, gather, mine, look around, buy, sell, give, gamble, steal,
-  trade, accuse, apprehend, book or cancel a shuttle seat, or plain roleplay
+  or drink, hunt, gather, mine, look around, look someone over, buy, sell,
+  give, gamble, steal, trade, accuse, apprehend, book or cancel a shuttle
+  seat, or plain roleplay
   such as a gesture, a line or a mood. The Curious then narrates the result in
   the channel. Plain roleplay gets no private reply, as the narration says it
   all; you're only told if it couldn't be posted.
@@ -291,6 +293,10 @@ can type up to 300 characters, in any language.
   somewhere else, nothing is booked and you're told where it goes. Elsewhere,
   asking to go to a place you know on another planet tells you to take a
   shuttle, and from which starport if you know one.
+- **Looking someone over:** "look Vael over" or "inspect Vael" works like
+  `/look`. Only you see their card, and nothing is narrated. If they notice,
+  you're told and the same notice card is posted. A look meant to be seen,
+  like a glare or a nod, is roleplay and is narrated.
 - **Your words stay private.** What you typed is never posted. Questions such
   as "which item?" or "pay the fare?" come to you privately.
 - **One action at a time:** "walk to the market and buy bread" does only the

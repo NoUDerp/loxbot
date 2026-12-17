@@ -3,6 +3,7 @@
  * in the player's location channel. Discord specifics (questions, sending) are
  * passed in, so this runs in tests without a client.
  */
+import type { EmbedBuilder } from 'discord.js';
 import { openDoGate, withDoGate, GATE_REPLIES } from '../ai/do/gate.js';
 import { executeDoAction, type DoHooks } from '../ai/do/execute.js';
 import { runDo, type DoAsk } from '../ai/do/run.js';
@@ -11,6 +12,7 @@ import type { AiClients } from '../ai/llmClient.js';
 import { getWorldAiName } from '../db/repositories/config.js';
 import type { Db, MovementDeps } from '../types.js';
 import { vehicleFare } from '../world/depart.js';
+import { lookEmbed } from './lookCard.js';
 
 /**
  * Whether a player's own blocked words count as strikes. Off until the benign
@@ -34,10 +36,10 @@ export interface DoFlowDeps {
 
 /**
  * A `/do`'s private reply; `retryAt` (the movement clock, ms) when it was only
- * the per-player wait. An empty reply: nothing to say beyond the posted line, so
- * the reply is removed.
+ * the per-player wait; `embeds`, a look's card. An empty reply with no card:
+ * nothing to say beyond the posted line, so the reply is removed.
  */
-export interface DoOutcome { reply: string; retryAt?: number }
+export interface DoOutcome { reply: string; retryAt?: number; embeds?: EmbedBuilder[] }
 
 /** A `/do` whose only answer was its public line, when that line couldn't be posted. */
 export const NOT_POSTED = "That couldn't be posted in the channel.";
@@ -53,9 +55,9 @@ export async function performDoOutcome(d: DoFlowDeps): Promise<DoOutcome> {
   const now = d.movement.now();
   const gate = openDoGate(db, userId, ai, now);
   if (!gate.ok) return gate.retryAt === undefined ? { reply: gate.reply } : { reply: gate.reply, retryAt: gate.retryAt };
-  const reply = await withDoGate(gate, async () => {
+  return withDoGate(gate, async (): Promise<DoOutcome> => {
     const scene = buildDoScene(db, userId, now);
-    if (!scene || !ai) return GATE_REPLIES.unregistered;
+    if (!scene || !ai) return { reply: GATE_REPLIES.unregistered };
     const result = await runDo({
       db, scene, now, text: d.text,
       voice: getWorldAiName(db),
@@ -68,8 +70,9 @@ export async function performDoOutcome(d: DoFlowDeps): Promise<DoOutcome> {
       strikePlayer: DO_STRIKES,
     });
     const posted = result.publicPost ? await d.post(scene.locationId, result.publicPost) : false;
-    if (result.privateReply) return result.privateReply;
-    return posted ? '' : NOT_POSTED;
+    // A look's card is its answer, whatever was posted (2026-12-17).
+    if (result.card) return { reply: result.privateReply, embeds: [lookEmbed(result.card, getWorldAiName(db))] };
+    if (result.privateReply) return { reply: result.privateReply };
+    return { reply: posted ? '' : NOT_POSTED };
   });
-  return { reply };
 }

@@ -65,9 +65,9 @@ describe('the default style changes nothing (the pronoun rule, added since, asid
     expect(sansPronounRule(narratorPrompt('The Curious', where, facts, 'hungrily', 'Lore.', ['Kestrel: Tall.'], ['Ria'], DEFAULT_STYLE), true)).toEqual(BEFORE.doFull);
   });
 
-  it("the interpreter's tools (the risky actions and the pronoun wording, added since, aside)", () => {
+  it("the interpreter's tools (the risky actions, look_at and the pronoun wording, added since, aside)", () => {
     type Tool = { name: string; parameters: { properties: { action?: { enum: string[] } } } };
-    const risky = new Set<string>(RISKY);
+    const risky = new Set<string>([...RISKY, 'look_at']); // look_at: a look at someone, as /look (2026-12-17)
     const now = (JSON.parse(JSON.stringify(doTools(scene()))) as Tool[]).filter((t) => !risky.has(t.name));
     const clarify = now.find((t) => t.name === 'clarify')!.parameters.properties.action!;
     clarify.enum = clarify.enum.filter((a) => !risky.has(a));

@@ -237,8 +237,9 @@ location you currently occupy.
   an action in their own words (`/do text: heading over to the refinery to check on
   the smelters`, up to 300 characters, any language). The AI picks **one** of the
   game's own actions — move, pick up, drop, eat or drink, hunt, gather, mine,
-  look around, buy, sell, give, gamble, steal, trade, accuse, apprehend, book or
-  cancel a shuttle seat, or plain roleplay (a gesture, a line, a mood) — and the
+  look around, look someone over, buy, sell, give, gamble, steal, trade, accuse,
+  apprehend, book or cancel a shuttle seat, or plain roleplay (a gesture, a line,
+  a mood) — and the
   game runs it exactly as the
   slash command would. The Curious then narrates the result in
   the channel; **your own words are never posted**, and everything else (mood
@@ -246,6 +247,17 @@ location you currently occupy.
   nothing private to add, so its reply is removed once the line is posted
   (2026-12-17: it used to say "Done."); if the line couldn't be posted, the
   reply says so.
+  - **Looking someone over (2026-12-17).** "Look Vael over", "inspect Vael" or
+    "who is Vael?" is `/look`: the same private card, Perception gain and
+    noticing, by the game's own code. Nothing is narrated. Noticed, the player is
+    told and the same notice card is posted, under the same limits; unnoticed, the
+    reply is the card alone. Offered only when someone else is here; two of the
+    same name are asked about, the question naming whose character each is (no
+    confirmation follows a look). A look meant to be seen (a glare, a nod), or
+    one with speech or another gesture ("look at Vael and shrug"), stays
+    roleplay; someone who isn't here is refused. These last are the model's
+    instructions, not code checks. Before this, such a look became the place list, nothing, or a
+    narrated roleplay line that told everyone (AI log, 2026-12-17).
   - **Only what you know.** The AI is told about places you've discovered or can
     walk to from here, never the rest of the map.
   - **Questions are private.** If it's unclear which place, item or creature you
@@ -388,7 +400,8 @@ location you currently occupy.
   works, unless two here share it) shows that character's **whole profile**
   (portrait, species, pronouns, origin, demeanor, bio), privately. Never your
   own (`/character`). Someone elsewhere, even by id, gets the same "There's no
-  one by that name here." as no one. No balance or mood numbers.
+  one by that name here." as no one. No balance or mood numbers. `/do look Vael
+  over` is the same look (§ `/do`).
 - A bio, or typed pronouns, that the safety check refused or keeps from the
   narrator shows as "*Withheld by the safety check.*" (Not yet checked, or no
   AI on the server, shows: it passed the free checks.)

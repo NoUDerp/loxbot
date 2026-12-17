@@ -17,7 +17,7 @@ const quantity = { type: 'integer', minimum: 1, description: 'How many (1 if not
 const choice = (names: string[], description: string) => ({ type: 'string', enum: names, description });
 
 export type ActionName = 'move' | 'pick_up' | 'drop' | 'consume' | 'hunt' | 'gather' | 'mine'
-  | 'buy' | 'sell' | 'give' | 'gamble' | 'steal' | 'trade' | 'accuse' | 'apprehend';
+  | 'buy' | 'sell' | 'give' | 'gamble' | 'steal' | 'trade' | 'accuse' | 'apprehend' | 'look_at';
 export type Game = 'coinflip' | 'dice';
 
 export type DoAction =
@@ -34,6 +34,8 @@ export type DoAction =
   | { kind: 'steal' | 'accuse' | 'apprehend'; person: ScenePerson; manner?: string }
   | { kind: 'trade'; person: ScenePerson; offer: SceneItem; offerQuantity: number; wantItemId: string; want: string; wantQuantity: number; manner?: string }
   | { kind: 'look' }
+  /** Another character here, looked over as `/look` does (2026-12-17). Private, so never narrated: no "how or why". */
+  | { kind: 'look_at'; person: ScenePerson }
   /** A seat on this starport's shuttle (2026-12-17); `destId` null: wherever the next one flies. */
   | { kind: 'book_shuttle'; destId: string | null; destination: string | null; cancel: boolean }
   | { kind: 'roleplay'; summary: string }
@@ -53,7 +55,7 @@ function namesFor(scene: DoScene, action: ActionName): string[] {
     case 'mine': return scene.resources.filter((r) => r.method === 'mine').map((r) => r.name);
     case 'buy': return scene.forSale.map((e) => e.name);
     case 'sell': return scene.buying.map((e) => e.name);
-    case 'steal': case 'accuse': return (scene.people ?? []).map((p) => p.label);
+    case 'steal': case 'accuse': case 'look_at': return (scene.people ?? []).map((p) => p.label);
     case 'apprehend': return (scene.people ?? []).filter((p) => p.wanted).map((p) => p.label);
     // Two lists: offered only when someone is here and something is carried.
     case 'give': case 'trade': return scene.carrying.length ? (scene.people ?? []).map((p) => p.label) : [];
@@ -104,6 +106,9 @@ export function doTools(scene: DoScene): ToolSpec[] {
     }, ['person', 'offer', 'want']));
   add('accuse', 'Accuse another character here of a crime, before the law.', (n) => obj({ person: choice(n, 'Who to accuse') }, ['person']));
   add('apprehend', 'Take down a wanted character here.', (n) => obj({ person: choice(n, 'Who to apprehend') }, ['person']));
+  // As /look (2026-12-17, live: "look loxen over" and "inspect loxen" became nothing, the place list or a public roleplay line).
+  add('look_at', "Look another character here over: their profile, and what the character's Perception notices. Only the player sees it.", (n) =>
+    obj({ person: choice(n, 'Who to look at') }, ['person']));
   // At a starport only (2026-12-17, live: "book a seat on the shuttle to landing-port-36" became a move that failed).
   if (scene.shuttle?.destinations.length) {
     tools.push({
@@ -238,6 +243,10 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
     }
     case 'look':
       return { kind: 'look' };
+    case 'look_at': {
+      const p = person(scene.people ?? [], a.person);
+      return p ? { kind: 'look_at', person: p } : { kind: 'invalid', reason: 'unknown person' };
+    }
     case 'book_shuttle': {
       if (!scene.shuttle) return { kind: 'invalid', reason: 'not at a starport' };
       const cancel = a.cancel === true || a.cancel === 'true';
@@ -258,10 +267,10 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
 }
 
 /** The actions clarify can ask about: one target each. Give, trade and gamble carry more than one, so the model must name them all. */
-const ACTIONS: ActionName[] = ['move', 'pick_up', 'drop', 'consume', 'hunt', 'gather', 'mine', 'buy', 'sell', 'steal', 'accuse', 'apprehend'];
+const ACTIONS: ActionName[] = ['move', 'pick_up', 'drop', 'consume', 'hunt', 'gather', 'mine', 'buy', 'sell', 'steal', 'accuse', 'apprehend', 'look_at'];
 const ARG: Partial<Record<ActionName, string>> = {
   move: 'destination', pick_up: 'item', drop: 'item', consume: 'item', hunt: 'creature', gather: 'resource', mine: 'resource',
-  buy: 'item', sell: 'item', steal: 'person', accuse: 'person', apprehend: 'person',
+  buy: 'item', sell: 'item', steal: 'person', accuse: 'person', apprehend: 'person', look_at: 'person',
 };
 
 /** The model's first tool call as a checked game action. */
