@@ -109,7 +109,7 @@ export function doTools(scene: DoScene): ToolSpec[] {
   add('accuse', 'Accuse another character here of a crime, before the law.', (n) => obj({ person: choice(n, 'Who to accuse') }, ['person']));
   add('apprehend', 'Take down a wanted character here.', (n) => obj({ person: choice(n, 'Who to apprehend') }, ['person']));
   // As /look (2026-12-17, live: "look loxen over" and "inspect loxen" became nothing, the place list or a public roleplay line).
-  add('look_at', "Look another character here over: their profile, and what the character's Perception notices. Only the player sees it.", (n) =>
+  add('look_at', "Look another character here over: their profile, and more the better the character knows them. Only the player sees it.", (n) =>
     obj({ person: choice(n, 'Who to look at') }, ['person']));
   // At a starport only (2026-12-17, live: "book a seat on the shuttle to landing-port-36" became a move that failed).
   if (scene.shuttle?.destinations.length) {

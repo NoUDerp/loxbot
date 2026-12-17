@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { upsertLocation } from '../db/repositories/locations.js';
 import { createPlayer, setBalance, setCharacterProfile } from '../db/repositories/players.js';
+import { addFamiliarity } from '../world/familiarity.js';
 import { NARRATION_COLOR } from '../discord/aiIdentity.js';
 import { runLook } from './look.js';
 
@@ -18,8 +19,8 @@ function world() {
   setBalance(db, 'u2', 4321);
   return db;
 }
-const set = (db: Database.Database, id: string, points: number) =>
-  db.prepare("INSERT INTO player_skills (user_id, skill, points) VALUES (?, 'perception', ?) ON CONFLICT(user_id, skill) DO UPDATE SET points = excluded.points").run(id, points);
+/** How well `id` knows `other` (per pair since 2026-12-17). */
+const knows = (db: Database.Database, id: string, other: string, points: number) => addFamiliarity(db, id, other, points);
 
 function fake(who: string, sendable = true) {
   const send = vi.fn(async () => ({ id: 'm1' }));
@@ -34,7 +35,7 @@ function fake(who: string, sendable = true) {
 }
 
 describe('/look', () => {
-  it('shows the profile privately, with what Perception noticed and the gain, and posts nothing when unnoticed', async () => {
+  it('shows the profile privately, with how well you know them and the gain, and posts nothing when unnoticed', async () => {
     const db = world();
     const f = fake('u2');
     await runLook(f.interaction as unknown as ChatInputCommandInteraction, db, NOW);
@@ -44,7 +45,8 @@ describe('/look', () => {
     expect(card.description).toBe('A glossy black corvid.');
     expect(card.fields.find((x) => x.name === 'Pronouns')?.value).toBe('she/her');
     expect(card.thumbnail?.url).toBe('https://example.com/v.png');
-    expect(card.footer.text).toMatch(/^Your Perception: 14 \(Unobservant\) · \+4 from this look/);
+    expect(card.footer.text).toMatch(/^You know Vael: 4 \(Stranger\) · \+4 from this look/);
+    expect(card.fields.find((x) => x.name === 'What you notice')?.value).toBe("*Nothing more yet: you'll read more as you get to know them.*");
     expect(JSON.stringify(card)).not.toMatch(/4321|Credits|Mood/); // no private numbers
     expect(r.content).toBe('');
     expect(f.send).not.toHaveBeenCalled();
@@ -66,7 +68,7 @@ describe('/look', () => {
 
   it('when noticed in a channel the bot cannot post in, still tells the looker (and posts nothing)', async () => {
     const db = world();
-    set(db, 'u2', 60);
+    knows(db, 'u2', 'u1', 60);
     const f = fake('u2', false);
     await runLook(f.interaction as unknown as ChatInputCommandInteraction, db, NOW);
     expect(f.reply().content).toBe('**Vael** noticed you looking.');
@@ -75,7 +77,7 @@ describe('/look', () => {
 
   it('when the target notices: tells the looker, and posts a card in the place, once an hour', async () => {
     const db = world();
-    set(db, 'u2', 60);
+    knows(db, 'u2', 'u1', 60);
     const f = fake('u2');
     await runLook(f.interaction as unknown as ChatInputCommandInteraction, db, NOW);
     expect(f.reply().content).toBe('**Vael** noticed you looking.');
@@ -87,5 +89,14 @@ describe('/look', () => {
     await runLook(again.interaction as unknown as ChatInputCommandInteraction, db, NOW + 60_000);
     expect(again.reply().content).toBe('**Vael** noticed you looking.');
     expect(again.send).not.toHaveBeenCalled();
+  });
+
+  it('the footer says how well you know them now, with what this look added (2026-12-17)', async () => {
+    const db = world();
+    knows(db, 'u1', 'u2', 20);
+    const f = fake('u2');
+    await runLook(f.interaction as unknown as ChatInputCommandInteraction, db, NOW);
+    const card = f.reply().embeds[0]!.toJSON() as { footer: { text: string } };
+    expect(card.footer.text).toMatch(/^You know Vael: 24 \(Acquaintance\) · \+4 from this look/);
   });
 });

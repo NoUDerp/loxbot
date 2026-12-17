@@ -5,6 +5,7 @@ import { createPlayer, getPlayer } from '../db/repositories/players.js';
 import { addPassenger, createFlight, listPassengers } from '../db/repositories/flights.js';
 import { getBooking, setBooking } from '../db/repositories/shuttleBookings.js';
 import { createRoute } from '../db/repositories/transitRoutes.js';
+import { addFamiliarity, getFamiliarity } from '../world/familiarity.js';
 
 const db = new Database(':memory:');
 applySchema(db);
@@ -35,5 +36,16 @@ describe('a player leaving the server', () => {
     addPassenger(db, 'yard', 'u3');
     await guildMemberRemove.execute({ id: 'u3', guild: { id: 'g1' }, client: {} });
     expect(listPassengers(db, 'yard')).toEqual([]);
+  });
+
+  it('a character made on rejoining is a stranger to everyone, and everyone to it (2026-12-17)', async () => {
+    createPlayer(db, { userId: 'k1', characterName: 'Kes', species: 's', locationId: 'hub', now: 1 });
+    createPlayer(db, { userId: 'k2', characterName: 'Ori', species: 's', locationId: 'hub', now: 1 });
+    createPlayer(db, { userId: 'k3', characterName: 'Nim', species: 's', locationId: 'hub', now: 1 });
+    addFamiliarity(db, 'k1', 'k2', 40);
+    addFamiliarity(db, 'k2', 'k1', 30);
+    addFamiliarity(db, 'k2', 'k3', 20);
+    await guildMemberRemove.execute({ id: 'k1', guild: { id: 'g1' }, client: {} });
+    expect([getFamiliarity(db, 'k1', 'k2'), getFamiliarity(db, 'k2', 'k1'), getFamiliarity(db, 'k2', 'k3')]).toEqual([0, 0, 20]);
   });
 });

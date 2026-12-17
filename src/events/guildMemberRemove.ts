@@ -8,6 +8,7 @@ import { deleteSession } from '../db/repositories/miningSessions.js';
 import { deleteBooking } from '../db/repositories/shuttleBookings.js';
 import { findPassengerRoute, removePassenger } from '../db/repositories/flights.js';
 import type { BotEvent } from '../lib/loadEvents.js';
+import { forgetFamiliarity } from '../world/familiarity.js';
 
 const guildMemberRemove: BotEvent = {
   name: Events.GuildMemberRemove,
@@ -32,6 +33,8 @@ const guildMemberRemove: BotEvent = {
     const seat = findPassengerRoute(db, member.id);
     if (seat) removePassenger(db, seat, member.id);
     retirePlayer(db, member.id);
+    // A character made on rejoining is new: a stranger to everyone, and everyone to it (2026-12-17).
+    forgetFamiliarity(db, member.id);
     if (lastLocation) await refreshPresence(member.client, db, lastLocation).catch(() => {});
   },
 };

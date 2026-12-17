@@ -1,9 +1,11 @@
 /**
  * `/look` at another character (2026-12-17). Anyone can see the whole
- * profile. Perception adds what the sheet doesn't say: their condition, a hint
- * of their wealth, the gear they carry. It also decides whether the target
- * notices: they do if their Perception is higher than the looker's. Lines use
- * names, never pronouns. No Discord in here: the command posts.
+ * profile. Knowing them adds what the sheet doesn't say: their condition, a
+ * hint of their wealth, the gear they carry. That is per pair, from time
+ * together and what they did together (src/world/familiarity.ts; the user
+ * chose it over a general Perception skill). The target notices a look when
+ * they know the looker better than the looker knows them. Lines use names,
+ * never pronouns. No Discord in here: the command posts.
  */
 import { withheldFromOthers } from '../ai/profile.js';
 import { getMoodRow } from '../db/repositories/mood.js';
@@ -12,9 +14,9 @@ import { getBalance, getPlayer } from '../db/repositories/players.js';
 import type { Db } from '../types.js';
 import { buildCharacterSheet } from './character.js';
 import { holderContents } from './inventory.js';
-import { gainFromLooking, getSkill } from './skills.js';
+import { gainFromLook, getFamiliarity, noticesLook } from './familiarity.js';
 
-/** Perception needed for each thing a look can tell. */
+/** How well the looker must know them for each thing a look can tell (familiarity.ts names the tiers). */
 export const SEES = { condition: 15, wealth: 35, gear: 55, fullCondition: 75 } as const;
 /** A looker–target pair posts at most one notice in this time… */
 export const NOTICE_EVERY_MS = 60 * 60_000;
@@ -43,8 +45,8 @@ export type LookOutcome =
       ok: true;
       profile: PublicProfile;
       lookerName: string;
-      /** The looker's Perception after this look, and what the look added. */
-      perception: number;
+      /** How well the looker knows them after this look, and what the look added. */
+      familiarity: number;
       gained: number;
       insights: string[];
       noticed: boolean;
@@ -66,10 +68,10 @@ export function lookAt(db: Db, lookerId: string, targetId: string, now: number):
   const target = getPlayer(db, targetId);
   const sheet = target?.state === 'active' ? buildCharacterSheet(db, targetId) : null;
   if (!target || !sheet || target.current_location_id !== looker.current_location_id) return { ok: false, message: NO_ONE_HERE };
-  const before = getSkill(db, lookerId, 'perception');
-  // Noticing is decided by the Perception the looker came with…
-  const noticed = getSkill(db, targetId, 'perception') > before;
-  const gained = gainFromLooking(db, lookerId, targetId, now);
+  const before = getFamiliarity(db, lookerId, targetId);
+  // Noticing is decided by how well each knew the other before this look…
+  const noticed = noticesLook(db, lookerId, targetId);
+  const gained = gainFromLook(db, lookerId, targetId, now);
   // …and a bio or pronouns the safety check refused stay hidden from other players.
   const withheld = withheldFromOthers(db, targetId);
   return {
@@ -82,9 +84,9 @@ export function lookAt(db: Db, lookerId: string, targetId: string, now: number):
       portraitUrl: sheet.portraitUrl,
     },
     lookerName: looker.character_name,
-    perception: before + gained,
+    familiarity: before + gained,
     gained,
-    // What the look tells uses the Perception after its gain, so the card's footer and its insights agree.
+    // What the look tells uses the knowing after its gain, so the card's footer and its insights agree.
     insights: insightsAbout(db, targetId, before + gained),
     noticed,
     locationId: looker.current_location_id,
@@ -98,13 +100,13 @@ const MOOD_WORDS: Record<'happiness' | 'energy' | 'comfort' | 'sociability', [lo
   sociability: ['seems withdrawn', 'seems eager for company'],
 };
 
-/** What Perception adds about a character, at these points. */
-export function insightsAbout(db: Db, targetId: string, perception: number): string[] {
+/** What knowing a character this well adds about them. */
+export function insightsAbout(db: Db, targetId: string, knows: number): string[] {
   const name = getPlayer(db, targetId)?.character_name ?? 'They';
   const out: string[] = [];
-  if (perception >= SEES.condition) out.push(condition(db, targetId, name, perception >= SEES.fullCondition ? 2 : 1));
-  if (perception >= SEES.wealth) out.push(wealth(getBalance(db, targetId), name));
-  if (perception >= SEES.gear) out.push(gear(db, targetId, name));
+  if (knows >= SEES.condition) out.push(condition(db, targetId, name, knows >= SEES.fullCondition ? 2 : 1));
+  if (knows >= SEES.wealth) out.push(wealth(getBalance(db, targetId), name));
+  if (knows >= SEES.gear) out.push(gear(db, targetId, name));
   return out;
 }
 

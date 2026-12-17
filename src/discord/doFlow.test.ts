@@ -8,6 +8,7 @@ import { listAudit } from '../db/repositories/aiAudit.js';
 import type { MovementDeps } from '../types.js';
 import { addDiscovery } from '../db/repositories/playerDiscoveries.js';
 import { setPlayerLocation } from '../db/repositories/players.js';
+import { addFamiliarity, getFamiliarity, INTERACT_GAIN, noteActivity, TOGETHER_GAIN } from '../world/familiarity.js';
 import { getBooking } from '../db/repositories/shuttleBookings.js';
 import { createRoute } from '../db/repositories/transitRoutes.js';
 import { NOT_POSTED, performDo, performDoOutcome, type DoFlowDeps } from './doFlow.js';
@@ -56,6 +57,19 @@ describe('performDo', () => {
     expect(await performDo(failed.deps)).toBe(NOT_POSTED);
   });
 
+  it('a /do others saw is time together, and doing something with whom it names; one not posted counts for nothing (2026-12-17)', async () => {
+    const wave = { text: 'wave at vael', ai: clients({ name: 'roleplay', args: { summary: 'waves at Vael.' }, raw: '' }, 'Kestrel waves at Vael across the hall.') };
+    const seen = setup(wave);
+    noteActivity(seen.db, 'vael', { channelId: 'main-complex', locationId: 'main-complex' }, NOW - 60_000);
+    await performDo(seen.deps);
+    expect([getFamiliarity(seen.db, ACTOR, 'vael'), getFamiliarity(seen.db, 'vael', ACTOR)]).toEqual([TOGETHER_GAIN + INTERACT_GAIN, TOGETHER_GAIN + INTERACT_GAIN]);
+
+    const unseen = setup({ ...wave, post: async () => false });
+    noteActivity(unseen.db, 'vael', { channelId: 'main-complex', locationId: 'main-complex' }, NOW - 60_000);
+    await performDo(unseen.deps);
+    expect(getFamiliarity(unseen.db, ACTOR, 'vael')).toBe(0);
+  });
+
   it('an action with something to say still says it, posted or not', async () => {
     const { deps } = setup({ post: async () => false });
     expect(await performDo(deps)).toBe('Dropped 2× Ferrite Ore.');
@@ -98,15 +112,18 @@ describe('performDo', () => {
     const card = out.embeds?.[0]?.toJSON() as { title: string; description: string; footer: { text: string } };
     expect(card.title).toBe('Vael');
     expect(card.description).toBe('*No bio.*');
-    expect(card.footer.text).toMatch(/^Your Perception: \d+ \(\w+\) · \+\d+ from this look · The Curious$/);
+    expect(card.footer.text).toMatch(/^You know Vael: \d+ \([\w ]+\) · \+\d+ from this look · The Curious$/);
     expect(posts).toEqual([]);
   });
 
   it('a noticed look tells the player and posts the notice as written, as /look does', async () => {
     const ai = clients({ name: 'look_at', args: { person: 'Vael' }, raw: '' }, 'The Curious muses at length.');
     const { db, deps, posts } = setup({ text: 'look vael over', ai });
-    db.prepare("INSERT INTO player_skills (user_id, skill, points) VALUES ('vael', 'perception', 60)").run();
+    addFamiliarity(db, 'vael', ACTOR, 60);
+    noteActivity(db, 'vael', { channelId: 'main-complex', locationId: 'main-complex' }, NOW - 60_000);
     const out = await performDoOutcome(deps);
+    // It counts as /look does, and no more (review, 2026-12-17): the looker's gain alone; its notice isn't time together.
+    expect([getFamiliarity(db, ACTOR, 'vael'), getFamiliarity(db, 'vael', ACTOR)]).toEqual([4, 60]);
     expect(out.reply).toBe('**Vael** noticed you looking.');
     expect(out.embeds).toHaveLength(1);
     expect(posts).toEqual(['main-complex: *Vael notices Kestrel watching.*']);

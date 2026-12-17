@@ -349,7 +349,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
     case 'look':
       return { ok: true, privateReply: describeScene(scene) };
     case 'look_at': {
-      // The game's own /look, once (it grants Perception): the card, and the notice under the same limits.
+      // The game's own /look, once (it counts toward knowing them): the card, and the notice under the same limits.
       const out = lookAt(db, userId, action.person.userId, ctx.now);
       if (!out.ok) return { ok: false, privateReply: out.message };
       const notice = out.noticed && shouldPostNotice(db, userId, action.person.userId, ctx.now);

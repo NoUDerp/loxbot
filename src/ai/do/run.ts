@@ -64,6 +64,8 @@ export type DoStage =
 export interface DoResult {
   stage: DoStage;
   privateReply: string;
+  /** The other characters the /do involved (named, or the action's other party): they come to know each other when it posts. */
+  others?: string[];
   /** The channel post — narration or a plain line, plus any subtext — or null. */
   publicPost: string | null;
   /** A look at someone: the `/look` card, for the private reply. */
@@ -103,9 +105,10 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const { db, scene, now } = d;
   const log: Record<string, unknown> = {};
   let output: string | null = null;
+  let others: string[] = [];
   const finish = (stage: DoStage, privateReply: string, publicPost: string | null, outcome: AuditOutcome): DoResult => {
     recordAudit(db, { at: now, kind: 'do', userId: scene.userId, locationId: scene.locationId, input: d.text, output, verdict: { stage, ...log }, outcome });
-    return { stage, privateReply, publicPost };
+    return { stage, privateReply, publicPost, ...(others.length ? { others } : {}) };
   };
   const at = `at <#${scene.locationId}>`;
   /** The player's own words were flagged: a strike once enabled; mods hear of it — unless it was only violence. */
@@ -273,6 +276,11 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   if (now2?.state !== 'active' || now2.current_location_id !== scene.locationId) return finish('moved', TEMPLATES.moved, null, 'private');
   const outcome = await d.execute(run);
   log.ok = outcome.ok;
+  // Who comes to know the actor when the line posts (2026-12-17, review): not after a failed action; not
+  // from a look (it has its own gain, as /look); not a give's or trade's other party (giveOne and executeTrade count it).
+  const ownHook = run.kind === 'look_at' || run.kind === 'give' || run.kind === 'trade' ? run.person.userId : null;
+  others = !outcome.ok || run.kind === 'look_at' ? [] : involved([input.text, (run.kind === 'roleplay' ? run.summary : 'manner' in run ? run.manner : undefined) ?? ''])
+    .filter((id) => id !== scene.userId && id !== ownHook);
   if (!outcome.narration) {
     // A code-written line (a look's notice) is posted as written; the narrator isn't asked.
     const line = outcome.publicLine ?? null;

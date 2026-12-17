@@ -310,16 +310,21 @@ room_keys(thread_id TEXT, user_id TEXT, PRIMARY KEY(thread_id, user_id))
 -- is the parent location/channel. locked flips as the owner leaves/returns.
 ```
 
-### Skills (2026-12-17)
+### Knowing each other (2026-12-17, per pair)
 ```sql
-player_skills(user_id TEXT, skill TEXT, points INTEGER, PK(user_id, skill))
--- 0–100; a missing row is the skill's start (perception: 10).
-skill_gains(user_id, skill, source, key, day, at, points, PK(user_id, skill, source, key, day))
--- source 'look': key = target user id, day = UTC date; pruned after 2 days.
--- source 'explore': key = location id, day = ''; kept (one +1 per place).
+familiarity(user_id TEXT, other_id TEXT, points INTEGER, PK(user_id, other_id))
+-- how well user knows other, 0–100; a missing row is 0 (strangers).
+familiarity_gains(user_id, other_id, source, key, day, at, points, PK(user_id, other_id, source, key))
+-- source 'together' | 'interact' (key = UTC hour) | 'look' (key = UTC day); index on at; pruned after 2 days.
+scene_activity(channel_id, user_id, location_id, at, PK(channel_id, user_id))
+-- who was last active in which channel (a place's, or a room there); pruned after an hour.
+player_skills(...), skill_gains(...)
+-- the old Perception skill: unused since the same day, kept (no data dropped);
+-- old 'look' rows in skill_gains are still pruned after 2 days.
 ```
-Both are in `WIPED_TABLES` (start over), which also deletes `look` rows whose
-`key` is the old character (others' looks at them).
+All five are in `WIPED_TABLES`; `startOver` also runs `forgetFamiliarity`
+(both directions), and so does `guildMemberRemove` (a character made on
+rejoining is new).
 
 ### Character posts
 ```sql
@@ -530,7 +535,7 @@ Pure; `now`/`rng` injected; no discord.js.
   null), `locationBlocks`, `eitherBlocks(from,to)`,
   `worstMultiplier(from,to) = max(fromMult, toMult)`.
 - **discovery.ts** — `recordDiscovery(db,userId,locationId,now)` (location + its
-  `getNeighbors`, idempotent).
+  `getNeighbors`, idempotent; no Perception +1 since 2026-12-17).
 - **character.ts** — `editTraits(db,userId,{species?,origin?,demeanor?})`
   (2026-12-17, `/profile`: only values on the server's lists — `speciesExists`,
   `getTraitOptions` — else nothing changes; species via `setSpecies`; callers
@@ -689,21 +694,42 @@ Pure; `now`/`rng` injected; no discord.js.
   `clearWanted`; apprehender unflagged), `payFine` (finable + balance → debit
   fine, credit `round(fine × restitution_pct/100)` to victim if any, sink the
   rest, clear).
-- **skills.ts** (2026-12-17) — `getSkill`/`addSkill` (clamped 0–100),
-  `perceptionTier(points)` (Unobservant <15, Observant, Keen ≥35, Sharp ≥55,
-  Uncanny ≥75), `lookGain(p) = max(0, ceil((100 − p) / 25))`,
-  `gainFromLooking(db, user, target, now)` (one gain per target per UTC day,
-  `LOOK_GAINS_PER_DAY` = 5; in a transaction), `pruneLookRecords` (look rows
-  over 2 days old: on each look gain and hourly in `guildSchedules`),
-  `gainFromExploring(db, user, location, now)` (+1 once per place, active
-  characters only; called from `recordDiscovery` for the place itself, which
-  `arriveFlight` now calls for a shuttle's passengers too).
+- **familiarity.ts** (2026-12-17; replaces skills.ts and the Perception
+  skill: the user chose per pair only) — `getFamiliarity`/`addFamiliarity`
+  (one way, clamped 0–100), `familiarityTier` (Stranger <15, Acquaintance,
+  Familiar ≥35, Well known ≥55, Known inside out ≥75), `lookGain(p) =
+  max(0, ceil((100 − p) / 25))`. Gains go through `grant` (skipped if the
+  source and key counted already, cut to what's left of the day's cap for that
+  source and pair). `noteActivity(db, user, {channelId, locationId}, now)`
+  (the user active there and in that place; upserts `scene_activity`; everyone
+  else active in that channel in `TOGETHER_MS` (15 min) and still in the place
+  gets `TOGETHER_GAIN` 3 both ways, once a UTC hour, `TOGETHER_DAILY` 9).
+  `noteInteraction(db, a, b, now, {agreed?})` (`INTERACT_GAIN` 2 both ways,
+  once a UTC hour, `INTERACT_DAILY` 6; both in a's place; unless `agreed`,
+  b must have `scene_activity` in that place within 15 min). `gainFromLook`
+  (the looker only, first look per UTC day). `noticesLook` (target's knowing
+  of the looker > the looker's of them). `knownBest(db, user, 3)` (active
+  characters only). `forgetFamiliarity` (both directions, its gains and
+  activity). Both note functions run in `quietly` (a database error is logged,
+  never thrown at the caller), and `noteInteraction` refuses an actor who is no
+  longer active (left meanwhile: forgotten for good). `pruneFamiliarityRecords` (activity after an hour, gains and old
+  `skill_gains` look rows after 2 days; hourly in `guildSchedules`).
+  Callers: `handleCharacterPost` (`noteActivity` for any in-character message
+  in a place, via `messagePlace`/`outOfCharacter` from characterPosts.ts,
+  before the repost decision; not type `other` — pins, forwards, voice — nor
+  `system`); `performDoOutcome` (when the line posted and it isn't a look's
+  card: `noteActivity` in the location channel, then `noteInteraction` with
+  `DoResult.others` — set by `runDo` after the action runs: the characters
+  `involved` named or acted on, none when `outcome.ok` is false or for
+  `look_at`, and never a give's or trade's other party, whose own hook counts
+  it); `giveOne` (after a give); `executeTrade` (`agreed`, after its
+  transaction commits).
 - **look.ts** (2026-12-17) — `lookAt(db, looker, target, now)` → refusal, or
-  `{ profile (PublicProfile: no balance/mood/location), lookerName, perception
-  (after), gained, insights, noticed, locationId }`: both active, same
-  `current_location_id`, not self (elsewhere and unknown share `NO_ONE_HERE`);
-  `noticed` = target's Perception > looker's before the gain; `insights` read
-  with the value after it. Bio and typed pronouns become `WITHHELD` per
+  `{ profile (PublicProfile: no balance/mood/location), lookerName, familiarity
+  (the looker's of the target, after), gained, insights, noticed, locationId }`:
+  both active, same `current_location_id`, not self (elsewhere and unknown
+  share `NO_ONE_HERE`); `noticed` = `noticesLook` before the gain; `insights`
+  read with the value after it. Bio and typed pronouns become `WITHHELD` per
   `withheldFromOthers` (src/ai/profile.ts: `refused`, or `not-used` by part).
   `insightsAbout(db, target, p)` (thresholds `SEES`: condition 15, wealth 35,
   gear 55, fullCondition 75; names, never pronouns), `noticeLine`,
@@ -1798,7 +1824,8 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   had keys to; orientation removes the player from those threads). `KEPT_TABLES` lists the rest; a test
   fails if a table with a player column is in neither list.
 - **characterSheet.ts** — `characterEmbed(sheet)`: the shared `CharacterSheet`
-  embed (includes the mood bars), reused by `/character` and the orientation
+  embed (includes the mood bars and, since 2026-12-17, **Knows best** from
+  `sheet.knownBest` in place of Perception), reused by `/character` and the orientation
   success reply.
 - **characterEdit.ts** (2026-12-16) — `orientationModal(pick?)`: orientation's
   form, the same questions (custom id `orientation:modal`), pronouns prefilled

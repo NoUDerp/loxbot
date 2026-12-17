@@ -25,14 +25,17 @@ controlled by the Server operator:
 - **Gameplay state** — your inventory (item stacks and unique items, including
   each unique item's history of events such as created/traded/stolen/looted),
   credit balance, mining/travel/flight state (with any shuttle seat booked
-  ahead), discovered locations, and skill
-  points (Perception) with what raised them: the places you first stood in, and,
-  for about two days (cleared every hour after that), which characters you
-  looked at with `/look` (to count each once a day).
+  ahead), discovered locations, and how well your character knows each other
+  character (a number per pair, from time together, gives, trades, `/do`
+  actions that involve them and looks). To count those once each, the bot
+  keeps who last wrote in each place for an hour, and what was counted (whom,
+  with whom, when) for about two days; both are cleared every hour after that.
+  Skill points from the old Perception skill (replaced on 2026-12-17), with the
+  places that raised them, are no longer used, and go with the character.
 - **What others can see with `/look`** — another player in the same place can
   see your character's profile (portrait, species, pronouns, origin, demeanor,
-  bio; a bio or pronouns the safety check refused are withheld), and, with
-  enough Perception, a phrase about your mood, a rough idea of your wealth
+  bio; a bio or pronouns the safety check refused are withheld), and, the
+  better they know your character, a phrase about your mood, a rough idea of your wealth
   (never the number) and the names of up to three pieces of gear you carry.
 - **Law-system records** — "wanted" status (crime, fine, expiry) and logs used to
   enforce gameplay rules, specifically theft attempts (thief, victim, location,
@@ -79,6 +82,13 @@ text: the reposted message itself stays in Discord like any other message.
 Messages that start with `\`, `((` or `//` are left alone. Your **portrait image**
 link becomes public in those channels as the reposted message's avatar.
 
+**Wherever the bot can read messages** (the operator's setting character posts
+need), it also notes, for each message you write in a game channel, that you
+were active there and when, even if character posts are off for you or the
+server. That counts time together toward how well characters know each other
+(see Section 1). It keeps no text, only who was last active in which channel,
+for an hour.
+
 **If you report a message** by reacting 🚩 to it, loxbot records your user ID, the
 message's ID and channel, and the time, in the same 30-day log, and tells the
 server's moderators who reported which message (the report does not copy the
@@ -122,11 +132,12 @@ the game you are playing.
 ## 6. Retention
 
 - Game data is kept while you participate. When you **leave the Server**, your
-  character is **retired**.
+  character is **retired**, and how well it knew others, and others knew it, is
+  deleted.
 - When you **start over from scratch** (the Begin Orientation button), your
   old character's game data is **deleted**: its name, profile, money, items,
-  places found, rooms and skills (with other players' records of looking at
-  it). Records about you, not the character, stay as described above: the AI
+  places found, rooms, skills, and how well it knew others and others knew it
+  (with other players' records of looking at it). Records about you, not the character, stay as described above: the AI
   log and reports and the character-post record (deleted on their schedules),
   the theft and accusation history and any past wanted record (kept while the
   game runs), the remains your old character left behind, your narration

@@ -281,7 +281,7 @@ location you currently occupy.
   (2026-12-17: it used to say "Done."); if the line couldn't be posted, the
   reply says so.
   - **Looking someone over (2026-12-17).** "Look Vael over", "inspect Vael" or
-    "who is Vael?" is `/look`: the same private card, Perception gain and
+    "who is Vael?" is `/look`: the same private card, gain in knowing them and
     noticing, by the game's own code. Nothing is narrated. Noticed, the player is
     told and the same notice card is posted, under the same limits; unnoticed, the
     reply is the card alone. Offered only when someone else is here; two of the
@@ -438,7 +438,7 @@ location you currently occupy.
   progress. If you rejoin and register again it's a **fresh character** — your
   balance resets to the 1000 starter (you don't keep old credits).
 
-### Looking at others: `/look` and Perception (2026-12-17)
+### Looking at others: `/look` and knowing them (2026-12-17)
 
 - `/look who:<character>` (autocomplete: the other active characters in your
   location, two of the same name told apart by species; a typed name also
@@ -450,32 +450,55 @@ location you currently occupy.
 - A bio, or typed pronouns, that the safety check refused or keeps from the
   narrator shows as "*Withheld by the safety check.*" (Not yet checked, or no
   AI on the server, shows: it passed the free checks.)
-- **Perception** (0–100, starts at 10, so 11 once a new character has stood in
-  their first place; on `/character`) adds what the sheet doesn't say, read with
-  the Perception after this look's gain:
+- **Knowing them (2026-12-17, per pair).** The user: "the more interactions or
+  time spent together results in better perception of the other player, then
+  look reveals more essentially when you get to know somebody"; asked, they
+  chose per pair only, so the general Perception skill is gone (its points are
+  no longer read). How well A knows B is 0–100, one way, from 0 (strangers).
+  A look tells what the sheet doesn't say, read with the knowing after this
+  look's gain:
 
   | Points | Tier | Also noticed |
   |---|---|---|
-  | 0–14 | Unobservant | — |
-  | 15–34 | Observant | condition: the mood bar furthest from 50, if 20+ away ("Vael looks worn out."; else "Vael seems steady enough.") |
-  | 35–54 | Keen | + wealth, in buckets: under 100 nearly empty, under 1,000 light, under 5,000 comfortably off, under 20,000 heavy, then real wealth |
-  | 55–74 | Sharp | + up to 3 pieces of `gear` they hold, by name |
-  | 75–100 | Uncanny | + condition in two phrases |
+  | 0–14 | Stranger | — |
+  | 15–34 | Acquaintance | condition: the mood bar furthest from 50, if 20+ away ("Vael looks worn out."; else "Vael seems steady enough.") |
+  | 35–54 | Familiar | + wealth, in buckets: under 100 nearly empty, under 1,000 light, under 5,000 comfortably off, under 20,000 heavy, then real wealth |
+  | 55–74 | Well known | + up to 3 pieces of `gear` they hold, by name |
+  | 75–100 | Known inside out | + condition in two phrases |
 
-  Lines use names, never pronouns.
-- **Growth.**
-  - A look: the first at each character per UTC day gives `ceil((100 − P) / 25)`
-    (+4 at 10, +1 from 75, 0 at 100), for up to 5 characters a day. Whom you
-    looked at is kept about two days (pruned hourly).
-  - Exploring: the first time you stand in a place, +1 (walking in, a shuttle
-    landing, spawning, a GM move, or opening `/map` there). Characters made
-    before this have no record, so each known place gives +1 once more.
-- **Noticing.** The target notices if their Perception is above the looker's
-  (before this look's gain). The looker is told; a narration card ("*Vael
-  notices Derpy watching.*") is posted in the location, at most once an hour
-  per pair and once every 10 minutes per looker (in memory: a restart forgets).
-- Starting over resets Perception and its gains (and others' records of looking
-  at the old character); leaving and rejoining keeps it.
+  Lines use names, never pronouns. The look card's footer says "You know Vael:
+  23 (Acquaintance) · +4 from this look"; `/character` lists the three active
+  characters you know best (**Knows best**).
+- **Growth**, per pair, each source once per UTC hour and capped per UTC day:
+
+  | Source | Gain | Cap a day |
+  |---|---|---|
+  | **Time together**: you are active in a channel (an in-character message there, reposted or not, or a posted `/do`), and they were active in the same channel (a place's, or the same room) in the last 15 minutes and are still in the place | +3 both ways | 9 |
+  | **Doing something together**: a give, a completed trade, or a posted `/do` that worked and names them (or acts on them) | +2 both ways | 6 |
+  | **A look**: the first `/look` (or `/do` look) at them in a UTC day | the looker only: `ceil((100 − P) / 25)` (+4 from 0, +1 from 75) | one look |
+
+  A give or a `/do` counts only if they were active in the same place in the
+  last 15 minutes (so an idle character can't be farmed); a trade counts
+  regardless, since they accepted it. Out-of-character lines (`\`, `((`, `//`)
+  don't count. Messages arrive only with `CHARACTER_POSTS` on (the Message
+  Content intent); without it, time together comes from posted `/do` lines
+  alone. At most 19 a day per pair (19, 38, 56, 73, 90 after days one to five):
+  with interactions in three separate hours a day, about a day to Acquaintance,
+  two to Familiar, three to Well known, five to Known inside out; chatting
+  alone (9 a day plus a look) about twice as long.
+  A `/do` that failed (a move that can't set off) counts as time together but
+  not as doing something together. A `/do` look counts as `/look` does, its
+  notice line included (no time together, no interaction). A give or trade
+  through `/do` counts once, by its own hook. Pins, forwards and voice messages
+  aren't writing.
+- **Noticing.** The target notices if they know the looker better than the
+  looker knows them (before this look's gain); two strangers never do. The
+  looker is told; a narration card ("*Vael notices Derpy watching.*") is posted
+  in the location, at most once an hour per pair and once every 10 minutes per
+  looker (in memory: a restart forgets).
+- **Forgetting.** Starting over, or leaving the server, makes the character a
+  stranger to everyone and everyone to it (both directions go). Who was active
+  where is kept an hour; what counted, two days (pruned hourly).
 
 ---
 
@@ -944,8 +967,8 @@ chosen.
 | Command | Effect |
 |---|---|
 | (Begin Orientation button) | Run the orientation wizard to create your character, or (asked first) start over from scratch |
-| `/character [language]` | View your character sheet (with Perception); Edit name/bio/portrait; with character posts on, **Post as <name>**; `language:` your own narration language (or server default) |
-| `/look who` | Look over another character in your place: whole profile, plus what your Perception notices (§2) |
+| `/character [language]` | View your character sheet (with whom you know best); Edit name/bio/portrait; with character posts on, **Post as <name>**; `language:` your own narration language (or server default) |
+| `/look who` | Look over another character in your place: whole profile, plus more the better you know them (§2) |
 | (right-click a message → Apps) | **Who posted this?**, **Edit character post**, **Delete character post** |
 | `/edit` | Edit your latest character post in this channel (2026-12-17) |
 | `/profile` | Change species, origin and demeanor (picked from the server's lists; each saves at once) and, through the Edit Character form, name, pronouns, bio and portrait (2026-12-17) |

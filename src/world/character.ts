@@ -7,7 +7,7 @@ import { getBalance, getCharacterProfile, getPlayer, setCharacterProfile, setSpe
 import { speciesExists } from '../db/repositories/species.js';
 import { getMood } from './mood.js';
 import type { CharacterSheet, Db } from '../types.js';
-import { getSkill } from './skills.js';
+import { knownBest } from './familiarity.js';
 
 /** Character names are server nicknames, which Discord caps at 32 characters. */
 export const CHARACTER_NAME_MAX = 32;
@@ -123,6 +123,6 @@ export function buildCharacterSheet(db: Db, userId: string): CharacterSheet | nu
     balance: getBalance(db, userId),
     locationName,
     mood: getMood(db, userId),
-    perception: getSkill(db, userId, 'perception'),
+    knownBest: knownBest(db, userId),
   };
 }
