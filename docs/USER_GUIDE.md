@@ -300,9 +300,10 @@ describes: pronouns, species, background, demeanor and the start of the bio
 - Your bio can't contain lines that look like the narrator's own instructions,
   such as "Event line:" or "Required strings:".
 
-**Narration limits.** Each server has a daily limit on AI lines, and each
+**Narration limits.** Each server has a daily limit on AI calls, and each
 player's actions are narrated at most about 20 times an hour. Past a limit,
-lines are simply posted plain.
+lines are simply posted plain. A narration that leaves out a name it must keep,
+or runs too long, gets one more try, which counts as a second call.
 
 ---
 

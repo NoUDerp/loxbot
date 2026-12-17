@@ -20,6 +20,7 @@ import {
   setNarrationEnabled,
   validateNarration,
   inspectNarration,
+  retryNote,
   type NarrationRequest,
 } from './narration.js';
 
@@ -280,5 +281,26 @@ describe('numbers in other scripts (narration language, 2026-12-15)', () => {
   it("accepts the event's own number written in another script", () => {
     expect(inspectNarration('Kestrel ने Rock Mite को हराया और २ Mite Carapaces लिए।', encounter).line).not.toBeNull();
     expect(inspectNarration('Kestrel ने Rock Mite को हराया और ३ Mite Carapaces लिए।', encounter).reason).toBe('number 3 not in the event');
+  });
+});
+
+describe('retryNote — the one retry after a missing name or a long line (2026-12-17)', () => {
+  const req = { kind: 'arrival', canonical: '*Vael arrives.*', keep: ['Vael'] } as const;
+  it('says what was missed, or that it was too long, and repeats the required strings', () => {
+    expect(retryNote('missing "Vael"', req)).toMatch(/^Your last line left out "Vael"\. .*"Vael"/);
+    expect(retryNote('too long (300 chars)', req)).toMatch(/^Your last line was too long\. .*35 words.*"Vael"/);
+  });
+  it('asks for the line in its language again', () => {
+    expect(retryNote('missing "Vael"', req, 'Spanish')).toMatch(/Write it in Spanish/);
+    expect(retryNote('missing "Vael"', req)).not.toMatch(/Write it in/);
+  });
+  it('is null for any other reason', () => {
+    for (const r of ['link', 'mass mention', 'credits not in the event', 'insult ("idiot")', 'number 5 not in the event', undefined]) {
+      expect(retryNote(r, req), String(r)).toBeNull();
+    }
+  });
+  it('lenient inspection skips only the length and the required strings', () => {
+    expect(inspectNarration('A stranger arrives.', req, null, { lenient: true }).line).toBe('A stranger arrives.');
+    expect(inspectNarration('A stranger arrives with 500 credits.', req, null, { lenient: true }).line).toBeNull();
   });
 });
