@@ -204,12 +204,20 @@ describe('askChoice / askYesNo', () => {
 
   it('keeps a private question off the channel and asks on the private reply', async () => {
     const { interaction, fake, replies } = fakeInteraction({
-      componentAnswer: { user: { id: 'u1' }, componentType: 3, values: ['1'], deferUpdate: async () => {} },
+      componentAnswer: { user: { id: 'u1' }, componentType: 3, customId: 'ask:choice', values: ['1'], deferUpdate: async () => {} },
     });
     expect(await askChoice(interaction, 'Take what?', choices, { private: true })).toBe('lamp');
     expect(fake.send).not.toHaveBeenCalled();
     expect(replies[0].components).toHaveLength(1);
     expect(replies.at(-1)?.components).toEqual([]);
+  });
+
+  it("ignores a click on another of the reply's buttons, such as /do's Try again (review)", async () => {
+    const { interaction } = fakeInteraction({
+      canPost: false,
+      componentAnswer: { user: { id: 'u1' }, componentType: 2, customId: 'do:retry', deferUpdate: async () => {} },
+    });
+    expect(await askYesNo(interaction, 'Sure?', { private: true, timeoutMs: 5 })).toBeNull();
   });
 
   it('falls back to the private reply when the bot cannot post in the channel', async () => {

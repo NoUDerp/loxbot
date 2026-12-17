@@ -249,7 +249,12 @@ location you currently occupy.
       can be bought: a shop restocking shows what is fully back. Two characters with one name
       are told apart as "Vael (1)", "Vael (2)".
   - **Limits:** one `/do` at a time, then a 15-second pause; each `/do` uses one
-    of the same narration allowances as above.
+    of the same narration allowances as above. Stopped only by the pause, or
+    by your last `/do` still running, the reply (2026-12-17) quotes your words
+    with a **Try again** button: pressed any time in the next 2 minutes, it
+    waits out what's left of the pause and sends the same words through every
+    check again (other refusals offer no button; up to 3 times in a row for
+    one `/do`, then the reply quotes your words with no button).
   - **Light flirting is fine:** a compliment, a wink, a blown kiss, asking
     someone to dance, a hug or a quick kiss. Anything sexual, and any romance
     involving a child, is refused.

@@ -27,7 +27,11 @@ export const GATE_REPLIES = {
   limit: "The world has heard enough for now — you've reached the limit on free-form actions. Use the game's commands.",
 };
 
-export type Gate = { ok: true; release: () => void } | { ok: false; reply: string };
+/**
+ * A refusal; `retryAt` (the gate's clock, ms) when trying again later can work, so /do
+ * offers a Try again button: the per-player wait (when it ends) and "busy" (any time).
+ */
+export type Gate = { ok: true; release: () => void } | { ok: false; reply: string; retryAt?: number };
 
 const inFlight = new WeakMap<Db, Set<string>>();
 const lastUse = new WeakMap<Db, Map<string, number>>();
@@ -48,9 +52,12 @@ export function openDoGate(db: Db, userId: string, ai: AiClients | null, now: nu
   if (!player.current_location_id) return no(GATE_REPLIES.travelling);
   if (isAiBlocked(db, userId)) return no(GATE_REPLIES.blocked);
   const last = of(lastUse, db, () => new Map()).get(userId);
-  if (last !== undefined && now - last < DO_COOLDOWN_MS) return no(TEMPLATES.cooldown(Math.ceil((DO_COOLDOWN_MS - (now - last)) / 1000)));
+  if (last !== undefined && now - last < DO_COOLDOWN_MS) {
+    return { ok: false, reply: TEMPLATES.cooldown(Math.ceil((DO_COOLDOWN_MS - (now - last)) / 1000)), retryAt: last + DO_COOLDOWN_MS };
+  }
   const busy = of(inFlight, db, () => new Set());
-  if (busy.has(userId)) return no(TEMPLATES.busy);
+  // Busy can be tried again at any time (review, 2026-12-17: a retry landing here lost the player's words).
+  if (busy.has(userId)) return { ok: false, reply: TEMPLATES.busy, retryAt: now };
   const hourly = getNarrationPlayerHourly(db);
   if (!hourlyQuota(db).canTake(userId, hourly, now)) return no(GATE_REPLIES.limit);
   if (!consumeNarrationBudget(db, now, userId)) return no(GATE_REPLIES.limit);

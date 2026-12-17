@@ -249,7 +249,11 @@ can type up to 300 characters, in any language.
   as "which item?" or "pay the fare?" come to you privately.
 - **One action at a time:** "walk to the market and buy bread" does only the
   walk.
-- **Limits:** one `/do` at a time, then a 15-second pause.
+- **Limits:** one `/do` at a time, then a 15-second pause. If you're too
+  quick, or your last `/do` is still going, the reply has a **Try again**
+  button. Press it, even before the pause is over, and your same words are
+  sent once the pause ends. If it's still too soon, you get the button
+  again. It lasts 2 minutes.
 - **Risky actions ask you first.** Before buying, selling, giving, gambling,
   stealing, trading, accusing or apprehending, you get a private 👍/👎 that says
   exactly what will happen: the price, the odds, the fine, or that apprehending

@@ -851,10 +851,27 @@ the content-safety layer (§7c) before it is posted.
     AI-blocked → 15 s cooldown → one in flight; then one unit of the narration
     counters (daily cap, daily share, the hourly quota now exported from
     `narrator.ts` as `hourlyQuota`). `withDoGate` releases the lock in `finally`.
-  - **`src/discord/doFlow.ts`** — `performDo(deps)` (gate → scene → `runDo` →
-    post in the player's location channel); `src/commands/do.ts` wires
+    Two refusals carry `retryAt` (2026-12-17): the cooldown (last use +
+    `DO_COOLDOWN_MS`) and busy (`now`: try any time).
+  - **`src/discord/doFlow.ts`** — `performDoOutcome(deps)` → `{reply, retryAt?}`
+    (gate → scene → `runDo` → post in the player's location channel);
+    `performDo` returns just the reply. `src/commands/do.ts` builds one
+    attempt (fresh `getAiClients`, movement deps, hooks) wiring
     `askChoice`/`askYesNo` with `private: true`, `aiWrittenMessage`, and the
-    hooks from `doHooks` (`src/discord/lawEffects.ts`).
+    hooks from `doHooks` (`src/discord/lawEffects.ts`), and runs it through
+    `runDoWithRetry`.
+  - **`src/discord/doRetry.ts`** (2026-12-17) — `runDoWithRetry(interaction,
+    text, attempt, clock)`: shows the reply; with `retryAt`, adds the quoted
+    text and a **Try again** button (`do:retry`), awaits the player's press
+    on the reply for `DO_RETRY_WINDOW_MS` (2 min; no press → "Not sent…"),
+    `update`s the press (clearing the button; if that fails, `editReply`s the
+    same) before anything else, sleeps until `retryAt` + 250 ms, and runs the
+    whole attempt again. Offered at most `DO_RETRY_ROUNDS` (3) times; then the
+    refusal and the quoted text, with no button. A first attempt that throws
+    goes to the command handler as before; a retried one is caught and shown
+    in the reply (the handler would add a second message, since the reply was
+    edited). `askByComponents` (reactionPrompt.ts) now accepts only `ask:`
+    components, so another button on the reply is never read as an answer.
   - **Risky actions (step 4, 2026-12-16).** `ActionName` adds `buy`, `sell`,
     `give`, `gamble`, `steal`, `trade`, `accuse`, `apprehend`.
     - **Scene:** `DoScene` adds `people: ScenePerson {name, userId, label,
