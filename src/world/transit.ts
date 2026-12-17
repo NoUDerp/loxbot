@@ -10,6 +10,7 @@ import {
   getRoute, listStarports, setNextDeparture, setRotation, setRouteDest,
 } from '../db/repositories/transitRoutes.js';
 import { recordDiscovery } from './discovery.js';
+import { clearBookings, listBookings } from '../db/repositories/shuttleBookings.js';
 import { cancelSession } from './mining.js';
 import { lockOwnerRooms, unlockOwnerRooms } from './rooms.js';
 import type { Db, FlightRow, TransitDeps, TransitRouteRow } from '../types.js';
@@ -41,6 +42,26 @@ export function aboardFlight(db: Db, userId: string): { route: TransitRouteRow; 
   return { route, flight };
 }
 
+/**
+ * The destination of the starport's next shuttle not yet boarding: during a
+ * flight, the one after it in the rotation (the rotation moves on when it lands).
+ */
+export function upcomingDestination(db: Db, starport: TransitRouteRow): string | null {
+  if (getFlight(db, starport.id)?.phase !== 'in_flight') return nextDestination(db, starport);
+  return nextDestination(db, { ...starport, rotation: (starport.rotation ?? 0) + 1 });
+}
+
+/** Why a player can't take a starport's shuttle (book or board), or null if they can. */
+export function shuttleRefusal(db: Db, userId: string, route: TransitRouteRow, now: number): string | null {
+  const player = getPlayer(db, userId);
+  if (!player || player.state !== 'active' || player.current_location_id !== route.hub_location_id) {
+    return 'You must be at the starport to board.';
+  }
+  if (!canBoardTransit(db, userId)) return "You can't board while imprisoned.";
+  if (isWanted(db, userId, now)) return "You're wanted — public transit won't take you.";
+  return null;
+}
+
 /** Add a player to a starport's currently-boarding shuttle (the departures board's button). */
 export function boardFlight(db: Db, userId: string, routeId: string, now: number): { ok: boolean; reason?: string } {
   const route = getRoute(db, routeId);
@@ -48,12 +69,8 @@ export function boardFlight(db: Db, userId: string, routeId: string, now: number
   if (!boardingFlightForRoute(db, routeId)) {
     return { ok: false, reason: 'No shuttle is boarding here right now.' };
   }
-  const player = getPlayer(db, userId);
-  if (!player || player.state !== 'active' || player.current_location_id !== route.hub_location_id) {
-    return { ok: false, reason: 'You must be at the starport to board.' };
-  }
-  if (!canBoardTransit(db, userId)) return { ok: false, reason: "You can't board while imprisoned." };
-  if (isWanted(db, userId, now)) return { ok: false, reason: "You're wanted — public transit won't take you." };
+  const refusal = shuttleRefusal(db, userId, route, now);
+  if (refusal) return { ok: false, reason: refusal };
   if (findPassengerRoute(db, userId)) return { ok: false, reason: 'You are already booked on a flight.' };
   cancelSession(db, userId, now);
   addPassenger(db, routeId, userId);
@@ -125,6 +142,22 @@ async function arriveFlight(deps: TransitDeps, route: TransitRouteRow): Promise<
   setRotation(db, route.id, (route.rotation ?? 0) + 1);
 }
 
+/**
+ * Seats booked ahead go onto the shuttle that just started boarding: each
+ * still active, free and not wanted. Someone away from the starport keeps the
+ * seat until departure, when only those present fly (as for any passenger).
+ */
+function seatBookings(db: Db, route: TransitRouteRow, now: number): void {
+  for (const userId of listBookings(db, route.id)) {
+    const player = getPlayer(db, userId);
+    if (!player || player.state !== 'active' || !canBoardTransit(db, userId) || isWanted(db, userId, now)) continue;
+    if (findPassengerRoute(db, userId)) continue; // aboard something else
+    if (player.current_location_id === route.hub_location_id) cancelSession(db, userId, now);
+    addPassenger(db, route.id, userId);
+  }
+  clearBookings(db, route.id);
+}
+
 /** Process one lifecycle step for a single starport. */
 async function tickRoute(deps: TransitDeps, route: TransitRouteRow): Promise<void> {
   const now = deps.now();
@@ -143,6 +176,7 @@ async function tickRoute(deps: TransitDeps, route: TransitRouteRow): Promise<voi
       route_id: route.id, kind: 'scheduled', phase: 'boarding',
       depart_at: route.next_departure_at, arrive_at: route.next_departure_at + route.flight_duration,
     });
+    seatBookings(deps.db, route, now);
     return;
   }
   if (flight.phase === 'boarding' && now >= flight.depart_at) {

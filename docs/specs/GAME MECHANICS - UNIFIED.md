@@ -509,17 +509,22 @@ location you currently occupy.
   - waiting: "Next shuttle: **Dock**. Boarding opens in 3 minutes, departs at
     14:05." (destination by rotation);
   - boarding: "Now boarding: **Dock**, departs in 40 seconds.";
-  - in flight: "The shuttle to **Dock** is in flight. Next boarding opens in 4
-    minutes.";
+  - in flight: "The shuttle to **Dock** is in flight. Next shuttle: **Moon
+    Port**, boarding opens in 4 minutes." (the next in the rotation);
   - with no other starport: "No other starports to fly to yet."
   Times are Discord timestamps: they count down, in each reader's time zone,
   with no edits. An unchanged board is checked every 5 minutes (and at
   startup); a deleted one is posted again then. Times already past read "any
   moment now". `/gm starport depart` opens boarding with the full boarding
   window to book; re-running `/gm starport add` keeps a shuttle's destination.
-- **Boarding is by button.** **🚀 Book a seat** under the board is live only
-  while boarding; pressing it books you, pressing again gives the seat up
-  (private replies). You must be present, active, not imprisoned and not wanted.
+- **Booking is by button, any time** (2026-12-17). **🚀 Book a seat** is live
+  whenever there's somewhere to fly. While a shuttle boards, it gives you a seat
+  on it; otherwise it books you on the next one ("Seat booked on the next
+  shuttle to **X**: boarding opens …"), and the seat is put on that shuttle
+  when boarding opens, if you're then still active, free and not wanted.
+  Pressing again cancels. You must be present, active, not imprisoned and not
+  wanted to book. One seat at a time: booking at another starport gives up a
+  booking, or a seat on a boarding shuttle, there. Start over drops a booking.
 - At departure, everyone still at the starport with a seat is sealed into the
   **shuttle channel** (no location, roleplay en route); wanderers are dropped. At
   arrival, passengers are moved to the destination starport. A departure with
@@ -847,7 +852,7 @@ chosen.
 | `/move` | Travel to a linked location; choose walk (free) or vehicle (fare) where allowed |
 | `/map` | Your fog-of-war map (private reply) |
 | `/weather` | Current weather where you stand |
-| (**🚀 Book a seat**) | Board a boarding shuttle from the starport's Departures board (press again to get off) |
+| (**🚀 Book a seat**) | Book a seat (any time) from the starport's Departures board (press again to get off) |
 | `/charter` | Fly solo to another starport on your own ship (burns fuel) |
 | `/inventory` `/drop` `/pickup` | Manage items / ground items |
 | `/mine` `/gather` | Start a harvesting session |

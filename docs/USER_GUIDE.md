@@ -159,8 +159,13 @@ sheet. The welcome says when this applies to you.
 - Each starport has a pinned **Departures** board: where the next shuttle
   goes, when boarding opens and when it leaves. It updates itself; nothing new
   is posted when a shuttle boards.
-- **To board,** press **🚀 Book a seat** on the board while it says "Now
-  boarding". **To get off,** press it again. Only you see the reply.
+- **To board,** press **🚀 Book a seat** on the board, any time. While a
+  shuttle is boarding you get a seat on it; otherwise you're booked on the next
+  one, and your seat is kept for you when it starts boarding. Be at the
+  starport when it leaves. **To cancel,** press it again. Only you see the
+  reply.
+- You hold one seat at a time: booking at another starport gives up the old
+  one.
 - Shuttles are free. You can't board while you are **wanted** or imprisoned.
 - `/charter` flies your own ship from a starport to any other starport when you
   like. It burns fuel. Wanted characters may charter; imprisoned characters
@@ -410,7 +415,7 @@ Full details: [Privacy Policy](PRIVACY_POLICY.md) and
 | `/move` | Travel to a linked place |
 | `/map` | Your private map |
 | `/weather` | Weather where you are |
-| **🚀 Book a seat** (starport's Departures board) | Board a shuttle, or press again to get off |
+| **🚀 Book a seat** (starport's Departures board) | Book a seat on the next shuttle, any time; press again to cancel |
 | `/charter` | Fly your own ship to another starport (uses fuel) |
 | `/inventory` | What you carry |
 | `/drop`, `/pickup` | Put down or take up an item here |

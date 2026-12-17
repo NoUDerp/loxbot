@@ -218,9 +218,10 @@ rotation, so over time it connects everywhere.
 1. `/move` to a **starport**.
 2. Each starport has one pinned **Departures** board, edited in place: the next
    destination, when boarding opens and when it departs. Nothing new is posted
-   when a shuttle boards. While it says "Now boarding", press **🚀 Book a seat**
-   (again to give it up; the reply is private). (You forfeit your seat if you
-   `/move` away before departure.)
+   when a shuttle boards. Press **🚀 Book a seat** any time: on the boarding
+   shuttle if there is one, else on the next (press again to cancel; the reply
+   is private; one seat at a time). You must be at the starport when it leaves,
+   or the seat is lost.
 3. At departure, everyone still at the starport with a seat is sealed into the
    shuttle channel — roleplay en route.
 4. On arrival the bot moves you to the destination starport.

@@ -202,6 +202,7 @@ flights(route_id TEXT PK, kind TEXT='scheduled', phase TEXT,
         depart_at INTEGER, arrive_at INTEGER, message_id TEXT)  -- message_id: unused since the departures board (was the boarding message)
 flight_passengers(route_id TEXT, user_id TEXT, PK(route_id,user_id))  -- manifest = seats booked on the board
 starport_boards(route_id TEXT PK, message_id TEXT, content TEXT)  -- 2026-12-17: the board's message, and the text + button state last shown
+shuttle_bookings(user_id TEXT PK, route_id TEXT, booked_at INTEGER)  -- 2026-12-17: a seat booked ahead (one per player); seated at boarding
 ```
 
 ### Items (3A) — holder-keyed
@@ -453,7 +454,9 @@ Each file is the only SQL gateway for its table(s); functions take `db` first.
   `listStarports`, `removeRoute`, `setNextDeparture`, `setRouteDest`,
   `setRotation`, `setRouteCharterFuelCost`.
 - **starportBoards.ts** (2026-12-17) — `getStarportBoard`, `saveStarportBoard`,
-  `deleteStarportBoard`. (`transitRoutes.createRoute`'s upsert no longer
+  `deleteStarportBoard`.
+- **shuttleBookings.ts** (2026-12-17) — `getBooking`, `setBooking` (replaces the
+  player's booking anywhere), `deleteBooking`, `listBookings`, `clearBookings`. (`transitRoutes.createRoute`'s upsert no longer
   overwrites `dest_location_id`: re-adding a starport mid-flight kept passengers
   heading to '' before. `/gm starport depart` sets the next departure to now +
   the boarding window.)
@@ -622,18 +625,25 @@ Pure; `now`/`rng` injected; no discord.js.
   `takeItem` fuel + `startTransit`).
 - **transit.ts** — every `transit_routes` row is a **starport**.
   `otherStarports`, `nextDestination(db,starport)` (rotation),
-  `boardingFlightForRoute`, `aboardFlight`, `boardFlight(db,userId,routeId,now)`
-  (validate present / not imprisoned / not wanted),
+  `boardingFlightForRoute`, `aboardFlight`, `shuttleRefusal` (present / active /
+  not imprisoned / not wanted), `upcomingDestination` (during a flight, the next
+  in the rotation), `boardFlight(db,userId,routeId,now)`,
   `tickTransit(deps)` (per starport: open a boarding shuttle to the next
-  destination quietly; depart present passengers; arrive (with
+  destination quietly and seat that starport's bookings (`seatBookings`: active,
+  free, not wanted, not aboard elsewhere; mining cancelled for those present;
+  bookings cleared); depart present passengers; arrive (with
   `recordDiscovery`) + advance rotation; announces departure/named arrival only
   when someone's aboard, refreshes presence; then `deps.refreshBoard(route.id)`),
   `reconcileTransit(deps)` (also refreshes each board).
 - **departures.ts** (2026-12-17) — `boardView(db, route)` → `{ content, open }`
   (waiting / boarding / in flight / no destination; Discord timestamps
   `<t:…:R>`/`<t:…:t>`, so the text changes only with the state), and
-  `toggleSeat(db, user, routeId, now)` (a booked seat on the boarding shuttle is
-  given up, else `boardFlight`).
+  `toggleSeat(db, user, routeId, now)`, at any time: a seat on the boarding
+  shuttle or a booking on this starport is given up; else (not aboard,
+  `shuttleRefusal` passes, a destination exists) any booking or boarding seat
+  elsewhere is dropped and it's `boardFlight` while boarding, `setBooking`
+  otherwise. `boardView` keeps the button on whenever there's a destination
+  (`upcomingDestination`).
 - **locationSync.ts** — `syncChannelCreated` / `syncChannelRenamed` (planet =
   slugified category name, place = slugified channel name; any channel in a
   marked category is a location — no naming format), `syncChannelDeleted`

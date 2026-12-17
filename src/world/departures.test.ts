@@ -5,6 +5,7 @@ import { upsertLocation } from '../db/repositories/locations.js';
 import { createPlayer, setPlayerLocation } from '../db/repositories/players.js';
 import { createRoute, getRoute } from '../db/repositories/transitRoutes.js';
 import { createFlight, listPassengers, setFlightPhase } from '../db/repositories/flights.js';
+import { getBooking } from '../db/repositories/shuttleBookings.js';
 import { markWanted } from './law.js';
 import type { TransitRouteRow } from '../types.js';
 import { boardView, toggleSeat } from './departures.js';
@@ -35,11 +36,11 @@ function boarding(db: Database.Database) {
 }
 
 describe('boardView', () => {
-  it('waiting: names the next destination, when boarding opens and when it departs; the button is off', () => {
+  it('waiting: names the next destination, when boarding opens and when it departs; booking is open', () => {
     const db = world();
     expect(boardView(db, hub(db), T0)).toEqual({
-      content: `🚀 **Departures**\nNext shuttle: **Vael Dock**. Boarding opens <t:${s(T0 + 4 * MIN)}:R>, departs at <t:${s(T0 + 5 * MIN)}:t>.`,
-      open: false,
+      content: `🚀 **Departures**\nNext shuttle: **Vael Dock**. Boarding opens <t:${s(T0 + 4 * MIN)}:R>, departs at <t:${s(T0 + 5 * MIN)}:t>. Book a seat any time.`,
+      open: true,
     });
   });
 
@@ -52,14 +53,16 @@ describe('boardView', () => {
     });
   });
 
-  it('in flight: names where it went and when boarding next opens', () => {
+  it('in flight: names where it went, and the next shuttle (the next in the rotation) and when it boards; booking is open', () => {
     const db = world();
-    boarding(db);
+    upsertLocation(db, { id: 'moon', planet: 'moon', place: 'port', name: 'Moon Port', now: 0 });
+    createRoute(db, port('moon', { next_departure_at: T0 + 99 * MIN }));
+    boarding(db); // rotation 0: dock (others of hub, by id: dock, moon)
     setFlightPhase(db, 'hub', 'in_flight');
     db.prepare('UPDATE transit_routes SET next_departure_at = ? WHERE id = ?').run(T0 + 10 * MIN, 'hub');
     expect(boardView(db, hub(db), T0)).toEqual({
-      content: `🚀 **Departures**\nThe shuttle to **Vael Dock** is in flight. Next boarding opens <t:${s(T0 + 9 * MIN)}:R>.`,
-      open: false,
+      content: `🚀 **Departures**\nThe shuttle to **Vael Dock** is in flight. Next shuttle: **Moon Port**, boarding opens <t:${s(T0 + 9 * MIN)}:R>. Book a seat any time.`,
+      open: true,
     });
   });
 
@@ -68,7 +71,7 @@ describe('boardView', () => {
     boarding(db);
     expect(boardView(db, hub(db), T0 + 5 * MIN).content).toMatch(/departs any moment now\./);
     setFlightPhase(db, 'hub', 'in_flight');
-    expect(boardView(db, hub(db), T0 + 5 * MIN).content).toMatch(/Next boarding opens any moment now\./);
+    expect(boardView(db, hub(db), T0 + 5 * MIN).content).toMatch(/boarding opens any moment now\./);
   });
 
   it('re-adding the starport mid-flight keeps where the shuttle is going', () => {
@@ -96,9 +99,46 @@ describe('toggleSeat', () => {
     expect(listPassengers(db, 'hub')).toEqual([]);
   });
 
-  it('refuses outside boarding, away from the starport, and when wanted', () => {
+  it('books ahead any time: the seat moves onto the shuttle when it starts boarding', () => {
     const db = world();
-    expect(toggleSeat(db, 'u1', 'hub', T0)).toMatchObject({ ok: false, message: expect.stringMatching(/boarding/i) });
+    expect(toggleSeat(db, 'u1', 'hub', T0)).toEqual({
+      ok: true,
+      message: `Seat booked on the next shuttle to **Vael Dock**: boarding opens <t:${s(T0 + 4 * MIN)}:R>, departs at <t:${s(T0 + 5 * MIN)}:t>. Be here when it leaves. Click again to cancel.`,
+    });
+    expect(getBooking(db, 'u1')?.route_id).toBe('hub');
+    expect(listPassengers(db, 'hub')).toEqual([]);
+    expect(toggleSeat(db, 'u1', 'hub', T0)).toEqual({ ok: true, message: 'Booking cancelled.' });
+    expect(getBooking(db, 'u1')).toBeUndefined();
+  });
+
+  it('holds one seat at a time: booking at another starport gives up the old booking or seat', () => {
+    const db = world();
+    expect(toggleSeat(db, 'u1', 'hub', T0).ok).toBe(true);
+    setPlayerLocation(db, 'u1', 'dock');
+    expect(toggleSeat(db, 'u1', 'dock', T0).ok).toBe(true);
+    expect(getBooking(db, 'u1')?.route_id).toBe('dock');
+    // A seat on a boarding shuttle left behind is given up too.
+    setPlayerLocation(db, 'u1', 'hub');
+    boarding(db);
+    expect(toggleSeat(db, 'u1', 'hub', T0).ok).toBe(true);
+    expect(getBooking(db, 'u1')).toBeUndefined();
+    expect(listPassengers(db, 'hub')).toEqual(['u1']);
+    setPlayerLocation(db, 'u1', 'dock');
+    expect(toggleSeat(db, 'u1', 'dock', T0).ok).toBe(true);
+    expect(listPassengers(db, 'hub')).toEqual([]);
+  });
+
+  it('refuses with nowhere to fly', () => {
+    const db = world();
+    db.prepare("DELETE FROM transit_routes WHERE id = 'dock'").run();
+    expect(toggleSeat(db, 'u1', 'hub', T0)).toMatchObject({ ok: false, message: expect.stringMatching(/No other starports/) });
+  });
+
+  it('refuses away from the starport, and when wanted', () => {
+    const db = world();
+    expect(toggleSeat(db, 'u1', 'nowhere', T0)).toMatchObject({ ok: false });
+    setPlayerLocation(db, 'u1', 'dock');
+    expect(toggleSeat(db, 'u1', 'hub', T0)).toMatchObject({ ok: false, message: expect.stringMatching(/at the starport/) });
     boarding(db);
     setPlayerLocation(db, 'u1', 'dock');
     expect(toggleSeat(db, 'u1', 'hub', T0)).toMatchObject({ ok: false, message: expect.stringMatching(/at the starport/) });
