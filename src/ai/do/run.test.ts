@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { listAudit } from '../../db/repositories/aiAudit.js';
 import { setConfig } from '../../db/repositories/config.js';
+import { getNarrationUsage, setNarrationDailyCap } from '../narration.js';
 import { defineItem } from '../../db/repositories/itemDefs.js';
 import { setConsumableEffect } from '../../db/repositories/mood.js';
 import { addDiscovery } from '../../db/repositories/playerDiscoveries.js';
@@ -536,6 +537,52 @@ describe('onlyGore', () => {
     expect(onlyGore(v(['encouraging suicide or self-harm']))).toBe(false);
     expect(onlyGore(v([undefined]))).toBe(false);
     expect(onlyGore(v([], ['baseline blocklist']))).toBe(false);
+  });
+});
+
+describe('runDo — a narration that names the setting gets one retry (2026-12-17)', () => {
+  // The user, twice: the narrator names the location in nearly every line ("landing-port-36").
+  function narrations(...texts: string[]) {
+    const seen: string[] = [];
+    const c = (async () => null) as Completer;
+    c.detailed = async (_system, user) => { seen.push(user); return { text: texts[Math.min(seen.length, texts.length) - 1] ?? null, moderated: false }; };
+    return { c, seen };
+  }
+
+  it('asks again, saying which name, posts the second line, counts the call, and logs it', async () => {
+    const n = narrations('Kestrel drinks a Water Flask in the Main Complex, thirsty.', 'Kestrel drinks a Water Flask, the cool water easing a dry throat.');
+    const { db, deps, audit } = setup({ narrator: n.c });
+    const before = getNarrationUsage(db, NOW).count;
+    const r = await runDo(deps);
+    expect(r).toMatchObject({ stage: 'narrated', publicPost: 'Kestrel drinks a Water Flask, the cool water easing a dry throat.' });
+    expect(n.seen).toHaveLength(2);
+    expect(n.seen[1]).toContain('Your last line named the setting ("Main Complex")');
+    expect(n.seen[1].startsWith(n.seen[0])).toBe(true);
+    expect(getNarrationUsage(db, NOW).count).toBe(before + 1);
+    expect(JSON.parse(audit().verdict!).setting).toEqual({ named: 'Main Complex', retried: true, stillNamed: false });
+    expect(audit().output).toBe(r.publicPost);
+  });
+
+  it('reduces, never bans: a second line naming it is posted; a failed second call keeps the first', async () => {
+    const again = setup({ narrator: narrations('Kestrel drinks a Water Flask in the Main Complex.', 'Kestrel drinks a Water Flask by the Main Complex doors.').c });
+    expect((await runDo(again.deps)).publicPost).toBe('Kestrel drinks a Water Flask by the Main Complex doors.');
+    expect(JSON.parse(again.audit().verdict!).setting).toMatchObject({ retried: true, stillNamed: true });
+    const empty = setup({ narrator: narrations('Kestrel drinks a Water Flask in the Main Complex.', '').c });
+    expect((await runDo(empty.deps)).publicPost).toBe('Kestrel drinks a Water Flask in the Main Complex.');
+  });
+
+  it("no retry past the server's daily cap, and none when the facts name the place (a failed move there)", async () => {
+    const capped = setup({ narrator: narrations('Kestrel drinks a Water Flask in the Main Complex.', 'unused').c });
+    setNarrationDailyCap(capped.db, 0);
+    expect((await runDo(capped.deps)).publicPost).toBe('Kestrel drinks a Water Flask in the Main Complex.');
+    expect(JSON.parse(capped.audit().verdict!).setting).toEqual({ named: 'Main Complex', retried: false });
+    const n = narrations('Kestrel gives Water Flask to Vael in the Main Complex.', 'unused');
+    const named = setup({
+      narrator: n.c,
+      outcome: { ok: true, narration: { facts: ['Kestrel gives Water Flask to Vael at Main Complex.'], keep: ['Kestrel', 'Vael', 'Water Flask'] }, fallbackLine: '*Kestrel gives Water Flask to Vael.*', privateReply: 'You give Water Flask to Vael.' },
+    });
+    await runDo(named.deps);
+    expect(n.seen).toHaveLength(1);
   });
 });
 

@@ -13,6 +13,8 @@ import {
   isNarrationEnabled,
   NARRATION_MAX_CHARS,
   retryNote,
+  settingNameIn,
+  settingNote,
   type NarrationRequest,
 } from './narration.js';
 import { loreForPrompt } from './lore.js';
@@ -120,6 +122,7 @@ export async function narrate(
     // the player's daily share count it; the hourly limit counts lines, so not again.
     const first = res;
     const note = first.line ? null : retryNote(first.reason, req, style.language);
+    let retried = false;
     const onlyThat = note !== null
       && inspectNarration(first.text, req, pronounsFor(first.text), { lenient: true }).line !== null
       && !hitsBaseline(first.text) && !hitsServerTerm(db, first.text);
@@ -129,6 +132,7 @@ export async function narrate(
     ) {
       audit({ output: res.text, outcome: 'replaced', verdict: { reasons: [res.reason, 'retried'] } });
       res = await attempt(`${user}\n\n${note}`);
+      retried = true;
       if (!res) return null;
     }
     if (!res.line) {
@@ -136,16 +140,37 @@ export async function narrate(
       return null;
     }
     const s = req.setting ?? {};
+    // A line that names the setting gets one retry, if it had none (2026-12-17: the user, twice — the prompt's
+    // rule alone left it in 13 of 18 logged lines). It reduces, never bans: a second line naming it too is
+    // posted; one that fails keeps the first, which passed. A call like any other for the cap and daily share.
+    const needed = [...req.keep, req.canonical];
+    const named = settingNameIn(res.line, s, needed);
+    let setting: Record<string, unknown> | undefined;
+    if (named) {
+      const again = !retried && isNarrationEnabled(db) && !isAiPaused(db, now) && !(actor && isAiBlocked(db, actor))
+        && classifiersReady(ai.safety) && (!ai.narrator.ready || ai.narrator.ready()) && consumeNarrationBudget(db, now, actor);
+      setting = { named, retried: again };
+      if (again) {
+        const second = await attempt(`${user}\n\n${settingNote(named, req.keep, style.language)}`);
+        if (second?.line) {
+          audit({ output: res.text, outcome: 'replaced', verdict: { reasons: [`named the setting ("${named}")`, 'retried'] } });
+          res = second;
+          setting.stillNamed = settingNameIn(second.line, s, needed) !== null;
+        } else setting.kept = second ? `first (${second.reason})` : 'first';
+      }
+    }
+    const line = res.line!;
+    const withSetting = setting ? { setting } : {};
     const verdict = await checkAiOutput(
       db,
-      res.line,
+      line,
       { maxChars: NARRATION_MAX_CHARS, singleLine: true, canonical: req.canonical, facts: [...req.keep, s.place, s.planet, s.weather].join(' '), language: style.language },
       ai.safety,
     );
     // An unchecked bio is screened now, for next time — after this line's own calls and checks.
     if (actor) screenLater(db, [actor], ai.safety, now);
     if (!verdict.ok) {
-      audit({ output: res.text, outcome: 'replaced', verdict: { reasons: verdict.reasons, classifier: verdict.classifier } });
+      audit({ output: res.text, outcome: 'replaced', verdict: { reasons: verdict.reasons, classifier: verdict.classifier, ...withSetting } });
       // Gore alone (a hunt told too vividly) neither alerts the mods nor counts toward the pause.
       if (verdict.flagged && !onlyGore(verdict)) {
         const cats = verdict.classifier?.filter((v) => v.verdict === 'unsafe').map((v) => v.category ?? 'unsafe') ?? [];
@@ -153,7 +178,7 @@ export async function narrate(
       }
       return null;
     }
-    audit({ output: verdict.text, outcome: 'posted', verdict: { classifier: verdict.classifier } });
+    audit({ output: verdict.text, outcome: 'posted', verdict: { classifier: verdict.classifier, ...withSetting } });
     return verdict.text;
   } catch (err) {
     console.warn('AI narration skipped:', err);
