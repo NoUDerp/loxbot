@@ -942,7 +942,8 @@ const gm: Command = {
         if (!getRoute(db, location)) {
           message = 'No such starport.';
         } else {
-          setNextDeparture(db, location, Date.now());
+          // Boarding opens now, with the full boarding window to book before it leaves.
+          setNextDeparture(db, location, Date.now() + getRoute(db, location)!.boarding_window);
           if (!getFlight(db, location)) await tickTransit(buildTransitDeps(interaction.client, db));
           message = `Opened boarding for <#${location}>.`;
         }

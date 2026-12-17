@@ -147,7 +147,8 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 - [ ] `/gm config ai-name name:Aletheia` renames the bot **immediately**.
 - [ ] Weather / error / `/character` **embeds** show the AI name in the footer.
 - [ ] **(Phase 7) Every system announcement is signed** — arrivals, departures,
-  weather shifts, transit/boarding notices read `**<AI name>** · …`.
+  weather shifts and shuttle lines carry the AI name (cards since 2026-12-17;
+  boarding has no notice, only the Departures board).
 
 ## 6. Threads-as-rooms (Phase 6 + Phase 7 eviction)
 
@@ -699,13 +700,16 @@ style cases in `src/ai/do/run.test.ts`, `src/ai/narrator.test.ts`,
   next shuttle.
 - [ ] Press it while wanted, or from another starport's old board → a private
   refusal, no seat.
-- [ ] Delete the board message → a new one appears within a tick (15 s).
+- [ ] Delete the board message → a new one appears within 5 minutes (at once
+  after a restart).
 - [ ] Restart the bot mid-boarding → the same board stays (edited, not
   reposted) and its button still works.
 - [ ] `/gm starport remove` → its board is deleted. `/gm starport depart` → the
   board shows boarding right away.
-- [ ] Without **Manage Messages** → the board is posted but not pinned, and
-  still works.
+- [ ] Without **Pin Messages** → the board is posted but not pinned, and still
+  works.
+- [ ] `/gm starport add` again (same location, new `interval:`) while a shuttle
+  boards → the board still names its destination and it lands there.
 
 ## Regression smoke (any release)
 

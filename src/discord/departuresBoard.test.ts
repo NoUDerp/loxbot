@@ -8,7 +8,7 @@ import { createRoute } from '../db/repositories/transitRoutes.js';
 import { createFlight, listPassengers } from '../db/repositories/flights.js';
 import { getStarportBoard } from '../db/repositories/starportBoards.js';
 import type { TransitRouteRow } from '../types.js';
-import { handleSeatButton, refreshBoard, removeBoard, SEAT_PREFIX } from './departuresBoard.js';
+import { handleSeatButton, refreshBoard, removeBoard, SEAT_PREFIX, VERIFY_EVERY_MS } from './departuresBoard.js';
 
 const MIN = 60_000;
 const T0 = Date.UTC(2026, 11, 17, 14, 0);
@@ -31,12 +31,20 @@ type Payload = { content: string; components: { toJSON(): { components: { custom
 function discord(opts: { sendable?: boolean; fetchError?: { code: number } } = {}) {
   const messages = new Map<string, { id: string; edit: ReturnType<typeof vi.fn>; pin: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn> }>();
   let n = 0;
-  const make = (id: string) => ({ id, edit: vi.fn(async () => {}), pin: vi.fn(async () => {}), delete: vi.fn(async () => {}) });
+  const make = (id: string) => ({
+    id, edit: vi.fn(async () => {}), pin: vi.fn(async () => {}), delete: vi.fn(async () => {}),
+  });
   const send = vi.fn<(p: Payload) => Promise<ReturnType<typeof make>>>(async () => { const m = make(`m${++n}`); messages.set(m.id, m); return m; });
   const channel = {
     isSendable: () => opts.sendable ?? true,
     send,
-    messages: { fetch: vi.fn(async (id: string) => { if (opts.fetchError) throw opts.fetchError; const m = messages.get(id); if (!m) throw { code: 10008 }; return m; }) },
+    messages: { fetch: vi.fn(async (o: { message: string; force: boolean }) => {
+      if (!o.force) throw new Error('board fetches must skip the cache');
+      if (opts.fetchError) throw opts.fetchError;
+      const m = messages.get(o.message);
+      if (!m) throw { code: 10008 };
+      return m;
+    }) },
   };
   const client = { channels: { fetch: vi.fn(async () => channel) } } as unknown as Client;
   return { client, channel, send, messages };
@@ -98,6 +106,60 @@ describe('refreshBoard', () => {
     await refreshBoard(d.client, db, 'nowhere');
     expect(d.send).not.toHaveBeenCalled();
     expect(getStarportBoard(db, 'hub')).toBeUndefined();
+  });
+});
+
+describe('refreshBoard — a board deleted behind the bot\'s back', () => {
+  it('reposts when the edit says Unknown Message (a cached copy hid the deletion)', async () => {
+    const db = world();
+    const d = discord();
+    await refreshBoard(d.client, db, 'hub', { now: T0 });
+    const stale = discord();
+    const deleted = { id: 'm1', edit: vi.fn(async () => { throw { code: 10008 }; }), pin: vi.fn(), delete: vi.fn() };
+    stale.messages.set('m1', deleted);
+    db.prepare('UPDATE transit_routes SET next_departure_at = ? WHERE id = ?').run(T0 + 10 * MIN, 'hub');
+    await refreshBoard(stale.client, db, 'hub', { now: T0 });
+    expect(deleted.edit).toHaveBeenCalled(); // the edit was tried and refused…
+    expect(stale.send).toHaveBeenCalledTimes(1); // …so a new board was posted
+    expect(getStarportBoard(db, 'hub')?.content).toMatch(/Next shuttle/);
+  });
+
+  it('notices an unchanged board is gone on the next check, and on a forced (startup) refresh', async () => {
+    const db = world();
+    db.prepare('UPDATE transit_routes SET next_departure_at = ? WHERE id = ?').run(T0 + 60 * MIN, 'hub'); // the text stays the same throughout
+    const d = discord();
+    await refreshBoard(d.client, db, 'hub', { now: T0 });
+    d.messages.clear();
+    await refreshBoard(d.client, db, 'hub', { now: T0 + VERIFY_EVERY_MS - 1 });
+    expect(d.send).toHaveBeenCalledTimes(1); // not due yet: no calls
+    await refreshBoard(d.client, db, 'hub', { now: T0 + VERIFY_EVERY_MS });
+    expect(d.send).toHaveBeenCalledTimes(2);
+    d.messages.clear();
+    await refreshBoard(d.client, db, 'hub', { now: T0 + VERIFY_EVERY_MS + 1, force: true });
+    expect(d.send).toHaveBeenCalledTimes(3);
+    // A check that finds it in place edits nothing.
+    const m3 = d.messages.get('m3')!;
+    await refreshBoard(d.client, db, 'hub', { now: T0 + 3 * VERIFY_EVERY_MS });
+    expect(m3.edit).not.toHaveBeenCalled();
+    expect(d.send).toHaveBeenCalledTimes(3);
+  });
+
+  it('two refreshes at once post one board', async () => {
+    const db = world();
+    const d = discord();
+    await Promise.all([refreshBoard(d.client, db, 'hub', { now: T0 }), refreshBoard(d.client, db, 'hub', { now: T0 })]);
+    expect(d.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('posts nothing for a starport removed while it waited on Discord', async () => {
+    const db = world();
+    const d = discord();
+    (d.client.channels.fetch as ReturnType<typeof vi.fn>).mockImplementationOnce(async () => {
+      db.prepare("DELETE FROM transit_routes WHERE id = 'hub'").run();
+      return d.channel;
+    });
+    await refreshBoard(d.client, db, 'hub', { now: T0 });
+    expect(d.send).not.toHaveBeenCalled();
   });
 });
 

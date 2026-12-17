@@ -49,3 +49,24 @@ state posted, so an unchanged board costs no API calls.
 - `transit.ts`: the tick and reconcile refresh each board; `openBoarding` and
   the boarding post go.
 - Docs: the guide, both unified docs, tests.md and the README.
+
+## Independent review
+
+- **Deleted boards came back late, or never** (medium, fixed).
+  - A deleted board went unnoticed: the fetch could return discord.js's cached
+    copy, and the edit then failed every tick.
+  - An unchanged board was never checked at all.
+  - Now: fetches are forced, and an Unknown Message on the edit reposts too.
+  - An unchanged board is checked every 5 minutes, and at startup.
+- **Overlapping refreshes could post two boards** (low, fixed). The causes were
+  a slow tick, or `/gm starport depart`. Now there's one refresh per board at a
+  time; the row is saved before pinning, and the route is re-checked before
+  posting.
+- **Re-running `/gm starport add` mid-flight** (an older bug the board made
+  visible, fixed). It reset the destination to '', so passengers landed nowhere.
+  The upsert now keeps the destination.
+- **Past times** (cosmetic, fixed). A time already past read "… ago"; now it
+  reads "any moment now". `/gm starport depart` now gives the full boarding
+  window.
+- **Docs** (fixed): the signed-notice list, the buttons list, "next tick",
+  Pin Messages, and the old "boarding notices" check.

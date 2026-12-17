@@ -14,13 +14,18 @@ const HEADER = '🚀 **Departures**';
 const at = (ms: number, style: 'R' | 't') => `<t:${Math.floor(ms / 1000)}:${style}>`;
 const placeName = (db: Db, id: string) => getLocation(db, id)?.name ?? 'another starport';
 
-/** What a starport's board says now, and whether its booking button is on (only while boarding). */
-export function boardView(db: Db, route: TransitRouteRow): { content: string; open: boolean } {
+/**
+ * What a starport's board says now, and whether its booking button is on (only
+ * while boarding). A time already past reads "any moment now" rather than "… ago".
+ */
+export function boardView(db: Db, route: TransitRouteRow, now: number): { content: string; open: boolean } {
   const flight = getFlight(db, route.id);
   if (flight?.phase === 'boarding') {
-    return { content: `${HEADER}\nNow boarding: **${placeName(db, route.dest_location_id)}**, departs ${at(flight.depart_at, 'R')}. Book a seat below.`, open: true };
+    const departs = flight.depart_at > now ? at(flight.depart_at, 'R') : 'any moment now';
+    return { content: `${HEADER}\nNow boarding: **${placeName(db, route.dest_location_id)}**, departs ${departs}. Book a seat below.`, open: true };
   }
-  const opens = at(route.next_departure_at - route.boarding_window, 'R');
+  const opensAt = route.next_departure_at - route.boarding_window;
+  const opens = opensAt > now ? at(opensAt, 'R') : 'any moment now';
   if (flight?.phase === 'in_flight') {
     return { content: `${HEADER}\nThe shuttle to **${placeName(db, route.dest_location_id)}** is in flight. Next boarding opens ${opens}.`, open: false };
   }

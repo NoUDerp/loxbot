@@ -17,6 +17,8 @@ import { NO_PINGS } from './aiIdentity.js';
 export const SEAT_PREFIX = 'shuttle:seat:';
 /** Discord's "Unknown Message": the board was deleted, so post a new one. */
 const UNKNOWN_MESSAGE = 10008;
+/** An unchanged board is still checked this often (a forced fetch), so a deleted one comes back. */
+export const VERIFY_EVERY_MS = 5 * 60_000;
 
 interface BoardMessage {
   id: string;
@@ -27,7 +29,7 @@ interface BoardMessage {
 interface BoardChannel {
   isSendable(): boolean;
   send(payload: unknown): Promise<BoardMessage>;
-  messages: { fetch(id: string): Promise<BoardMessage> };
+  messages: { fetch(options: { message: string; force: true }): Promise<BoardMessage> };
 }
 
 async function channelFor(client: Client, channelId: string): Promise<BoardChannel | null> {
@@ -41,39 +43,79 @@ function payload(routeId: string, content: string, open: boolean) {
   return { content, components: [new ActionRowBuilder<ButtonBuilder>().addComponents(button)], allowedMentions: NO_PINGS };
 }
 
+const isGone = (error: unknown) => (error as { code?: number } | null)?.code === UNKNOWN_MESSAGE;
+
+/** Per server: when each board was last seen to exist, and which boards are being refreshed right now. */
+const verifiedAt = new WeakMap<Db, Map<string, number>>();
+const busy = new WeakMap<Db, Set<string>>();
+const mapFor = <T>(store: WeakMap<Db, T>, db: Db, make: () => T): T => {
+  let v = store.get(db);
+  if (!v) store.set(db, (v = make()));
+  return v;
+};
+
 /**
- * Bring a starport's board up to date: no Discord calls when it shows the same;
- * an edit when it changed; a new pinned post the first time, or when the old
- * one was deleted. Any other error leaves it for the next tick (no duplicates).
+ * Bring a starport's board up to date. Unchanged: no Discord calls, except a
+ * check every VERIFY_EVERY_MS (or when `force`, as on startup) that it still
+ * exists. Changed: an edit. A new pinned post the first time, or when the old
+ * one is gone (Unknown Message, on the fetch or the edit). Any other error
+ * leaves it for the next tick. One refresh per board at a time, so overlapping
+ * ticks can't post two.
  */
-export async function refreshBoard(client: Client, db: Db, routeId: string): Promise<void> {
+export async function refreshBoard(client: Client, db: Db, routeId: string, opts: { now?: number; force?: boolean } = {}): Promise<void> {
+  const inProgress = mapFor(busy, db, () => new Set<string>());
+  if (inProgress.has(routeId)) return;
+  inProgress.add(routeId);
+  try {
+    await refresh(client, db, routeId, opts.now ?? Date.now(), opts.force ?? false);
+  } finally {
+    inProgress.delete(routeId);
+  }
+}
+
+async function refresh(client: Client, db: Db, routeId: string, now: number, force: boolean): Promise<void> {
   const route = getRoute(db, routeId);
   if (!route) return;
-  const view = boardView(db, route);
+  const view = boardView(db, route, now);
   // The button's state is part of what was shown.
   const shown = `${view.open ? 'open' : 'closed'}\n${view.content}`;
   const stored = getStarportBoard(db, routeId);
-  if (stored?.content === shown) return;
+  const verified = mapFor(verifiedAt, db, () => new Map<string, number>());
+  const due = force || now - (verified.get(routeId) ?? 0) >= VERIFY_EVERY_MS;
+  if (stored?.content === shown && !due) return;
   const channel = await channelFor(client, route.hub_location_id);
   if (!channel) return;
   const body = payload(routeId, view.content, view.open);
   if (stored) {
     let gone = false;
-    const message = await channel.messages.fetch(stored.message_id).catch((error: { code?: number }) => {
-      gone = error?.code === UNKNOWN_MESSAGE;
+    // Forced: a cached copy would hide a deletion the bot wasn't told about.
+    const message = await channel.messages.fetch({ message: stored.message_id, force: true }).catch((error: unknown) => {
+      gone = isGone(error);
       return null;
     });
     if (message) {
-      await message.edit(body);
-      saveStarportBoard(db, { route_id: routeId, message_id: message.id, content: shown });
-      return;
+      if (stored.content !== shown) {
+        const edited = await message.edit(body).then(() => true, (error: unknown) => {
+          if (!isGone(error)) throw error;
+          return false;
+        });
+        if (edited) saveStarportBoard(db, { route_id: routeId, message_id: message.id, content: shown });
+        else gone = true;
+      }
+      if (!gone) {
+        verified.set(routeId, now);
+        return;
+      }
     }
     if (!gone) return;
   }
+  // The starport may have been removed while this waited on Discord.
+  if (!getRoute(db, routeId)) return;
   const sent = await channel.send(body).catch(() => null);
   if (!sent) return;
-  await sent.pin().catch(() => {});
   saveStarportBoard(db, { route_id: routeId, message_id: sent.id, content: shown });
+  verified.set(routeId, now);
+  await sent.pin().catch(() => {});
 }
 
 /** A starport was removed: delete its board (best effort) and the record. */
@@ -83,7 +125,7 @@ export async function removeBoard(client: Client, db: Db, routeId: string): Prom
   deleteStarportBoard(db, routeId);
   // A starport's id is its location's channel id (/gm starport add), and the route may already be gone.
   const channel = await channelFor(client, routeId);
-  const message = await channel?.messages.fetch(stored.message_id).catch(() => null);
+  const message = await channel?.messages.fetch({ message: stored.message_id, force: true }).catch(() => null);
   await message?.delete().catch(() => {});
 }
 

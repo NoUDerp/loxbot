@@ -220,7 +220,7 @@ export interface TransitDeps {
   /** Optional: immediately refresh a location's "who is here" roster. */
   refreshPresence?(locationId: string): Promise<void>;
   /** Optional: bring a starport's departures board up to date (2026-12-17; it replaced the boarding post). */
-  refreshBoard?(routeId: string): Promise<void>;
+  refreshBoard?(routeId: string, opts?: { force?: boolean }): Promise<void>;
   /** Optional: remove the user from any room threads they're a guest of at this location. */
   evictFromRooms?(userId: string, locationId: string): Promise<void>;
 }

@@ -23,8 +23,8 @@ export function buildTransitDeps(client: Client, db: Db): TransitDeps {
     async refreshPresence(locationId) {
       await refreshPresence(client, db, locationId);
     },
-    async refreshBoard(routeId) {
-      await refreshBoard(client, db, routeId);
+    async refreshBoard(routeId, opts) {
+      await refreshBoard(client, db, routeId, opts);
     },
     async evictFromRooms(userId, locationId) {
       await evictGuestFromRooms(client, db, userId, locationId);

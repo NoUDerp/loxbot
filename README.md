@@ -235,7 +235,7 @@ boarding-window; defaults 60/300/60). Also `/gm starport list`,
 `/gm starport remove location:<chan>`, `/gm starport cost location:<chan> fuel:<n>`
 (charter fuel cost from there), and `/gm starport depart location:<chan>` (open
 boarding now, for testing). The bot posts and pins each starport's board itself
-(**Manage Messages** lets it pin; without it the board still works, unpinned).
+(**Pin Messages** lets it pin; without it the board still works, unpinned).
 Removing a starport deletes its board.
 
 ### Starting & Prison (Phase 2D)

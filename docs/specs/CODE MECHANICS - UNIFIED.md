@@ -453,7 +453,10 @@ Each file is the only SQL gateway for its table(s); functions take `db` first.
   `listStarports`, `removeRoute`, `setNextDeparture`, `setRouteDest`,
   `setRotation`, `setRouteCharterFuelCost`.
 - **starportBoards.ts** (2026-12-17) — `getStarportBoard`, `saveStarportBoard`,
-  `deleteStarportBoard`.
+  `deleteStarportBoard`. (`transitRoutes.createRoute`'s upsert no longer
+  overwrites `dest_location_id`: re-adding a starport mid-flight kept passengers
+  heading to '' before. `/gm starport depart` sets the next departure to now +
+  the boarding window.)
 - **flights.ts** — `createFlight`, `getFlight`, `setFlightPhase`,
   `deleteFlight`, `listFlights`,
   `addPassenger`, `removePassenger`, `listPassengers`, `clearPassengers`,
@@ -1521,11 +1524,17 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `buildWeatherDeps`. Movement/Transit deps also expose an optional
   `refreshPresence(locationId)` (wired to presenceDisplay) so location changes
   update the roster instantly. Transit deps also expose `refreshBoard(routeId)`.
-- **departuresBoard.ts** (2026-12-17) — `refreshBoard(client, db, routeId)`:
-  compares `open\ncontent` with `starport_boards.content` (no Discord calls when
-  equal); edits the stored message; posts and pins (best effort) the first time,
-  or again only when the fetch fails with Unknown Message (10008), any other
-  error waits for the next tick. Payload: content + one `🚀 Book a seat` button
+- **departuresBoard.ts** (2026-12-17) — `refreshBoard(client, db, routeId,
+  { now?, force? })`: one refresh per board at a time (in memory per DB, so
+  overlapping ticks can't post twice). Compares `open\ncontent` with
+  `starport_boards.content`: equal → no Discord calls, unless a check is due
+  (`VERIFY_EVERY_MS` = 5 min since it was last seen, or `force` from
+  `reconcileTransit`). Otherwise a forced fetch (`{ message, force: true }`: a
+  cached copy would hide a deletion), then an edit if the text changed; Unknown
+  Message (10008) on the fetch or the edit → post again (after re-checking the
+  route still exists), save the row, then pin (best effort). Any other error
+  waits for the next tick. `boardView(db, route, now)` shows past times as
+  "any moment now". Payload: content + one `🚀 Book a seat` button
   (`SEAT_PREFIX` + route id, disabled unless boarding), `NO_PINGS`.
   `removeBoard` (deletes message + row; `/gm starport remove`).
   `handleSeatButton(interaction, db)` → `toggleSeat`, ephemeral reply; routed

@@ -184,7 +184,7 @@ export async function reconcileTransit(deps: TransitDeps): Promise<void> {
         while (next <= now) next += route.departure_interval;
         setNextDeparture(deps.db, route.id, next);
       }
-      await deps.refreshBoard?.(route.id);
+      await deps.refreshBoard?.(route.id, { force: true });
     } catch (error) {
       console.error(`transit reconcile failed for starport ${route.id}:`, error);
     }
