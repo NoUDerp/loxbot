@@ -7,6 +7,7 @@ import { getConsumableEffect } from '../db/repositories/mood.js';
 import { holderContents } from '../world/inventory.js';
 import { BEGIN_BUTTON_ID, runOrientation } from '../discord/orientation.js';
 import { languageChoices } from '../discord/languageChoice.js';
+import { charactersHere } from '../world/look.js';
 
 const interactionCreate: BotEvent = {
   name: Events.InteractionCreate,
@@ -29,6 +30,9 @@ const interactionCreate: BotEvent = {
           .slice(0, 25)
           .map((s) => ({ name: s.name, value: s.itemId }));
         await interaction.respond(choices);
+      } else if (interaction.commandName === 'look' && interaction.guildId) {
+        // The other characters in your place (2026-12-17).
+        await interaction.respond(charactersHere(getDb(interaction.guildId), interaction.user.id, String(interaction.options.getFocused())));
       } else if ((interaction.commandName === 'ai' || interaction.commandName === 'character') && interaction.options.getFocused(true).name === 'language') {
         // The narration language: the fixed list (and, for a player, "server default").
         await interaction.respond(languageChoices(String(interaction.options.getFocused()), { withDefault: interaction.commandName === 'character' }));

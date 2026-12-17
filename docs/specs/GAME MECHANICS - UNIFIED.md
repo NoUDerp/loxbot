@@ -355,6 +355,35 @@ location you currently occupy.
   progress. If you rejoin and register again it's a **fresh character** — your
   balance resets to the 1000 starter (you don't keep old credits).
 
+### Looking at others: `/look` and Perception (2026-12-17)
+
+- `/look who:<character>` (autocomplete: the other active characters in your
+  location; a typed name also works) shows that character's **whole profile**
+  (portrait, species, pronouns, origin, demeanor, bio), privately. Never your
+  own (`/character`), never someone elsewhere. No balance or mood numbers.
+- **Perception** (0–100, starts at 10; on `/character`) adds what the sheet
+  doesn't say, read with the Perception you came with:
+
+  | Points | Tier | Also noticed |
+  |---|---|---|
+  | 0–14 | Unobservant | — |
+  | 15–34 | Observant | condition: the mood bar furthest from 50, if 20+ away ("Vael looks worn out."; else "Vael seems steady enough.") |
+  | 35–54 | Keen | + wealth, in buckets: under 100 nearly empty, under 1,000 light, under 5,000 comfortably off, under 20,000 heavy, then real wealth |
+  | 55–74 | Sharp | + up to 3 pieces of `gear` they hold, by name |
+  | 75–100 | Uncanny | + condition in two phrases |
+
+  Lines use names, never pronouns.
+- **Growth.**
+  - A look: the first at each character per UTC day gives `ceil((100 − P) / 25)`
+    (+4 at 10, +1 from 76, 0 at 100), for up to 5 characters a day.
+  - Exploring: the first time you stand in a place, +1 (arriving, spawning, a
+    GM move).
+- **Noticing.** The target notices if their Perception is above the looker's
+  (before this look's gain). The looker is told; a narration card ("*Vael
+  notices Derpy watching.*") is posted in the location, at most once an hour
+  per pair.
+- Starting over resets Perception and its gains; leaving and rejoining keeps it.
+
 ---
 
 ## 3. The world: locations & visibility
@@ -765,7 +794,8 @@ their `/character` sheet (**Post as <name>**; press again to stop).
 | Command | Effect |
 |---|---|
 | (Begin Orientation button) | Run the orientation wizard to create your character, or (asked first) start over from scratch |
-| `/character [language]` | View your character sheet; Edit name/bio/portrait; with character posts on, **Post as <name>**; `language:` your own narration language (or server default) |
+| `/character [language]` | View your character sheet (with Perception); Edit name/bio/portrait; with character posts on, **Post as <name>**; `language:` your own narration language (or server default) |
+| `/look who` | Look over another character in your place: whole profile, plus what your Perception notices (§2) |
 | (right-click a message → Apps) | **Who posted this?**, **Edit character post**, **Delete character post** |
 | `/register name species` | Fallback character creation (no bio/traits/nickname) |
 | `/do text:<…>` | Say what your character does in your own words; the AI picks one game action (risky ones ask you first) and narrates it (when narration is on) |

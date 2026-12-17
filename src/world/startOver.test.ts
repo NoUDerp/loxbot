@@ -54,6 +54,8 @@ describe('startOver — what a fresh start clears', () => {
     db.prepare("INSERT INTO room_keys VALUES ('t1','u2'), ('t2','u1'), ('t2','u3')").run();
     db.prepare("INSERT INTO character_posts VALUES ('m1','u1','c1',1)").run();
     db.prepare("INSERT INTO player_drip VALUES ('u1',5,40)").run();
+    db.prepare("INSERT INTO player_skills VALUES ('u1','perception',60), ('u2','perception',30)").run();
+    db.prepare("INSERT INTO skill_gains VALUES ('u1','perception','explore','far','',1,1), ('u2','perception','explore','far','',1,1)").run();
 
     const out = startOver(db, fresh, () => 0);
     expect(out).toMatchObject({ ok: true, spawnId: 'spawn', oldLocationId: 'far', oldRoomThreads: ['t1'], guestRoomThreads: ['t2'] });
@@ -65,6 +67,9 @@ describe('startOver — what a fresh start clears', () => {
     expect(getBalance(db, 'u1')).toBe(1000);
     const count = (sql: string) => (db.prepare(sql).get() as { n: number }).n;
     expect(count("SELECT count(*) n FROM inventory_stacks WHERE holder_id = 'u1'")).toBe(0);
+    expect(count("SELECT count(*) n FROM player_skills WHERE user_id = 'u1'")).toBe(0); // Perception starts afresh
+    expect(count("SELECT count(*) n FROM skill_gains WHERE user_id = 'u1'")).toBe(0);
+    expect(count("SELECT count(*) n FROM player_skills WHERE user_id = 'u2'")).toBe(1);
     expect(count("SELECT count(*) n FROM inventory_stacks WHERE holder_id = 'u2'")).toBe(1);
     expect(count("SELECT count(*) n FROM item_instances WHERE holder_type = 'player'")).toBe(0);
     expect(count('SELECT count(*) n FROM item_instances')).toBe(1);

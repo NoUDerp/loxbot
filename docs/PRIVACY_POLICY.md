@@ -1,6 +1,6 @@
 # Privacy Policy — loxbot
 
-**Last updated: 2026-12-16**
+**Last updated: 2026-12-17**
 
 > **Fill in the placeholders** in `[BRACKETS]` before publishing. This is a
 > plain-language template describing how loxbot actually handles data — it is
@@ -24,7 +24,14 @@ controlled by the Server operator:
   and portrait image link, current location, imprisonment status.
 - **Gameplay state** — your inventory (item stacks and unique items, including
   each unique item's history of events such as created/traded/stolen/looted),
-  credit balance, mining/travel/flight state, and discovered locations.
+  credit balance, mining/travel/flight state, discovered locations, and skill
+  points (Perception) with what raised them: the places you first stood in, and,
+  for two days, which characters you looked at with `/look` (to count each once
+  a day).
+- **What others can see with `/look`** — another player in the same place can
+  see your character's profile (portrait, species, pronouns, origin, demeanor,
+  bio), and, with enough Perception, rough impressions of your mood, wealth and
+  gear (never the numbers).
 - **Law-system records** — "wanted" status (crime, fine, expiry) and logs used to
   enforce gameplay rules, specifically theft attempts (thief, victim, location,
   outcome, time) and accusations (accuser, target, time).

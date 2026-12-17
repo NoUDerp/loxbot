@@ -1,5 +1,6 @@
 import { EmbedBuilder } from 'discord.js';
 import type { CharacterSheet } from '../types.js';
+import { perceptionTier } from '../world/skills.js';
 
 /** The sheet. `narratorNote` (src/discord/profileCheck.ts) says what the narrator does with the profile, when it runs here. */
 export function characterEmbed(sheet: CharacterSheet, aiName?: string, narratorNote?: string | null): EmbedBuilder {
@@ -14,6 +15,7 @@ export function characterEmbed(sheet: CharacterSheet, aiName?: string, narratorN
       { name: 'Credits', value: String(sheet.balance), inline: true },
       { name: 'Location', value: sheet.locationName ?? 'In transit', inline: true },
       { name: 'Mood', value: `😊 ${sheet.mood.happiness}  ⚡ ${sheet.mood.energy}  🛋 ${sheet.mood.comfort}  💬 ${sheet.mood.sociability}`, inline: false },
+      { name: 'Perception', value: `${sheet.perception} (${perceptionTier(sheet.perception)})`, inline: true },
     );
   if (narratorNote) embed.addFields({ name: 'Narrator', value: narratorNote, inline: false });
   if (sheet.portraitUrl) embed.setThumbnail(sheet.portraitUrl);

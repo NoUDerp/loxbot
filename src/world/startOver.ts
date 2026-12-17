@@ -18,6 +18,7 @@ export const WIPED_TABLES = [
   'inventory_stacks', 'item_instances', // what the character carries (holder 'player')
   'player_discoveries', 'mining_sessions', 'player_mood',
   'rooms', 'room_keys', // rooms the character owns (with everyone's keys to them), and keys it holds
+  'player_skills', 'skill_gains', // Perception and what it grew from: the new character starts afresh
 ] as const;
 
 /** Tables that name the player but stay: records about the person, not the character. */
@@ -71,6 +72,8 @@ export function startOver(db: Db, input: Parameters<typeof registerCharacter>[1]
       db.prepare('DELETE FROM player_discoveries WHERE user_id = ?').run(u);
       db.prepare('DELETE FROM mining_sessions WHERE player_id = ?').run(u);
       db.prepare('DELETE FROM player_mood WHERE user_id = ?').run(u);
+      db.prepare('DELETE FROM player_skills WHERE user_id = ?').run(u);
+      db.prepare('DELETE FROM skill_gains WHERE user_id = ?').run(u);
       db.prepare('DELETE FROM players WHERE user_id = ?').run(u);
       const res = registerCharacter(db, input, rng);
       if (!res.ok) throw new Refused(res);

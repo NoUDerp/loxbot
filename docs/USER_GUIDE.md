@@ -119,6 +119,24 @@ are then reposted under your character's name and portrait.
 - `/register name:<name> species:<species>` is a bare-bones fallback for
   creating a character, with no bio or traits. Use orientation if you can.
 
+### Looking at others and Perception
+
+- `/look who:<character>` shows another character in your place: their
+  portrait, species, pronouns, origin, demeanor and bio. Only you see it.
+- **Perception** decides what else you notice. It starts at 10 and goes up to
+  100; your sheet shows it.
+  - At 15, you notice how they seem ("Vael looks worn out").
+  - At 35, a hint of their wealth.
+  - At 55, up to three pieces of gear they carry.
+  - At 75, more about how they seem.
+- **It grows** when you look at someone, the first time each day for each
+  character, for up to 5 characters a day. The higher it is, the less each
+  look adds. Standing somewhere for the first time adds 1.
+- **Being noticed.** If the character you look at has more Perception than
+  you, they notice. A card in the channel says "Vael notices Derpy watching",
+  and you're told too. Each pair gets at most one card an hour.
+- Starting over resets Perception to 10.
+
 ### Moving around
 - `/move` goes only to places a GM has linked to where you stand. Walking is
   free. A vehicle is faster but costs a fare, and only some routes have one.
@@ -372,7 +390,8 @@ Full details: [Privacy Policy](PRIVACY_POLICY.md) and
 | Command | What it does |
 |---|---|
 | **Begin Orientation** (button in #orientation) | Create your character, or start over from scratch |
-| `/character` | Your sheet; **Edit Character**; **Post as <name>** when character posts are on; `language:` your narration language |
+| `/character` | Your sheet (with your Perception); **Edit Character**; **Post as <name>** when character posts are on; `language:` your narration language |
+| `/look who:<…>` | Look another character in your place over; what you notice depends on your Perception |
 | `/register` | Fallback character creation (no bio or traits) |
 | `/do text:<…>` | Act in your own words (when AI narration is on) |
 | `/move` | Travel to a linked place |
