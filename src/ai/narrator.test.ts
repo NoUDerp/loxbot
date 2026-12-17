@@ -126,6 +126,12 @@ describe('narrate — one retry for a missing name (live arrivals, 2026-12-17)',
     expect(audit.sort()).toEqual(['posted', 'replaced']);
   });
 
+  it('retries a line where the narrator spoke as itself (2026-12-17)', async () => {
+    const c = sequence('I watch Vael arrive, curious as ever.', 'Vael arrives, rain beading on a grey coat.');
+    expect(await narrate(freshDb(), arrival, ai(c), NOW)).toBe('Vael arrives, rain beading on a grey coat.');
+    expect(c.calls[1].user).toContain('Your last line spoke as yourself ("I")');
+  });
+
   it('retries once only, and falls back if the second line misses too', async () => {
     const c = sequence('A stranger arrives.');
     expect(await narrate(freshDb(), arrival, ai(c), NOW)).toBeNull();

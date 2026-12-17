@@ -45,7 +45,7 @@ describe('buildMovementDeps announce', () => {
     // Narration is on by default, so the line is queued, not awaited; with no AI client the static line goes out.
     await deps.announce('c1', '*Vael arrives.*', { kind: 'arrival', keep: ['Vael'] });
     await vi.waitFor(() => expect(send).toHaveBeenCalledWith({
-      embeds: [{ color: NARRATION_COLOR, author: { name: 'The Curious' }, description: '*Vael arrives.*' }],
+      embeds: [{ color: NARRATION_COLOR, description: '*Vael arrives.*' }],
       allowedMentions: { parse: [] },
     }));
   });

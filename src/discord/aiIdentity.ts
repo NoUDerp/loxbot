@@ -44,15 +44,16 @@ const SUBTEXT = '\n-# ';
 /** A narration card: what Discord gets for an embed. */
 export interface NarrationCard {
   color: number;
-  author: { name: string };
   description: string;
   footer?: { text: string };
 }
 
 /**
  * A narrated line, as a card that stands apart from players' chat
- * (2026-12-17): a coloured bar, the narrator's name on top, the line inside, and
- * a `/do`'s subtext line ("Victory · 2 hide") as the card's small footer. A
+ * (2026-12-17): a coloured bar, the line inside, and a `/do`'s subtext line
+ * ("Victory · 2 hide") as the card's small footer. No narrator's name on top:
+ * the bar marks it as narration, and the bot posting it already bears the name
+ * (the user, 2026-12-17: "there is no need for The Curious in that"). A
  * mention in a card never notifies, and Discord is told to ping nobody anyway.
  * `embed` false (no Embed Links in that channel): the signed line instead.
  */
@@ -61,11 +62,9 @@ export function narrationMessage(db: Db, text: string, embed = true):
   | ReturnType<typeof aiWrittenMessage> {
   if (!embed) return aiWrittenMessage(db, text);
   const cut = text.lastIndexOf(SUBTEXT);
-  // A card's author holds 256 characters; the AI name has no cap of its own.
-  const author = { name: getWorldAiName(db).slice(0, 256) };
   const card: NarrationCard = cut === -1
-    ? { color: NARRATION_COLOR, author, description: text }
-    : { color: NARRATION_COLOR, author, description: text.slice(0, cut), footer: { text: text.slice(cut + SUBTEXT.length) } };
+    ? { color: NARRATION_COLOR, description: text }
+    : { color: NARRATION_COLOR, description: text.slice(0, cut), footer: { text: text.slice(cut + SUBTEXT.length) } };
   return { embeds: [card], allowedMentions: NO_PINGS };
 }
 

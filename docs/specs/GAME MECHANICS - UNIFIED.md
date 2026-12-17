@@ -52,8 +52,15 @@ location you currently occupy.
     arrivals included, weather changes, shuttle announcements and `/do` lines,
     whether the AI wrote them or the plain line stood in) is posted as a
     **card** (2026-12-17), so it stands apart from players' chat: a lavender
-    bar down the left, the narrator's name on top, the line inside, and a
+    bar down the left, the line inside (no name on top since 2026-12-17: the
+    bot posting it bears the narrator's name), and a
     `/do`'s small result line ("Victory · Loot: 2× hide.") as the card's footer.
+    The narrator is **never in the scene** (2026-12-17: a live `/do` ended "I
+    note his unexpected joy with quiet curiosity"): third person, no I, me, my,
+    we, us or our in its own words (a character's quoted speech may). Both
+    prompts say so; in English a code check backs it: a line narration gets one
+    retry, and a `/do` narration loses the offending sentence if the rest still
+    names everything, else the plain line is posted.
     Where the bot lacks Embed Links in a channel, or Discord refuses a card,
     it's the signed line instead. Game notices (deaths, mining, wanted) stay
     signed lines and still mention the player. Shuttle boarding has no post:

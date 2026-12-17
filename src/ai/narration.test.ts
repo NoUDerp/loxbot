@@ -284,6 +284,19 @@ describe('numbers in other scripts (narration language, 2026-12-15)', () => {
   });
 });
 
+describe('inspectNarration — the narrator never speaks as itself (2026-12-17)', () => {
+  const req = { kind: 'arrival', canonical: '*Vael arrives.*', keep: ['Vael'] } as const;
+  it('refuses an English line in the first person (not in lenient mode, which a retry can fix), and skips the check in another language', () => {
+    expect(inspectNarration('I watch Vael arrive, rain on a grey coat.', req, new Set())).toEqual({ line: null, reason: 'first person ("I")' });
+    expect(inspectNarration('I watch Vael arrive, rain on a grey coat.', req, new Set(), { lenient: true }).line).not.toBeNull();
+    expect(inspectNarration('Vael arrives, rain on a grey coat.', req, new Set()).line).toBe('Vael arrives, rain on a grey coat.');
+    expect(inspectNarration('Vael llega y yo lo veo.', req, null).line).not.toBeNull(); // another language: the prompt's rule alone
+  });
+  it('tells the model so on the retry', () => {
+    expect(retryNote('first person ("I")', req)).toMatch(/^Your last line spoke as yourself \("I"\)\. .*third person.*"Vael"/);
+  });
+});
+
 describe('retryNote — the one retry after a missing name or a long line (2026-12-17)', () => {
   const req = { kind: 'arrival', canonical: '*Vael arrives.*', keep: ['Vael'] } as const;
   it('says what was missed, or that it was too long, and repeats the required strings', () => {

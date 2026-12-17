@@ -10,7 +10,7 @@ import { RISKY } from './do/risky.js';
 import { PLAYER_PRONOUN_RULE, PRONOUN_RULE } from './pronouns.js';
 import { doTools } from './do/tools.js';
 import { ACTOR, NOW, buildWorld } from './doEval/world.js';
-import { buildNarrationPrompt, NAME_RULE, type NarrationRequest } from './narration.js';
+import { buildNarrationPrompt, NAME_RULE, SELF_RULE, type NarrationRequest } from './narration.js';
 import { PROMPT_LABELS } from './profile.js';
 import { DEFAULT_STYLE, type NarrationStyle } from './style.js';
 
@@ -38,11 +38,20 @@ function scene() {
 
 const style = (s: Partial<NarrationStyle>): NarrationStyle => ({ ...DEFAULT_STYLE, ...s });
 /** The pronoun rules came after the style work (2026-12-16): the fixture predates them. /do has a second one. */
-/** Without the rules added since the snapshot: pronouns (both), and naming characters (line narration, 2026-12-17). */
+/**
+ * Without the rules added since the snapshot: pronouns (both), naming characters
+ * (line narration, 2026-12-17) and the narrator never in the scene (both,
+ * 2026-12-17), whose /do wording of the narrator's interest is mapped back.
+ */
+const REWORDED: [now: string, before: string][] = [
+  [' and, lightly, a quiet interest in the organics, shown in what you notice', ' and, lightly, your own quiet interest in the organics'],
+  ['. Let a quiet interest in the organics show, lightly, in what you notice', '. Let your own quiet interest in the organics show, lightly'],
+];
 const sansPronounRule = <T extends { system: string }>(p: T, doRule = false): T => {
-  const rules = doRule ? [PRONOUN_RULE, PLAYER_PRONOUN_RULE] : [PRONOUN_RULE, NAME_RULE];
+  const rules = doRule ? [SELF_RULE, PRONOUN_RULE, PLAYER_PRONOUN_RULE] : [SELF_RULE, PRONOUN_RULE, NAME_RULE];
   for (const r of rules) expect(p.system).toContain(`${r}\n`);
-  return { ...p, system: rules.reduce((t, r) => t.replace(`${r}\n`, ''), p.system) };
+  const system = rules.reduce((t, r) => t.replace(`${r}\n`, ''), p.system);
+  return { ...p, system: REWORDED.reduce((t, [now, before]) => t.replace(now, before), system) };
 };
 
 describe('the default style changes nothing (the pronoun rule, added since, aside)', () => {
@@ -181,9 +190,9 @@ describe('prompt labels', () => {
 describe('review fixes (2026-12-15)', () => {
   it('gives the personality its own sentence at low and high without a voice', () => {
     const high = narratorPrompt('The Curious', where, facts, undefined, null, [], [], style({ creativity: 'high' })).system;
-    expect(high).toContain('within the same length. Let your own quiet interest in the organics show, lightly. No game words');
+    expect(high).toContain('within the same length. Let a quiet interest in the organics show, lightly, in what you notice. No game words');
     const low = narratorPrompt('The Curious', where, facts, undefined, null, [], [], style({ creativity: 'low' })).system;
-    expect(low).toContain('with at most a touch of atmosphere. Let your own quiet interest in the organics show, lightly. No game words');
+    expect(low).toContain('with at most a touch of atmosphere. Let a quiet interest in the organics show, lightly, in what you notice. No game words');
     const voiced = narratorPrompt('The Curious', where, facts, undefined, null, [], [], style({ creativity: 'high', voice: 'Wry.' })).system;
     expect(voiced).toContain('within the same length, in the manner described above. No game words');
   });
