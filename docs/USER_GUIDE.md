@@ -89,7 +89,7 @@ sheet. The welcome says when this applies to you.
 - `/profile` changes your whole profile: pick your species, origin and
   demeanor again from the server's lists (each saves at once), and its button
   opens the same form for your name, pronouns, bio and portrait. Only you see
-  it. Asking `/do` to change your profile ("change my bio") points you here; a
+  it, and the menus close after 10 minutes. Asking `/do` to change your profile ("change my bio") points you here; a
   change in the story ("dye my hair") is roleplay and is narrated.
 - **Pronouns are yours to write.** In **Edit Character**, type any pronouns
   (they/them, she/her, xe/xem, "no pronouns, use my name"…), up to 30
@@ -488,6 +488,7 @@ tools, which are under `/ai`.
    Optionally, set a respawn point with `/gm config respawn`.
 4. **Add species** players can pick: `/gm species add`. Optionally, set the
    trait choices offered (pronouns, origin, demeanor) with `/gm traits set`.
+   Players pick from these at orientation and can pick again with `/profile`.
    The pronoun choices are orientation's quick picks; players can type any
    pronouns in orientation's form or later with **Edit Character**.
 5. **Set up channels:**
@@ -512,7 +513,7 @@ tools, which are under `/ai`.
 | `/gm world` | Planets (categories) |
 | `/gm link`, `/gm travel` | Travel links between places; default walk time |
 | `/gm config` | Spawn, respawn, channels, GM role, AI names, narration, character posts, wanted rules |
-| `/gm species`, `/gm traits` | What players can pick at orientation |
+| `/gm species`, `/gm traits` | What players can pick at orientation and in `/profile` |
 | `/gm player` | Move, release, restore, back up, kill or grant to a player; set or clear wanted; clear a portrait; block from AI |
 | `/gm condition`, `/gm biome`, `/gm planet`, `/gm weather` | Weather |
 | `/gm map` | Map detail threshold |

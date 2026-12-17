@@ -86,6 +86,7 @@ export type Trait = 'species' | 'origin' | 'demeanor';
  * from the server's lists, as at orientation. They reach the narrator's
  * prompt unscreened (src/ai/profile.ts), so no free text is ever taken.
  */
+/** Callers keep the profile's screen verdict with `keepScreenThrough` (src/ai/profile.ts): `/profile` does. */
 export function editTraits(db: Db, userId: string, fields: Partial<Record<Trait, string>>): { ok: boolean; reason?: string } {
   const player = getPlayer(db, userId);
   if (!player || player.state !== 'active') return { ok: false, reason: 'You have not registered a character yet.' };

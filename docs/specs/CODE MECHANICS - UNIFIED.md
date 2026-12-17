@@ -532,7 +532,8 @@ Pure; `now`/`rng` injected; no discord.js.
   `getNeighbors`, idempotent).
 - **character.ts** — `editTraits(db,userId,{species?,origin?,demeanor?})`
   (2026-12-17, `/profile`: only values on the server's lists — `speciesExists`,
-  `getTraitOptions` — else nothing changes; species via `setSpecies`).
+  `getTraitOptions` — else nothing changes; species via `setSpecies`; callers
+  keep the screen verdict with `keepScreenThrough`).
   `editCharacter(db,userId,fields)` (reject if no active
   character; applies profile via `setCharacterProfile`; species not an accepted
   field, only `editTraits` changes it; pronouns are trimmed, blank → null, and
@@ -1324,7 +1325,11 @@ counts as a failed check.
   than in the name and traits — fail *now*, so a server term added later stops
   it); `approved` with no bio (every other field is from a GM's list, or the
   name); else `unchecked` / `approved` / `refused` by the hash in
-  `profile_screen`. Out-of-character words are checked in the bio excerpt only,
+  `profile_screen`. `keepScreenThrough(db, userId, change)` (2026-12-17,
+  review of `/profile`) runs a change to GM-listed traits and moves a verdict
+  on the old line to the new line's hash, so one pick neither shows a refused
+  bio to others again nor keeps an approved one from the narrator.
+  Out-of-character words are checked in the bio excerpt only,
   with no exemption (a character may be called Gemini; a bio has no reason to
   talk about models); so are `PROMPT_LABELS` — every label of the narrators'
   user messages ("Event line", "What happened", "Required strings", "Setting",
@@ -1840,8 +1845,10 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `profileComponents` — a menu each for species, origin and demeanor from the
   server's lists, deduped, ≤100 characters, ≤25, left out when empty, current
   pick marked — and the `profile:details` button; a pick goes through
-  `editTraits` and redraws; the button runs `editDetails`, not awaited, so the
-  menus keep working; 10 minutes), `register`, `room`, `sell`,
+  `editTraits` inside `keepScreenThrough` and always redraws (a refused one
+  then says why in a private follow-up); the button runs `editDetails`, not
+  awaited; 10 minutes, then `CLOSED` and no components, and a form sent later
+  redraws without them), `register`, `room`, `sell`,
   `steal`, `trade`, `wanted`, `weather`
   (no `/board` — shuttle boarding is the departures board's button). `register` still exists as a
   fallback but its `registerCharacter(db,{...,profile?},rng)` now also stores the

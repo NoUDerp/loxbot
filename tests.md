@@ -810,7 +810,9 @@ style cases in `src/ai/do/run.test.ts`, `src/ai/narrator.test.ts`,
 - [ ] Pick a new species, then an origin → each saves at once and the sheet
   updates; `/character` and `/look` show them.
 - [ ] The button → the Edit Character form, prefilled; save a new bio → the
-  sheet updates. While the form is open the menus still work.
+  sheet updates. Dismiss a form and the menus still work.
+- [ ] A bio the safety check refused stays hidden from `/look` after you pick a
+  new species. After 10 minutes the menus go and the message says so.
 - [ ] A server with no species added → no species menu.
 - [ ] `/character` → **Edit Character** still works as before.
 - [ ] `/do change my bio` → a private reply pointing to `/profile`; nothing

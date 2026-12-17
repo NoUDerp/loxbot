@@ -364,7 +364,9 @@ location you currently occupy.
   (`/gm species`, `/gm traits`), never typed: they reach the narrator
   unscreened. Species is description only (sheet, look card, map title, the
   narrator's profile); no rule reads it. The button opens the Edit Character
-  form (name, pronouns, bio, portrait). A `/do` asking to change the sheet
+  form (name, pronouns, bio, portrait). A new pick keeps the safety check's
+  verdict on the bio and pronouns: they are what it judged (review). The menus
+  close after 10 minutes. A `/do` asking to change the sheet
   itself ("change my bio", "make my species fox") gets a private pointer to
   `/profile` and nothing else; a change within the story ("dye my hair") is
   roleplay.

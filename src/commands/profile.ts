@@ -8,12 +8,14 @@ import { getCharacterProfile, getPlayer } from '../db/repositories/players.js';
 import { listSpecies } from '../db/repositories/species.js';
 import { editDetails, type SheetView } from '../discord/characterForm.js';
 import { characterEmbed } from '../discord/characterSheet.js';
+import { keepScreenThrough } from '../ai/profile.js';
 import { narratorNote } from '../discord/profileCheck.js';
 import { buildCharacterSheet, editTraits, type Trait } from '../world/character.js';
 import type { Command, Db } from '../types.js';
 
 /** How long the menus stay open. */
 const OPEN_MS = 10 * 60_000;
+export const CLOSED = 'These menus have closed: use `/profile` again to change more.';
 
 /**
  * A menu each for species, origin and demeanor, from the server's lists (as
@@ -60,9 +62,11 @@ const profile: Command = {
       await interaction.editReply({ content: 'You have not registered a character yet.' });
       return;
     }
+    // Once the menus close, a form sent late redraws the sheet without them (review, 2026-12-17).
+    let open = true;
     const view: SheetView = (note) => ({
       embeds: [characterEmbed(buildCharacterSheet(db, userId)!, getWorldAiName(db), note)],
-      components: profileComponents(db, userId),
+      components: open ? profileComponents(db, userId) : [],
     });
     await interaction.editReply({ content: 'Pick from the menus to change a trait; the button changes the rest.', ...view(await narratorNote(db, userId)) });
     const msg = await interaction.fetchReply();
@@ -70,17 +74,16 @@ const profile: Command = {
     for (;;) {
       const c = await msg.awaitMessageComponent({ filter: (i) => i.user.id === userId, time: Math.max(1, until - Date.now()) }).catch(() => null);
       if (!c) {
-        await interaction.editReply({ components: [] }).catch(() => {});
+        open = false;
+        await interaction.editReply({ content: CLOSED, components: [] }).catch(() => {});
         return;
       }
       if (c.isStringSelectMenu()) {
         const field = c.customId.replace(/^profile:/, '') as Trait;
-        const saved = editTraits(db, userId, { [field]: c.values[0] });
-        if (!saved.ok) {
-          await c.reply({ content: saved.reason ?? 'Nothing was changed.', flags: MessageFlags.Ephemeral });
-          continue;
-        }
+        const saved = keepScreenThrough(db, userId, () => editTraits(db, userId, { [field]: c.values[0] }));
+        // Redrawn either way: a refused pick isn't left showing, and a list a GM changed is read afresh.
         await c.update(view(await narratorNote(db, userId)));
+        if (!saved.ok) await c.followUp({ content: saved.reason ?? 'Nothing was changed.', flags: MessageFlags.Ephemeral });
       } else if (c.isButton()) {
         // Not awaited: while the form is open the menus keep working.
         void editDetails(c, db, view).catch((err: unknown) => console.error('profile edit failed', err));

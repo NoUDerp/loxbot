@@ -7,11 +7,15 @@ import { createPlayer, getCharacterProfile, getPlayer, setCharacterProfile } fro
 import { addSpecies } from '../db/repositories/species.js';
 import { upsertLocation } from '../db/repositories/locations.js';
 import { editTraits } from '../world/character.js';
+import { profileStatus, screenProfile, withheldFromOthers } from '../ai/profile.js';
+import type { SafetyClassifier } from '../ai/safety/classifier.js';
 
 let db: Database.Database;
 vi.mock('../db/connection.js', () => ({ getDb: () => db }));
 vi.mock('../discord/profileCheck.js', () => ({ narratorNote: async () => null, checkProfileAfterSave: async () => null }));
-const { default: profile, profileComponents } = await import('./profile.js');
+const editDetailsMock = vi.fn(async () => {});
+vi.mock('../discord/characterForm.js', () => ({ editDetails: (...a: unknown[]) => editDetailsMock(...(a as [])) }));
+const { default: profile, profileComponents, CLOSED } = await import('./profile.js');
 
 function world() {
   db = new Database(':memory:');
@@ -81,7 +85,7 @@ describe('/profile', () => {
         return {
           customId: p.customId, values: p.values ?? [], user: { id: 'u1' },
           isStringSelectMenu: () => p.values !== undefined, isButton: () => p.values === undefined,
-          update: vi.fn(async (v: unknown) => { updates.push(v); }), reply: vi.fn(async (v: unknown) => { replies.push(v); }),
+          update: vi.fn(async (v: unknown) => { updates.push(v); }), followUp: vi.fn(async (v: unknown) => { replies.push(v); }),
         };
       }),
     };
@@ -89,22 +93,49 @@ describe('/profile', () => {
     return { i, replies, updates, done: profile.execute(i as never) };
   }
 
-  it('saves a pick at once and redraws the sheet; at the end the menus go', async () => {
+  it('saves a pick at once and redraws the sheet; at the end the menus go, and say so', async () => {
     world();
     const t = run([{ customId: 'profile:species', values: ['Fox'] }, { customId: 'profile:demeanor', values: ['Calm'] }]);
     await t.done;
     expect(getPlayer(db, 'u1')?.species).toBe('Fox');
     expect(getCharacterProfile(db, 'u1')?.demeanor).toBe('Calm');
     expect(t.updates).toHaveLength(2);
-    expect(t.i.editReply).toHaveBeenLastCalledWith({ components: [] });
+    expect(t.i.editReply).toHaveBeenLastCalledWith({ content: CLOSED, components: [] });
   });
 
-  it('says why a pick was refused, privately, and changes nothing', async () => {
+  it('says why a pick was refused, privately, changes nothing, and redraws the menus so the refused pick is not left showing', async () => {
     world();
     const t = run([{ customId: 'profile:origin', values: ['Royalty'] }]);
     await t.done;
     expect(t.replies).toEqual([{ content: "That origin isn't on this server's list. Nothing was changed.", flags: MessageFlags.Ephemeral }]);
+    expect(t.updates).toHaveLength(1);
     expect(getCharacterProfile(db, 'u1')?.origin).toBe('Spacer');
+  });
+
+  it('a form sent after the menus closed redraws the sheet without them (review, 2026-12-17)', async () => {
+    world();
+    let view: ((note: string | null) => { components: unknown[] }) | undefined;
+    editDetailsMock.mockImplementationOnce(async (_c: unknown, _db: unknown, v: typeof view) => { view = v; });
+    const t = run([{ customId: 'profile:details' }]);
+    await t.done;
+    expect(view!(null).components).toEqual([]);
+  });
+
+  it("a pick keeps the safety check's verdict on the bio: a refused bio stays hidden from others, an approved one stays in use (review)", async () => {
+    world();
+    setCharacterProfile(db, 'u1', { bio: 'A long scar and a longer story.' });
+    const says = (word: string): SafetyClassifier[] => [{ name: 'j', complete: (async () => word) as SafetyClassifier['complete'] }];
+    await screenProfile(db, 'u1', says('UNSAFE'), 0);
+    expect(withheldFromOthers(db, 'u1')).toEqual({ bio: true, pronouns: false });
+    await run([{ customId: 'profile:species', values: ['Fox'] }, { customId: 'profile:origin', values: ['Colonist'] }]).done;
+    expect(profileStatus(db, 'u1').state).toBe('refused');
+    expect(withheldFromOthers(db, 'u1')).toEqual({ bio: true, pronouns: false });
+
+    setCharacterProfile(db, 'u1', { bio: 'A quiet trader.' });
+    await screenProfile(db, 'u1', says('SAFE'), 0);
+    expect(profileStatus(db, 'u1').state).toBe('approved');
+    await run([{ customId: 'profile:demeanor', values: ['Calm'] }]).done;
+    expect(profileStatus(db, 'u1')).toMatchObject({ state: 'approved', line: expect.stringContaining('demeanor: Calm') });
   });
 
   it('needs a character first', async () => {
