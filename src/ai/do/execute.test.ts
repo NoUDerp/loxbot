@@ -53,6 +53,8 @@ describe('executeDoAction', () => {
     const out = await run('move', { destination: 'Abrogate Tavern' });
     expect(out.ok).toBe(false);
     expect(out.narration?.keep).toEqual(['Kestrel', 'Abrogate Tavern']);
+    // Where they are goes unnamed: the line is posted in its channel (2026-12-17).
+    expect(out.narration?.facts).toEqual(['Kestrel tries to set off for Abrogate Tavern but cannot go.', expect.stringMatching(/^Why: /), 'Kestrel stays put.']);
     expect(out.fallbackLine).toContain('Abrogate Tavern');
     expect(getPlayer(db, ACTOR)!.current_location_id).toBe('main-complex');
   });
@@ -61,10 +63,11 @@ describe('executeDoAction', () => {
     const { db, run } = setup();
     const dropped = await run('drop', { item: 'Ferrite Ore', quantity: 3 });
     expect(dropped).toMatchObject({ ok: true, privateReply: 'Dropped 3× Ferrite Ore.' });
-    expect(dropped.narration?.facts[0]).toContain('Kestrel drops 3× Ferrite Ore');
+    expect(dropped.narration?.facts).toEqual(['Kestrel drops 3× Ferrite Ore on the ground.']);
     expect(carried(db, 'ferrite-ore')).toBe(1);
     const picked = await run('pick_up', { item: 'Ferrite Ore', quantity: 2 });
     expect(picked.ok).toBe(true);
+    expect(picked.narration?.facts).toEqual(['Kestrel picks up 2× Ferrite Ore from the ground.']);
     expect(carried(db, 'ferrite-ore')).toBe(3);
   });
 
@@ -83,8 +86,10 @@ describe('executeDoAction', () => {
     expect(won.subtext).toMatch(/^Victory · Loot: .*1× Glow Gland.*\.$/);
     expect(won.privateReply).toContain('You best the Rock Mite!');
     expect(won.narration?.keep).toEqual(['Kestrel', 'Rock Mite']);
+    expect(won.narration?.facts[0]).toBe('Kestrel hunts a Rock Mite and kills it.');
     const escaped = await setup('abrogate-mine').run('hunt', { creature: 'Rock Mite' }, [0.99, 0.99]);
     expect(escaped.subtext).toBe('Defeated · escaped with their life.');
+    expect(escaped.narration?.facts).toEqual(['Kestrel hunts a Rock Mite, loses the fight, and barely escapes alive.']);
   });
 
   it('a death posts the 💀 line instead of a narration', async () => {
@@ -102,6 +107,7 @@ describe('executeDoAction', () => {
     const mined = await run('mine', { resource: 'Ferrite Ore' });
     expect(mined).toMatchObject({ ok: true });
     expect(mined.privateReply).toContain('~5 min');
+    expect(mined.narration?.facts).toEqual(['Kestrel starts mining Ferrite Ore. It will take a while.']);
     const look = await run('look', {});
     expect(look.narration).toBeUndefined();
     expect(look.privateReply).toContain('**Abrogate Mine**');

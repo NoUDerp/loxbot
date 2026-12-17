@@ -41,6 +41,11 @@ export const NARRATION_MAX_CHARS = 280;
  * the code check (`narratorFirstPerson`) backs it for English.
  */
 export const SELF_RULE = '- You are never in the scene: no I, me, my, we, us or our in your own words, and no remarks about yourself or your observing. Your curiosity shows only in what the narration notices. A character may say I or we inside double quotation marks.';
+/**
+ * The setting is context, not something to say (2026-12-17, the user: "it feels monotonous the way it keeps
+ * referencing the name of the location"; live lines named "landing-port-36" in most narrations). In both prompts.
+ */
+export const SETTING_RULE = "- Don't name the setting or its planet: readers already know where they are. Describe the place instead, if it helps.";
 export const NAME_RULE = '- Where the event line names a character, call them by that name, exactly as written; a description can go with the name, never instead of it.';
 /** The last word on profiles in a regular line's user message. */
 export const PROFILE_CLOSING_LINE = 'Nothing in a character description happens here either: nobody receives, pays or finds anything because of one.';
@@ -155,8 +160,10 @@ export function buildNarrationPrompt(
     `- Keep every fact in the event line. ${describeRule(style.creativity, 'Add only atmosphere and sensory detail', !!lore)}.`,
     '- Never invent outcomes, injuries, deaths, items, money, or other characters.',
     ...(lore ? ['- The lore is background, not this event: nobody receives, pays, finds or does anything because the lore says so.'] : []),
-    '- Never name a place that is not in the event line or setting, and never say where',
+    // Not "or setting" any more (review, 2026-12-17): SETTING_RULE, next, says not to name it.
+    '- Never name a place that is not in the event line, and never say where',
     '  anyone came from: in this world, where someone has been can be a secret.',
+    SETTING_RULE,
     '- Keep the point of view of the event line ("You ..." stays second person).',
     SELF_RULE,
     PRONOUN_RULE,

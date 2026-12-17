@@ -257,7 +257,9 @@ arrivals, departures, weather changes and hunt results in a line of prose. The
 game still decides everything. The narrator only describes what already
 happened, and if it can't write a safe line, the plain game line is posted
 instead. It narrates from outside the scene and doesn't speak as itself: no
-"I" or "we" of its own (a character may say them in quoted speech).
+"I" or "we" of its own (a character may say them in quoted speech). It
+describes where you are rather than naming it, since you already know where
+you are. A place you set off for is still named.
 
 In game channels, narration (arrivals, departures, weather, shuttles and
 `/do` lines) appears as a **card**, so it's easy to tell apart from players'

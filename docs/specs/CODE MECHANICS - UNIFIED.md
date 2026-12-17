@@ -764,7 +764,13 @@ the content-safety layer (§7c) before it is posted.
   instead of it. `SELF_RULE` (2026-12-17, both prompts): the narrator is never
   in the scene (no I/me/my/we/us/our in its own words, no remarks about its
   observing); the `/do` prompt's "your own quiet interest" became "a quiet
-  interest … shown in what you notice". `inspectNarration` rejects an English
+  interest … shown in what you notice". `SETTING_RULE` (2026-12-17, both
+  prompts, after the "never say where anyone came from" rule): don't name the
+  setting or its planet, describe it; the "Setting:" line stays in the user
+  message; line narration's place rule no longer says "or setting" (review).
+  `executeDoAction`'s facts no longer carry "at ${place}" (a refused
+  move "stays put"). `narratorStyle.test` strips it with the other rules added
+  since the fixture. `inspectNarration` rejects an English
   line (`pronouns` given) with `first person ("I")` from
   `narratorFirstPerson` (src/ai/pronouns.ts: outside double-quoted speech, names
   skipped; not "mine", all-caps US/ME or hyphenated Unit-I). The line is read
