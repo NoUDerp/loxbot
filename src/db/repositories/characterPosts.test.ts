@@ -50,31 +50,87 @@ describe('character posts record', () => {
 });
 
 describe('character posts switches', () => {
-  it('is off for a server until a GM turns it on', () => {
+  it('is on for a server unless a GM turns it off (opt-out since 2026-12-17)', () => {
     const db = fresh();
-    expect(isCharacterPostsEnabled(db)).toBe(false);
-    setCharacterPostsEnabled(db, true);
     expect(isCharacterPostsEnabled(db)).toBe(true);
     setCharacterPostsEnabled(db, false);
     expect(isCharacterPostsEnabled(db)).toBe(false);
+    setCharacterPostsEnabled(db, true);
+    expect(isCharacterPostsEnabled(db)).toBe(true);
   });
 
-  it('is off for a player until they opt in', () => {
+  it('is on for a new player, who can turn it off and on again', () => {
     const db = fresh();
     createPlayer(db, { userId: 'u1', characterName: 'Vael', species: 'thren', locationId: 'L', now: 0 });
-    expect(getPlayer(db, 'u1')?.post_as_character).toBe(0);
-    setPostAsCharacter(db, 'u1', true);
     expect(getPlayer(db, 'u1')?.post_as_character).toBe(1);
     setPostAsCharacter(db, 'u1', false);
     expect(getPlayer(db, 'u1')?.post_as_character).toBe(0);
+    setPostAsCharacter(db, 'u1', true);
+    expect(getPlayer(db, 'u1')?.post_as_character).toBe(1);
   });
 
-  it('adds the player switch to an older database', () => {
+  it("keeps a player's choice when they rejoin: off stays off", () => {
+    const db = fresh();
+    createPlayer(db, { userId: 'u1', characterName: 'Vael', species: 'thren', locationId: 'L', now: 0 });
+    setPostAsCharacter(db, 'u1', false);
+    createPlayer(db, { userId: 'u1', characterName: 'Mira', species: 'thren', locationId: 'L', now: 5 });
+    expect(getPlayer(db, 'u1')?.post_as_character).toBe(0);
+  });
+
+  const olderDb = () => {
     const db = new Database(':memory:');
     db.exec(`CREATE TABLE players (user_id TEXT PRIMARY KEY, character_name TEXT NOT NULL, species TEXT NOT NULL,
       current_location_id TEXT, state TEXT NOT NULL DEFAULT 'active', created_at INTEGER NOT NULL)`);
     db.prepare("INSERT INTO players (user_id, character_name, species, created_at) VALUES ('u1', 'Vael', 'thren', 0)").run();
+    return db;
+  };
+
+  it('adds the player switch to an older database, on', () => {
+    const db = olderDb();
+    applySchema(db);
+    expect(getPlayer(db, 'u1')?.post_as_character).toBe(1);
+    // A new player there is on too.
+    createPlayer(db, { userId: 'u2', characterName: 'Mira', species: 'thren', locationId: 'L', now: 1 });
+    expect(getPlayer(db, 'u2')?.post_as_character).toBe(1);
+  });
+
+  it('upgrades a database from before this change: the column there defaults to 0, the players are at 0, and no marker', () => {
+    const db = new Database(':memory:');
+    db.exec(`CREATE TABLE players (user_id TEXT PRIMARY KEY, character_name TEXT NOT NULL, species TEXT NOT NULL,
+      current_location_id TEXT, state TEXT NOT NULL DEFAULT 'active', created_at INTEGER NOT NULL,
+      post_as_character INTEGER NOT NULL DEFAULT 0)`);
+    db.exec('CREATE TABLE config (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    db.prepare("INSERT INTO players (user_id, character_name, species, created_at) VALUES ('u1', 'Vael', 'thren', 0)").run();
+    applySchema(db);
+    expect(getPlayer(db, 'u1')?.post_as_character).toBe(1);
+    // The column's default there is still 0: a new player is on all the same.
+    createPlayer(db, { userId: 'u2', characterName: 'Mira', species: 'thren', locationId: 'L', now: 1 });
+    expect(getPlayer(db, 'u2')?.post_as_character).toBe(1);
+  });
+
+  it('switches existing players on once, where the server switch was never set (nobody could have chosen)', () => {
+    const db = fresh();
+    db.prepare("DELETE FROM config WHERE key = 'post_as_character_opt_out'").run(); // as before this change
+    createPlayer(db, { userId: 'u1', characterName: 'Vael', species: 'thren', locationId: 'L', now: 0 });
+    createPlayer(db, { userId: 'u2', characterName: 'Mira', species: 'thren', locationId: 'L', now: 0 });
+    db.prepare('UPDATE players SET post_as_character = 0').run();
+    applySchema(db);
+    expect([getPlayer(db, 'u1')?.post_as_character, getPlayer(db, 'u2')?.post_as_character]).toEqual([1, 1]);
+    // Once only: a later opt-out survives the next start.
+    setPostAsCharacter(db, 'u1', false);
     applySchema(db);
     expect(getPlayer(db, 'u1')?.post_as_character).toBe(0);
+  });
+
+  it("leaves players alone where a GM had set the server switch (they could have chosen)", () => {
+    for (const was of [true, false]) {
+      const db = fresh();
+      db.prepare("DELETE FROM config WHERE key = 'post_as_character_opt_out'").run();
+      setCharacterPostsEnabled(db, was);
+      createPlayer(db, { userId: 'u1', characterName: 'Vael', species: 'thren', locationId: 'L', now: 0 });
+      db.prepare('UPDATE players SET post_as_character = 0').run();
+      applySchema(db);
+      expect(getPlayer(db, 'u1')?.post_as_character, String(was)).toBe(0);
+    }
   });
 });

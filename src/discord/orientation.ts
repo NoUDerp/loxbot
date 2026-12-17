@@ -13,6 +13,8 @@ import { listSpecies } from '../db/repositories/species.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { getDb } from '../db/connection.js';
 import { registerCharacter, whereToStart } from '../commands/register.js';
+import { readsMessages } from '../lib/intents.js';
+import { postsAsCharacterNow } from '../world/characterPosts.js';
 import { makeVisibilityFns } from './visibility.js';
 import { refreshPresence } from './presenceDisplay.js';
 import { removeRoomMember } from './roomThreads.js';
@@ -300,7 +302,8 @@ export async function runOrientation(interaction: ButtonInteraction): Promise<vo
       await setCharacterNickname(member, name);
 
       const sheetWith = (note: string | null) => characterEmbed(buildCharacterSheet(db, interaction.user.id)!, getWorldAiName(db), note);
-      const welcome = `${startingOver ? `You've started over. ${res.message}` : res.message}\n\n${whereToStart(res.spawnId, !!res.imprisoned)}`;
+      const posts = postsAsCharacterNow(db, interaction.user.id, readsMessages(interaction.client));
+      const welcome = `${startingOver ? `You've started over. ${res.message}` : res.message}\n\n${whereToStart(res.spawnId, !!res.imprisoned, posts)}`;
       await sub.editReply({ content: welcome, embeds: [sheetWith(await narratorNote(db, interaction.user.id))] });
       // Screen the bio now rather than at its first use, and refresh the sheet's note.
       const note = await checkProfileAfterSave(db, interaction.user.id);

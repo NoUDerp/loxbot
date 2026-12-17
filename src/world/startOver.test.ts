@@ -41,6 +41,13 @@ describe('startOver — what a fresh start clears', () => {
     expect([...WIPED_TABLES, ...KEPT_TABLES].sort()).toEqual(playerTables(db));
   });
 
+  it('keeps a player\'s "off" for character posts: a new character does not switch it back on', () => {
+    const db = world();
+    db.prepare("UPDATE players SET post_as_character = 0 WHERE user_id = 'u1'").run();
+    expect(startOver(db, fresh, () => 0)).toMatchObject({ ok: true });
+    expect(getPlayer(db, 'u1')?.post_as_character).toBe(0);
+  });
+
   it('deletes the old character and makes the new one at spawn, with a fresh profile and the starter money', () => {
     const db = world();
     const p = () => getPlayer(db, 'u1')!;
@@ -59,8 +66,9 @@ describe('startOver — what a fresh start clears', () => {
     expect(out).toMatchObject({ ok: true, spawnId: 'spawn', oldLocationId: 'far', oldRoomThreads: ['t1'], guestRoomThreads: ['t2'] });
     expect(p()).toMatchObject({
       character_name: 'Mira', species: 'corvid', current_location_id: 'spawn', state: 'active', created_at: LATER,
-      bio: 'A crow.', origin: null, demeanor: null, profile_screen: null, post_as_character: 0,
+      bio: 'A crow.', origin: null, demeanor: null, profile_screen: null,
       narration_language: 'German', // the person's language, not the character's
+      post_as_character: 1, // and the person's choice about character posts
     });
     expect(getBalance(db, 'u1')).toBe(1000);
     const count = (sql: string) => (db.prepare(sql).get() as { n: number }).n;

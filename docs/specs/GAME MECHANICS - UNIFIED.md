@@ -283,7 +283,9 @@ location you currently occupy.
   image URL**. The reply (2026-12-17) links the channel you start in and says
   what to do there (the roster, `/move`, `/map`, `/character`; in a cell,
   that `/move` reaches only the prison's places until release). `/register`'s
-  reply links it too.
+  reply links it too. While character posts reach the player (§19b), it adds
+  that their messages in game channels are reposted as their character: `\`
+  speaks as yourself, and `/character` turns it off.
 - **Starting over from scratch (2026-12-16).** A player with a character who
   presses Begin Orientation is asked first: **Start over** or **Keep my
   character**. Choosing Start over runs the same wizard, and the old character
@@ -708,11 +710,21 @@ All three require both characters to be **co-located, active, and not in transit
 
 ## 19b. Character posts
 
-Post as your character instead of yourself, Tupperbox-style. **Off by default**,
-in three places: the bot's operator enables message reading (`CHARACTER_POSTS`
-and Discord's Message Content intent), a GM turns it on for the server
-(`/gm config character-posts enabled:true`), and each player turns it on from
-their `/character` sheet (**Post as <name>**; press again to stop).
+Post as your character instead of yourself, Tupperbox-style. **On by default**
+(opt-out since 2026-12-17). Any of three can turn it off:
+- the bot's operator, with `CHARACTER_POSTS=false`. Message reading also needs
+  Discord's Message Content intent switched on in the Developer Portal; without
+  it the bot starts with character posts off and logs why;
+- a GM, for the server (`/gm config character-posts enabled:false`);
+- each player, from their `/character` sheet (**Posting as <name> ✓**: press to
+  stop, press again to resume).
+
+A new player starts with it on, and a player's choice is kept when they rejoin
+or start over. While the bot can't read messages, the sheet keeps the switch
+but says character posts aren't running yet. While posts reach them, the welcome after making a character
+says so and how to stop. When this changed, worlds where no GM had ever set
+the server switch had every player switched on once: nobody there could have
+chosen.
 
 - **What happens:** your message in a game location (or a room there) is
   reposted under your character's name and portrait, and your original is
@@ -726,9 +738,9 @@ their `/character` sheet (**Post as <name>**; press again to stop).
   "clyde", or "everyone"/"here"); a character name that would pass for
   someone else — the game's AI voices (The Curious, The Order, The Safety, or
   whatever a GM named them) or another active character's name, in any case.
-- **A new character starts with the switch off**, even if a retired one of
-  yours had it on. A post can't show link previews if you can't embed links
-  there yourself.
+- **A new player starts with the switch on**; a rejoining player, or one who
+  starts over, keeps the setting they had. A post can't show link previews if
+  you can't embed links there yourself.
 - **Your portrait shows publicly** on every post (it must be an https link;
   if it is a Discord attachment link that has expired, your own avatar is used).
   A GM can remove one with `/gm player clear-portrait`.

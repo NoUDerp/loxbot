@@ -1,6 +1,6 @@
 # Privacy Policy — loxbot
 
-**Last updated: 2026-12-16**
+**Last updated: 2026-12-17**
 
 > **Fill in the placeholders** in `[BRACKETS]` before publishing. This is a
 > plain-language template describing how loxbot actually handles data — it is
@@ -58,9 +58,9 @@ a **role** reflecting in-game status (e.g. a "wanted" role).
   the user ID of the GM who saved it and when. Each upload, refusal and clear is
   also in the 30-day log.
 
-**While character posts are on** (off by default: the bot's operator must enable
-message reading, a GM must turn the feature on for the server, and **you** must
-turn it on from your `/character` sheet), loxbot reads the messages you send in
+**While character posts are on** (on by default since 2026-12-17: the bot's
+operator or a GM can turn them off for a server, and **you** can turn them off
+for yourself from your `/character` sheet at any time), loxbot reads the messages you send in
 the server's game channels, reposts each one under your character's name and
 portrait image, and deletes your original. It keeps, for **180 days**, a record
 of which reposted message is yours (the message ID, your user ID, the channel and

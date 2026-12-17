@@ -32,7 +32,7 @@ Engineering-wise: strict TypeScript, a pure game core that never touches Discord
 
 ## 3. Paths forward
 
-**Character posts (Tupperbox-style) — merged to `master` 2026-12-15 (not tried on a live server).** Players who opt in post as their character in game channels: the bot reposts each message through its webhook under the character's name and portrait, then deletes the original. Off unless the operator enables message reading (`CHARACTER_POSTS=true` plus the Message Content intent), a GM turns it on (`/gm config character-posts`) and the player flips the switch on their sheet. "Who posted this?", "Edit character post" and "Delete character post" in the message's Apps menu; 🚩 reports reach the player; who-posted-what kept 180 days. Plan: `docs/plans/2026-12-14-character-posts.md`.
+**Character posts (Tupperbox-style) — merged to `master` 2026-12-15 (not tried on a live server).** Players post as their character in game channels: the bot reposts each message through its webhook under the character's name and portrait, then deletes the original. On by default since 2026-12-17 (opt-out): the operator can set `CHARACTER_POSTS=false`, a GM can turn it off (`/gm config character-posts enabled:false`) and each player can flip the switch on their sheet; message reading still needs the Message Content intent in the Developer Portal, and without it the bot starts with character posts off (plan: `docs/plans/2026-12-17-character-posts-default-on.md`). "Who posted this?", "Edit character post" and "Delete character post" in the message's Apps menu; 🚩 reports reach the player; who-posted-what kept 180 days. Plan: `docs/plans/2026-12-14-character-posts.md`.
 
 ### 3a. The AI dungeon-master layer (the new direction)
 

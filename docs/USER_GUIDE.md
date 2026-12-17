@@ -71,9 +71,10 @@ describe an action in your own words with `/do`, for example
 👍/👎, or a number like 1️⃣ 2️⃣ 3️⃣. Questions about your own belongings come
 as a private dropdown instead. Unanswered questions expire after about a minute.
 
-**7. Speak as your character (if your server allows it).** Press
-**Post as <name>** on your `/character` sheet. Your messages in game channels
-are then reposted under your character's name and portrait.
+**7. You speak as your character.** On most servers, your messages in game
+channels are reposted under your character's name and portrait. Start a
+message with `\` to speak as yourself, or turn it off on your `/character`
+sheet. The welcome says when this applies to you.
 
 > The bot never sends direct messages. Anything private appears as a reply only
 > you can see ("Only you can see this").
@@ -307,12 +308,14 @@ lines are simply posted plain.
 
 ## Character posts
 
-Tupperbox-style posting: speak as your character instead of yourself. This is
-off unless the bot's host and a GM have both turned it on, and then each player
-opts in.
+Tupperbox-style posting: speak as your character instead of yourself. It's
+**on by default**. The bot's host or a GM can turn it off for the whole server,
+and each player can turn it off for themselves.
 
-- **To turn it on:** press **Post as <name>** on your `/character` sheet. Press
-  it again to stop. A new character starts with it off.
+- **To turn it off:** press **Posting as <name> ✓** on your `/character` sheet.
+  Press it again to turn it back on. Your choice stays if you start over or
+  leave and come back. If the sheet says character posts aren't running on
+  this bot yet, nothing is reposted until the host sets them up.
 - **What happens:**
   - Your message in a game channel, or in a room there, is reposted under your
     character's name and portrait, and your original is deleted.
@@ -366,7 +369,7 @@ Full details: [Privacy Policy](PRIVACY_POLICY.md) and
 | Command | What it does |
 |---|---|
 | **Begin Orientation** (button in #orientation) | Create your character, or start over from scratch |
-| `/character` | Your sheet; **Edit Character**; **Post as <name>** when character posts are on; `language:` your narration language |
+| `/character` | Your sheet; **Edit Character**; while character posts are on, **Posting as <name> ✓** (press to turn it off); `language:` your narration language |
 | `/register` | Fallback character creation (no bio or traits) |
 | `/do text:<…>` | Act in your own words (when AI narration is on) |
 | `/move` | Travel to a linked place |
@@ -472,9 +475,13 @@ tools, which are under `/ai`.
 - `/gm player ai-block` keeps one player's actions away from the AI.
 
 ### Character posts
-1. The bot's host enables them (see the [README](../README.md#character-posts-setup)).
+They're on by default. For them to work:
+1. The bot's host switches on the Message Content intent (see the
+   [README](../README.md#character-posts-setup)). Until then nothing is
+   reposted, and `/gm config character-posts` says so.
 2. The bot needs **Manage Webhooks** and **Manage Messages** in game channels.
-3. Turn them on with `/gm config character-posts enabled:true`.
+   Without them, messages stay as typed and the mod-feed is told.
+3. To turn them off for the server: `/gm config character-posts enabled:false`.
 
 The full rules, numbers and defaults are in
 [GAME MECHANICS — UNIFIED](specs/GAME%20MECHANICS%20-%20UNIFIED.md).

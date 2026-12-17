@@ -239,7 +239,7 @@ export function isOwnWebhookPost(m: Pick<Message, 'webhookId' | 'applicationId'>
 async function missingPermission(client: Client, db: Db, guildId: string, channelId: string): Promise<void> {
   if (alerted.has(guildId)) return;
   alerted.add(guildId);
-  await postModFeed(client, db, `🔧 Character posts are on, but I need **Manage Webhooks** and **Manage Messages** in <#${channelId}> (and wherever else they're missing); messages there stay as typed. I'll say this once until I restart.`);
+  await postModFeed(client, db, `🔧 Character posts are on, but I need **Manage Webhooks** and **Manage Messages** in <#${channelId}> (and wherever else they're missing); messages there stay as typed. (Character posts are on by default; \`/gm config character-posts enabled:false\` turns them off.) I'll say this once until I restart.`);
 }
 
 /** The messageCreate handler: repost a player's message as their character, when it should be. Never throws. */

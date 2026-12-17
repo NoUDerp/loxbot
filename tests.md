@@ -508,16 +508,29 @@ location with a creature.
 
 ## 14. Character posts
 
-Setup: `CHARACTER_POSTS=true` in the bot's environment, the **Message Content
-Intent** on in the Developer Portal, the bot restarted, and Manage Webhooks +
-Manage Messages for the bot in game channels.
+Setup (on by default since 2026-12-17): the **Message Content Intent** on in
+the Developer Portal, the bot restarted, and Manage Webhooks + Manage Messages
+for the bot in game channels. `CHARACTER_POSTS` unset or blank means on.
 
-- [ ] `/gm config character-posts` (no option) → says off, with no warnings.
-  `enabled:true` → on; the mod-feed logs it. Without the env flag → a warning that
-  the bot isn't reading messages.
-- [ ] `/character` → a **Post as <name>** button (only with posts on); press →
-  it turns green and the line above explains, including the `\`, `((`, `//`
-  way out. Press again → off.
+- [ ] With the Message Content intent **off** in the Developer Portal → the bot
+  still starts; its log says the login with the message intents failed and
+  character posts are off. `/gm config character-posts` → on, with a warning
+  that the bot isn't reading messages. Switch the intent on and restart → no
+  warning.
+- [ ] `CHARACTER_POSTS=false` → the bot asks for no message intents; nothing is
+  reposted.
+- [ ] `/gm config character-posts` (no option) on a server that never set it →
+  says on. `enabled:false` → off; the mod-feed logs it; `/character` shows no
+  button. `enabled:true` → on again.
+- [ ] `/character` → **Posting as <name> ✓** (on by default), with the line
+  above explaining the `\`, `((`, `//` way out. Press → off (**Post as <name>**).
+  Press again → on.
+- [ ] Turn it off, then start over (or leave and rejoin) → still off. A new
+  player's welcome says "Your messages in game channels are reposted as your
+  character…"; with it off, or with posts off for the server, it doesn't.
+- [ ] After updating, in a world where no GM had set `character-posts`, every
+  existing player is on; a player who then turns it off stays off after a
+  restart.
 - [ ] Switch on, then type "Hello." in your location → within a second or two it
   is reposted as your character with your portrait; your original is gone. No
   one is pinged by "@everyone" or a mention in a post.
@@ -528,8 +541,10 @@ Manage Messages for the bot in game channels.
 - [ ] A message in a channel that isn't a location, or in a location where your
   character isn't → left as typed.
 - [ ] In your room (thread) at your location → reposted in the room.
-- [ ] Switch off on the sheet → left as typed. Another player who never opted in
+- [ ] Switch off on the sheet → left as typed. Another player who turned it off
   → left as typed.
+- [ ] With the bot not reading messages (intent off) → `/character` keeps the
+  switch but says character posts aren't running on this bot yet.
 - [ ] Right-click a post → Apps → **Who posted this?** → "<@you>, as **Name**",
   privately, no ping. On an ordinary message → "That isn't a character post".
 - [ ] **Edit character post** on your own post → a form with the text (without
