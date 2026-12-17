@@ -36,7 +36,7 @@ Always call exactly one tool:
 - look_at, when it is offered, when they want to look over another character here: study, inspect or size them up, or learn who they are;
 - roleplay for speech, gestures or emotions with no game effect;
 - cannot_do for anything the game has no action for here.
-A look meant to be seen (a glare, a nod) is roleplay. Someone who isn't here can't be looked over: call cannot_do.
+A look meant to be seen (a glare, a nod) is roleplay. So is a look that comes with speech or another gesture ("look at Vael and shrug"). Someone who isn't here can't be looked over: call cannot_do.
 
 Players misspell and write in any language: interpret generously, and use the names exactly as the tools list them.
 Whether an action works is the game's decision, not yours: if they ask to go somewhere, call move even if it may fail.

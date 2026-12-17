@@ -253,8 +253,10 @@ location you currently occupy.
     told and the same notice card is posted, under the same limits; unnoticed, the
     reply is the card alone. Offered only when someone else is here; two of the
     same name are asked about, the question naming whose character each is (no
-    confirmation follows a look). A look meant to be seen (a glare, a nod) stays
-    roleplay; someone who isn't here is refused (the model is told to). Before this, such a look became the place list, nothing, or a
+    confirmation follows a look). A look meant to be seen (a glare, a nod), or
+    one with speech or another gesture ("look at Vael and shrug"), stays
+    roleplay; someone who isn't here is refused. These last are the model's
+    instructions, not code checks. Before this, such a look became the place list, nothing, or a
     narrated roleplay line that told everyone (AI log, 2026-12-17).
   - **Only what you know.** The AI is told about places you've discovered or can
     walk to from here, never the rest of the map.
