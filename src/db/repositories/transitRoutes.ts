@@ -6,8 +6,8 @@ export function createRoute(db: Db, row: TransitRouteRow): void {
        (id, hub_location_id, dest_location_id, vehicle_channel_id, flight_duration, departure_interval, boarding_window, next_departure_at)
      VALUES (@id, @hub_location_id, @dest_location_id, @vehicle_channel_id, @flight_duration, @departure_interval, @boarding_window, @next_departure_at)
      ON CONFLICT(id) DO UPDATE SET
+       -- Not dest_location_id: a shuttle boarding or in flight is going there (each boarding sets it anyway).
        hub_location_id = excluded.hub_location_id,
-       dest_location_id = excluded.dest_location_id,
        vehicle_channel_id = excluded.vehicle_channel_id,
        flight_duration = excluded.flight_duration,
        departure_interval = excluded.departure_interval,

@@ -8,6 +8,7 @@ import { holderContents } from '../world/inventory.js';
 import { BEGIN_BUTTON_ID, runOrientation } from '../discord/orientation.js';
 import { languageChoices } from '../discord/languageChoice.js';
 import { charactersHere } from '../world/look.js';
+import { handleSeatButton, SEAT_PREFIX } from '../discord/departuresBoard.js';
 
 const interactionCreate: BotEvent = {
   name: Events.InteractionCreate,
@@ -44,6 +45,12 @@ const interactionCreate: BotEvent = {
 
     if (interaction.isButton() && interaction.customId === BEGIN_BUTTON_ID && interaction.guildId) {
       await runOrientation(interaction);
+      return;
+    }
+
+    // A departures board's "Book a seat" (2026-12-17): routed here, so it works after a restart.
+    if (interaction.isButton() && interaction.customId.startsWith(SEAT_PREFIX) && interaction.guildId) {
+      await handleSeatButton(interaction, getDb(interaction.guildId));
       return;
     }
 

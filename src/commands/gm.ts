@@ -100,6 +100,7 @@ import {
 import { formatUsd } from '../ai/spend.js';
 import { readsMessages } from '../lib/intents.js';
 import type { Command, Db } from '../types.js';
+import { removeBoard } from '../discord/departuresBoard.js';
 
 export function makeRouteId(hubId: string, destId: string): string {
   return `${hubId}:${destId}`;
@@ -925,6 +926,7 @@ const gm: Command = {
         deleteFlight(db, location);
         clearPassengers(db, location);
         removeRoute(db, location);
+        await removeBoard(interaction.client, db, location);
         message = 'Starport removed.';
       } else if (sub === 'list') {
         const ports = listStarports(db);
@@ -940,7 +942,8 @@ const gm: Command = {
         if (!getRoute(db, location)) {
           message = 'No such starport.';
         } else {
-          setNextDeparture(db, location, Date.now());
+          // Boarding opens now, with the full boarding window to book before it leaves.
+          setNextDeparture(db, location, Date.now() + getRoute(db, location)!.boarding_window);
           if (!getFlight(db, location)) await tickTransit(buildTransitDeps(interaction.client, db));
           message = `Opened boarding for <#${location}>.`;
         }

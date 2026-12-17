@@ -38,7 +38,7 @@ this is the map a new engineer reads before touching the code.
   handling.
 - **Startup wiring (`src/index.ts`):** `initDb(env.DATABASE_DIR)` (sets the
   per-guild DB directory) → create `Client` (intents **Guilds**, **GuildMembers**,
-  **GuildMessageReactions**; partials **Message/Reaction/Channel** for react-to-board)
+  **GuildMessageReactions**; partials **Message/Reaction/Channel** for 🚩 reports)
   cast to `BotClient` (adds a `commands` Collection) → load commands + events →
   `installGlobalHandlers(client)` → `client.login`. With `CHARACTER_POSTS` (on by
   default) the client also asks for **GuildMessages** and the privileged
@@ -199,8 +199,9 @@ transit_routes(id TEXT PK, hub_location_id TEXT, dest_location_id TEXT,
                next_departure_at INTEGER, charter_fuel_cost INTEGER=0,
                rotation INTEGER=0)
 flights(route_id TEXT PK, kind TEXT='scheduled', phase TEXT,
-        depart_at INTEGER, arrive_at INTEGER, message_id TEXT)  -- message_id = boarding message (reaction target)
-flight_passengers(route_id TEXT, user_id TEXT, PK(route_id,user_id))  -- manifest = reactors
+        depart_at INTEGER, arrive_at INTEGER, message_id TEXT)  -- message_id: unused since the departures board (was the boarding message)
+flight_passengers(route_id TEXT, user_id TEXT, PK(route_id,user_id))  -- manifest = seats booked on the board
+starport_boards(route_id TEXT PK, message_id TEXT, content TEXT)  -- 2026-12-17: the board's message, and the text + button state last shown
 ```
 
 ### Items (3A) — holder-keyed
@@ -451,8 +452,13 @@ Each file is the only SQL gateway for its table(s); functions take `db` first.
 - **transitRoutes.ts** (each row is a starport) — `createRoute`, `getRoute`,
   `listStarports`, `removeRoute`, `setNextDeparture`, `setRouteDest`,
   `setRotation`, `setRouteCharterFuelCost`.
+- **starportBoards.ts** (2026-12-17) — `getStarportBoard`, `saveStarportBoard`,
+  `deleteStarportBoard`. (`transitRoutes.createRoute`'s upsert no longer
+  overwrites `dest_location_id`: re-adding a starport mid-flight kept passengers
+  heading to '' before. `/gm starport depart` sets the next departure to now +
+  the boarding window.)
 - **flights.ts** — `createFlight`, `getFlight`, `setFlightPhase`,
-  `setFlightMessage`, `getFlightByMessageId`, `deleteFlight`, `listFlights`,
+  `deleteFlight`, `listFlights`,
   `addPassenger`, `removePassenger`, `listPassengers`, `clearPassengers`,
   `findPassengerRoute`.
 - **itemDefs.ts** — `defineItem`, `getItemDef`, `listItemDefs`, `removeItemDef`.
@@ -615,13 +621,19 @@ Pure; `now`/`rng` injected; no discord.js.
   starport / not travelling / dest is another starport / owns ship / fuel; atomic
   `takeItem` fuel + `startTransit`).
 - **transit.ts** — every `transit_routes` row is a **starport**.
-  `BOARDING_EMOJI`, `otherStarports`, `nextDestination(db,starport)` (rotation),
+  `otherStarports`, `nextDestination(db,starport)` (rotation),
   `boardingFlightForRoute`, `aboardFlight`, `boardFlight(db,userId,routeId,now)`
-  (validate present / not imprisoned / not wanted), `unboardFlight`,
+  (validate present / not imprisoned / not wanted),
   `tickTransit(deps)` (per starport: open a boarding shuttle to the next
-  destination via `deps.openBoarding` — posts the reaction message; depart present
-  reactors; arrive + advance rotation; announces boarding/departure/named arrival,
-  refreshes presence), `reconcileTransit(deps)`.
+  destination quietly; depart present passengers; arrive (with
+  `recordDiscovery`) + advance rotation; announces departure/named arrival only
+  when someone's aboard, refreshes presence; then `deps.refreshBoard(route.id)`),
+  `reconcileTransit(deps)` (also refreshes each board).
+- **departures.ts** (2026-12-17) — `boardView(db, route)` → `{ content, open }`
+  (waiting / boarding / in flight / no destination; Discord timestamps
+  `<t:…:R>`/`<t:…:t>`, so the text changes only with the state), and
+  `toggleSeat(db, user, routeId, now)` (a booked seat on the boarding shuttle is
+  given up, else `boardFlight`).
 - **locationSync.ts** — `syncChannelCreated` / `syncChannelRenamed` (planet =
   slugified category name, place = slugified channel name; any channel in a
   marked category is a location — no naming format), `syncChannelDeleted`
@@ -1511,12 +1523,22 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `buildMovementDeps(client,db)`, `buildTransitDeps`, `buildMiningDeps`,
   `buildWeatherDeps`. Movement/Transit deps also expose an optional
   `refreshPresence(locationId)` (wired to presenceDisplay) so location changes
-  update the roster instantly. Transit deps also expose `openBoarding(channelId,
-  text)` — posts the boarding message and seeds the `BOARDING_EMOJI` reaction.
-- **boardingReactions.ts** — `handleBoardingReaction(reaction, user, boarding)`:
-  maps a 🚀 react/unreact on a shuttle's boarding message to `boardFlight`/
-  `unboardFlight` (ignores the bot's own seed reaction; removes a react it can't
-  honor). Fetches partials.
+  update the roster instantly. Transit deps also expose `refreshBoard(routeId)`.
+- **departuresBoard.ts** (2026-12-17) — `refreshBoard(client, db, routeId,
+  { now?, force? })`: one refresh per board at a time (in memory per DB, so
+  overlapping ticks can't post twice). Compares `open\ncontent` with
+  `starport_boards.content`: equal → no Discord calls, unless a check is due
+  (`VERIFY_EVERY_MS` = 5 min since it was last seen, or `force` from
+  `reconcileTransit`). Otherwise a forced fetch (`{ message, force: true }`: a
+  cached copy would hide a deletion), then an edit if the text changed; Unknown
+  Message (10008) on the fetch or the edit → post again (after re-checking the
+  route still exists), save the row, then pin (best effort). Any other error
+  waits for the next tick. `boardView(db, route, now)` shows past times as
+  "any moment now". Payload: content + one `🚀 Book a seat` button
+  (`SEAT_PREFIX` + route id, disabled unless boarding), `NO_PINGS`.
+  `removeBoard` (deletes message + row; `/gm starport remove`).
+  `handleSeatButton(interaction, db)` → `toggleSeat`, ephemeral reply; routed
+  in `interactionCreate`, so it works after a restart.
 - **weatherDisplay.ts** — `updatePinned` (create/edit pinned embed),
   `announceChange` (transient, auto-deleted; TTL `weather_announcement_ttl_seconds`).
 - **presenceDisplay.ts** — `refreshPresence(client,db,locationId)` (edit/create +
@@ -1538,7 +1560,7 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   server nickname to `getWorldAiName(db)`), `aiFooter(db)` (`{ text }` embed footer
   with the AI name, added to the weather/error/character embeds), `signAsAI(db,msg)`
   (`**<world AI>** · msg` — the game notices: un-hinted `MovementDeps.announce`
-  lines such as deaths, which keep their mentions, mining, `openBoarding` and the
+  lines such as deaths, which keep their mentions, mining and the
   steal-caught send),
   `aiWrittenMessage(db,text)` (`{ content: signAsAI(…), allowedMentions: NO_PINGS }`
   — a card's plain fallback), `narrationMessage(db,text,embed=true)`
@@ -1615,8 +1637,7 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `charter`'s ship pick, `trade`'s offer, `roomFlow` (`/room enter`'s room
   pick), and `steal`. Not used by
   orientation or `/character` Edit: a modal can only be opened from a component
-  interaction. The boarding handler in `messageReactionAdd` ignores these
-  messages (wrong emoji, no flight for the message ID).
+  interaction.
 - **orientation.ts** — `BEGIN_BUTTON_ID`, `greetNewMember(member)` (posts the
   Begin button in the configured `orientation_channel_id`),
   `postOrientationButton(client, db, channelId)` (2026-12-16: posts
@@ -1733,7 +1754,7 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   autocomplete in `interactionCreate` via `charactersHere`), `loot`, `map`, `mine`, `move`,
   `payfine`, `pickup`, `pillage`, `ping`, `play`, `register`, `room`, `sell`,
   `steal`, `trade`, `wanted`, `weather`
-  (no `/board` — shuttle boarding is by reaction). `register` still exists as a
+  (no `/board` — shuttle boarding is the departures board's button). `register` still exists as a
   fallback but its `registerCharacter(db,{...,profile?},rng)` now also stores the
   profile (typed pronouns trimmed, blank → null, and refused by
   `pronounsProblem` unless GM-listed, 2026-12-16), `setBalance`s the starter, and resets mood; the orientation wizard is
@@ -1765,9 +1786,9 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `guildMemberAdd` (greet a joiner via `greetNewMember` — needs the GuildMembers
   intent, which is enabled), `guildMemberRemove` (cancel transit, retire player,
   refresh presence), `guildCreate` (set up + start schedules for a newly joined
-  server), `guildDelete` (stop that guild's schedules), `messageReactionAdd` /
-  `messageReactionRemove` (react-to-board shuttles; `messageReactionAdd` also
-  handles 🚩 reports, §7c — on a character post the report names the player who
+  server), `guildDelete` (stop that guild's schedules), `messageReactionAdd`
+  (🚩 reports, §7c; `messageReactionRemove` and react-to-board went with the
+  departures board, 2026-12-17) — on a character post the report names the player who
   wrote it, from `character_posts`, and other webhooks' messages are ignored),
   `messageCreate` (character posts; returns at once unless env
   `CHARACTER_POSTS` (on unless false/0/no/off, `parseFlagDefaultOn`), which is

@@ -39,7 +39,8 @@ location you currently occupy.
   and list the victim's belongings). `/trade`'s "Accept?" is still asked in the
   channel, because the other player answers it, and it names only the item on
   offer. Orientation and `/character` Edit keep their buttons, because Discord
-  only opens a text form from a button.
+  only opens a text form from a button; a starport's Departures board has a
+  **Book a seat** button (its replies are private).
 - **Channel budget:** keep non-roleplay channels minimal (≈2 staff + 1 welcome);
   everything else is a world location.
 - **The bot is an in-story AI.** The world is run by the Administration
@@ -54,8 +55,10 @@ location you currently occupy.
     bar down the left, the narrator's name on top, the line inside, and a
     `/do`'s small result line ("Victory · Loot: 2× hide.") as the card's footer.
     Where the bot lacks Embed Links in a channel, or Discord refuses a card,
-    it's the signed line instead. Game notices (deaths, mining, wanted, shuttle
-    boarding) stay signed lines and still mention the player. A `/hunt` result
+    it's the signed line instead. Game notices (deaths, mining, wanted) stay
+    signed lines and still mention the player. Shuttle boarding has no post:
+    the starport's Departures board (unsigned, like the "who is here" roster)
+    shows it. A `/hunt` result
     is a private reply, not a card. A player who has switched off "embeds and link previews" in
     their Discord settings doesn't see cards.
   - **The Safety** — the auditor of the economy and of the other two AIs. It signs
@@ -500,11 +503,24 @@ location you currently occupy.
   defined by hand — a starport's shuttle automatically serves **all other
   starports**, visiting a different one each departure (a rotation), so over time
   it connects to every starport.
-- **Boarding is by reaction.** When a shuttle is boarding, the starport channel
-  gets a message naming the destination with a 🚀 reaction; **react to board**,
-  **remove your reaction to get off** the manifest. (You must be present, active,
-  not imprisoned, and not wanted; an invalid react is removed automatically.)
-- At departure, everyone still at the starport who's reacted is sealed into the
+- **The departures board** (2026-12-17; it replaced a new "a shuttle is
+  boarding" post every cycle). Each starport has one message, posted once,
+  pinned if the bot can, then only edited (about three times a shuttle):
+  - waiting: "Next shuttle: **Dock**. Boarding opens in 3 minutes, departs at
+    14:05." (destination by rotation);
+  - boarding: "Now boarding: **Dock**, departs in 40 seconds.";
+  - in flight: "The shuttle to **Dock** is in flight. Next boarding opens in 4
+    minutes.";
+  - with no other starport: "No other starports to fly to yet."
+  Times are Discord timestamps: they count down, in each reader's time zone,
+  with no edits. An unchanged board is checked every 5 minutes (and at
+  startup); a deleted one is posted again then. Times already past read "any
+  moment now". `/gm starport depart` opens boarding with the full boarding
+  window to book; re-running `/gm starport add` keeps a shuttle's destination.
+- **Boarding is by button.** **🚀 Book a seat** under the board is live only
+  while boarding; pressing it books you, pressing again gives the seat up
+  (private replies). You must be present, active, not imprisoned and not wanted.
+- At departure, everyone still at the starport with a seat is sealed into the
   **shuttle channel** (no location, roleplay en route); wanderers are dropped. At
   arrival, passengers are moved to the destination starport. A departure with
   nobody aboard is silent.
@@ -831,7 +847,7 @@ chosen.
 | `/move` | Travel to a linked location; choose walk (free) or vehicle (fare) where allowed |
 | `/map` | Your fog-of-war map (private reply) |
 | `/weather` | Current weather where you stand |
-| (react 🚀) | Board a boarding shuttle by reacting to its message |
+| (**🚀 Book a seat**) | Board a boarding shuttle from the starport's Departures board (press again to get off) |
 | `/charter` | Fly solo to another starport on your own ship (burns fuel) |
 | `/inventory` `/drop` `/pickup` | Manage items / ground items |
 | `/mine` `/gather` | Start a harvesting session |

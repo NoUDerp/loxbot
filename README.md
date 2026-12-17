@@ -216,10 +216,12 @@ routes to define. Each departure the shuttle goes to the next starport in
 rotation, so over time it connects everywhere.
 
 1. `/move` to a **starport**.
-2. When a shuttle is boarding, a message appears in the channel naming the
-   destination with a 🚀 reaction — **react to board, remove your reaction to get
-   off**. (You forfeit your seat if you `/move` away before departure.)
-3. At departure, everyone still at the starport who reacted is sealed into the
+2. Each starport has one pinned **Departures** board, edited in place: the next
+   destination, when boarding opens and when it departs. Nothing new is posted
+   when a shuttle boards. While it says "Now boarding", press **🚀 Book a seat**
+   (again to give it up; the reply is private). (You forfeit your seat if you
+   `/move` away before departure.)
+3. At departure, everyone still at the starport with a seat is sealed into the
    shuttle channel — roleplay en route.
 4. On arrival the bot moves you to the destination starport.
 
@@ -232,8 +234,9 @@ ship straight to any other starport (Phase 3F).
 boarding-window; defaults 60/300/60). Also `/gm starport list`,
 `/gm starport remove location:<chan>`, `/gm starport cost location:<chan> fuel:<n>`
 (charter fuel cost from there), and `/gm starport depart location:<chan>` (open
-boarding now, for testing). The bot needs **Add Reactions** + **Manage Messages**
-to run react-to-board.
+boarding now, for testing). The bot posts and pins each starport's board itself
+(**Pin Messages** lets it pin; without it the board still works, unpinned).
+Removing a starport deletes its board.
 
 ### Starting & Prison (Phase 2D)
 
