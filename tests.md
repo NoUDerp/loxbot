@@ -659,6 +659,32 @@ style cases in `src/ai/do/run.test.ts`, `src/ai/narrator.test.ts`,
 
 ---
 
+## 16. `/look` and Perception (2026-12-17)
+
+- [ ] `/character` → a **Perception** field: 10 (Unobservant) for a new character
+  (11 after spawning: the first place stood in).
+- [ ] `/look who:` → autocomplete lists the other characters in your place only
+  (two with the same name show their species). Pick one as a new character
+  (11) → a private card: portrait, species, pronouns, origin, demeanor, bio;
+  the footer says "15 (Observant) · +4 from this look" and "What you notice"
+  has one line about how they seem. Look again → no gain. Look at 5 different
+  characters in a day → gains stop.
+- [ ] Type a name instead of picking → the same card. Someone in another place,
+  or a name nobody here has → "There's no one by that name here." Your own name
+  → points you to `/character`.
+- [ ] A character whose bio was refused by the safety check → the bio shows as
+  "Withheld by the safety check."
+- [ ] Higher tiers take days of looking (no GM command sets Perception): at 35 a
+  wealth line, at 55 gear (names only, at most three), at 75 two phrases about
+  how they seem. No numbers, no he/she. (Unit tests cover each tier.)
+- [ ] Look at someone with more Perception than you → "**X** noticed you
+  looking." and a narration card "*X notices Y watching.*" in the channel. Again
+  within the hour → told, but no new card; someone else within 10 minutes →
+  the same.
+- [ ] Move somewhere new (on foot or by shuttle) → Perception +1; back again →
+  nothing.
+- [ ] Start over → Perception back to 10 (11 after spawning).
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

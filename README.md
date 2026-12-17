@@ -141,6 +141,10 @@ characters present, and tracks players moving between them.
   describes your character — in your own actions, and in another player's `/do`
   that names you. Your bio is safety-checked first; the sheet's **Narrator** line
   says whether it is in use. Description only: a profile never changes the game.
+- `/look who:<character>` — look over another character in your place: their
+  profile, plus what your **Perception** notices (how they seem, a hint of
+  wealth, their gear). Perception grows as you look at people and explore; a
+  character with more of it notices you looking.
 
 ### Character posts (setup)
 On by default (players can each turn it off):

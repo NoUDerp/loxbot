@@ -185,6 +185,8 @@ export interface CharacterSheet {
   balance: number;
   locationName: string | null;
   mood: Mood;
+  /** Skill points (2026-12-17): Perception, 0–100. */
+  perception: number;
 }
 
 export interface TransitRouteRow {

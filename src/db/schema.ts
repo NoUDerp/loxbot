@@ -258,6 +258,26 @@ CREATE TABLE IF NOT EXISTS presence (
   message_id TEXT,
   roster TEXT NOT NULL DEFAULT ''
 );
+-- Skills (2026-12-17: Perception). Points 0–100; a missing row is the skill's starting value.
+CREATE TABLE IF NOT EXISTS player_skills (
+  user_id TEXT NOT NULL,
+  skill TEXT NOT NULL,
+  points INTEGER NOT NULL,
+  PRIMARY KEY (user_id, skill)
+);
+-- What a skill has gained from, so nothing counts twice: a look at a character
+-- (key: their user id, per UTC day; pruned after two days) or a place first
+-- stood in (key: the location id; day '').
+CREATE TABLE IF NOT EXISTS skill_gains (
+  user_id TEXT NOT NULL,
+  skill TEXT NOT NULL,
+  source TEXT NOT NULL,
+  key TEXT NOT NULL,
+  day TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  points INTEGER NOT NULL,
+  PRIMARY KEY (user_id, skill, source, key, day)
+);
 CREATE TABLE IF NOT EXISTS player_mood (
   user_id TEXT PRIMARY KEY,
   happiness INTEGER NOT NULL DEFAULT 50,

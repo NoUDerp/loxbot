@@ -365,6 +365,44 @@ location you currently occupy.
   progress. If you rejoin and register again it's a **fresh character** — your
   balance resets to the 1000 starter (you don't keep old credits).
 
+### Looking at others: `/look` and Perception (2026-12-17)
+
+- `/look who:<character>` (autocomplete: the other active characters in your
+  location, two of the same name told apart by species; a typed name also
+  works, unless two here share it) shows that character's **whole profile**
+  (portrait, species, pronouns, origin, demeanor, bio), privately. Never your
+  own (`/character`). Someone elsewhere, even by id, gets the same "There's no
+  one by that name here." as no one. No balance or mood numbers.
+- A bio, or typed pronouns, that the safety check refused or keeps from the
+  narrator shows as "*Withheld by the safety check.*" (Not yet checked, or no
+  AI on the server, shows: it passed the free checks.)
+- **Perception** (0–100, starts at 10, so 11 once a new character has stood in
+  their first place; on `/character`) adds what the sheet doesn't say, read with
+  the Perception after this look's gain:
+
+  | Points | Tier | Also noticed |
+  |---|---|---|
+  | 0–14 | Unobservant | — |
+  | 15–34 | Observant | condition: the mood bar furthest from 50, if 20+ away ("Vael looks worn out."; else "Vael seems steady enough.") |
+  | 35–54 | Keen | + wealth, in buckets: under 100 nearly empty, under 1,000 light, under 5,000 comfortably off, under 20,000 heavy, then real wealth |
+  | 55–74 | Sharp | + up to 3 pieces of `gear` they hold, by name |
+  | 75–100 | Uncanny | + condition in two phrases |
+
+  Lines use names, never pronouns.
+- **Growth.**
+  - A look: the first at each character per UTC day gives `ceil((100 − P) / 25)`
+    (+4 at 10, +1 from 75, 0 at 100), for up to 5 characters a day. Whom you
+    looked at is kept about two days (pruned hourly).
+  - Exploring: the first time you stand in a place, +1 (walking in, a shuttle
+    landing, spawning, a GM move, or opening `/map` there). Characters made
+    before this have no record, so each known place gives +1 once more.
+- **Noticing.** The target notices if their Perception is above the looker's
+  (before this look's gain). The looker is told; a narration card ("*Vael
+  notices Derpy watching.*") is posted in the location, at most once an hour
+  per pair and once every 10 minutes per looker (in memory: a restart forgets).
+- Starting over resets Perception and its gains (and others' records of looking
+  at the old character); leaving and rejoining keeps it.
+
 ---
 
 ## 3. The world: locations & visibility
@@ -785,7 +823,8 @@ chosen.
 | Command | Effect |
 |---|---|
 | (Begin Orientation button) | Run the orientation wizard to create your character, or (asked first) start over from scratch |
-| `/character [language]` | View your character sheet; Edit name/bio/portrait; with character posts on, **Post as <name>**; `language:` your own narration language (or server default) |
+| `/character [language]` | View your character sheet (with Perception); Edit name/bio/portrait; with character posts on, **Post as <name>**; `language:` your own narration language (or server default) |
+| `/look who` | Look over another character in your place: whole profile, plus what your Perception notices (§2) |
 | (right-click a message → Apps) | **Who posted this?**, **Edit character post**, **Delete character post** |
 | `/register name species` | Fallback character creation (no bio/traits/nickname) |
 | `/do text:<…>` | Say what your character does in your own words; the AI picks one game action (risky ones ask you first) and narrates it (when narration is on) |

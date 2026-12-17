@@ -308,6 +308,17 @@ room_keys(thread_id TEXT, user_id TEXT, PRIMARY KEY(thread_id, user_id))
 -- is the parent location/channel. locked flips as the owner leaves/returns.
 ```
 
+### Skills (2026-12-17)
+```sql
+player_skills(user_id TEXT, skill TEXT, points INTEGER, PK(user_id, skill))
+-- 0–100; a missing row is the skill's start (perception: 10).
+skill_gains(user_id, skill, source, key, day, at, points, PK(user_id, skill, source, key, day))
+-- source 'look': key = target user id, day = UTC date; pruned after 2 days.
+-- source 'explore': key = location id, day = ''; kept (one +1 per place).
+```
+Both are in `WIPED_TABLES` (start over), which also deletes `look` rows whose
+`key` is the old character (others' looks at them).
+
 ### Character posts
 ```sql
 players.post_as_character INTEGER NOT NULL DEFAULT 1   -- the player's own switch (opt-out since 2026-12-17;
@@ -643,6 +654,28 @@ Pure; `now`/`rng` injected; no discord.js.
   `clearWanted`; apprehender unflagged), `payFine` (finable + balance → debit
   fine, credit `round(fine × restitution_pct/100)` to victim if any, sink the
   rest, clear).
+- **skills.ts** (2026-12-17) — `getSkill`/`addSkill` (clamped 0–100),
+  `perceptionTier(points)` (Unobservant <15, Observant, Keen ≥35, Sharp ≥55,
+  Uncanny ≥75), `lookGain(p) = max(0, ceil((100 − p) / 25))`,
+  `gainFromLooking(db, user, target, now)` (one gain per target per UTC day,
+  `LOOK_GAINS_PER_DAY` = 5; in a transaction), `pruneLookRecords` (look rows
+  over 2 days old: on each look gain and hourly in `guildSchedules`),
+  `gainFromExploring(db, user, location, now)` (+1 once per place, active
+  characters only; called from `recordDiscovery` for the place itself, which
+  `arriveFlight` now calls for a shuttle's passengers too).
+- **look.ts** (2026-12-17) — `lookAt(db, looker, target, now)` → refusal, or
+  `{ profile (PublicProfile: no balance/mood/location), lookerName, perception
+  (after), gained, insights, noticed, locationId }`: both active, same
+  `current_location_id`, not self (elsewhere and unknown share `NO_ONE_HERE`);
+  `noticed` = target's Perception > looker's before the gain; `insights` read
+  with the value after it. Bio and typed pronouns become `WITHHELD` per
+  `withheldFromOthers` (src/ai/profile.ts: `refused`, or `not-used` by part).
+  `insightsAbout(db, target, p)` (thresholds `SEES`: condition 15, wealth 35,
+  gear 55, fullCondition 75; names, never pronouns), `noticeLine`,
+  `shouldPostNotice` (in memory per DB: once an hour per pair, once per 10 min
+  per looker; old entries dropped), `charactersHere` (autocomplete; duplicate
+  names get the species) and `findTarget` → `{ id } | { error }` (an id or a
+  typed name of someone here, or the looker; ambiguous names refused).
 
 ---
 
@@ -1693,9 +1726,11 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
 
 ## 9. Commands & events
 
-- **Commands (`src/commands/`, 34):** `accuse`, `ai`, `apprehend`, `balance`,
+- **Commands (`src/commands/`, 35):** `accuse`, `ai`, `apprehend`, `balance`,
   `buy`, `character`, `charter`, `craft`, `do`, `drink`, `drop`, `eat`, `gather`,
-  `give`, `gm`, `help`, `hunt`, `inventory`, `loot`, `map`, `mine`, `move`,
+  `give`, `gm`, `help`, `hunt`, `inventory`, `look` (2026-12-17: `runLook` —
+  private `lookEmbed`, and when noticed a `sendNarration` card in the place;
+  autocomplete in `interactionCreate` via `charactersHere`), `loot`, `map`, `mine`, `move`,
   `payfine`, `pickup`, `pillage`, `ping`, `play`, `register`, `room`, `sell`,
   `steal`, `trade`, `wanted`, `weather`
   (no `/board` — shuttle boarding is by reaction). `register` still exists as a

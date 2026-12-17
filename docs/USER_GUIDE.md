@@ -120,6 +120,26 @@ sheet. The welcome says when this applies to you.
 - `/register name:<name> species:<species>` is a bare-bones fallback for
   creating a character, with no bio or traits. Use orientation if you can.
 
+### Looking at others and Perception
+
+- `/look who:<character>` shows another character in your place: their
+  portrait, species, pronouns, origin, demeanor and bio. Only you see it. A bio
+  or pronouns the safety check refused stay hidden.
+- **Perception** decides what else you notice. It starts at 10 (11 once you've
+  stood in your first place) and goes up to 100; your sheet shows it.
+  - At 15, you notice how they seem ("Vael looks worn out").
+  - At 35, a hint of their wealth.
+  - At 55, up to three pieces of gear they carry.
+  - At 75, more about how they seem.
+- **It grows** when you look at someone, the first time each day for each
+  character, for up to 5 characters a day. The higher it is, the less each
+  look adds. Standing somewhere for the first time adds 1.
+- **Being noticed.** If the character you look at has more Perception than
+  you, they notice. A card in the channel says "Vael notices Derpy watching",
+  and you're told too. There's at most one card an hour for the same two
+  characters, and one every 10 minutes for the same looker.
+- Starting over resets Perception to 10.
+
 ### Moving around
 - `/move` goes only to places a GM has linked to where you stand. Walking is
   free. A vehicle is faster but costs a fare, and only some routes have one.
@@ -356,6 +376,10 @@ and each player can turn it off for themselves.
     separate safety AIs that must both approve the line.
   - If any check fails, the plain game line is posted instead.
 - **Checks on names, pronouns and bios:** blocklisted words are refused.
+- **What others see of you:** players in the same place can `/look` at your
+  character: its profile, and, with enough Perception, a phrase about your
+  mood, a rough idea of your wealth and up to three pieces of gear. Never your
+  exact money or mood.
 - **🚩 Report:** react 🚩 to any message the bot posted, including a character
   post. The mods get a private link to it, and the 🚩 disappears again so your
   report stays discreet.
@@ -376,7 +400,8 @@ Full details: [Privacy Policy](PRIVACY_POLICY.md) and
 | Command | What it does |
 |---|---|
 | **Begin Orientation** (button in #orientation) | Create your character, or start over from scratch |
-| `/character` | Your sheet; **Edit Character**; while character posts are on, **Posting as <name> ✓** (press to turn it off); `language:` your narration language |
+| `/character` | Your sheet (with your Perception); **Edit Character**; while character posts are on, **Posting as <name> ✓** (press to turn it off); `language:` your narration language |
+| `/look who:<…>` | Look another character in your place over; what you notice depends on your Perception |
 | `/register` | Fallback character creation (no bio or traits) |
 | `/do text:<…>` | Act in your own words (when AI narration is on) |
 | `/move` | Travel to a linked place |
