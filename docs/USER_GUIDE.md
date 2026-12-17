@@ -385,10 +385,16 @@ and each player can turn it off for themselves.
   - anything containing a word the server has blocked;
   - messages from a character whose name could be mistaken for one of the
     game's AIs or another active character.
-- **Right-click a post → Apps:**
-  - **Who posted this?** — anyone can check; only you see the answer;
-  - **Edit character post** — only the author;
-  - **Delete character post** — the author, or anyone who can manage messages.
+- **Editing and deleting.** Discord's own Edit and Delete don't work on a
+  repost, because the bot posted it. Instead:
+  - `/edit` edits your latest post in that channel;
+  - react ❌ to delete a post (yours, or any if you can manage messages);
+  - right-click (or long-press on mobile) a post → **Apps**:
+    - **Who posted this?** — anyone can check; only you see the answer;
+    - **Edit character post** — only the author;
+    - **Delete character post** — the author, or anyone who can manage
+      messages.
+  The `/character` sheet and `/help` remind you of these.
 - **Your portrait shows publicly** on every post.
 - **What is kept:** who posted which message, for 180 days. The text itself is
   not kept.
@@ -451,7 +457,9 @@ Full details: [Privacy Policy](PRIVACY_POLICY.md) and
 | `/play coinflip\|dice bet:<n>` | Gamble at a gambling place |
 | `/room create\|enter\|key\|revoke\|disband` | Private rooms |
 | `/wanted`, `/accuse`, `/apprehend`, `/payfine` | The law |
-| **Who posted this?**, **Edit character post**, **Delete character post** | Right-click a character post → Apps |
+| `/edit` | Edit your latest character post in this channel |
+| **Who posted this?**, **Edit character post**, **Delete character post** | Right-click (or long-press) a character post → Apps |
+| ❌ on your character post | Delete it |
 | `/help` | List every command |
 | `/ping` | Check the bot is alive |
 

@@ -789,6 +789,19 @@ style cases in `src/ai/do/run.test.ts`, `src/ai/narrator.test.ts`,
 - [ ] `/do go to <a place on another planet>` → the refusal still names that
   place.
 
+## 24. Editing and deleting character posts (2026-12-17)
+
+- [ ] Post as your character, then `/edit` in that channel → the form shows
+  that post's text; change it → the post changes.
+- [ ] `/edit` in a channel where you haven't posted → told to use the
+  right-click (or long-press) menu for older posts.
+- [ ] In a room (thread), `/edit` edits your latest post in that room.
+- [ ] React ❌ on your own post → it's deleted.
+- [ ] React ❌ on someone else's post → nothing happens; a moderator's ❌ →
+  deleted.
+- [ ] The `/character` sheet's posting note and `/help` mention `/edit`, ❌ and
+  **Apps**; `/help` shows as a card and lists every command.
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

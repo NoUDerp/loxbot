@@ -136,7 +136,8 @@ characters present, and tracks players moving between them.
   **Posting as <name>** switch turns it off for you. Start a message with `\`, `((`
   or `//` to post as yourself. Right-click a post → **Apps** → **Who posted this?**
   (anyone), **Edit character post** (its author) or **Delete character post** (its
-  author or a moderator).
+  author or a moderator). `/edit` edits your latest post in a channel, and ❌ on
+  your post deletes it (Discord's own Edit and Delete don't work on a repost).
 - `/character` — your sheet; **Edit** changes your name, bio and portrait. While
   narration is on, the narrator draws on your profile (pronouns, species,
   background, demeanor and the first ~600 characters of your bio) when it

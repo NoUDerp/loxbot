@@ -1817,8 +1817,10 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
 
 ## 9. Commands & events
 
-- **Commands (`src/commands/`, 35):** `accuse`, `ai`, `apprehend`, `balance`,
-  `buy`, `character`, `charter`, `craft`, `do`, `drink`, `drop`, `eat`, `gather`,
+- **Commands (`src/commands/`, 36):** `accuse`, `ai`, `apprehend`, `balance`,
+  `buy`, `character`, `charter`, `craft`, `do`, `drink`, `drop`, `eat`, `edit`
+  (2026-12-17: `defer: false`; `latestCharacterPosts` for this channel, up to 3,
+  dropping records of gone messages; then `editWithForm`), `gather`,
   `give`, `gm`, `help`, `hunt`, `inventory`, `look` (2026-12-17: `runLook` —
   private `lookEmbed` (`src/discord/lookCard.ts`, shared with `/do`), `noticedYou`,
   and when noticed a `sendNarration` card in the place;
@@ -1851,7 +1853,17 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   form without the reply line, `editProblem`, then the webhook edits it;
   `defer: false` because the form must be the first reply), `deletePost` ("Delete
   character post", author or Manage Messages; through the webhook, else the bot's
-  own delete; the record goes). `/help` lists slash commands only.
+  own delete; the record goes). The form and the delete are
+  `src/discord/postActions.ts` (`editWithForm`, `deleteCharacterPost`), shared
+  with `/edit` and ❌ (2026-12-17). `Command` takes `defer: false` too: the
+  router then doesn't defer, and reports an error with `reply`. `/help` lists
+  slash commands only, in an embed (as text it passed 2,000 characters with
+  `/edit`), plus `POST_HINT` while character posts are on.
+- **❌ on a character post** (`src/discord/postReactions.ts`, from
+  `messageReactionAdd` after the 🚩 handler, 2026-12-17): `handleDeleteReaction`
+  deletes this bot's webhook post when the reactor wrote it
+  (`findCharacterPost`) or has Manage Messages in the channel
+  (`member.permissionsIn`); else nothing. `postAsButton`'s on-note says so.
 - **Events (`src/events/`):** `channelCreate`, `channelUpdate`, `channelDelete`
   (location auto-sync via `locationSync`, scoped to the channel's guild DB),
   `guildMemberAdd` (greet a joiner via `greetNewMember` — needs the GuildMembers

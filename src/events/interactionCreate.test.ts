@@ -51,6 +51,16 @@ describe('interactionCreate router', () => {
     expect(i.deferReply).toHaveBeenCalledWith({});
   });
 
+  it("doesn't defer a command that opens a form (defer: false), and reports its errors with a reply (2026-12-17)", async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const i = fakeInteraction({ commandName: 'edit', command: { defer: false, execute: vi.fn(async () => { throw new Error('boom'); }) } });
+    await run(i);
+    expect(i.deferReply).not.toHaveBeenCalled();
+    expect(i.reply).toHaveBeenCalledWith({ content: 'Something went wrong running that command.', flags: MessageFlags.Ephemeral });
+    expect(i.editReply).not.toHaveBeenCalled();
+    err.mockRestore();
+  });
+
   it('rejects DM usage before deferring', async () => {
     const i = fakeInteraction({ commandName: 'gm', guildId: null, command: { execute: vi.fn() } });
     await run(i);
