@@ -119,7 +119,7 @@ async function arriveFlight(deps: TransitDeps, route: TransitRouteRow): Promise<
   const passengers = listPassengers(db, route.id);
   for (const u of passengers) {
     setPlayerLocation(db, u, route.dest_location_id);
-    // Landing somewhere counts as standing there, as walking in does (the map, and Perception's +1 for a new place).
+    // Landing somewhere counts as standing there, as walking in does (the map).
     recordDiscovery(db, u, route.dest_location_id, deps.now());
     try {
       await deps.grantView(u, route.dest_location_id);

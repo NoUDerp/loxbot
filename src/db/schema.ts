@@ -273,7 +273,37 @@ CREATE TABLE IF NOT EXISTS presence (
   message_id TEXT,
   roster TEXT NOT NULL DEFAULT ''
 );
--- Skills (2026-12-17: Perception). Points 0–100; a missing row is the skill's starting value.
+-- How well one character knows another (2026-12-17, per pair: what /look tells).
+-- Points 0–100; a missing row is 0, a stranger. Goes, both ways, when either starts over or leaves.
+CREATE TABLE IF NOT EXISTS familiarity (
+  user_id TEXT NOT NULL,
+  other_id TEXT NOT NULL,
+  points INTEGER NOT NULL,
+  PRIMARY KEY (user_id, other_id)
+);
+-- What familiarity grew from, so nothing counts twice: a look (key: the UTC day), time together or an
+-- interaction (key: the UTC hour). Pruned after two days.
+CREATE TABLE IF NOT EXISTS familiarity_gains (
+  user_id TEXT NOT NULL,
+  other_id TEXT NOT NULL,
+  source TEXT NOT NULL,
+  key TEXT NOT NULL,
+  day TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  points INTEGER NOT NULL,
+  PRIMARY KEY (user_id, other_id, source, key)
+);
+CREATE INDEX IF NOT EXISTS familiarity_gains_at ON familiarity_gains (at);
+-- Who was last active in which channel (a place's, or a room there): time together. Pruned after an hour.
+CREATE TABLE IF NOT EXISTS scene_activity (
+  channel_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  location_id TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (channel_id, user_id)
+);
+-- Skills (2026-12-17: Perception). Unused since Perception became per pair (familiarity, the same day);
+-- kept so no data is dropped. Old look rows in skill_gains are still pruned.
 CREATE TABLE IF NOT EXISTS player_skills (
   user_id TEXT NOT NULL,
   skill TEXT NOT NULL,

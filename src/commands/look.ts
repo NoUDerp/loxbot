@@ -36,7 +36,7 @@ export async function runLook(interaction: ChatInputCommandInteraction, db: Db, 
 const look: Command = {
   data: new SlashCommandBuilder()
     .setName('look')
-    .setDescription('Look another character here over: their profile, and what your Perception notices.')
+    .setDescription('Look another character here over: their profile, and more the better you know them.')
     .addStringOption((o) => o.setName('who').setDescription('A character in your location').setRequired(true).setAutocomplete(true).setMaxLength(100)),
   async execute(interaction) {
     await runLook(interaction, getDb(interaction.guildId!));

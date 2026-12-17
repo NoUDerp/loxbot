@@ -4,6 +4,7 @@ import { getTransit } from '../db/repositories/transits.js';
 import { aboardFlight } from './transit.js';
 import { registerCharacter } from '../commands/register.js';
 import { isWanted } from './law.js';
+import { forgetFamiliarity } from './familiarity.js';
 
 /**
  * Starting over from scratch (2026-12-16): a player with a character presses
@@ -18,7 +19,8 @@ export const WIPED_TABLES = [
   'inventory_stacks', 'item_instances', // what the character carries (holder 'player')
   'player_discoveries', 'mining_sessions', 'player_mood',
   'rooms', 'room_keys', // rooms the character owns (with everyone's keys to them), and keys it holds
-  'player_skills', 'skill_gains', // Perception and what it grew from: the new character starts afresh
+  'player_skills', 'skill_gains', // the old Perception skill (unused since 2026-12-17) and what it grew from
+  'familiarity', 'familiarity_gains', 'scene_activity', // knowing and being known, both ways: a stranger to everyone
   'shuttle_bookings', // a seat booked ahead (the new character starts at spawn)
   'flight_passengers', // a seat on a shuttle still boarding (a reset is refused once it has left)
 ] as const;
@@ -80,6 +82,7 @@ export function startOver(db: Db, input: Parameters<typeof registerCharacter>[1]
       db.prepare('DELETE FROM flight_passengers WHERE user_id = ?').run(u);
       db.prepare('DELETE FROM skill_gains WHERE user_id = ?').run(u);
       db.prepare("DELETE FROM skill_gains WHERE source = 'look' AND key = ?").run(u); // others' looks at the old character
+      forgetFamiliarity(db, u);
       db.prepare('DELETE FROM players WHERE user_id = ?').run(u);
       const res = registerCharacter(db, input, rng);
       if (!res.ok) throw new Refused(res);

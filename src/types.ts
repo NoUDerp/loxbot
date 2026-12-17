@@ -185,8 +185,8 @@ export interface CharacterSheet {
   balance: number;
   locationName: string | null;
   mood: Mood;
-  /** Skill points (2026-12-17): Perception, 0–100. */
-  perception: number;
+  /** The characters this one knows best (2026-12-17: per pair, src/world/familiarity.ts), best first. */
+  knownBest: { name: string; points: number; tier: string }[];
 }
 
 export interface TransitRouteRow {

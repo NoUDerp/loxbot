@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createPlayer, setCharacterProfile, setPlayerLocation } from '../../db/repositories/players.js';
-import { getSkill } from '../../world/skills.js';
-import type { Db, MovementDeps } from '../../types.js';
+import { addFamiliarity, getFamiliarity } from '../../world/familiarity.js';
+import type { MovementDeps } from '../../types.js';
 import { ACTOR, NOW, buildWorld, evalHooks } from '../doEval/world.js';
 import { executeDoAction, type RunnableAction } from './execute.js';
 import { clarifyQuestion, interpreterPrompt, optionLabel } from './prompts.js';
@@ -22,8 +22,7 @@ function setup() {
   };
   return { db, run, exec };
 }
-const perception = (db: Db, id: string, points: number) =>
-  db.prepare("INSERT INTO player_skills (user_id, skill, points) VALUES (?, 'perception', ?) ON CONFLICT(user_id, skill) DO UPDATE SET points = excluded.points").run(id, points);
+
 
 describe('/do looks someone over, as /look (2026-12-17)', () => {
   it('offers look_at when someone else is here, with the people here as its choices, and no "how or why"', () => {
@@ -61,9 +60,9 @@ describe('/do looks someone over, as /look (2026-12-17)', () => {
     expect(action.options.map(optionLabel)).toEqual(['Vael (1)', 'Vael (2)']);
   });
 
-  it("runs the game's own look: the card, the Perception gain, nothing posted, no narrator; unnoticed, no words beside the card", async () => {
+  it("runs the game's own look: the card, the gain in knowing them, nothing posted, no narrator; unnoticed, no words beside the card", async () => {
     const { db, run } = setup();
-    const before = getSkill(db, ACTOR, 'perception');
+    const before = getFamiliarity(db, ACTOR, 'vael');
     const out = await run({ person: 'Vael' });
     expect(out.ok).toBe(true);
     expect(out.narration).toBeUndefined();
@@ -71,13 +70,13 @@ describe('/do looks someone over, as /look (2026-12-17)', () => {
     expect(out.privateReply).toBe('');
     expect(out.card).toMatchObject({ ok: true, profile: { name: 'Vael', pronouns: 'she/her', bio: 'A glossy black corvid.' }, lookerName: 'Kestrel', noticed: false });
     expect(out.card!.gained).toBeGreaterThan(0);
-    expect(getSkill(db, ACTOR, 'perception')).toBe(before + out.card!.gained);
-    expect(out.card!.perception).toBe(before + out.card!.gained);
+    expect(getFamiliarity(db, ACTOR, 'vael')).toBe(before + out.card!.gained);
+    expect(out.card!.familiarity).toBe(before + out.card!.gained);
   });
 
   it('noticed: the player is told, and the notice is posted in the place, at most once an hour (as /look)', async () => {
     const { db, run } = setup();
-    perception(db, 'vael', 60);
+    addFamiliarity(db, 'vael', ACTOR, 60);
     const out = await run({ person: 'Vael' });
     expect(out.privateReply).toBe('**Vael** noticed you looking.');
     expect(out.publicLine).toBe('*Vael notices Kestrel watching.*');
@@ -90,10 +89,9 @@ describe('/do looks someone over, as /look (2026-12-17)', () => {
   it('someone who left before the look ran is not there to look at', async () => {
     const { db, exec } = setup();
     const action = parseDoCall({ name: 'look_at', args: { person: 'Vael' }, raw: '' }, buildDoScene(db, ACTOR, NOW)!);
-    const before = getSkill(db, ACTOR, 'perception');
     setPlayerLocation(db, 'vael', 'refinery');
     expect(await exec(action)).toEqual({ ok: false, privateReply: "There's no one by that name here." });
-    expect(getSkill(db, ACTOR, 'perception')).toBe(before);
+    expect(getFamiliarity(db, ACTOR, 'vael')).toBe(0);
   });
 
   it('the interpreter is told a look at someone is look_at, and a look meant to be seen is roleplay', () => {

@@ -9,7 +9,6 @@ import { addPassenger, createFlight, getFlight, listPassengers } from '../db/rep
 import { toggleSeat } from './departures.js';
 import type { TransitDeps, TransitRouteRow } from '../types.js';
 import { boardFlight, reconcileTransit, tickTransit } from './transit.js';
-import { getSkill, PERCEPTION_START } from './skills.js';
 
 // Two starports; the hub's shuttle rotates to the only other starport ("dest").
 const hub: TransitRouteRow = {
@@ -104,9 +103,8 @@ describe('tickTransit (starports)', () => {
     expect(deps.calls).toContain('grant:u1:dest');
     expect(deps.calls).toContain('revoke:u1:veh');
     expect(deps.calls.some((c) => c.startsWith('announce:dest:') && c.includes('Lox'))).toBe(true);
-    // Landing counts as standing there: discovered, and Perception's +1 for a new place.
+    // Landing counts as standing there: discovered.
     expect(deps.db.prepare("SELECT 1 FROM player_discoveries WHERE user_id = 'u1' AND location_id = 'dest'").get()).toBeTruthy();
-    expect(getSkill(deps.db, 'u1', 'perception')).toBe(PERCEPTION_START + 1);
   });
 
   it('refreshes every board on startup too', async () => {

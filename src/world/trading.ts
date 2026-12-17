@@ -5,6 +5,7 @@ import { holderContents, moveInstanceBetween, moveStack } from './inventory.js';
 import { insertTheftAttempt, lastStealAt } from '../db/repositories/theftLog.js';
 import { getStealChance, getStealCooldownSeconds, getWantedFine } from '../db/repositories/config.js';
 import { markWanted } from './law.js';
+import { noteInteraction } from './familiarity.js';
 import type { Db, Holder, StealOutcome, TradeItem } from '../types.js';
 
 /** The shared active location of two distinct players, or null if they can't interact. */
@@ -25,7 +26,10 @@ export function moveOne(db: Db, from: Holder, to: Holder, ref: TradeItem, event:
 
 export function giveOne(db: Db, fromUserId: string, toUserId: string, ref: TradeItem, now: number): { ok: boolean; reason?: string } {
   if (!sharedLocation(db, fromUserId, toUserId)) return { ok: false, reason: 'You must both be at the same location.' };
-  return moveOne(db, { type: 'player', id: fromUserId }, { type: 'player', id: toUserId }, ref, 'given', now);
+  const res = moveOne(db, { type: 'player', id: fromUserId }, { type: 'player', id: toUserId }, ref, 'given', now);
+  // Something done together: they come to know each other a little, if the other was around lately (2026-12-17).
+  if (res.ok) noteInteraction(db, fromUserId, toUserId, now);
+  return res;
 }
 
 function holderHas(db: Db, holder: Holder, ref: TradeItem): boolean {
@@ -50,6 +54,8 @@ export function executeTrade(
   db.transaction(() => {
     for (const g of give) moveOne(db, p, t, g, 'traded', now);
     for (const w of want) moveOne(db, t, p, w, 'traded', now);
+    // Both agreed to it: they come to know each other a little (2026-12-17).
+    noteInteraction(db, proposerId, targetId, now, { agreed: true });
   })();
   return { ok: true };
 }

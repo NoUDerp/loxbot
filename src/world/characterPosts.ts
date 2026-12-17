@@ -11,7 +11,7 @@ import { getMudAiName, getSafetyAiName, getWorldAiName, isCharacterPostsEnabled 
 import { getLocation } from '../db/repositories/locations.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { getRoom } from '../db/repositories/rooms.js';
-import type { Db } from '../types.js';
+import type { Db, LocationRow } from '../types.js';
 
 /** A webhook message's limit (a member with Nitro can type 4,000). */
 export const MAX_POST_CHARS = 2000;
@@ -44,25 +44,32 @@ export type PostPlan =
 
 const no = (reason: string): PostPlan => ({ post: false, reason });
 
+/** The active place a message was written in: a location's channel, or a room thread there. */
+export function messagePlace(db: Db, m: Pick<IncomingMessage, 'channelId' | 'parentId'>): LocationRow | null {
+  const room = m.parentId ? getRoom(db, m.channelId) : undefined;
+  const locationId = m.parentId ? (room?.location_id === m.parentId ? room.location_id : null) : m.channelId;
+  const location = locationId ? getLocation(db, locationId) : undefined;
+  return location?.state === 'active' ? location : null;
+}
+
+/** A line marked out of character (`\\`, `((` or `//` first). */
+export const outOfCharacter = (content: string): boolean => OUT_OF_CHARACTER_PREFIXES.some((p) => content.trimStart().startsWith(p));
+
 export function planCharacterPost(db: Db, m: IncomingMessage): PostPlan {
   if (!m.inGuild) return no('not in a server');
   if (!m.fromPerson) return no('not a person');
   if (!isCharacterPostsEnabled(db)) return no('off on this server');
   if (m.type === 'other') return no('not this kind of message');
 
-  // A location's channel, or a room thread there.
-  const room = m.parentId ? getRoom(db, m.channelId) : undefined;
-  const locationId = m.parentId ? (room?.location_id === m.parentId ? room.location_id : null) : m.channelId;
-  const location = locationId ? getLocation(db, locationId) : undefined;
-  if (!location || location.state !== 'active') return no('not a game location');
+  const location = messagePlace(db, m);
+  if (!location) return no('not a game location');
 
   const player = getPlayer(db, m.authorId);
   if (!player || player.state !== 'active') return no('no character');
   if (!player.post_as_character) return no('the player has it off');
   if (player.current_location_id !== location.id) return no('the character is elsewhere');
 
-  const text = m.content.trimStart();
-  if (OUT_OF_CHARACTER_PREFIXES.some((p) => text.startsWith(p))) return no('out of character');
+  if (outOfCharacter(m.content)) return no('out of character');
   if (m.content.length > MAX_POST_CHARS) return no('too long');
   if (!m.content.trim() && m.attachments === 0) return no('nothing to post');
   if (m.stickers > 0 || m.poll) return no('a sticker or a poll');

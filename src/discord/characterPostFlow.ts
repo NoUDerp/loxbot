@@ -15,7 +15,8 @@ import { getDb } from '../db/connection.js';
 import { forgetCharacterPost, recordCharacterPost } from '../db/repositories/characterPosts.js';
 import { getCharacterProfile } from '../db/repositories/players.js';
 import type { Db } from '../types.js';
-import { MAX_POST_CHARS, planCharacterPost, replyHeader, type IncomingMessage } from '../world/characterPosts.js';
+import { MAX_POST_CHARS, messagePlace, outOfCharacter, planCharacterPost, replyHeader, type IncomingMessage } from '../world/characterPosts.js';
+import { noteActivity } from '../world/familiarity.js';
 import { postModFeed } from './aiIdentity.js';
 
 export const WEBHOOK_NAME = 'Character posts';
@@ -246,7 +247,11 @@ async function missingPermission(client: Client, db: Db, guildId: string, channe
 export async function handleCharacterPost(m: Message, now: number = Date.now()): Promise<RepostOutcome | 'left as typed'> {
   if (!m.inGuild() || m.author.bot || m.webhookId) return 'left as typed';
   const db = getDb(m.guildId);
-  const plan = planCharacterPost(db, toIncoming(m));
+  const incoming = toIncoming(m);
+  // Time together (2026-12-17): any in-character line in a place, reposted or not, counts as being there.
+  const place = messagePlace(db, incoming);
+  if (place && !outOfCharacter(m.content)) noteActivity(db, m.author.id, { channelId: m.channelId, locationId: place.id }, now);
+  const plan = planCharacterPost(db, incoming);
   if (!plan.post) return 'left as typed';
 
   const channel = m.guild.channels.cache.get(plan.channelId);

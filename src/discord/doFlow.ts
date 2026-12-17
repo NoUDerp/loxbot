@@ -12,6 +12,7 @@ import type { AiClients } from '../ai/llmClient.js';
 import { getWorldAiName } from '../db/repositories/config.js';
 import type { Db, MovementDeps } from '../types.js';
 import { vehicleFare } from '../world/depart.js';
+import { noteActivity, noteInteraction } from '../world/familiarity.js';
 import { lookEmbed } from './lookCard.js';
 
 /**
@@ -70,6 +71,12 @@ export async function performDoOutcome(d: DoFlowDeps): Promise<DoOutcome> {
       strikePlayer: DO_STRIKES,
     });
     const posted = result.publicPost ? await d.post(scene.locationId, result.publicPost) : false;
+    if (posted) {
+      // A /do others saw is time together, and doing something with those it names (2026-12-17).
+      const at = d.movement.now();
+      noteActivity(db, userId, { channelId: scene.locationId, locationId: scene.locationId }, at);
+      for (const other of result.others ?? []) noteInteraction(db, userId, other, at);
+    }
     // A look's card is its answer, whatever was posted (2026-12-17).
     if (result.card) return { reply: result.privateReply, embeds: [lookEmbed(result.card, getWorldAiName(db))] };
     if (result.privateReply) return { reply: result.privateReply };

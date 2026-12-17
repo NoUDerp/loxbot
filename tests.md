@@ -660,31 +660,22 @@ style cases in `src/ai/do/run.test.ts`, `src/ai/narrator.test.ts`,
 
 ---
 
-## 16. `/look` and Perception (2026-12-17)
+## 16. `/look` (2026-12-17)
 
-- [ ] `/character` → a **Perception** field: 10 (Unobservant) for a new character
-  (11 after spawning: the first place stood in).
+What a look tells beyond the profile, and noticing, are per pair since the same
+day: see §28.
+
 - [ ] `/look who:` → autocomplete lists the other characters in your place only
-  (two with the same name show their species). Pick one as a new character
-  (11) → a private card: portrait, species, pronouns, origin, demeanor, bio;
-  the footer says "15 (Observant) · +4 from this look" and "What you notice"
-  has one line about how they seem. Look again → no gain. Look at 5 different
-  characters in a day → gains stop.
+  (two with the same name show their species). Pick one → a private card:
+  portrait, species, pronouns, origin, demeanor, bio.
 - [ ] Type a name instead of picking → the same card. Someone in another place,
   or a name nobody here has → "There's no one by that name here." Your own name
   → points you to `/character`.
 - [ ] A character whose bio was refused by the safety check → the bio shows as
   "Withheld by the safety check."
-- [ ] Higher tiers take days of looking (no GM command sets Perception): at 35 a
-  wealth line, at 55 gear (names only, at most three), at 75 two phrases about
-  how they seem. No numbers, no he/she. (Unit tests cover each tier.)
-- [ ] Look at someone with more Perception than you → "**X** noticed you
-  looking." and a narration card "*X notices Y watching.*" in the channel. Again
-  within the hour → told, but no new card; someone else within 10 minutes →
-  the same.
-- [ ] Move somewhere new (on foot or by shuttle) → Perception +1; back again →
-  nothing.
-- [ ] Start over → Perception back to 10 (11 after spawning).
+- [ ] A noticed look → "**X** noticed you looking." and a narration card "*X
+  notices Y watching.*" in the channel. Again within the hour → told, but no
+  new card; someone else within 10 minutes → the same.
 
 ## 17. Departures board (2026-12-17)
 
@@ -769,8 +760,8 @@ style cases in `src/ai/do/run.test.ts`, `src/ai/narrator.test.ts`,
 
 - [ ] With another character here, `/do look <name> over` (or `inspect <name>`)
   → the same private card as `/look`, with no words above it; nothing posted
-  or narrated; Perception goes up as with `/look`.
-- [ ] The same at a character with more Perception → "**Name** noticed you
+  or narrated; knowing them goes up as with `/look`.
+- [ ] The same at a character who knows you better than you know them → "**Name** noticed you
   looking." above the card, and the notice card in the channel; again within
   the hour → told again, no second card.
 - [ ] Two characters with the same name here → asked "Look at whom?", with
@@ -788,6 +779,35 @@ style cases in `src/ai/do/run.test.ts`, `src/ai/narrator.test.ts`,
 - [ ] Depart → the line still names where you're going.
 - [ ] `/do go to <a place on another planet>` → the refusal still names that
   place.
+
+## 28. Knowing each other: what `/look` tells, per pair (2026-12-17)
+
+- [ ] `/character` → no Perception; **Knows best** says "No one yet…" for a new
+  character.
+- [ ] `/look` at someone you've never met → the card says "Nothing more yet…",
+  and the footer "You know X: 4 (Stranger) · +4 from this look". Look again
+  today → no gain. Look at a third character → a gain too (no daily limit on
+  how many people).
+- [ ] Two players write in character in the same channel within 15 minutes →
+  each knows the other 3 more (look at each other: the footer). Again in the
+  same hour → nothing more. A line starting `((` → doesn't count. One in a room
+  thread and one in the channel → doesn't count.
+- [ ] With character posts off for the player (or the server) → their messages
+  still count. On a host without the Message Content intent, only posted `/do`
+  lines count as time together.
+- [ ] `/give` to someone who has written here in the last 15 minutes → +2 each
+  way; to someone idle → nothing. A completed `/trade` → +2 each way even if
+  they said nothing. A `/do` that waves at them, once posted → time together
+  and +2; one that couldn't be posted → nothing.
+- [ ] Look at someone who knows you better than you know them (they have
+  looked at you more) → "**X** noticed you looking." and the card in the
+  channel. Two strangers → no notice.
+- [ ] `/character` after some play → **Knows best** lists up to three, best
+  first, with tiers; a character who left the server drops off.
+- [ ] Start over → **Knows best** empty, and others' looks at you show 0 again.
+  Leave and rejoin → the same.
+- [ ] Higher tiers take days of play: 15 a condition, 35 wealth, 55 gear, 75
+  two phrases (unit tests cover each tier; at most 19 a day per pair).
 
 ## Regression smoke (any release)
 

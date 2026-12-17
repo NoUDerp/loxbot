@@ -120,26 +120,42 @@ sheet. The welcome says when this applies to you.
 - `/register name:<name> species:<species>` is a bare-bones fallback for
   creating a character, with no bio or traits. Use orientation if you can.
 
-### Looking at others and Perception
+### Looking at others and getting to know them
 
 - `/look who:<character>` shows another character in your place: their
   portrait, species, pronouns, origin, demeanor and bio. Only you see it. A bio
   or pronouns the safety check refused stay hidden. `/do look Vael over` does
   the same.
-- **Perception** decides what else you notice. It starts at 10 (11 once you've
-  stood in your first place) and goes up to 100; your sheet shows it.
-  - At 15, you notice how they seem ("Vael looks worn out").
-  - At 35, a hint of their wealth.
-  - At 55, up to three pieces of gear they carry.
-  - At 75, more about how they seem.
-- **It grows** when you look at someone, the first time each day for each
-  character, for up to 5 characters a day. The higher it is, the less each
-  look adds. Standing somewhere for the first time adds 1.
-- **Being noticed.** If the character you look at has more Perception than
-  you, they notice. A card in the channel says "Vael notices Derpy watching",
-  and you're told too. There's at most one card an hour for the same two
-  characters, and one every 10 minutes for the same looker.
-- Starting over resets Perception to 10.
+- **How well you know them** decides what else you notice. It's separate for
+  each character: you start as strangers (0), and it goes up to 100. The look
+  card shows it, and `/character` lists the characters you know best.
+  - At 15 (Acquaintance), you notice how they seem ("Vael looks worn out").
+  - At 35 (Familiar), a hint of their wealth.
+  - At 55 (Well known), up to three pieces of gear they carry.
+  - At 75 (Known inside out), more about how they seem.
+- **It grows with time together and things you do together**, for both of you:
+  - **Time together:** you both write in character in the same channel (or the
+    same room) within 15 minutes of each other, or a `/do` of yours is posted
+    there: +3, once an hour, up to 9 a day. Lines starting `\`, `((` or `//`
+    don't count.
+  - **Doing something together:** a give, a trade, or a posted `/do` that
+    involves them: +2, once an hour, up to 6 a day. A give or a `/do` counts
+    only if they've been active in your place in the last 15 minutes; a trade
+    always counts.
+  - **Looking:** your first `/look` at them each day: up to +4, less the
+    better you know them. Only you learn from it.
+  - So it takes days of play to know someone well: about a day of steady play
+    to reach 15, five or more to reach 75.
+  - Plain messages count only if the bot can read messages (the host's
+    setting that character posts need). Otherwise, posted `/do` lines, gives,
+    trades and looks count.
+- **Being noticed.** If the character you look at knows you better than you
+  know them, they notice. Two strangers never do. A card in the channel says
+  "Vael notices Derpy watching", and you're told too. There's at most one card
+  an hour for the same two characters, and one every 10 minutes for the same
+  looker.
+- Starting over, or leaving the server, makes your character a stranger to
+  everyone, and everyone a stranger to it.
 
 ### Moving around
 - `/move` goes only to places a GM has linked to where you stand. Walking is
@@ -404,9 +420,12 @@ and each player can turn it off for themselves.
   - If any check fails, the plain game line is posted instead.
 - **Checks on names, pronouns and bios:** blocklisted words are refused.
 - **What others see of you:** players in the same place can `/look` at your
-  character: its profile, and, with enough Perception, a phrase about your
-  mood, a rough idea of your wealth and up to three pieces of gear. Never your
-  exact money or mood.
+  character: its profile, and, the better they know your character, a phrase
+  about your mood, a rough idea of your wealth and up to three pieces of gear.
+  Never your exact money or mood.
+- **Who knows whom:** the bot keeps how well each character knows each other
+  one, until either starts over or leaves. To count time together, it keeps
+  who last wrote in each place for an hour, and what was counted for two days.
 - **🚩 Report:** react 🚩 to any message the bot posted, including a character
   post. The mods get a private link to it, and the 🚩 disappears again so your
   report stays discreet.
@@ -427,8 +446,8 @@ Full details: [Privacy Policy](PRIVACY_POLICY.md) and
 | Command | What it does |
 |---|---|
 | **Begin Orientation** (button in #orientation) | Create your character, or start over from scratch |
-| `/character` | Your sheet (with your Perception); **Edit Character**; while character posts are on, **Posting as <name> ✓** (press to turn it off); `language:` your narration language |
-| `/look who:<…>` | Look another character in your place over; what you notice depends on your Perception |
+| `/character` | Your sheet (with whom you know best); **Edit Character**; while character posts are on, **Posting as <name> ✓** (press to turn it off); `language:` your narration language |
+| `/look who:<…>` | Look another character in your place over; you notice more the better you know them |
 | `/register` | Fallback character creation (no bio or traits) |
 | `/do text:<…>` | Act in your own words (when AI narration is on) |
 | `/move` | Travel to a linked place |

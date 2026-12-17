@@ -8,6 +8,7 @@ import { giveItem } from './inventory.js';
 import { getStack } from '../db/repositories/inventoryStacks.js';
 import { createInstance, getInstance } from '../db/repositories/itemInstances.js';
 import { executeTrade } from './trading.js';
+import { getFamiliarity, INTERACT_GAIN } from './familiarity.js';
 
 function world() {
   const db = new Database(':memory:');
@@ -32,12 +33,15 @@ describe('executeTrade', () => {
     expect(getStack(db, 'player', 'a', 'ore')).toBeUndefined();
     expect(getInstance(db, sword)).toMatchObject({ holder_type: 'player', holder_id: 'a' });
     expect(JSON.parse(getInstance(db, sword)!.history)).toEqual([{ event: 'traded', at: 7 }]);
+    // Both agreed to it: they come to know each other, with no need to have spoken first (2026-12-17).
+    expect([getFamiliarity(db, 'a', 'b'), getFamiliarity(db, 'b', 'a')]).toEqual([INTERACT_GAIN, INTERACT_GAIN]);
   });
   it('rejects and moves nothing when the target lacks a wanted item', () => {
     const db = world();
     giveItem(db, { type: 'player', id: 'a' }, 'ore', 5, 0);
     // b has no gem
     const r = executeTrade(db, 'a', 'b', [{ kind: 'stack', itemId: 'ore', qty: 5 }], [{ kind: 'stack', itemId: 'gem', qty: 1 }], 7);
+    expect(getFamiliarity(db, 'a', 'b')).toBe(0); // a refused trade counts for nothing
     expect(r.ok).toBe(false);
     expect(getStack(db, 'player', 'a', 'ore')?.quantity).toBe(5); // unchanged — atomic
     expect(getStack(db, 'player', 'b', 'ore')).toBeUndefined();
@@ -46,6 +50,7 @@ describe('executeTrade', () => {
     const db = world();
     giveItem(db, { type: 'player', id: 'b' }, 'gem', 1, 0);
     const r = executeTrade(db, 'a', 'b', [{ kind: 'stack', itemId: 'ore', qty: 5 }], [{ kind: 'stack', itemId: 'gem', qty: 1 }], 7);
+    expect(getFamiliarity(db, 'a', 'b')).toBe(0); // a refused trade counts for nothing
     expect(r.ok).toBe(false);
     expect(getStack(db, 'player', 'b', 'gem')?.quantity).toBe(1); // unchanged
   });

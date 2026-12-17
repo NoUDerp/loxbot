@@ -69,6 +69,10 @@ describe('startOver — what a fresh start clears', () => {
     addPassenger(db, 'port', 'u1');
     addPassenger(db, 'port', 'u2');
     db.prepare("INSERT INTO skill_gains VALUES ('u1','perception','explore','far','',1,1), ('u2','perception','explore','far','',1,1), ('u2','perception','look','u1','2026-12-17',1,4)").run();
+    // Knowing and being known (2026-12-17): u1 knows u2 and u3; u2 and u3 know u1; u2 knows u3.
+    db.prepare("INSERT INTO familiarity VALUES ('u1','u2',40), ('u1','u3',10), ('u2','u1',30), ('u3','u1',20), ('u2','u3',25)").run();
+    db.prepare("INSERT INTO familiarity_gains VALUES ('u1','u2','look','2026-12-17','2026-12-17',1,4), ('u2','u1','together','2026-12-17T12','2026-12-17',1,3), ('u2','u3','together','2026-12-17T12','2026-12-17',1,3)").run();
+    db.prepare("INSERT INTO scene_activity VALUES ('far','u1','far',1), ('far','u2','far',1)").run();
 
     const out = startOver(db, fresh, () => 0);
     expect(out).toMatchObject({ ok: true, spawnId: 'spawn', oldLocationId: 'far', oldRoomThreads: ['t1'], guestRoomThreads: ['t2'] });
@@ -89,6 +93,10 @@ describe('startOver — what a fresh start clears', () => {
     expect(db.prepare('SELECT user_id FROM flight_passengers').all()).toEqual([{ user_id: 'u2' }]);
     expect(count("SELECT count(*) n FROM skill_gains WHERE key = 'u1'")).toBe(0); // others' looks at the old character
     expect(count("SELECT count(*) n FROM skill_gains WHERE user_id = 'u2'")).toBe(1);
+    // A stranger to everyone, and everyone to it: both directions go; others' knowing of each other stays.
+    expect(db.prepare('SELECT user_id, other_id, points FROM familiarity').all()).toEqual([{ user_id: 'u2', other_id: 'u3', points: 25 }]);
+    expect(db.prepare('SELECT user_id, other_id FROM familiarity_gains').all()).toEqual([{ user_id: 'u2', other_id: 'u3' }]);
+    expect(db.prepare('SELECT user_id FROM scene_activity').all()).toEqual([{ user_id: 'u2' }]);
     expect(count("SELECT count(*) n FROM inventory_stacks WHERE holder_id = 'u2'")).toBe(1);
     expect(count("SELECT count(*) n FROM item_instances WHERE holder_type = 'player'")).toBe(0);
     expect(count('SELECT count(*) n FROM item_instances')).toBe(1);

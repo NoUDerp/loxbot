@@ -7,13 +7,13 @@ import { upsertMood } from '../db/repositories/mood.js';
 import { defineItem } from '../db/repositories/itemDefs.js';
 import { setStackQuantity } from '../db/repositories/inventoryStacks.js';
 import { createInstance } from '../db/repositories/itemInstances.js';
-import { getSkill } from './skills.js';
+import { addFamiliarity, getFamiliarity } from './familiarity.js';
 import { addServerTerm } from '../ai/safety/blocklist.js';
 import { charactersHere, findTarget, insightsAbout, lookAt, NO_ONE_HERE, noticeLine, shouldPostNotice, WITHHELD } from './look.js';
 
 const NOW = Date.UTC(2026, 11, 17, 12);
-const set = (db: Database.Database, id: string, points: number) =>
-  db.prepare("INSERT INTO player_skills (user_id, skill, points) VALUES (?, 'perception', ?) ON CONFLICT(user_id, skill) DO UPDATE SET points = excluded.points").run(id, points);
+/** How well `id` knows `other` (2026-12-17: per pair, no general Perception). */
+const knows = (db: Database.Database, id: string, other: string, points: number) => addFamiliarity(db, id, other, points - getFamiliarity(db, id, other));
 
 function world() {
   const db = new Database(':memory:');
@@ -45,9 +45,8 @@ describe('lookAt — who can be looked at', () => {
     expect(lookAt(db, 'nobody', 'u1', NOW)).toMatchObject({ ok: false, message: expect.stringMatching(/character/) });
   });
 
-  it('shows the whole profile, whatever the Perception', () => {
+  it('shows the whole profile to a stranger, and nothing more', () => {
     const db = world();
-    set(db, 'u1', 0);
     const out = lookAt(db, 'u1', 'u2', NOW);
     expect(out).toMatchObject({
       ok: true,
@@ -59,17 +58,22 @@ describe('lookAt — who can be looked at', () => {
     expect(JSON.stringify(out)).not.toMatch(/balance|happiness/);
   });
 
-  it('raises Perception for the first look at someone today', () => {
+  it('the first look at someone today teaches the looker about them, not about anyone else', () => {
     const db = world();
-    expect(lookAt(db, 'u1', 'u2', NOW)).toMatchObject({ ok: true, gained: 4, perception: 14 });
-    expect(lookAt(db, 'u1', 'u2', NOW + 1)).toMatchObject({ ok: true, gained: 0, perception: 14 });
+    expect(lookAt(db, 'u1', 'u2', NOW)).toMatchObject({ ok: true, gained: 4, familiarity: 4 });
+    expect(lookAt(db, 'u1', 'u2', NOW + 1)).toMatchObject({ ok: true, gained: 0, familiarity: 4 });
+    expect(getFamiliarity(db, 'u2', 'u1')).toBe(0);
   });
 
-  it('reads what it tells with the Perception after the gain: a new character (11) sees a condition on the first look', () => {
+  it('tells what the looker knows of that person, after the gain: 11 becomes 15 and shows a condition', () => {
     const db = world();
-    set(db, 'u1', 11);
+    createPlayer(db, { userId: 'u3', characterName: 'Loxen', species: 'fox', locationId: 'dock', now: 0 });
+    knows(db, 'u1', 'u2', 11);
+    knows(db, 'u1', 'u3', 90); // knowing someone else well tells nothing about Vael
     upsertMood(db, 'u2', { happiness: 50, energy: 10, comfort: 50, sociability: 50 });
-    expect(lookAt(db, 'u1', 'u2', NOW)).toMatchObject({ ok: true, perception: 15, insights: ['Vael looks worn out.'] });
+    expect(lookAt(db, 'u1', 'u2', NOW)).toMatchObject({ ok: true, familiarity: 15, insights: ['Vael looks worn out.'] });
+    knows(db, 'u3', 'u2', 0);
+    expect(lookAt(db, 'u3', 'u2', NOW)).toMatchObject({ ok: true, familiarity: 4, insights: [] });
   });
 
   it('withholds a bio, or typed pronouns, that the safety check keeps from the narrator', () => {
@@ -81,7 +85,7 @@ describe('lookAt — who can be looked at', () => {
   });
 });
 
-describe('insightsAbout — what Perception adds', () => {
+describe('insightsAbout — what knowing them adds', () => {
   function rich() {
     const db = world();
     upsertMood(db, 'u2', { happiness: 50, energy: 10, comfort: 85, sociability: 55 });
@@ -122,14 +126,15 @@ describe('insightsAbout — what Perception adds', () => {
 });
 
 describe('noticing', () => {
-  it('the target notices only with more Perception than the looker (before the look gains)', () => {
+  it('the target notices when they know the looker better than the looker knows them (before the look gains)', () => {
     const db = world();
-    set(db, 'u1', 30);
-    set(db, 'u2', 30);
-    expect(lookAt(db, 'u1', 'u2', NOW)).toMatchObject({ ok: true, noticed: false, perception: 33 });
-    set(db, 'u2', 34); // above the looker's 33; this look then takes the looker to 36, but noticing uses 33
-    expect(lookAt(db, 'u1', 'u2', NOW + 86_400_000)).toMatchObject({ ok: true, noticed: true, perception: 36 });
-    expect(getSkill(db, 'u1', 'perception')).toBe(36);
+    expect(lookAt(db, 'u1', 'u2', NOW)).toMatchObject({ ok: true, noticed: false }); // strangers
+    knows(db, 'u1', 'u2', 30);
+    knows(db, 'u2', 'u1', 30);
+    expect(lookAt(db, 'u1', 'u2', NOW + 86_400_000)).toMatchObject({ ok: true, noticed: false, familiarity: 33 });
+    knows(db, 'u2', 'u1', 34); // above the looker's 33; this look takes the looker to 36, but noticing uses 33
+    expect(lookAt(db, 'u1', 'u2', NOW + 2 * 86_400_000)).toMatchObject({ ok: true, noticed: true, familiarity: 36 });
+    expect(getFamiliarity(db, 'u1', 'u2')).toBe(36);
   });
 
   it('posts a notice for a pair at most once an hour, and for a looker at most once in 10 minutes', () => {
