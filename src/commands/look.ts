@@ -34,9 +34,13 @@ export function lookEmbed(out: Extract<LookOutcome, { ok: true }>, aiName: strin
 
 /** The command, with the database and clock passed in (tests pass their own). */
 export async function runLook(interaction: ChatInputCommandInteraction, db: Db, now: number = Date.now()): Promise<void> {
-  const who = interaction.options.getString('who', true);
-  const targetId = findTarget(db, interaction.user.id, who);
-  const out = lookAt(db, interaction.user.id, targetId ?? who, now);
+  const target = findTarget(db, interaction.user.id, interaction.options.getString('who', true));
+  if ('error' in target) {
+    await interaction.editReply({ content: target.error, allowedMentions: NO_PINGS });
+    return;
+  }
+  const targetId = target.id;
+  const out = lookAt(db, interaction.user.id, targetId, now);
   if (!out.ok) {
     await interaction.editReply({ content: out.message, allowedMentions: NO_PINGS });
     return;
@@ -45,7 +49,7 @@ export async function runLook(interaction: ChatInputCommandInteraction, db: Db, 
   if (out.noticed) {
     content = `**${out.profile.name}** noticed you looking.`;
     // A public card in the place, at most once an hour for this pair.
-    if (shouldPostNotice(db, interaction.user.id, targetId!, now)) {
+    if (shouldPostNotice(db, interaction.user.id, targetId, now)) {
       const channel = await interaction.client.channels.fetch(out.locationId).catch(() => null);
       if (channel && 'isSendable' in channel && channel.isSendable()) {
         await sendNarration(channel, db, noticeLine(out.profile.name, out.lookerName));

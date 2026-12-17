@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { createPlayer } from '../db/repositories/players.js';
 import {
-  addSkill, gainFromExploring, gainFromLooking, getSkill, LOOK_GAINS_PER_DAY, lookGain, PERCEPTION_START, perceptionTier,
+  addSkill, gainFromExploring, gainFromLooking, getSkill, LOOK_GAINS_PER_DAY, lookGain, PERCEPTION_START, perceptionTier, pruneLookRecords,
 } from './skills.js';
 
 function world() {
@@ -30,7 +30,7 @@ describe('skills', () => {
   });
 
   it('gains less the higher it is', () => {
-    expect([10, 50, 75, 76, 99, 100].map(lookGain)).toEqual([4, 2, 1, 1, 1, 0]);
+    expect([10, 50, 74, 75, 99, 100].map(lookGain)).toEqual([4, 2, 2, 1, 1, 0]);
   });
 });
 
@@ -46,7 +46,16 @@ describe('gainFromLooking', () => {
     expect(gainFromLooking(db, 'u1', 't1', DAY + 86_400_000)).toBeGreaterThan(0);
   });
 
-  it('forgets look records after two days (explore records stay)', () => {
+  it('forgets look records after two days, on the hourly prune too (explore records stay)', () => {
+    const db = world();
+    gainFromLooking(db, 'u1', 't1', DAY);
+    pruneLookRecords(db, DAY + 2 * 86_400_000 - 1);
+    expect(db.prepare("SELECT count(*) n FROM skill_gains").get()).toEqual({ n: 1 });
+    pruneLookRecords(db, DAY + 2 * 86_400_000 + 1);
+    expect(db.prepare("SELECT count(*) n FROM skill_gains").get()).toEqual({ n: 0 });
+  });
+
+  it('forgets look records after two days when someone looks (explore records stay)', () => {
     const db = world();
     gainFromLooking(db, 'u1', 't1', DAY);
     gainFromExploring(db, 'u1', 'dock', DAY);

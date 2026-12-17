@@ -7,8 +7,9 @@ import { upsertMood } from '../db/repositories/mood.js';
 import { defineItem } from '../db/repositories/itemDefs.js';
 import { setStackQuantity } from '../db/repositories/inventoryStacks.js';
 import { createInstance } from '../db/repositories/itemInstances.js';
-import { addSkill, getSkill } from './skills.js';
-import { charactersHere, findTarget, insightsAbout, lookAt, noticeLine, shouldPostNotice } from './look.js';
+import { getSkill } from './skills.js';
+import { addServerTerm } from '../ai/safety/blocklist.js';
+import { charactersHere, findTarget, insightsAbout, lookAt, NO_ONE_HERE, noticeLine, shouldPostNotice, WITHHELD } from './look.js';
 
 const NOW = Date.UTC(2026, 11, 17, 12);
 const set = (db: Database.Database, id: string, points: number) =>
@@ -31,7 +32,13 @@ describe('lookAt — who can be looked at', () => {
     expect(lookAt(db, 'u1', 'u1', NOW)).toMatchObject({ ok: false, message: expect.stringMatching(/\/character/) });
     expect(lookAt(db, 'u1', 'nobody', NOW)).toMatchObject({ ok: false });
     setPlayerLocation(db, 'u2', 'bar');
-    expect(lookAt(db, 'u1', 'u2', NOW)).toMatchObject({ ok: false, message: expect.stringMatching(/isn't here/) });
+    // Someone elsewhere gets the same answer as no one: a look tells nothing about other places.
+    expect(lookAt(db, 'u1', 'u2', NOW)).toEqual({ ok: false, message: NO_ONE_HERE });
+    setPlayerLocation(db, 'u2', null); // travelling
+    expect(lookAt(db, 'u1', 'u2', NOW)).toEqual({ ok: false, message: NO_ONE_HERE });
+    setPlayerLocation(db, 'u1', null);
+    expect(lookAt(db, 'u1', 'u2', NOW)).toMatchObject({ ok: false, message: expect.stringMatching(/need a character/) });
+    setPlayerLocation(db, 'u1', 'dock');
     setPlayerLocation(db, 'u2', 'dock');
     retirePlayer(db, 'u2');
     expect(lookAt(db, 'u1', 'u2', NOW)).toMatchObject({ ok: false });
@@ -56,6 +63,21 @@ describe('lookAt — who can be looked at', () => {
     const db = world();
     expect(lookAt(db, 'u1', 'u2', NOW)).toMatchObject({ ok: true, gained: 4, perception: 14 });
     expect(lookAt(db, 'u1', 'u2', NOW + 1)).toMatchObject({ ok: true, gained: 0, perception: 14 });
+  });
+
+  it('reads what it tells with the Perception after the gain: a new character (11) sees a condition on the first look', () => {
+    const db = world();
+    set(db, 'u1', 11);
+    upsertMood(db, 'u2', { happiness: 50, energy: 10, comfort: 50, sociability: 50 });
+    expect(lookAt(db, 'u1', 'u2', NOW)).toMatchObject({ ok: true, perception: 15, insights: ['Vael looks worn out.'] });
+  });
+
+  it('withholds a bio, or typed pronouns, that the safety check keeps from the narrator', () => {
+    const db = world();
+    addServerTerm(db, 'glossy');
+    expect(lookAt(db, 'u1', 'u2', NOW)).toMatchObject({ ok: true, profile: { bio: WITHHELD, pronouns: 'she/her' } });
+    setCharacterProfile(db, 'u2', { bio: 'Quiet.', pronouns: 'xe/glossy' });
+    expect(lookAt(db, 'u1', 'u2', NOW)).toMatchObject({ ok: true, profile: { bio: 'Quiet.', pronouns: WITHHELD } });
   });
 });
 
@@ -110,11 +132,13 @@ describe('noticing', () => {
     expect(getSkill(db, 'u1', 'perception')).toBe(36);
   });
 
-  it('posts a notice for a pair at most once an hour', () => {
+  it('posts a notice for a pair at most once an hour, and for a looker at most once in 10 minutes', () => {
     const db = world();
     expect(shouldPostNotice(db, 'u1', 'u2', NOW)).toBe(true);
     expect(shouldPostNotice(db, 'u1', 'u2', NOW + 59 * 60_000)).toBe(false);
     expect(shouldPostNotice(db, 'u3', 'u2', NOW)).toBe(true);
+    expect(shouldPostNotice(db, 'u1', 'u4', NOW + 9 * 60_000)).toBe(false); // same looker, someone else, too soon
+    expect(shouldPostNotice(db, 'u1', 'u4', NOW + 10 * 60_000)).toBe(true);
     expect(shouldPostNotice(db, 'u1', 'u2', NOW + 61 * 60_000)).toBe(true);
   });
 
@@ -123,12 +147,6 @@ describe('noticing', () => {
   });
 });
 
-describe('addSkill is used for Perception', () => {
-  it('is wired', () => {
-    const db = world();
-    expect(addSkill(db, 'u1', 'perception', 1)).toBe(11);
-  });
-});
 
 describe('choosing whom to look at', () => {
   it('offers the other active characters in your place, matching what you typed', () => {
@@ -140,11 +158,28 @@ describe('choosing whom to look at', () => {
     expect(charactersHere(db, 'nobody', '')).toEqual([]);
   });
 
-  it('takes a chosen id, or a typed name of someone here (any case)', () => {
+  it('takes a chosen id, or a typed name of someone here (any case), or yourself', () => {
     const db = world();
-    expect(findTarget(db, 'u1', 'u2')).toBe('u2');
-    expect(findTarget(db, 'u1', 'vael')).toBe('u2');
-    expect(findTarget(db, 'u1', '  VAEL ')).toBe('u2');
-    expect(findTarget(db, 'u1', 'Nobody')).toBeNull();
+    expect(findTarget(db, 'u1', 'u2')).toEqual({ id: 'u2' });
+    expect(findTarget(db, 'u1', 'vael')).toEqual({ id: 'u2' });
+    expect(findTarget(db, 'u1', '  VAEL ')).toEqual({ id: 'u2' });
+    expect(findTarget(db, 'u1', 'derpy')).toEqual({ id: 'u1' }); // lookAt then points to /character
+    expect(findTarget(db, 'u1', 'Nobody')).toEqual({ error: NO_ONE_HERE });
+    expect(findTarget(db, 'nobody', 'u2')).toMatchObject({ error: expect.stringMatching(/need a character/) });
+  });
+
+  it('never finds someone elsewhere, even by their id', () => {
+    const db = world();
+    setPlayerLocation(db, 'u2', 'bar');
+    expect(findTarget(db, 'u1', 'u2')).toEqual({ error: NO_ONE_HERE });
+    expect(findTarget(db, 'u1', 'Vael')).toEqual({ error: NO_ONE_HERE });
+  });
+
+  it('tells two characters with the same name apart by species, and refuses the name typed alone', () => {
+    const db = world();
+    createPlayer(db, { userId: 'u5', characterName: 'vael', species: 'human', locationId: 'dock', now: 0 });
+    expect(charactersHere(db, 'u1', 'va')).toEqual([{ name: 'Vael (corvid)', value: 'u2' }, { name: 'vael (human)', value: 'u5' }]);
+    expect(findTarget(db, 'u1', 'Vael')).toEqual({ error: 'More than one character here goes by Vael: pick one from the list.' });
+    expect(findTarget(db, 'u1', 'u5')).toEqual({ id: 'u5' });
   });
 });

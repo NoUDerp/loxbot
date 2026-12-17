@@ -358,11 +358,17 @@ location you currently occupy.
 ### Looking at others: `/look` and Perception (2026-12-17)
 
 - `/look who:<character>` (autocomplete: the other active characters in your
-  location; a typed name also works) shows that character's **whole profile**
+  location, two of the same name told apart by species; a typed name also
+  works, unless two here share it) shows that character's **whole profile**
   (portrait, species, pronouns, origin, demeanor, bio), privately. Never your
-  own (`/character`), never someone elsewhere. No balance or mood numbers.
-- **Perception** (0–100, starts at 10; on `/character`) adds what the sheet
-  doesn't say, read with the Perception you came with:
+  own (`/character`). Someone elsewhere, even by id, gets the same "There's no
+  one by that name here." as no one. No balance or mood numbers.
+- A bio, or typed pronouns, that the safety check refused or keeps from the
+  narrator shows as "*Withheld by the safety check.*" (Not yet checked, or no
+  AI on the server, shows: it passed the free checks.)
+- **Perception** (0–100, starts at 10, so 11 once a new character has stood in
+  their first place; on `/character`) adds what the sheet doesn't say, read with
+  the Perception after this look's gain:
 
   | Points | Tier | Also noticed |
   |---|---|---|
@@ -375,14 +381,17 @@ location you currently occupy.
   Lines use names, never pronouns.
 - **Growth.**
   - A look: the first at each character per UTC day gives `ceil((100 − P) / 25)`
-    (+4 at 10, +1 from 76, 0 at 100), for up to 5 characters a day.
-  - Exploring: the first time you stand in a place, +1 (arriving, spawning, a
-    GM move).
+    (+4 at 10, +1 from 75, 0 at 100), for up to 5 characters a day. Whom you
+    looked at is kept about two days (pruned hourly).
+  - Exploring: the first time you stand in a place, +1 (walking in, a shuttle
+    landing, spawning, a GM move, or opening `/map` there). Characters made
+    before this have no record, so each known place gives +1 once more.
 - **Noticing.** The target notices if their Perception is above the looker's
   (before this look's gain). The looker is told; a narration card ("*Vael
   notices Derpy watching.*") is posted in the location, at most once an hour
-  per pair.
-- Starting over resets Perception and its gains; leaving and rejoining keeps it.
+  per pair and once every 10 minutes per looker (in memory: a restart forgets).
+- Starting over resets Perception and its gains (and others' records of looking
+  at the old character); leaving and rejoining keeps it.
 
 ---
 

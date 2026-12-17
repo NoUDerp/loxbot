@@ -305,7 +305,8 @@ skill_gains(user_id, skill, source, key, day, at, points, PK(user_id, skill, sou
 -- source 'look': key = target user id, day = UTC date; pruned after 2 days.
 -- source 'explore': key = location id, day = ''; kept (one +1 per place).
 ```
-Both are in `WIPED_TABLES` (start over).
+Both are in `WIPED_TABLES` (start over), which also deletes `look` rows whose
+`key` is the old character (others' looks at them).
 
 ### Character posts
 ```sql
@@ -642,18 +643,24 @@ Pure; `now`/`rng` injected; no discord.js.
   `perceptionTier(points)` (Unobservant <15, Observant, Keen ≥35, Sharp ≥55,
   Uncanny ≥75), `lookGain(p) = max(0, ceil((100 − p) / 25))`,
   `gainFromLooking(db, user, target, now)` (one gain per target per UTC day,
-  `LOOK_GAINS_PER_DAY` = 5; prunes look rows over 2 days old; in a transaction),
+  `LOOK_GAINS_PER_DAY` = 5; in a transaction), `pruneLookRecords` (look rows
+  over 2 days old: on each look gain and hourly in `guildSchedules`),
   `gainFromExploring(db, user, location, now)` (+1 once per place, active
-  characters only; called from `recordDiscovery` for the place itself).
+  characters only; called from `recordDiscovery` for the place itself, which
+  `arriveFlight` now calls for a shuttle's passengers too).
 - **look.ts** (2026-12-17) — `lookAt(db, looker, target, now)` → refusal, or
   `{ profile (PublicProfile: no balance/mood/location), lookerName, perception
   (after), gained, insights, noticed, locationId }`: both active, same
-  `current_location_id`, not self; `noticed` = target's Perception > looker's
-  before the gain; `insights` read with that same before-value.
+  `current_location_id`, not self (elsewhere and unknown share `NO_ONE_HERE`);
+  `noticed` = target's Perception > looker's before the gain; `insights` read
+  with the value after it. Bio and typed pronouns become `WITHHELD` per
+  `withheldFromOthers` (src/ai/profile.ts: `refused`, or `not-used` by part).
   `insightsAbout(db, target, p)` (thresholds `SEES`: condition 15, wealth 35,
   gear 55, fullCondition 75; names, never pronouns), `noticeLine`,
-  `shouldPostNotice` (once an hour per pair, in memory per DB),
-  `charactersHere` (autocomplete) and `findTarget` (id or a typed name here).
+  `shouldPostNotice` (in memory per DB: once an hour per pair, once per 10 min
+  per looker; old entries dropped), `charactersHere` (autocomplete; duplicate
+  names get the species) and `findTarget` → `{ id } | { error }` (an id or a
+  typed name of someone here, or the looker; ambiguous names refused).
 
 ---
 

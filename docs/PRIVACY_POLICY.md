@@ -26,12 +26,13 @@ controlled by the Server operator:
   each unique item's history of events such as created/traded/stolen/looted),
   credit balance, mining/travel/flight state, discovered locations, and skill
   points (Perception) with what raised them: the places you first stood in, and,
-  for two days, which characters you looked at with `/look` (to count each once
-  a day).
+  for about two days (cleared every hour after that), which characters you
+  looked at with `/look` (to count each once a day).
 - **What others can see with `/look`** — another player in the same place can
   see your character's profile (portrait, species, pronouns, origin, demeanor,
-  bio), and, with enough Perception, rough impressions of your mood, wealth and
-  gear (never the numbers).
+  bio; a bio or pronouns the safety check refused are withheld), and, with
+  enough Perception, a phrase about your mood, a rough idea of your wealth
+  (never the number) and the names of up to three pieces of gear you carry.
 - **Law-system records** — "wanted" status (crime, fine, expiry) and logs used to
   enforce gameplay rules, specifically theft attempts (thief, victim, location,
   outcome, time) and accusations (accuser, target, time).
@@ -123,7 +124,7 @@ the game you are playing.
   character is **retired**.
 - When you **start over from scratch** (the Begin Orientation button), your
   old character's game data is **deleted**: its name, profile, money, items,
-  places found and rooms. Records about you, not the character, stay as
+  places found, rooms and skills (with other players' records of looking at it). Records about you, not the character, stay as
   described above: the AI log and reports and the character-post record
   (deleted on their schedules), the theft and accusation history and any
   past wanted record (kept while the game runs), the remains your old

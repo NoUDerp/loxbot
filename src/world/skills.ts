@@ -39,7 +39,7 @@ export function perceptionTier(points: number): 'Unobservant' | 'Observant' | 'K
   return 'Unobservant';
 }
 
-/** What a look gains at these points: less the higher it is (+4 at 10, +1 from 76, none at 100). */
+/** What a look gains at these points: less the higher it is (+4 at 10, +1 from 75, none at 100). */
 export const lookGain = (points: number): number => Math.max(0, Math.ceil((100 - points) / 25));
 
 const utcDay = (now: number) => new Date(now).toISOString().slice(0, 10);
@@ -50,7 +50,7 @@ const utcDay = (now: number) => new Date(now).toISOString().slice(0, 10);
  */
 export function gainFromLooking(db: Db, userId: string, targetId: string, now: number): number {
   return db.transaction(() => {
-    db.prepare("DELETE FROM skill_gains WHERE source = 'look' AND at < ?").run(now - LOOK_RECORD_MS);
+    pruneLookRecords(db, now);
     const day = utcDay(now);
     const seen = db.prepare("SELECT 1 FROM skill_gains WHERE user_id = ? AND skill = 'perception' AND source = 'look' AND key = ? AND day = ?").get(userId, targetId, day);
     if (seen) return 0;
@@ -61,6 +61,11 @@ export function gainFromLooking(db: Db, userId: string, targetId: string, now: n
     if (gain > 0) addSkill(db, userId, 'perception', gain);
     return gain;
   })();
+}
+
+/** Forget whom anyone looked at, after two days (also run hourly by the guild's schedules). */
+export function pruneLookRecords(db: Db, now: number): void {
+  db.prepare("DELETE FROM skill_gains WHERE source = 'look' AND at < ?").run(now - LOOK_RECORD_MS);
 }
 
 /** Perception from exploring: +1 the first time a character stands in a place. Returns the points gained. */

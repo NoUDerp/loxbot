@@ -122,9 +122,10 @@ are then reposted under your character's name and portrait.
 ### Looking at others and Perception
 
 - `/look who:<character>` shows another character in your place: their
-  portrait, species, pronouns, origin, demeanor and bio. Only you see it.
-- **Perception** decides what else you notice. It starts at 10 and goes up to
-  100; your sheet shows it.
+  portrait, species, pronouns, origin, demeanor and bio. Only you see it. A bio
+  or pronouns the safety check refused stay hidden.
+- **Perception** decides what else you notice. It starts at 10 (11 once you've
+  stood in your first place) and goes up to 100; your sheet shows it.
   - At 15, you notice how they seem ("Vael looks worn out").
   - At 35, a hint of their wealth.
   - At 55, up to three pieces of gear they carry.
@@ -134,7 +135,8 @@ are then reposted under your character's name and portrait.
   look adds. Standing somewhere for the first time adds 1.
 - **Being noticed.** If the character you look at has more Perception than
   you, they notice. A card in the channel says "Vael notices Derpy watching",
-  and you're told too. Each pair gets at most one card an hour.
+  and you're told too. There's at most one card an hour for the same two
+  characters, and one every 10 minutes for the same looker.
 - Starting over resets Perception to 10.
 
 ### Moving around
@@ -370,6 +372,10 @@ opts in.
     separate safety AIs that must both approve the line.
   - If any check fails, the plain game line is posted instead.
 - **Checks on names, pronouns and bios:** blocklisted words are refused.
+- **What others see of you:** players in the same place can `/look` at your
+  character: its profile, and, with enough Perception, a phrase about your
+  mood, a rough idea of your wealth and up to three pieces of gear. Never your
+  exact money or mood.
 - **🚩 Report:** react 🚩 to any message the bot posted, including a character
   post. The mods get a private link to it, and the 🚩 disappears again so your
   report stays discreet.

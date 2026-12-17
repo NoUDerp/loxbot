@@ -74,6 +74,7 @@ export function startOver(db: Db, input: Parameters<typeof registerCharacter>[1]
       db.prepare('DELETE FROM player_mood WHERE user_id = ?').run(u);
       db.prepare('DELETE FROM player_skills WHERE user_id = ?').run(u);
       db.prepare('DELETE FROM skill_gains WHERE user_id = ?').run(u);
+      db.prepare("DELETE FROM skill_gains WHERE source = 'look' AND key = ?").run(u); // others' looks at the old character
       db.prepare('DELETE FROM players WHERE user_id = ?').run(u);
       const res = registerCharacter(db, input, rng);
       if (!res.ok) throw new Refused(res);

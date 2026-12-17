@@ -11,6 +11,7 @@ import { applyWantedRoleSweep } from './wantedRole.js';
 import { tickPresence } from './presenceDisplay.js';
 import { pruneSafetyRecords } from '../ai/safety/retention.js';
 import { HOUR_MS } from '../ai/throttle.js';
+import { pruneLookRecords } from '../world/skills.js';
 
 // Per-guild background timers so each server's configured cadences apply.
 const schedules = new Map<string, NodeJS.Timeout[]>();
@@ -35,7 +36,7 @@ export function startGuildSchedules(guild: Guild): void {
     setInterval(() => { void tickMining(buildMiningDeps(client, getDb(guild.id))); }, seconds(db, 'mining_tick_seconds', 15) * 1000),
     setInterval(() => { void applyWantedRoleSweep(guild, getDb(guild.id), Date.now()); }, seconds(db, 'wanted_sweep_seconds', 60) * 1000),
     setInterval(() => { void tickPresence(client, getDb(guild.id)); }, seconds(db, 'presence_tick_seconds', 15) * 1000),
-    setInterval(() => { pruneSafetyRecords(getDb(guild.id), Date.now()); }, HOUR_MS),
+    setInterval(() => { pruneSafetyRecords(getDb(guild.id), Date.now()); pruneLookRecords(getDb(guild.id), Date.now()); }, HOUR_MS),
   ];
   schedules.set(guild.id, timers);
 }

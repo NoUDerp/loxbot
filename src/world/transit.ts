@@ -9,6 +9,7 @@ import {
 import {
   getRoute, listStarports, setNextDeparture, setRotation, setRouteDest,
 } from '../db/repositories/transitRoutes.js';
+import { recordDiscovery } from './discovery.js';
 import { cancelSession } from './mining.js';
 import { lockOwnerRooms, unlockOwnerRooms } from './rooms.js';
 import type { Db, FlightRow, TransitDeps, TransitRouteRow } from '../types.js';
@@ -107,6 +108,8 @@ async function arriveFlight(deps: TransitDeps, route: TransitRouteRow): Promise<
   const passengers = listPassengers(db, route.id);
   for (const u of passengers) {
     setPlayerLocation(db, u, route.dest_location_id);
+    // Landing somewhere counts as standing there, as walking in does (the map, and Perception's +1 for a new place).
+    recordDiscovery(db, u, route.dest_location_id, deps.now());
     try {
       await deps.grantView(u, route.dest_location_id);
       unlockOwnerRooms(db, u, route.dest_location_id);

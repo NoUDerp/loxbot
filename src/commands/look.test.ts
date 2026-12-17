@@ -21,9 +21,9 @@ function world() {
 const set = (db: Database.Database, id: string, points: number) =>
   db.prepare("INSERT INTO player_skills (user_id, skill, points) VALUES (?, 'perception', ?) ON CONFLICT(user_id, skill) DO UPDATE SET points = excluded.points").run(id, points);
 
-function fake(who: string) {
+function fake(who: string, sendable = true) {
   const send = vi.fn(async () => ({ id: 'm1' }));
-  const channel = { isSendable: () => true, send };
+  const channel = { isSendable: () => sendable, send };
   const interaction = {
     user: { id: 'u1' },
     options: { getString: () => who },
@@ -57,7 +57,20 @@ describe('/look', () => {
     expect((f.reply().embeds[0]!.toJSON() as { title: string }).title).toBe('Vael');
     const g = fake('Nobody');
     await runLook(g.interaction as unknown as ChatInputCommandInteraction, db, NOW);
-    expect(g.reply().content).toMatch(/no one by that name/);
+    expect(g.reply()).toMatchObject({ content: "There's no one by that name here." });
+    expect(g.reply().embeds).toBeUndefined();
+    const me = fake('Derpy');
+    await runLook(me.interaction as unknown as ChatInputCommandInteraction, db, NOW);
+    expect(me.reply().content).toMatch(/\/character/);
+  });
+
+  it('when noticed in a channel the bot cannot post in, still tells the looker (and posts nothing)', async () => {
+    const db = world();
+    set(db, 'u2', 60);
+    const f = fake('u2', false);
+    await runLook(f.interaction as unknown as ChatInputCommandInteraction, db, NOW);
+    expect(f.reply().content).toBe('**Vael** noticed you looking.');
+    expect(f.send).not.toHaveBeenCalled();
   });
 
   it('when the target notices: tells the looker, and posts a card in the place, once an hour', async () => {

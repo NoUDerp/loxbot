@@ -235,6 +235,23 @@ export function profileStatus(db: Db, userId: string): ProfileStatus {
   return rec.ok ? { state: 'approved', line } : { state: 'refused', line, traits };
 }
 
+/**
+ * What `/look` must not show another player (2026-12-17): a bio, or typed
+ * pronouns, that the safety check refused or the free checks keep from the
+ * narrator. Not yet checked (or no AI on the server) shows: it passed the free checks.
+ */
+export function withheldFromOthers(db: Db, userId: string): { bio: boolean; pronouns: boolean } {
+  const status = profileStatus(db, userId);
+  if (status.state === 'refused') {
+    const fields = fieldsFor(db, userId);
+    return { bio: !!fields?.bio, pronouns: typedPronouns(db, fields?.pronouns) };
+  }
+  if (status.state === 'not-used') {
+    return { bio: status.part !== 'pronouns', pronouns: status.part !== 'bio' || !!status.pronounsReason };
+  }
+  return { bio: false, pronouns: false };
+}
+
 const inFlight = new WeakMap<Db, Map<string, Promise<ProfileStatus>>>();
 
 /**

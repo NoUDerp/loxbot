@@ -59,7 +59,7 @@ Built on `feat/narration-embeds`, so the notice is a narration card.
 
 ```
 player_skills(user_id, skill, points)                  PK (user_id, skill)
-skill_gains(user_id, skill, source, key, day, at, points)  PK (user_id, skill, source, key)
+skill_gains(user_id, skill, source, key, day, at, points)  PK (user_id, skill, source, key, day)
 ```
 
 Both go in `WIPED_TABLES`. PRIVACY_POLICY: skill points, and a two-day record
@@ -74,3 +74,33 @@ of whom you looked at, for the daily gains.
 - `characterSheet.ts` shows Perception; `startOver` wipes the new tables.
 - Docs: the guide (Playing, command table), both unified docs, tests.md and
   PRIVACY_POLICY.
+
+## Independent review
+
+Seven findings, all fixed:
+
+1. **Bio leak.** A bio, or typed pronouns, refused by the safety check (or kept
+   from the narrator) showed to others. Now they're withheld
+   (`withheldFromOthers`).
+2. **Notice spam.** Notice cards could fill a channel. Now there's also one per
+   looker per 10 minutes, and old entries are dropped.
+3. **"Two days" wasn't true.** Look records are now also pruned hourly.
+4. **Ids worked server-wide.** A typed id could reach someone elsewhere, and
+   the reply named them. Now only people here are found, and every other case
+   gets the same refusal.
+5. **Duplicate names.** They're now told apart by species, and a typed name
+   that two people share is refused.
+6. **The first look contradicted itself.** Insights are now read after the
+   gain, so the footer agrees with "What you notice".
+7. **Uneven exploring.** A shuttle landing now counts as standing somewhere.
+   Existing characters get +1 once more per known place (documented).
+
+Doc fixes:
+
+- "+1 from 75", not 76.
+- Perception starts at 11 in practice.
+- False steps in tests.md.
+- The privacy wording on gear.
+- The start-over list.
+
+Start over also deletes other players' look records about the old character.
