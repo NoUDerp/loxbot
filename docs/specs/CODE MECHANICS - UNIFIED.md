@@ -780,7 +780,14 @@ the content-safety layer (§7c) before it is posted.
   `retryNote(reason, req, language?)`: the note for one retry after a
   `missing "…"`, `too long` or `first person` rejection (asking for the line's
   language again when not English), else null. `inspectNarration(…, { lenient:
-  true })` skips just those three checks.
+  true })` skips just those three checks. `settingNamed(line, place, needed)`
+  (2026-12-17): the place as the line writes it (slug or spaced, any case,
+  whole words; a one-word name with no digit only when capitalized) unless a
+  `needed` string holds it, else null; `settingNameIn(line, {place, planet},
+  needed)` tries the place, then the planet without a leading or trailing
+  "planet" word; `settingNote(named, keep, language?)` is the retry's note.
+  `/ai audit` shows a logged `setting` as `named the place ("…"), retried`
+  (or `not retried`, `retried, named again`, `retried, kept the first (…)`).
 - **narrator.ts** — `narrate(db, req, ai: AiClients | null, now)`: checks first —
   clients + enabled, the server not safety-paused (`isAiPaused`), no `keep` name on
   a blocklist (a blocked name skips the model entirely), and with an `actorId` not
@@ -794,6 +801,12 @@ the content-safety layer (§7c) before it is posted.
   `ready()` — and `consumeNarrationBudget`; the first reply is audited `replaced`
   with reasons `[reason, 'retried']` and the same prompt plus the note is sent;
   the hourly quota counts the line once)
+  → (one setting retry, when `settingNameIn(line, req.setting, [...keep,
+  canonical])` finds a name and there was no retry before: the same entry
+  checks and `consumeNarrationBudget`, the prompt plus `settingNote`; a second
+  line that passes the validator replaces the first, audited `replaced` with
+  `named the setting`; else the first stays; the verdict logs `setting:
+  {named, retried, stillNamed | kept}`)
   → `checkAiOutput` (§7c) → audit row. A
   provider moderation refusal, a validator rejection or a failed check is audited
   as `replaced` and returns null (a flagged one also `recordFlag`s and alerts the
@@ -967,7 +980,14 @@ the content-safety layer (§7c) before it is posted.
     stop) drops the sentences where the narrator speaks as itself, logged
     `narration.dropped` (kept by a later fallback too); nothing left, or a
     dropped sentence naming a `keep` → the plain line (2026-12-17, review); every later
-    check reads the trimmed text → every `keep` name present → `checkAiOutput` (≤ 600 chars) →
+    check reads the trimmed text → every `keep` name present, credits, numbers,
+    insults, pronouns (these free checks are `vet()`) → when `settingNameIn`
+    finds the place or planet (needed: keep, facts, manner, the player's text),
+    one retry if narration is on, not paused, the player not GM-blocked,
+    classifiers and narrator ready and `consumeNarrationBudget` (the gate's
+    unit covered the first call): the prompt plus `settingNote`; a second line
+    that passes `vet()` is used, else the first; `log.setting` = `{named,
+    retried, stillNamed | kept}` (2026-12-17) → `checkAiOutput` (≤ 600 chars) →
     `{stage, privateReply, publicPost, card?}`; the public post is the narration or
     the plain line, plus `-#` subtext. With no `narration`, stage `done` posts
     `publicLine` as written (audit `posted`, else `private`) and passes `card`

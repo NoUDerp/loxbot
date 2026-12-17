@@ -569,6 +569,16 @@ describe('runDo — a narration that names the setting gets one retry (2026-12-1
     expect(JSON.parse(again.audit().verdict!).setting).toMatchObject({ retried: true, stillNamed: true });
     const empty = setup({ narrator: narrations('Kestrel drinks a Water Flask in the Main Complex.', '').c });
     expect((await runDo(empty.deps)).publicPost).toBe('Kestrel drinks a Water Flask in the Main Complex.');
+    // A second line that fails a free check (it leaves out a name) keeps the first too.
+    const worse = setup({ narrator: narrations('Kestrel drinks a Water Flask in the Main Complex.', 'Someone drinks something.').c });
+    expect((await runDo(worse.deps)).publicPost).toBe('Kestrel drinks a Water Flask in the Main Complex.');
+    expect(JSON.parse(worse.audit().verdict!).setting).toMatchObject({ retried: true, kept: 'first (left out "Kestrel")' });
+  });
+
+  it('the second line goes through the safety pass, and a flagged one is what the log keeps', async () => {
+    const t = setup({ narrator: narrations('Kestrel drinks a Water Flask in the Main Complex.', 'Kestrel drinks a Water Flask and says something forbidden.').c });
+    expect(await runDo(t.deps)).toMatchObject({ stage: 'fallback', publicPost: '*Kestrel drinks a Water Flask.*' });
+    expect(t.audit()).toMatchObject({ outcome: 'replaced', output: 'Kestrel drinks a Water Flask and says something forbidden.' });
   });
 
   it("no retry past the server's daily cap, and none when the facts name the place (a failed move there)", async () => {

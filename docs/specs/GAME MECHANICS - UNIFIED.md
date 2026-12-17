@@ -67,10 +67,20 @@ location you currently occupy.
     user: "it feels monotonous the way it keeps referencing the name of the
     location"; live `/do` lines named "landing-port-36" in most narrations): it
     is still told where it is, to describe the place, but readers already know
-    where they are. Both prompts say so (a prompt rule, not a code
-    check), and a `/do`'s facts no longer end "at <place>" ("Kestrel drops 3×
-    Ferrite Ore on the ground."; a refused move: "Kestrel stays put."). A
-    place someone sets off for is still named.
+    where they are. Both prompts say so, and a `/do`'s facts no longer end "at
+    <place>" ("Kestrel drops 3× Ferrite Ore on the ground."; a refused move:
+    "Kestrel stays put."). A place someone sets off for is still named.
+    **A code check backs it** (2026-12-17, the user again: "excessively
+    repetitive for every message"; the prompt rule alone left the place named
+    in 13 of the 18 logged narrations): a line or `/do` narration that names
+    the place or planet (as its channel name or spaced out, any case; a
+    one-word name like "refinery" only with a capital, as in "beneath the
+    Retaw sun"; a planet's "planet" word isn't its name) is asked for once
+    more, saying which name. It reduces, never bans: a second line naming it
+    too is posted, and a second line that fails keeps the first. A name the
+    event needs (a place set off for, the player's own words) is fine. The
+    retry is a second call against the server's daily cap and the player's
+    share; there's none past the cap, while paused, or after another retry.
     Where the bot lacks Embed Links in a channel, or Discord refuses a card,
     it's the signed line instead. Game notices (deaths, mining, wanted) stay
     signed lines and still mention the player. Shuttle boarding has no post:

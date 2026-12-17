@@ -24,6 +24,7 @@ describe('settingNamed', () => {
   it('leaves description alone: part of a name, and a one-word name such as a GM\'s "refinery" or "planet"', () => {
     expect(settingNamed('The port hums; the landing pad glows.', 'landing-port-36', [])).toBeNull();
     expect(settingNamed('A landing-port-360 sign flickers.', 'landing-port-36', [])).toBeNull();
+    expect(settingNamed('The sport 36 crowd roars.', 'port-36', [])).toBeNull();
     expect(settingNamed("Smoke curls from the refinery's smelters.", 'refinery', [])).toBeNull();
     expect(settingNamed('The planet turns beneath them.', 'planet', [])).toBeNull();
     expect(settingNamed('The elevator hums.', 'elevator', [])).toBeNull();
@@ -110,6 +111,13 @@ describe('narrate — a line that names the setting gets one retry (2026-12-17)'
     const twice = sequence('A stranger arrives at Landing Port 36.', 'Vael arrives at Landing Port 36.', 'unused');
     expect(await narrate(freshDb(), arrival, ai(twice), NOW)).toBe('Vael arrives at Landing Port 36.');
     expect(twice.calls).toHaveLength(2);
+  });
+
+  it("no retry when the event line itself names it (the player's words, a departure from it)", async () => {
+    const c = sequence('Vael leaves Landing Port 36 behind.', 'unused');
+    const leaving: NarrationRequest = { ...arrival, kind: 'departure', canonical: '*Vael leaves Landing Port 36.*' };
+    expect(await narrate(freshDb(), leaving, ai(c), NOW)).toBe('Vael leaves Landing Port 36 behind.');
+    expect(c.calls).toHaveLength(1);
   });
 
   it('a line that leaves the setting unnamed is posted at once', async () => {
