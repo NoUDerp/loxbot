@@ -45,7 +45,7 @@ describe('buy and sell', () => {
     const { db, run } = setup();
     const out = await run('buy', { item: 'Ration Bar', quantity: 2 });
     expect(out).toMatchObject({ ok: true, privateReply: 'Bought 2× Ration Bar for 12 credits.', fallbackLine: '*Kestrel buys 2× Ration Bar.*' });
-    expect(out.narration).toEqual({ facts: ['Kestrel buys 2× Ration Bar at the shop at Main Complex for 12 credits.'], keep: ['Kestrel', 'Ration Bar'] });
+    expect(out.narration).toEqual({ facts: ['Kestrel buys 2× Ration Bar at the shop for 12 credits.'], keep: ['Kestrel', 'Ration Bar'] });
     expect(getBalance(db, ACTOR)).toBe(108);
     expect(held(db, ACTOR, 'ration-bar')).toBe(2);
   });
@@ -54,7 +54,7 @@ describe('buy and sell', () => {
     const { db, run } = setup();
     const out = await run('sell', { item: 'Ferrite Ore', quantity: 3 });
     expect(out).toMatchObject({ ok: true, privateReply: 'Sold 3× Ferrite Ore for 15 credits.' });
-    expect(out.narration?.facts).toEqual(['Kestrel sells 3× Ferrite Ore to the shop at Main Complex for 15 credits.']);
+    expect(out.narration?.facts).toEqual(['Kestrel sells 3× Ferrite Ore to the shop for 15 credits.']);
     expect(getBalance(db, ACTOR)).toBe(135);
     expect(held(db, ACTOR, 'ferrite-ore')).toBe(1);
   });
@@ -89,9 +89,9 @@ describe('gamble', () => {
     const { db, run } = setup();
     const won = await run('gamble', { game: 'coinflip', bet: 20 }, [0.1]);
     expect(won).toMatchObject({ ok: true, privateReply: 'You win 18 credits. Balance: 138.' });
-    expect(won.narration).toEqual({ facts: ['Kestrel bets 20 credits on a coin flip at Main Complex and wins 18 credits.'], keep: ['Kestrel'] });
+    expect(won.narration).toEqual({ facts: ['Kestrel bets 20 credits on a coin flip and wins 18 credits.'], keep: ['Kestrel'] });
     const lost = await run('gamble', { game: 'dice', bet: 10 }, [0.2]);
-    expect(lost.narration?.facts).toEqual(['Kestrel bets 10 credits on a dice roll at Main Complex, rolls a 2, and loses 10 credits.']);
+    expect(lost.narration?.facts).toEqual(['Kestrel bets 10 credits on a dice roll, rolls a 2, and loses 10 credits.']);
     expect(lost.privateReply).toBe('You lose 10 credits (rolled 2). Balance: 128.');
     expect(getBalance(db, ACTOR)).toBe(128);
   });
@@ -107,7 +107,7 @@ describe('give', () => {
     const { db, run } = setup();
     const out = await run('give', { person: 'Vael', item: 'Ferrite Ore', quantity: 2 });
     expect(out).toMatchObject({ ok: true, privateReply: 'You give 2× Ferrite Ore to Vael.' });
-    expect(out.narration).toEqual({ facts: ['Kestrel gives 2× Ferrite Ore to Vael at Main Complex.'], keep: ['Kestrel', 'Vael', 'Ferrite Ore'] });
+    expect(out.narration).toEqual({ facts: ['Kestrel gives 2× Ferrite Ore to Vael.'], keep: ['Kestrel', 'Vael', 'Ferrite Ore'] });
     expect(held(db, 'vael', 'ferrite-ore')).toBe(2);
   });
 
@@ -176,7 +176,7 @@ describe('trade', () => {
     const out = await run('trade', { person: 'Doran', offer: 'Ferrite Ore', offer_quantity: 2, want: 'Ration Bar', want_quantity: 2 });
     expect(log).toEqual(['asked doran at main-complex for 120000ms: Kestrel offers **2× Ferrite Ore** for your **2× Ration Bar**. Accept?']);
     expect(out).toMatchObject({ ok: true, privateReply: 'Trade complete: you gave 2× Ferrite Ore and got 2× Ration Bar.' });
-    expect(out.narration).toEqual({ facts: ['Kestrel trades 2× Ferrite Ore to Doran for 2× Ration Bar at Main Complex. Both agreed.'], keep: ['Kestrel', 'Doran', 'Ferrite Ore', 'Ration Bar'] });
+    expect(out.narration).toEqual({ facts: ['Kestrel trades 2× Ferrite Ore to Doran for 2× Ration Bar. Both agreed.'], keep: ['Kestrel', 'Doran', 'Ferrite Ore', 'Ration Bar'] });
     expect([held(db, ACTOR, 'ration-bar'), held(db, 'doran', 'ferrite-ore')]).toEqual([2, 2]);
   });
 

@@ -63,6 +63,14 @@ location you currently occupy.
     and a `/do` narration loses the offending sentence when that sentence
     names nothing the event must (an aside); else the plain line is posted, as
     the sentence may carry the outcome (review, 2026-12-17).
+    The narrator **doesn't name the setting** or its planet (2026-12-17, the
+    user: "it feels monotonous the way it keeps referencing the name of the
+    location"; live `/do` lines named "landing-port-36" in most narrations): it
+    is still told where it is, to describe the place, but every line is posted
+    in that place's own channel. Both prompts say so (a prompt rule, not a code
+    check), and a `/do`'s facts no longer end "at <place>" ("Kestrel drops 3×
+    Ferrite Ore on the ground."; a refused move: "Kestrel stays put."). A
+    place someone sets off for is still named.
     Where the bot lacks Embed Links in a channel, or Discord refuses a card,
     it's the signed line instead. Game notices (deaths, mining, wanted) stay
     signed lines and still mention the player. Shuttle boarding has no post:

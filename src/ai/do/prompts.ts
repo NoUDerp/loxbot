@@ -5,7 +5,7 @@
  */
 import { loreBlock } from '../lore.js';
 import { profilesBlock } from '../profile.js';
-import { SAFETY_RULES, SELF_RULE } from '../narration.js';
+import { SAFETY_RULES, SELF_RULE, SETTING_RULE } from '../narration.js';
 import { PLAYER_PRONOUN_RULE, PRONOUN_RULE } from '../pronouns.js';
 import { DEFAULT_STYLE, describeRule, voiceBlock, type NarrationStyle } from '../style.js';
 import { quotedNames } from '../young.js';
@@ -89,6 +89,7 @@ Narrate what just happened, for everyone in the channel:
 - 2–3 sentences, at most 70 words, in ${language}, present tense, third person, one paragraph.${style.language ? `
 - Write in ${language}, but keep every name and every word after "Your narration must include" exactly as written, in English and in Latin letters, untranslated and untransliterated, even where the language has another alphabet.` : ''}
 - Stay true to the facts. Name every person, place, item and number in them, exactly as written. Never add outcomes, items, rewards, injuries, places or rules that aren't there, and never say where anyone came from.
+${SETTING_RULE}
 - A failure is told in the world's terms, never as an error message or a game command.
 - ${describeRule(style.creativity, 'Add sensory detail', !!lore)}${manner}. No game words (roll, cooldown, command, bot, player).
 ${SELF_RULE}

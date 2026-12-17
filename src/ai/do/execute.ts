@@ -149,7 +149,8 @@ function shuttleTarget(db: Db, scene: DoScene, placeId: string): boolean {
 }
 
 export async function executeDoAction(scene: DoScene, action: RunnableAction, ctx: ExecuteContext): Promise<DoOutcome> {
-  const { actor, userId, place } = scene;
+  // The facts never name where this happens: the line is posted in that place's channel (2026-12-17).
+  const { actor, userId } = scene;
   const db = ctx.movement.db;
   switch (action.kind) {
     case 'book_shuttle':
@@ -164,7 +165,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       if (!r.ok) {
         return {
           ok: false,
-          narration: { facts: [`${actor} tries to set off for ${action.place} but cannot go.`, `Why: ${r.reason ?? 'the way is closed'}`, `${actor} stays at ${place}.`], keep: [actor, action.place] },
+          narration: { facts: [`${actor} tries to set off for ${action.place} but cannot go.`, `Why: ${r.reason ?? 'the way is closed'}`, `${actor} stays put.`], keep: [actor, action.place] },
           fallbackLine: `*${actor} can't set off for ${action.place}.*`,
           privateReply: `Cannot move: ${r.reason ?? 'the way is closed'}.${shuttleHint(db, scene, action.placeId)}`,
         };
@@ -184,7 +185,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       if (!r.ok) return { ok: false, privateReply: `Cannot ${action.kind === 'pick_up' ? 'pick up' : 'drop'}: ${r.reason ?? 'not possible'}` };
       return {
         ok: true,
-        narration: { facts: [`${actor} ${verb} ${what} ${action.kind === 'pick_up' ? 'from the ground' : 'on the ground'} at ${place}.`], keep: [actor, shown(action.item)] },
+        narration: { facts: [`${actor} ${verb} ${what} ${action.kind === 'pick_up' ? 'from the ground' : 'on the ground'}.`], keep: [actor, shown(action.item)] },
         fallbackLine: `*${actor} ${verb} ${what}.*`,
         privateReply: `${action.kind === 'pick_up' ? 'Picked up' : 'Dropped'} ${what}.`,
       };
@@ -207,7 +208,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       const doing = action.method === 'mine' ? 'mining' : 'gathering';
       return {
         ok: true,
-        narration: { facts: [`${actor} starts ${doing} ${action.resource} at ${place}. It will take a while.`], keep: [actor, action.resource] },
+        narration: { facts: [`${actor} starts ${doing} ${action.resource}. It will take a while.`], keep: [actor, action.resource] },
         fallbackLine: `*${actor} starts ${doing} ${action.resource}.*`,
         privateReply: `${doing === 'mining' ? 'Mining' : 'Gathering'} ${action.resource} — ready in ${minutes((r.endsAt ?? ctx.now) - ctx.now)}. You'll collect your share when it finishes.`,
       };
@@ -223,7 +224,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       if (out.outcome === 'escaped') {
         return {
           ok: true,
-          narration: { facts: [`${actor} hunts ${article(c)} at ${place}, loses the fight, and barely escapes alive.`], keep: [actor, c] },
+          narration: { facts: [`${actor} hunts ${article(c)}, loses the fight, and barely escapes alive.`], keep: [actor, c] },
           fallbackLine: `*${actor} loses a fight with ${article(c)} and barely escapes.*`,
           subtext: 'Defeated · escaped with their life.',
           privateReply: `You lose the fight with the ${c} but barely escape with your life.`,
@@ -234,7 +235,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       return {
         ok: true,
         narration: {
-          facts: [`${actor} hunts ${article(c)} at ${place} and kills it.`, loot ? `${actor} collects what it left behind (listed separately).` : 'It leaves nothing of value.'],
+          facts: [`${actor} hunts ${article(c)} and kills it.`, loot ? `${actor} collects what it left behind (listed separately).` : 'It leaves nothing of value.'],
           keep: [actor, c],
         },
         fallbackLine: `*${actor} hunts down ${article(c)}.*`,
@@ -257,7 +258,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       const verb = action.kind === 'buy' ? 'buys' : 'sells';
       return {
         ok: true,
-        narration: { facts: [`${actor} ${verb} ${what} ${action.kind === 'buy' ? 'at the shop' : 'to the shop'} at ${place} for ${total} credits.`], keep: [actor, action.item] },
+        narration: { facts: [`${actor} ${verb} ${what} ${action.kind === 'buy' ? 'at the shop' : 'to the shop'} for ${total} credits.`], keep: [actor, action.item] },
         fallbackLine: `*${actor} ${verb} ${what}.*`,
         privateReply: `${action.kind === 'buy' ? 'Bought' : 'Sold'} ${what} for ${total} credits.`,
       };
@@ -271,7 +272,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       const result = out.outcome === 'won' ? `wins ${out.profit} credits` : `loses ${out.loss} credits`;
       return {
         ok: true,
-        narration: { facts: [`${actor} bets ${action.bet} credits on ${game} at ${place}${roll} and ${result}.`], keep: [actor] },
+        narration: { facts: [`${actor} bets ${action.bet} credits on ${game}${roll} and ${result}.`], keep: [actor] },
         fallbackLine: `*${actor} bets ${action.bet} credits on ${game} and ${result}.*`,
         privateReply: `${out.outcome === 'won' ? `You win ${out.profit} credits` : `You lose ${out.loss} credits`}${action.game === 'dice' ? ` (rolled ${out.face})` : ''}. Balance: ${out.balance}.`,
       };
@@ -282,7 +283,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       if (!r.ok) return { ok: false, privateReply: `Cannot give: ${r.reason ?? 'not possible'}` };
       return {
         ok: true,
-        narration: { facts: [`${actor} gives ${what} to ${action.person.name} at ${place}.`], keep: [actor, action.person.name, shown(action.item)] },
+        narration: { facts: [`${actor} gives ${what} to ${action.person.name}.`], keep: [actor, action.person.name, shown(action.item)] },
         fallbackLine: `*${actor} gives ${what} to ${action.person.name}.*`,
         privateReply: `You give ${what} to ${action.person.name}.`,
       };
@@ -335,7 +336,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       if (!r.ok) return { ok: false, privateReply: `Trade failed: ${r.reason ?? 'not possible'}` };
       return {
         ok: true,
-        narration: { facts: [`${actor} trades ${offer} to ${action.person.name} for ${want} at ${place}. Both agreed.`], keep: [actor, action.person.name, shown(action.offer), action.want] },
+        narration: { facts: [`${actor} trades ${offer} to ${action.person.name} for ${want}. Both agreed.`], keep: [actor, action.person.name, shown(action.offer), action.want] },
         fallbackLine: `*${actor} trades ${offer} to ${action.person.name} for ${want}.*`,
         privateReply: `Trade complete: you gave ${offer} and got ${want}.`,
       };

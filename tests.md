@@ -765,6 +765,15 @@ style cases in `src/ai/do/run.test.ts`, `src/ai/narrator.test.ts`,
 - [ ] Away from a starport, `/do go to <a place on another planet>` → the reply
   names this planet's starport.
 
+## 23. The narrator doesn't name the setting (2026-12-17)
+
+- [ ] A few `/do`s in one place (a wave, a drop, a hunt) → the narration
+  describes the place but doesn't name it or its planet, as a rule.
+- [ ] Arrive somewhere → the arrival line doesn't name the place.
+- [ ] Depart → the line still names where you're going.
+- [ ] `/do go to <a place on another planet>` → the refusal still names that
+  place.
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.
