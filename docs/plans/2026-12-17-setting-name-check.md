@@ -26,5 +26,19 @@ bot had restarted onto the new prompt by then isn't known (a `/do` look at
 - The AI log keeps `setting: {named, retried, stillNamed | kept}`: how often
   it fires and whether the retry worked, for free, from live use.
 
+**Review fixes:** no retry for a line holding a blocked word (as the first
+retry; else the bad line was never counted); a retry the provider blocks is
+flagged in both paths, its alert saying the first line went on; the `/do`
+pronoun check reads the screened text again (`input.text`, not `d.text`);
+names are found among CJK text (only Latin, Cyrillic or Greek letters and
+digits next to a name make a longer word), through other dashes and a
+channel's decorations; a one-word name isn't counted at a sentence's start,
+or at all outside English; the "needed" exemption matches whole names. With
+these, the detector finds 14 of the 19 logged narrations (13 the place, one
+only the planet) and misses none by hand-check.
+
+Known, not fixed: the `/do` retry spends budget at the gate's time, so a
+`/do` waiting on a yes/no across UTC midnight writes yesterday's day key.
+
 Not done: a paid check of how often the second line still names it (needs
 the user's OK); the AI log will show it from real use.

@@ -559,7 +559,7 @@ describe('runDo — a narration that names the setting gets one retry (2026-12-1
     expect(n.seen[1]).toContain('Your last line named the setting ("Main Complex")');
     expect(n.seen[1].startsWith(n.seen[0])).toBe(true);
     expect(getNarrationUsage(db, NOW).count).toBe(before + 1);
-    expect(JSON.parse(audit().verdict!).setting).toEqual({ named: 'Main Complex', retried: true, stillNamed: false });
+    expect(JSON.parse(audit().verdict!).setting).toEqual({ named: 'Main Complex', retried: true, stillNamed: false, replaced: 'Kestrel drinks a Water Flask in the Main Complex, thirsty.' });
     expect(audit().output).toBe(r.publicPost);
   });
 
@@ -573,6 +573,43 @@ describe('runDo — a narration that names the setting gets one retry (2026-12-1
     const worse = setup({ narrator: narrations('Kestrel drinks a Water Flask in the Main Complex.', 'Someone drinks something.').c });
     expect((await runDo(worse.deps)).publicPost).toBe('Kestrel drinks a Water Flask in the Main Complex.');
     expect(JSON.parse(worse.audit().verdict!).setting).toMatchObject({ retried: true, kept: 'first (left out "Kestrel")' });
+  });
+
+  it('no retry for a narration holding a blocked word; a retry the provider blocks is flagged, and the first goes on (review)', async () => {
+    const n = narrations('Kestrel drinks a Water Flask in the Main Complex, muttering grobnar.', 'unused');
+    const blocked = setup({ narrator: n.c });
+    addServerTerm(blocked.db, 'grobnar');
+    await runDo(blocked.deps);
+    expect(n.seen).toHaveLength(1);
+
+    let k = 0;
+    const c = (async () => null) as Completer;
+    c.detailed = async () => (++k === 1 ? { text: 'Kestrel drinks a Water Flask in the Main Complex.', moderated: false } : { text: null, moderated: true });
+    const mod = setup({ narrator: c });
+    expect((await runDo(mod.deps)).publicPost).toBe('Kestrel drinks a Water Flask in the Main Complex.');
+    expect(mod.alerts.join('\n')).toContain('had its retry blocked by the model provider\'s moderation');
+    expect(mod.alerts.join('\n')).not.toContain('A plain line was posted instead');
+    expect(JSON.parse(mod.audit().verdict!).setting).toMatchObject({ retried: true, kept: 'first (provider moderation)' });
+  });
+
+  it("a one-word place counts by its capital in English only (German capitalises every noun; review)", async () => {
+    const english = narrations('Kestrel drinks a Water Flask beside the Refinery stacks.', 'Kestrel drinks a Water Flask, slowly.');
+    const en = setup({ narrator: english.c });
+    en.deps.scene = { ...en.deps.scene, place: 'refinery' };
+    await runDo(en.deps);
+    expect(english.seen).toHaveLength(2);
+    const german = narrations('Kestrel trinkt eine Water Flask neben der Refinery.', 'unused');
+    const de = setup({ narrator: german.c });
+    setServerLanguage(de.db, 'German');
+    de.deps.scene = { ...de.deps.scene, place: 'refinery' };
+    await runDo(de.deps);
+    expect(german.seen).toHaveLength(1);
+  });
+
+  it('the line it replaced stays in the log, for the operator', async () => {
+    const t = setup({ narrator: narrations('Kestrel drinks a Water Flask in the Main Complex.', 'Kestrel drinks a Water Flask, slowly.').c });
+    await runDo(t.deps);
+    expect(JSON.parse(t.audit().verdict!).setting.replaced).toBe('Kestrel drinks a Water Flask in the Main Complex.');
   });
 
   it('the second line goes through the safety pass, and a flagged one is what the log keeps', async () => {

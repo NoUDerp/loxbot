@@ -51,9 +51,9 @@ export function settingFor(db: Db, locationId: string): NarrationRequest['settin
 const where = (req: NarrationRequest) => (req.locationId ? ` at <#${req.locationId}>` : '');
 
 /** Count a content flag; tell the mod-feed what happened (never the text itself). */
-async function flagged(db: Db, now: number, what: string): Promise<void> {
+async function flagged(db: Db, now: number, what: string, instead = "The game's own line was posted instead."): Promise<void> {
   const { paused } = recordFlag(db, now);
-  await alertMods(db, `🛡️ ${what} The game's own line was posted instead.`);
+  await alertMods(db, `🛡️ ${what} ${instead}`);
   if (paused) await alertMods(db, '⏸️ AI paused on this server for an hour after repeated safety flags. `/ai resume` lifts it early.');
 }
 
@@ -65,7 +65,9 @@ async function flagged(db: Db, now: number, what: string): Promise<void> {
  * server is over today's cap, a name in the line is blocked, the call failed
  * or was moderated, or the reply didn't pass — in which case the caller posts
  * its static line. Nothing is counted against a limit unless the call is
- * actually made. Every reply is written to the audit trail. Never throws.
+ * actually made. Every reply is written to the audit trail, except a setting
+ * retry's that the validator refused (the posted line's `setting.kept` says
+ * so). Never throws.
  * Adapters pass `getAiClients()`; tests pass stubs.
  */
 export async function narrate(
@@ -101,13 +103,15 @@ export async function narrate(
     const pronounsFor = (text: string) =>
       !style.language || looksEnglish(text, req.keep) ? givenPronouns(db, actor ? [actor] : []) : null;
     /** One model call and the validator; null: moderated (handled here) or no reply. */
-    const attempt = async (prompt: string) => {
+    const attempt = async (prompt: string, settingRetry = false) => {
       const res = ai.narrator.detailed
         ? await ai.narrator.detailed(system, prompt)
         : { text: await ai.narrator(system, prompt), moderated: false };
       if (res.moderated) {
-        audit({ outcome: 'replaced', verdict: { reasons: ['provider moderation'] } });
-        await flagged(db, now, `A narrated line${where(req)} was blocked by the model provider's moderation.`);
+        audit({ outcome: 'replaced', verdict: { reasons: settingRetry ? ['provider moderation', 'setting retry'] : ['provider moderation'] } });
+        // A blocked retry still counts, but the first line, which passed, goes on to the safety pass (review, 2026-12-17).
+        if (settingRetry) await flagged(db, now, `A narrated line${where(req)}: its retry was blocked by the model provider's moderation.`, 'The first line went on to the safety check instead.');
+        else await flagged(db, now, `A narrated line${where(req)} was blocked by the model provider's moderation.`);
         return null;
       }
       if (!res.text) return null;
@@ -142,20 +146,23 @@ export async function narrate(
     const s = req.setting ?? {};
     // A line that names the setting gets one retry, if it had none (2026-12-17: the user, twice — the prompt's
     // rule alone left it in 13 of 18 logged lines). It reduces, never bans: a second line naming it too is
-    // posted; one that fails keeps the first, which passed. A call like any other for the cap and daily share.
+    // posted; one that fails the validator keeps the first, which passed. A call like any other for the cap and
+    // daily share. As with the first retry, a line holding a blocked word gets none: it goes on to the safety
+    // pass, which counts it (review, 2026-12-17). One-word names count by their capital in English only.
     const needed = [...req.keep, req.canonical];
-    const named = settingNameIn(res.line, s, needed);
+    const named = settingNameIn(res.line, s, needed, { capitals: !style.language });
     let setting: Record<string, unknown> | undefined;
     if (named) {
-      const again = !retried && isNarrationEnabled(db) && !isAiPaused(db, now) && !(actor && isAiBlocked(db, actor))
+      const again = !retried && !hitsBaseline(res.text) && !hitsServerTerm(db, res.text)
+        && isNarrationEnabled(db) && !isAiPaused(db, now) && !(actor && isAiBlocked(db, actor))
         && classifiersReady(ai.safety) && (!ai.narrator.ready || ai.narrator.ready()) && consumeNarrationBudget(db, now, actor);
       setting = { named, retried: again };
       if (again) {
-        const second = await attempt(`${user}\n\n${settingNote(named, req.keep, style.language)}`);
+        const second = await attempt(`${user}\n\n${settingNote(named, req.keep, style.language)}`, true);
         if (second?.line) {
           audit({ output: res.text, outcome: 'replaced', verdict: { reasons: [`named the setting ("${named}")`, 'retried'] } });
           res = second;
-          setting.stillNamed = settingNameIn(second.line, s, needed) !== null;
+          setting.stillNamed = settingNameIn(second.line, s, needed, { capitals: !style.language }) !== null;
         } else setting.kept = second ? `first (${second.reason})` : 'first';
       }
     }

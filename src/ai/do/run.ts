@@ -17,7 +17,7 @@ import { consumeNarrationBudget, isAiBlocked, isNarrationEnabled, numberNotIn, s
 import { styleFor } from '../style.js';
 import type { Completer } from '../llmClient.js';
 import { alertMods } from '../safety/alerts.js';
-import { insultIn, mentionsCredits, profileTextProblem } from '../safety/blocklist.js';
+import { hitsBaseline, hitsServerTerm, insultIn, mentionsCredits, profileTextProblem } from '../safety/blocklist.js';
 import { classifiersReady, type SafetyClassifier } from '../safety/classifier.js';
 import { checkAiOutput, onlyGore, screenPlayerText, type SafetyVerdict } from '../safety/guard.js';
 import { isAiPaused, recordFlag, recordStrike } from '../safety/strikes.js';
@@ -119,10 +119,10 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     await alertMods(db, `🛡️ A /do by <@${scene.userId}> ${at} ${outcome}: ${what}.`);
   };
   /** The narration was flagged: counted toward the server pause and the mods told, as with any narration — unless it was only violence. */
-  const narrationFlag = async (what: string, v?: SafetyVerdict) => {
+  const narrationFlag = async (what: string, v?: SafetyVerdict, instead = 'A plain line was posted instead.') => {
     if (v && onlyGore(v)) return;
     const { paused } = recordFlag(db, now);
-    await alertMods(db, `🛡️ The narration of a /do by <@${scene.userId}> ${at} ${what}. A plain line was posted instead.`);
+    await alertMods(db, `🛡️ The narration of a /do by <@${scene.userId}> ${at} ${what}. ${instead}`);
     if (paused) await alertMods(db, PAUSE_ALERT);
   };
 
@@ -347,7 +347,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     // Not from the player's words: a word can't say whom it means, and their "her" for Vael let the narrator call
     // Kestrel "she" (do-gate n4, 2026-12-16) — the plain line carries their words instead. Names are skipped. Their
     // exact words may stand inside double quotation marks: the character saying them aloud, where "he" is never them.
-    const pronoun = english ? pronounNotGiven(text, givenPronouns(db, ids), '', names, d.text) : null;
+    const pronoun = english ? pronounNotGiven(text, givenPronouns(db, ids), '', names, input.text) : null;
     if (pronoun) return no([`pronoun ("${pronoun}") nobody gave`]);
     return { text, dropped };
   };
@@ -359,20 +359,27 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   // A narration that names the setting gets one retry (2026-12-17: the user, twice — the prompt's rule alone left it
   // in 13 of 18 logged lines). It reduces, never bans: a second line naming it too is posted; one that fails keeps
   // the first, which passed. One more model call, so it takes one more from the cap and the player's daily share.
-  const needed = [...facts.keep, ...facts.facts, manner ?? '', d.text];
-  const named = settingNameIn(checked.text, scene, needed);
+  // A narration holding a blocked word gets none: it goes on to the safety pass, which counts it (review). One-word
+  // names count by their capital in English only.
+  const needed = [...facts.keep, ...facts.facts, manner ?? '', input.text];
+  const capitals = { capitals: !style.language };
+  const named = settingNameIn(checked.text, scene, needed, capitals);
   if (named) {
-    const again = isNarrationEnabled(db) && !isAiPaused(db, now) && !isAiBlocked(db, scene.userId)
+    const again = !hitsBaseline(res.text) && !hitsServerTerm(db, res.text)
+      && isNarrationEnabled(db) && !isAiPaused(db, now) && !isAiBlocked(db, scene.userId)
       && classifiersReady(d.classifiers) && (!d.narrator.ready || d.narrator.ready()) && consumeNarrationBudget(db, now, scene.userId);
     const setting: Record<string, unknown> = { named, retried: again };
     log.setting = setting;
     if (again) {
       const second = await ask(`${np.user}\n\n${settingNote(named, facts.keep, style.language)}`);
+      // A blocked retry still counts, but the first line, which passed, goes on to the safety pass (review, 2026-12-17).
+      if (second.moderated) await narrationFlag("had its retry blocked by the model provider's moderation", undefined, 'Its first line went on to the safety check instead.');
       const next = second.text && !second.moderated ? vet(second.text) : null;
       if (next && !('reasons' in next)) {
+        setting.replaced = checked.text; // the operator's: withheld text isn't shown to GMs
         checked = next;
         output = second.text;
-        setting.stillNamed = settingNameIn(next.text, scene, needed) !== null;
+        setting.stillNamed = settingNameIn(next.text, scene, needed, capitals) !== null;
       } else setting.kept = `first (${second.moderated ? 'provider moderation' : next ? next.reasons.join('; ') : 'no narration'})`;
     }
   }

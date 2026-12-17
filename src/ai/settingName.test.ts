@@ -5,6 +5,10 @@ import { listAudit } from '../db/repositories/aiAudit.js';
 import { getNarrationUsage, setNarrationDailyCap, setNarrationEnabled, settingNamed, settingNameIn, settingNote, type NarrationRequest } from './narration.js';
 import { narrate } from './narrator.js';
 import type { AiClients, Completer } from './llmClient.js';
+import { setSafetyAlertSink } from './safety/alerts.js';
+import { addServerTerm } from './safety/blocklist.js';
+import { flagCount } from './safety/strikes.js';
+import { setServerLanguage } from './style.js';
 import type { SafetyClassifier } from './safety/classifier.js';
 
 /**
@@ -36,6 +40,31 @@ describe('settingNamed', () => {
     expect(settingNamed('His squint deepens beneath the Retaw sun.', 'retaw', [])).toBe('Retaw');
     expect(settingNamed("A private ritual beneath Retaw's pale sky.", 'retaw', [])).toBe('Retaw');
     expect(settingNamed('The refinery hums; the Refinery crew waves.', 'refinery', [])).toBe('Refinery');
+  });
+
+  it('not at the start of a sentence, where every word has a capital; and outside English, a one-word name not at all (review)', () => {
+    expect(settingNamed('Refinery smoke curls overhead.', 'refinery', [])).toBeNull();
+    expect(settingNamed('The air is thick. Elevator cables hum.', 'elevator', [])).toBeNull();
+    expect(settingNamed('*Refinery smoke curls.*', 'refinery', [])).toBeNull();
+    expect(settingNamed('Smoke curls. Beneath the Refinery stacks, Vael waits.', 'refinery', [])).toBe('Refinery');
+    // German capitalises every noun.
+    expect(settingNamed('Vael blickt über den Planet.', 'planet', [], { capitals: false })).toBeNull();
+    expect(settingNamed('Vael kommt in Landing Port 36 an.', 'landing-port-36', [], { capitals: false })).toBe('Landing Port 36');
+  });
+
+  it('finds it among Japanese, Chinese or Korean, written without spaces (review)', () => {
+    expect(settingNamed('Kestrelはlanding-port-36の端に立つ。', 'landing-port-36', [])).toBe('landing-port-36');
+    expect(settingNamed('Kestrel抵达了Landing Port 36。', 'landing-port-36', [])).toBe('Landing Port 36');
+    expect(settingNamed('Kestrel이 landing-port-36에 도착한다.', 'landing-port-36', [])).toBe('landing-port-36');
+  });
+
+  it('reads a decorated channel name, and other dashes (review)', () => {
+    expect(settingNamed('The Abrogate Tavern roars with laughter.', '🍺│abrogate-tavern', [])).toBe('Abrogate Tavern');
+    expect(settingNamed('Rain sweeps Landing–Port–36.', 'landing-port-36', [])).toBe('Landing–Port–36');
+  });
+
+  it('a name the event needs counts as a whole name, not inside a longer word (review)', () => {
+    expect(settingNamed('Beneath the Planet ring, Vael waits.', 'planet', ['Vael reads the planetary survey.'])).toBe('Planet');
   });
 
   it('settingNameIn: the place, else the planet, whose "planet" word is not its name', () => {
@@ -117,6 +146,45 @@ describe('narrate — a line that names the setting gets one retry (2026-12-17)'
     const c = sequence('Vael leaves Landing Port 36 behind.', 'unused');
     const leaving: NarrationRequest = { ...arrival, kind: 'departure', canonical: '*Vael leaves Landing Port 36.*' };
     expect(await narrate(freshDb(), leaving, ai(c), NOW)).toBe('Vael leaves Landing Port 36 behind.');
+    expect(c.calls).toHaveLength(1);
+  });
+
+  it('no retry for a line holding a blocked word: it goes to the safety pass and is counted (review)', async () => {
+    const db = freshDb();
+    addServerTerm(db, 'grobnar');
+    const alerts: string[] = [];
+    setSafetyAlertSink(async (_db, t) => { alerts.push(t); });
+    try {
+      const c = sequence('Vael arrives at Landing Port 36, cursing grobnar.', 'Vael arrives, rain on a grey coat.');
+      expect(await narrate(db, arrival, ai(c), NOW)).toBeNull();
+      expect(c.calls).toHaveLength(1);
+    } finally {
+      setSafetyAlertSink(null);
+    }
+  });
+
+  it('a retry the provider blocks is flagged as what it was, and the first line goes on (review)', async () => {
+    const db = freshDb();
+    const alerts: string[] = [];
+    setSafetyAlertSink(async (_db, t) => { alerts.push(t); });
+    try {
+      let n = 0;
+      const c = (async () => null) as Completer;
+      c.detailed = async () => (++n === 1 ? { text: 'Vael arrives at Landing Port 36.', moderated: false } : { text: null, moderated: true });
+      expect(await narrate(db, arrival, ai(c), NOW)).toBe('Vael arrives at Landing Port 36.');
+      expect(flagCount(db, NOW)).toBe(1);
+      expect(alerts.join('\n')).toContain('its retry was blocked by the model provider\'s moderation');
+      expect(alerts.join('\n')).not.toContain("The game's own line was posted instead");
+    } finally {
+      setSafetyAlertSink(null);
+    }
+  });
+
+  it("in another language a one-word place isn't looked for: German capitalises every noun (review)", async () => {
+    const db = freshDb();
+    setServerLanguage(db, 'German');
+    const c = sequence('Vael kommt auf dem Planet an.', 'unused');
+    await narrate(db, { ...arrival, setting: { place: 'planet', planet: 'retaw' } }, ai(c), NOW);
     expect(c.calls).toHaveLength(1);
   });
 
