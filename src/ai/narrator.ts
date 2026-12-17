@@ -20,7 +20,7 @@ import { givenPronouns, profileForPrompt, screenLater } from './profile.js';
 import { looksEnglish } from './pronouns.js';
 import { styleFor } from './style.js';
 import { alertMods } from './safety/alerts.js';
-import { profileTextProblem } from './safety/blocklist.js';
+import { hitsBaseline, hitsServerTerm, profileTextProblem } from './safety/blocklist.js';
 import { classifiersReady } from './safety/classifier.js';
 import { checkAiOutput, onlyGore } from './safety/guard.js';
 import { isAiPaused, recordFlag } from './safety/strikes.js';
@@ -94,7 +94,11 @@ export async function narrate(
     const lang = style.language ? { language: style.language } : {};
     const audit = (e: Pick<AuditEntry, 'output' | 'verdict' | 'outcome'>) =>
       recordAudit(db, { at: now, kind: 'narration', userId: actor, locationId: req.locationId, input: req.canonical, ...e, verdict: { ...(e.verdict as object), ...lang } });
-    /** One model call and the validator; null text: moderated (handled here) or no reply. */
+    // He/she only where the actor's profile gives it (English; another language has the rule alone).
+    // In another language only when the line came out in English anyway (the check's words are English).
+    const pronounsFor = (text: string) =>
+      !style.language || looksEnglish(text, req.keep) ? givenPronouns(db, actor ? [actor] : []) : null;
+    /** One model call and the validator; null: moderated (handled here) or no reply. */
     const attempt = async (prompt: string) => {
       const res = ai.narrator.detailed
         ? await ai.narrator.detailed(system, prompt)
@@ -105,18 +109,24 @@ export async function narrate(
         return null;
       }
       if (!res.text) return null;
-      // He/she only where the actor's profile gives it (English; another language has the rule alone).
-      // In another language only when the line came out in English anyway (the check's words are English).
-      const english = !style.language || looksEnglish(res.text, req.keep);
-      return { text: res.text, ...inspectNarration(res.text, req, english ? givenPronouns(db, actor ? [actor] : []) : null) };
+      return { text: res.text, ...inspectNarration(res.text, req, pronounsFor(res.text)) };
     };
     let res = await attempt(user);
     if (!res) return null;
-    // One retry, only for a left-out required string or a long line (2026-12-17: arrivals described
-    // the character instead of naming them). It is a model call like any other: the server's cap and
+    // One retry, only when a left-out required string or a long line is the whole problem (2026-12-17:
+    // arrivals described the character instead of naming them): a line that also broke a content rule,
+    // or holds a blocked word, gets no second try. The first call's checks are made again (a pause or
+    // a GM block may have landed during it); it is a model call like any other, so the server's cap and
     // the player's daily share count it; the hourly limit counts lines, so not again.
-    const note = res.line ? null : retryNote(res.reason, req);
-    if (note && (!ai.narrator.ready || ai.narrator.ready()) && consumeNarrationBudget(db, now, actor)) {
+    const first = res;
+    const note = first.line ? null : retryNote(first.reason, req, style.language);
+    const onlyThat = note !== null
+      && inspectNarration(first.text, req, pronounsFor(first.text), { lenient: true }).line !== null
+      && !hitsBaseline(first.text) && !hitsServerTerm(db, first.text);
+    if (
+      onlyThat && isNarrationEnabled(db) && !isAiPaused(db, now) && !(actor && isAiBlocked(db, actor))
+      && classifiersReady(ai.safety) && (!ai.narrator.ready || ai.narrator.ready()) && consumeNarrationBudget(db, now, actor)
+    ) {
       audit({ output: res.text, outcome: 'replaced', verdict: { reasons: [res.reason, 'retried'] } });
       res = await attempt(`${user}\n\n${note}`);
       if (!res) return null;

@@ -15,8 +15,12 @@ character's pronoun families. The safety classifiers weren't called.
 
 | Run | Prompt | Retry | Passed | First try | Calls | Spend |
 |---|---|---|---|---|---|---|
-| Before | as on master | no | 33/40 | 33/40 | 40 | $0.0019 |
-| After | + `NAME_RULE` | one, with `retryNote` | **40/40** | 35/40 | 45 | $0.0020 |
+| Before (`--before`) | as on master | no | 33/40 | 33/40 | 40 | $0.0019 |
+| After | + `NAME_RULE` (first wording) | one, with `retryNote` | **40/40** | 35/40 | 45 | $0.0020 |
+| After review | + `NAME_RULE` ("where the event line names a character…"); retry only when the name or the length is the whole problem | one | **40/40** | 35/40 | 45 | $0.0025 |
+
+"Passed" here means the line checks passed. The safety classifiers weren't
+called in this check.
 
 **Before:** all 7 failures were `missing "<name>"`, and each one described the
 character instead of naming them: Vael 4, Kestrel-9 2, Derpy 1. For example:
@@ -32,4 +36,4 @@ character. For example:
 call (about $0.00005 here). It counts against the server's daily cap and the
 player's daily share, but not the hourly limit.
 
-Total spend for the two runs: **$0.0039**.
+Total spend for the three runs: **$0.0064**.

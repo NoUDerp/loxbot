@@ -5,12 +5,15 @@
  * because the model described the character instead of naming them.
  * Needs OPENROUTER_API_KEY in .env. Never imported by tests.
  *
- *   npm run arrival:check -- [reps] [--no-retry]
+ *   npm run arrival:check -- [reps] [--before]
  *
- * Made-up characters only. Stops before spending more than SPEND_CAP_USD.
+ * `--before`: the prompt as it was (without NAME_RULE) and no retry. Reps: 1–10,
+ * default 5 (8 arrivals each). Made-up characters only. Checks the cap before
+ * every call, counting a call whose cost isn't reported as SPEND_HOLD_USD.
  */
 import { requestCompletion } from './ai/llmClient.js';
-import { buildNarrationPrompt, inspectNarration, retryNote, type NarrationRequest } from './ai/narration.js';
+import { buildNarrationPrompt, inspectNarration, NAME_RULE, retryNote, type NarrationRequest } from './ai/narration.js';
+import { SPEND_HOLD_USD } from './ai/spend.js';
 import { profileLine } from './ai/profile.js';
 import { pronounFamilies } from './ai/pronouns.js';
 import { env } from './lib/env.js';
@@ -38,8 +41,9 @@ if (!apiKey) {
   process.exit(1);
 }
 const args = process.argv.slice(2);
-const reps = Number(args.find((a) => /^\d+$/.test(a)) ?? 5);
-const retry = !args.includes('--no-retry');
+const reps = Math.min(10, Math.max(1, Number(args.find((a) => /^\d+$/.test(a)) ?? 5)));
+const before = args.includes('--before');
+const retry = !before;
 
 let spent = 0;
 let calls = 0;
@@ -47,27 +51,32 @@ let passed = 0;
 let passedFirst = 0;
 let total = 0;
 const reasons = new Map<string, number>();
+class OverCap extends Error {}
 const call = async (system: string, user: string) => {
+  if (spent >= SPEND_CAP_USD) throw new OverCap();
   const res = await requestCompletion({ apiKey, model: env.AI_MODEL, reasoningEffort: env.AI_REASONING_EFFORT, timeoutMs: 30_000 }, system, user);
   calls += 1;
-  spent += res.usage?.cost ?? 0;
+  spent += res.usage?.cost ?? SPEND_HOLD_USD;
   return res.text;
 };
 
-console.log(`model ${env.AI_MODEL} · ${reps} reps × ${characters.length * places.length} arrivals · retry ${retry ? 'on' : 'off'}\n`);
-outer: for (let r = 0; r < reps; r++) {
+console.log(`model ${env.AI_MODEL} · ${reps} reps × ${characters.length * places.length} arrivals · ${before ? 'before (no name rule, no retry)' : 'name rule + retry'}\n`);
+try {
+for (let r = 0; r < reps; r++) {
   for (const c of characters) {
     for (const setting of places) {
-      if (spent >= SPEND_CAP_USD) { console.log(`Stopped at the $${SPEND_CAP_USD} cap.`); break outer; }
       const req: NarrationRequest = { kind: 'arrival', canonical: `*${c.name} arrives.*`, keep: [c.name], setting };
-      const { system, user } = buildNarrationPrompt('The Curious', req, null, [profileLine(c)!]);
+      const prompt = buildNarrationPrompt('The Curious', req, null, [profileLine(c)!]);
+      const system = before ? prompt.system.replace(`${NAME_RULE}\n`, '') : prompt.system;
+      const { user } = prompt;
       const families = pronounFamilies(c.pronouns);
       total += 1;
       const first = await call(system, user);
       let check = first ? inspectNarration(first, req, families) : { line: null, reason: 'no reply' };
       if (check.line) passedFirst += 1;
       let second: string | null = null;
-      const note = retry && !check.line ? retryNote(check.reason, req) : null;
+      // As narrate(): a retry only when the name or the length is the whole problem.
+      const note = retry && first && !check.line && inspectNarration(first, req, families, { lenient: true }).line ? retryNote(check.reason, req) : null;
       if (note) {
         second = await call(system, `${user}\n\n${note}`);
         check = second ? inspectNarration(second, req, families) : { line: null, reason: 'no reply' };
@@ -80,6 +89,10 @@ outer: for (let r = 0; r < reps; r++) {
       if (!check.line) console.log(`  why: ${check.reason}`);
     }
   }
+}
+} catch (e) {
+  if (!(e instanceof OverCap)) throw e;
+  console.log(`Stopped at the $${SPEND_CAP_USD} cap.`);
 }
 console.log(`\n=== ${passed}/${total} passed (${passedFirst}/${total} on the first try) · ${calls} calls · $${spent.toFixed(4)} spent ===`);
 for (const [why, n] of reasons) console.log(`  ${n}× ${why}`);

@@ -681,21 +681,25 @@ the content-safety layer (§7c) before it is posted.
   Arabic-Indic, Bengali, full-width — as 0–9 first, so a line in another
   language can't slip an amount past it). `inspectNarration` is the same check returning
   `{ line, reason? }` (used by the smoke script to say why a model's reply failed).
-  `NAME_RULE` (2026-12-17, line narration only): call each character by the
-  name the event line uses; a description goes with the name, never instead of
-  it. `retryNote(reason, req)`: the note for one retry after a `missing "…"` or
-  `too long` rejection, else null (a content or safety failure is never
-  retried).
+  `NAME_RULE` (2026-12-17, line narration only): where the event line names a
+  character, call them by that name; a description goes with the name, never
+  instead of it. `retryNote(reason, req, language?)`: the note for one retry
+  after a `missing "…"` or `too long` rejection (asking for the line's language
+  again when not English), else null. `inspectNarration(…, { lenient: true })`
+  skips just those two checks.
 - **narrator.ts** — `narrate(db, req, ai: AiClients | null, now)`: checks first —
   clients + enabled, the server not safety-paused (`isAiPaused`), no `keep` name on
   a blocklist (a blocked name skips the model entirely), and with an `actorId` not
   GM-blocked and under the hourly quota (`canTake`), then the narrator's and every
   classifier's `ready()` — then spends: server cap + the player's daily share
   (`consumeNarrationBudget`), then the hourly quota (`tryTake`); then prompt →
-  narrator (`detailed`) → validate → (one retry: when `retryNote` gives a note,
-  the narrator is `ready()` and `consumeNarrationBudget` allows a second call,
-  the first reply is audited `replaced` with reasons `[reason, 'retried']` and
-  the same prompt plus the note is sent; the hourly quota counts the line once)
+  narrator (`detailed`) → validate → (one retry, only when `retryNote` gives a
+  note and that was the line's whole problem: the lenient inspection passes and
+  `hitsBaseline`/`hitsServerTerm` find nothing; then the entry checks again —
+  narration on, not paused, actor not GM-blocked, classifiers and narrator
+  `ready()` — and `consumeNarrationBudget`; the first reply is audited `replaced`
+  with reasons `[reason, 'retried']` and the same prompt plus the note is sent;
+  the hourly quota counts the line once)
   → `checkAiOutput` (§7c) → audit row. A
   provider moderation refusal, a validator rejection or a failed check is audited
   as `replaced` and returns null (a flagged one also `recordFlag`s and alerts the

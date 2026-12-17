@@ -34,7 +34,7 @@ export type Completer = ((system: string, user: string) => Promise<string | null
 };
 
 export const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
-/** Flavor text isn't worth waiting for: one attempt, then the static line. */
+/** Flavor text isn't worth waiting for: one attempt per call, then the static line (a narration may make one retry call: narrator.ts). */
 export const LIVE_TIMEOUT_MS = 6_000;
 
 const BREAKER_THRESHOLD = 3;

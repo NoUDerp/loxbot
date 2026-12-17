@@ -122,7 +122,7 @@ describe('narrate — one retry for a missing name (live arrivals, 2026-12-17)',
     expect(c.calls[1].user.startsWith(c.calls[0].user)).toBe(true);
     expect(c.calls[1].user).toContain('Your last line left out "Vael"');
     expect(getNarrationUsage(db, NOW).count).toBe(2); // each call counts against the server's cap
-    const audit = listAudit(db, 10).map((r) => r.outcome);
+    const audit = listAudit(db, { limit: 10 }).map((r) => r.outcome);
     expect(audit.sort()).toEqual(['posted', 'replaced']);
   });
 
@@ -153,6 +153,42 @@ describe('narrate — one retry for a missing name (live arrivals, 2026-12-17)',
     (busy as Completer).ready = () => ready-- > 0;
     expect(await narrate(freshDb(), arrival, ai(busy), NOW)).toBeNull();
     expect(busy.calls).toHaveLength(1);
+  });
+
+  it('retries a line that ran too long', async () => {
+    const long = `Vael arrives, ${'rain beading on a grey coat and '.repeat(12)}the plaza hushes.`;
+    const c = sequence(long, 'Vael arrives, rain beading on a grey coat.');
+    expect(await narrate(freshDb(), arrival, ai(c), NOW)).toBe('Vael arrives, rain beading on a grey coat.');
+    expect(c.calls[1].user).toContain('Your last line was too long');
+  });
+
+  it('gives no retry when a content rule was broken too, hidden behind the missing name or the length (review, 2026-12-17)', async () => {
+    for (const first of [
+      'A stranger arrives with 500 credits.', // missing, and credits the event lacks
+      `A stranger arrives at https://example.com ${'and lingers '.repeat(30)}`, // too long, and a link
+      'A stranger arrives, a total idiot.', // missing, and an insult
+    ]) {
+      const c = sequence(first, 'Vael arrives.');
+      expect(await narrate(freshDb(), arrival, ai(c), NOW), first).toBeNull();
+      expect(c.calls, first).toHaveLength(1);
+    }
+  });
+
+  it('a retried line is checked like any other: an unsafe second line falls back', async () => {
+    const c = sequence('A stranger arrives.', 'Vael arrives.');
+    const j = judge('UNSAFE');
+    expect(await narrate(freshDb(), arrival, ai(c, [j]), NOW)).toBeNull();
+    expect(c.calls).toHaveLength(2);
+    expect(j.calls).toHaveLength(1);
+  });
+
+  it('makes the first call\'s checks again: a GM block during the first call means no retry', async () => {
+    const db = freshDb();
+    createPlayer(db, { userId: 'u1', characterName: 'Vael', species: 'human', locationId: 'L', now: 0 });
+    const calls: string[] = [];
+    const c = (async (_s: string, user: string) => { calls.push(user); setAiBlocked(db, 'u1', true); return 'A stranger arrives.'; }) as Completer;
+    expect(await narrate(db, { ...arrival, actorId: 'u1' }, ai(c), NOW)).toBeNull();
+    expect(calls).toHaveLength(1);
   });
 
   it("a retry is the same line for the player's hourly limit", async () => {
