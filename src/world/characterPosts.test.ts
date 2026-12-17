@@ -7,7 +7,7 @@ import { createPlayer, getPlayer, retirePlayer, setPlayerLocation, setPostAsChar
 import { createRoom } from '../db/repositories/rooms.js';
 import { addServerTerm } from '../ai/safety/blocklist.js';
 import {
-  editProblem, impersonates, MAX_POST_ATTACHMENT_BYTES, postAsButton, MAX_POST_CHARS, planCharacterPost, replyHeader, splitReplyHeader, webhookName, type IncomingMessage,
+  editProblem, impersonates, MAX_POST_ATTACHMENT_BYTES, postAsButton, MAX_POST_CHARS, planCharacterPost, postsAsCharacterNow, replyHeader, splitReplyHeader, webhookName, type IncomingMessage,
 } from './characterPosts.js';
 
 function world() {
@@ -151,10 +151,34 @@ describe('names that would pass for someone else (the review of 2026-12-14)', ()
     expect(planCharacterPost(db, msg())).toEqual({ post: false, reason: "the narrator's or another character's name" });
   });
 
-  it("a new character starts with the player's switch off, even after a retired one had it on", () => {
+  it("a rejoining player keeps their switch: it's the person's choice, not the character's", () => {
+    for (const was of [true, false]) {
+      const db = world();
+      setPostAsCharacter(db, 'u1', was);
+      retirePlayer(db, 'u1');
+      createPlayer(db, { userId: 'u1', characterName: 'Someone New', species: 'human', locationId: 'dock', now: 1 });
+      expect(getPlayer(db, 'u1')?.post_as_character, String(was)).toBe(was ? 1 : 0);
+    }
+  });
+
+  it('posts by default: a new player in a world where no GM touched the switch', () => {
     const db = world();
-    retirePlayer(db, 'u1');
-    createPlayer(db, { userId: 'u1', characterName: 'Someone New', species: 'human', locationId: 'dock', now: 1 });
-    expect(getPlayer(db, 'u1')?.post_as_character).toBe(0);
+    db.prepare("DELETE FROM config WHERE key = 'character_posts'").run();
+    createPlayer(db, { userId: 'u3', characterName: 'Newcomer', species: 'human', locationId: 'dock', now: 1 });
+    expect(planCharacterPost(db, msg({ authorId: 'u3' }))).toMatchObject({ post: true, name: 'Newcomer' });
+  });
+});
+
+describe('postsAsCharacterNow — said in the welcome', () => {
+  it('only while the bot reads messages and both switches are on', () => {
+    const db = world();
+    expect(postsAsCharacterNow(db, 'u1', true)).toBe(true);
+    expect(postsAsCharacterNow(db, 'u1', false)).toBe(false);
+    expect(postsAsCharacterNow(db, 'nobody', true)).toBe(false);
+    setPostAsCharacter(db, 'u1', false);
+    expect(postsAsCharacterNow(db, 'u1', true)).toBe(false);
+    setPostAsCharacter(db, 'u1', true);
+    setCharacterPostsEnabled(db, false);
+    expect(postsAsCharacterNow(db, 'u1', true)).toBe(false);
   });
 });

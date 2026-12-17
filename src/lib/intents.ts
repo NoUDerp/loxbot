@@ -11,6 +11,11 @@ export function gatewayIntents(characterPosts: boolean): GatewayIntentBits[] {
   return characterPosts ? [...base, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent] : base;
 }
 
+/** Whether this client gets the text of members' messages: what character posts need. */
+export function readsMessages(client: { options: { intents: { has(bit: GatewayIntentBits): boolean } } }): boolean {
+  return client.options.intents.has(GatewayIntentBits.MessageContent);
+}
+
 /**
  * With message events on, discord.js would keep up to 200 messages (with
  * their text) per channel the bot can see, with no sweeping: keep fewer, and
@@ -28,4 +33,45 @@ export function messageCacheOptions(characterPosts: boolean): Pick<ClientOptions
 /** An on/off setting: on only for true, 1, yes or on (any case); anything else — including a compose placeholder — is off. */
 export function parseFlag(value: string | undefined): boolean {
   return ['true', '1', 'yes', 'on'].includes(value?.trim().toLowerCase() ?? '');
+}
+
+/** An on/off setting that is on unless set to false, 0, no or off (any case): blank, unset or anything else is on. */
+export function parseFlagDefaultOn(value: string | undefined): boolean {
+  return !['false', '0', 'no', 'off'].includes(value?.trim().toLowerCase() ?? '');
+}
+
+interface Loginable {
+  login(token: string): Promise<unknown>;
+  destroy(): unknown;
+}
+
+/**
+ * Log in, asking for the message intents if `messages`. Discord refuses that
+ * login when Message Content isn't switched on in the Developer Portal, and
+ * character posts are on by default (2026-12-17), so a refusal must not stop
+ * the bot: on any failed login with them, drop that client, build one without
+ * them and log in once more. A second failure is thrown, as before.
+ */
+export async function loginWithFallback<C extends Loginable>(
+  messages: boolean,
+  build: (messages: boolean) => Promise<C>,
+  token: string,
+  warn: (message: string, error: unknown) => void = console.warn,
+): Promise<{ client: C; messages: boolean }> {
+  const client = await build(messages);
+  try {
+    await client.login(token);
+    return { client, messages };
+  } catch (error) {
+    if (!messages) throw error;
+    warn(
+      'Login with the message intents failed, so character posts are off until a restart. Switch on the Message Content intent '
+        + '(Developer Portal → Bot → Privileged Gateway Intents), or set CHARACTER_POSTS=false to skip this. The error:',
+      error,
+    );
+    await Promise.resolve().then(() => client.destroy()).catch(() => {});
+    const plain = await build(false);
+    await plain.login(token);
+    return { client: plain, messages: false };
+  }
 }

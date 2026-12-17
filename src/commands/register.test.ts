@@ -169,4 +169,10 @@ describe('whereToStart — what a new character is told after the welcome', () =
       "Your cell is <#9>: go there to begin. Until you're released, `/move` reaches only the prison's places; `/character` shows your sheet.",
     );
   });
+
+  it('says their messages are reposted as their character, and how not to, while that is so', () => {
+    const line = '\n\nYour messages in game channels are reposted as your character. Start one with `\\` to speak as yourself, or turn it off on `/character`.';
+    expect(whereToStart('123', false, true)).toBe(whereToStart('123', false) + line);
+    expect(whereToStart('9', true, true)).toBe(whereToStart('9', true) + line);
+  });
 });

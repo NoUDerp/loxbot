@@ -74,8 +74,8 @@ export function startOver(db: Db, input: Parameters<typeof registerCharacter>[1]
       db.prepare('DELETE FROM players WHERE user_id = ?').run(u);
       const res = registerCharacter(db, input, rng);
       if (!res.ok) throw new Refused(res);
-      // The narration language is the person's, not the character's.
-      db.prepare('UPDATE players SET narration_language = ? WHERE user_id = ?').run(old.narration_language, u);
+      // The narration language and the character-posts choice are the person's, not the character's.
+      db.prepare('UPDATE players SET narration_language = ?, post_as_character = ? WHERE user_id = ?').run(old.narration_language, old.post_as_character, u);
       return { ...res, oldLocationId: old.current_location_id, oldRoomThreads, guestRoomThreads };
     })();
   } catch (error) {

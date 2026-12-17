@@ -2,7 +2,6 @@ import { join } from 'node:path';
 import { mkdirSync } from 'node:fs';
 import {
   ChannelType,
-  GatewayIntentBits,
   type GuildChannel,
   type GuildMember,
   PermissionFlagsBits,
@@ -99,6 +98,7 @@ import {
   playerDailyShare, setAiBlocked, setNarrationDailyCap, setNarrationEnabled, setNarrationPlayerHourly,
 } from '../ai/narration.js';
 import { formatUsd } from '../ai/spend.js';
+import { readsMessages } from '../lib/intents.js';
 import type { Command, Db } from '../types.js';
 
 export function makeRouteId(hubId: string, destId: string): string {
@@ -195,7 +195,7 @@ const gm: Command = {
           .addIntegerOption((o) => o.setName('daily-cap').setDescription('Max AI calls per day for this server').setMinValue(0))
           .addIntegerOption((o) => o.setName('player-hourly').setDescription("Max narrated lines per hour from one player's actions").setMinValue(0)))
         .addSubcommand((s) => s.setName('character-posts').setDescription("Repost players' messages as their characters: on/off, or show status")
-          .addBooleanOption((o) => o.setName('enabled').setDescription('Players who opt in post as their character in game channels'))),
+          .addBooleanOption((o) => o.setName('enabled').setDescription('Players post as their characters in game channels (on by default; each can turn it off)'))),
     )
     .addSubcommandGroup((g) =>
       g
@@ -583,9 +583,9 @@ const gm: Command = {
         const me = interaction.guild?.members.me;
         const canPost = !!me?.permissions.has([PermissionFlagsBits.ManageWebhooks, PermissionFlagsBits.ManageMessages]);
         const lines = [
-          `Character posts are **${on ? 'on' : 'off'}** here. Players opt in with the button on their \`/character\` sheet; then their messages in game locations (and rooms there) are reposted under their character's name and portrait. A message starting with \`\\\`, \`((\` or \`//\` stays as typed.`,
+          `Character posts are **${on ? 'on' : 'off'}** here. Players' messages in game locations (and rooms there) are reposted under their character's name and portrait; each player can turn this off with the button on their \`/character\` sheet. A message starting with \`\\\`, \`((\` or \`//\` stays as typed.`,
         ];
-        if (on && !interaction.client.options.intents.has(GatewayIntentBits.MessageContent)) lines.push("⚠️ The bot isn't reading messages: whoever runs it must set `CHARACTER_POSTS=true` (and switch on the Message Content intent in the Developer Portal), then restart it.");
+        if (on && !readsMessages(interaction.client)) lines.push("⚠️ The bot isn't reading messages, so nothing is reposted yet: whoever runs it must switch on the **Message Content** intent in the Developer Portal (and not set `CHARACTER_POSTS=false`), then restart it.");
         if (on && !canPost) lines.push('⚠️ The bot needs the **Manage Webhooks** and **Manage Messages** permissions in game channels; until then messages stay as typed.');
         await interaction.editReply({ content: lines.join('\n') });
         if (enabled !== null) await postModFeed(interaction.client, db, `🎭 Character posts turned **${enabled ? 'on' : 'off'}** by GM <@${interaction.user.id}>.`);

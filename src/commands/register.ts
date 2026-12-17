@@ -10,6 +10,8 @@ import { recordDiscovery } from '../world/discovery.js';
 import { startingPlacement } from '../world/prison.js';
 import { profileTextProblem } from '../ai/safety/blocklist.js';
 import { CHARACTER_NAME_MAX, characterNameProblem, pronounsListed, pronounsProblem } from '../world/character.js';
+import { postsAsCharacterNow } from '../world/characterPosts.js';
+import { readsMessages } from '../lib/intents.js';
 import type { Command, Db } from '../types.js';
 
 export function registerCharacter(
@@ -66,11 +68,15 @@ export function registerCharacter(
  * Where a new character starts, as a channel link, and what to do there
  * (2026-12-17: players weren't sure where they were after orientation).
  */
-export function whereToStart(spawnId: string, imprisoned: boolean): string {
-  return imprisoned
+export function whereToStart(spawnId: string, imprisoned: boolean, postsAsCharacter = false): string {
+  const where = imprisoned
     ? `Your cell is <#${spawnId}>: go there to begin. Until you're released, \`/move\` reaches only the prison's places; \`/character\` shows your sheet.`
     : `You're in <#${spawnId}>: go there to begin. Its pinned roster shows who's here; `
       + "`/move` takes you onward, `/map` shows the places you've found, and `/character` shows your sheet.";
+  // Character posts are on by default (2026-12-17): say so before a first message vanishes.
+  return postsAsCharacter
+    ? `${where}\n\nYour messages in game channels are reposted as your character. Start one with \`\\\` to speak as yourself, or turn it off on \`/character\`.`
+    : where;
 }
 
 const register: Command = {
@@ -96,7 +102,8 @@ const register: Command = {
       console.error('recordDiscovery (register) failed:', error);
     }
     await refreshPresence(interaction.client, db, result.spawnId).catch(() => {});
-    await interaction.editReply({ content: `${result.message}\n\n${whereToStart(result.spawnId, !!result.imprisoned)}` });
+    const posts = postsAsCharacterNow(db, interaction.user.id, readsMessages(interaction.client));
+    await interaction.editReply({ content: `${result.message}\n\n${whereToStart(result.spawnId, !!result.imprisoned, posts)}` });
   },
 };
 

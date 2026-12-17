@@ -13,8 +13,8 @@ export function createPlayer(
   },
 ): void {
   db.prepare(
-    `INSERT INTO players (user_id, character_name, species, current_location_id, state, imprisoned, charge, created_at)
-     VALUES (@userId, @characterName, @species, @locationId, 'active', @imprisoned, @charge, @now)
+    `INSERT INTO players (user_id, character_name, species, current_location_id, state, imprisoned, charge, created_at, post_as_character)
+     VALUES (@userId, @characterName, @species, @locationId, 'active', @imprisoned, @charge, @now, 1)
      ON CONFLICT(user_id) DO UPDATE SET
        character_name = excluded.character_name,
        species = excluded.species,
@@ -22,8 +22,7 @@ export function createPlayer(
        state = 'active',
        imprisoned = excluded.imprisoned,
        charge = excluded.charge,
-       created_at = excluded.created_at,
-       post_as_character = 0`,
+       created_at = excluded.created_at`,
   ).run({ ...p, imprisoned: p.imprisoned ? 1 : 0, charge: p.charge ?? null });
 }
 

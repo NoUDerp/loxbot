@@ -1,6 +1,6 @@
 import { GatewayIntentBits } from 'discord.js';
-import { describe, expect, it } from 'vitest';
-import { gatewayIntents, messageCacheOptions, parseFlag } from './intents.js';
+import { describe, expect, it, vi } from 'vitest';
+import { gatewayIntents, loginWithFallback, messageCacheOptions, parseFlag, parseFlagDefaultOn } from './intents.js';
 
 describe('gateway intents', () => {
   it('asks for no message intents while character posts are off', () => {
@@ -29,5 +29,55 @@ describe('messageCacheOptions', () => {
     const on = messageCacheOptions(true);
     expect(typeof on.makeCache).toBe('function');
     expect(on.sweepers?.messages).toEqual({ interval: 600, lifetime: 1800 });
+  });
+});
+
+describe('parseFlagDefaultOn', () => {
+  it('is on unless explicitly off (blank, unset and a compose placeholder are on)', () => {
+    for (const v of [undefined, '', '  ', 'true', '1', 'yes', 'on', '${CHARACTER_POSTS}']) expect(parseFlagDefaultOn(v), String(v)).toBe(true);
+    for (const v of ['false', 'FALSE', ' off ', '0', 'no', 'Off']) expect(parseFlagDefaultOn(v), v).toBe(false);
+  });
+});
+
+describe('loginWithFallback', () => {
+  const fakeClient = (fail: boolean) => {
+    const c = { login: vi.fn(async () => { if (fail) throw new Error('Used disallowed intents'); return 'ok'; }), destroy: vi.fn(async () => {}) };
+    return c;
+  };
+
+  it('logs in once with the message intents when Discord allows them', async () => {
+    const built: boolean[] = [];
+    const client = fakeClient(false);
+    const out = await loginWithFallback(true, async (m) => { built.push(m); return client; }, 'tok', vi.fn());
+    expect(out).toEqual({ client, messages: true });
+    expect(built).toEqual([true]);
+    expect(client.login).toHaveBeenCalledWith('tok');
+  });
+
+  it('when the login with message intents fails, starts without them and says why', async () => {
+    const refused = fakeClient(true);
+    const plain = fakeClient(false);
+    const log = vi.fn();
+    const built: boolean[] = [];
+    const out = await loginWithFallback(true, async (m) => { built.push(m); return m ? refused : plain; }, 'tok', log);
+    expect(built).toEqual([true, false]);
+    expect(refused.destroy).toHaveBeenCalled();
+    expect(out).toEqual({ client: plain, messages: false });
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(String(log.mock.calls[0]![0])).toMatch(/Message Content/);
+  });
+
+  it('a second failure is thrown, as is any failure without the message intents', async () => {
+    await expect(loginWithFallback(true, async () => fakeClient(true), 't', vi.fn())).rejects.toThrow('disallowed');
+    const built: boolean[] = [];
+    await expect(loginWithFallback(false, async (m) => { built.push(m); return fakeClient(true); }, 't', vi.fn())).rejects.toThrow();
+    expect(built).toEqual([false]);
+  });
+
+  it('a client that fails to tear down does not stop the fallback', async () => {
+    const refused = { login: vi.fn(async () => { throw new Error('no'); }), destroy: vi.fn(async () => { throw new Error('boom'); }) };
+    const plain = fakeClient(false);
+    const out = await loginWithFallback(true, async (m) => (m ? refused : plain), 't', vi.fn());
+    expect(out.messages).toBe(false);
   });
 });

@@ -40,7 +40,17 @@ this is the map a new engineer reads before touching the code.
   per-guild DB directory) → create `Client` (intents **Guilds**, **GuildMembers**,
   **GuildMessageReactions**; partials **Message/Reaction/Channel** for react-to-board)
   cast to `BotClient` (adds a `commands` Collection) → load commands + events →
-  `installGlobalHandlers(client)` → `client.login`.
+  `installGlobalHandlers(client)` → `client.login`. With `CHARACTER_POSTS` (on by
+  default) the client also asks for **GuildMessages** and the privileged
+  **MessageContent**: `loginWithFallback` (src/lib/intents.ts, 2026-12-17) logs
+  in through `buildClient(messages)`; if that login fails for any reason, it
+  destroys that client, warns once (switch the intent on in the Developer Portal,
+  or set `CHARACTER_POSTS=false`), builds one without the message intents and
+  logs in again; a second failure exits as before. A refused intent (close code
+  4014) makes discord.js reject the login with "Used disallowed intents" (read
+  from the library source; not tried against Discord). `readsMessages(client)`
+  says whether the running client got MessageContent (`/gm config
+  character-posts` warns when it didn't).
 - **Command registration:** the bot **auto-registers** commands on the `ready`
   event via `src/discord/commandSync.ts` (only when the set/scope changed).
   `src/deploy-commands.ts` remains as an optional manual one-shot (compiled to
@@ -299,7 +309,10 @@ room_keys(thread_id TEXT, user_id TEXT, PRIMARY KEY(thread_id, user_id))
 
 ### Character posts
 ```sql
-players.post_as_character INTEGER NOT NULL DEFAULT 0   -- the player's own switch (opt-in)
+players.post_as_character INTEGER NOT NULL DEFAULT 1   -- the player's own switch (opt-out since 2026-12-17;
+                                                        -- createPlayer inserts 1, as older DBs added the column with DEFAULT 0)
+-- One-time in applySchema (marker config 'post_as_character_opt_out'): where config
+-- 'character_posts' was never set, UPDATE players SET post_as_character = 1.
 character_posts(message_id TEXT PK, user_id TEXT, channel_id TEXT, at INTEGER)
 -- index character_posts_at(at). One row per reposted message: who wrote it.
 -- Pruned after CHARACTER_POST_RETENTION_MS (180 days) by pruneSafetyRecords.
@@ -383,7 +396,8 @@ Stored as strings; typed accessors coerce and supply defaults.
 | `ai_lore_meta` | getLoreMeta — JSON `{by, at, chars}`: the GM who saved it and when | none |
 | `ai_lore_screens` | takeLoreScreen — JSON `{day, count}`, UTC day: screened lore saves today (`LORE_SCREENS_PER_DAY` 10) | — |
 | `safety_state` | internal (`src/ai/safety/strikes.ts`) — JSON of recent strikes per player, recent server flags, and `pausedUntil` | — |
-| `character_posts` | isCharacterPostsEnabled / setCharacterPostsEnabled (`'1'` = on) — repost opted-in players' messages as their characters (also needs env `CHARACTER_POSTS`) | off |
+| `character_posts` | isCharacterPostsEnabled / setCharacterPostsEnabled (on unless `'0'`) — repost players' messages as their characters (also needs the bot reading messages: env `CHARACTER_POSTS`, on unless false, and the Message Content intent) | on |
+| `post_as_character_opt_out` | internal: set once the one-time switch-on of existing players (schema.ts) has run | — |
 | `ai_spend` | internal (`src/ai/spend.ts`; in the `_meta` DB, bot-wide) — JSON `{day,usd,calls,maxCall}`, UTC day; `usd` includes holds for calls in flight | — |
 
 `ACCUSE_COOLDOWN_MS = 300_000` is a constant in `src/world/law.ts` (not config).
@@ -1504,7 +1518,8 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `applyWantedRoleSweep(guild,db,now)` — both scoped to a **single** guild.
 - **errorReporter.ts** — `formatErrorEmbed`, `reportError(client,db,…)` (posts to
   that guild's error channel), `installGlobalHandlers(client)` (process-level
-  errors → logs; keeps the process alive).
+  errors → logs, installed once per process; keeps the process alive; the
+  client's own error/warn per client).
 - **identity.ts** — `setCharacterNickname(member,name)`: best-effort server
   nickname sync (32-char cap; swallows missing-permission / hierarchy /
   guild-owner failures so registration never fails).
@@ -1561,9 +1576,10 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   pronouns box starting from the menu's pick; read with `editedFields`) →
   `registerCharacter` → grantView +
   `recordDiscovery` + `refreshPresence` + `setCharacterNickname` → the welcome
-  plus `whereToStart(spawnId, imprisoned)` (src/commands/register.ts,
-  2026-12-17: a link to the start channel and what to do there; `/register`'s
-  reply adds it too) → sheet embed.
+  plus `whereToStart(spawnId, imprisoned, postsAsCharacter)` (src/commands/register.ts,
+  2026-12-17: a link to the start channel and what to do there, and, when
+  `postsAsCharacterNow`, a sentence that messages are reposted as the
+  character, with how to stop; `/register`'s reply adds it too) → sheet embed.
   Timeout-guarded; post-submit errors reply honestly (not disguised as timeouts).
   After the save, Discord steps (grantView included) are best-effort, and
   run even if deferring the form's answer fails. `createPlayer` resets
@@ -1633,7 +1649,11 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   never an unrecorded copy). `WebhookCache.find` (for edit/delete) never
   creates a webhook; `isOwnWebhookPost` (a message whose `applicationId` is
   the bot's) lets the menus and 🚩 handle posts past the 180-day record.
-  `createPlayer` resets `post_as_character` (a new character opts in afresh).
+  `createPlayer` inserts `post_as_character = 1` and leaves it alone on a
+  rejoin; `startOver` carries the old value (with `narration_language`): the
+  person's choice, not the character's. `postsAsCharacterNow(db, userId,
+  readsMessages)` (world/characterPosts.ts) says whether posts reach a player
+  now; the welcome uses it.
   With `CHARACTER_POSTS`, `messageCacheOptions` caps the message cache (50 per
   channel, swept after 30 minutes) and `messageDelete`/`messageDeleteBulk`
   forget deleted posts' records. `handleCharacterPost` checks Manage Webhooks and Manage Messages
@@ -1686,8 +1706,10 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   handles 🚩 reports, §7c — on a character post the report names the player who
   wrote it, from `character_posts`, and other webhooks' messages are ignored),
   `messageCreate` (character posts; returns at once unless env
-  `CHARACTER_POSTS`, which is also what adds the GuildMessages and privileged
-  MessageContent intents via `gatewayIntents`), `interactionCreate`
+  `CHARACTER_POSTS` (on unless false/0/no/off, `parseFlagDefaultOn`), which is
+  also what adds the GuildMessages and privileged MessageContent intents via
+  `gatewayIntents`; with the intents refused at login the client has none, so
+  no events come), `interactionCreate`
   (autocomplete — species for `register`, held consumables for `eat`/`drink` —
   plus the persistent `orientation:begin` button → `runOrientation`, then the
   command router + DM guard + error handling), `ready`.

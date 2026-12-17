@@ -128,10 +128,10 @@ characters present, and tracks players moving between them.
   "hunt the rock mite"). The AI picks one of the game's safe actions, the game
   runs it, and The Curious narrates the result in the channel. Your own words are
   never posted; any question (which item? the fare?) comes to you privately.
-- **Character posts** (Tupperbox-style; off unless set up — see below): with
-  them on, the `/character` sheet has a **Post as <name>** switch. Turned on, your
+- **Character posts** (Tupperbox-style; on by default — see below): your
   messages in game channels (and rooms there) are reposted under your character's
-  name and portrait and your original is deleted. Start a message with `\`, `((`
+  name and portrait and your original is deleted. The `/character` sheet's
+  **Posting as <name>** switch turns it off for you. Start a message with `\`, `((`
   or `//` to post as yourself. Right-click a post → **Apps** → **Who posted this?**
   (anyone), **Edit character post** (its author) or **Delete character post** (its
   author or a moderator).
@@ -143,18 +143,19 @@ characters present, and tracks players moving between them.
   says whether it is in use. Description only: a profile never changes the game.
 
 ### Character posts (setup)
-Off by default, in three places:
+On by default (players can each turn it off):
 1. Whoever runs the bot switches on the **Message Content Intent** in the
-   Developer Portal (Bot → Privileged Gateway Intents) and sets
-   `CHARACTER_POSTS=true`, then restarts it. Without both, the bot never receives
-   message text and nothing is reposted. (A bot in 100 or more servers needs
+   Developer Portal (Bot → Privileged Gateway Intents), then restarts it. Until
+   then Discord refuses the bot's request for message text: the bot starts
+   anyway, with character posts off, and its log says why. To leave them off on
+   purpose, set `CHARACTER_POSTS=false`. (A bot in 100 or more servers needs
    Discord's approval for that intent.)
 2. The bot needs **Manage Webhooks** and **Manage Messages** in game channels —
    both are in the permissions integer `361716870208`. (Manage Webhooks lets the
    bot create webhooks, which can post under any name; the bot only uses its own
    one per channel, named "Character posts", and never pings anyone.)
-3. A GM turns it on: `/gm config character-posts enabled:true`. Each player then
-   opts in from their sheet. `/gm player clear-portrait` removes a portrait,
+3. A GM can turn it off for a server: `/gm config character-posts enabled:false`.
+   Each player can turn it off from their sheet. `/gm player clear-portrait` removes a portrait,
    which shows publicly on posts.
 
 Who posted what is kept for 180 days, then forgotten (the posts stay).

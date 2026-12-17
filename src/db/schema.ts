@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS players (
   demeanor TEXT,
   portrait_url TEXT,
   profile_screen TEXT,
-  post_as_character INTEGER NOT NULL DEFAULT 0,
+  post_as_character INTEGER NOT NULL DEFAULT 1,
   narration_language TEXT
 );
 CREATE TABLE IF NOT EXISTS transits (
@@ -330,7 +330,16 @@ export function applySchema(db: Db): void {
   if (!playerCols.includes('demeanor')) db.exec('ALTER TABLE players ADD COLUMN demeanor TEXT');
   if (!playerCols.includes('portrait_url')) db.exec('ALTER TABLE players ADD COLUMN portrait_url TEXT');
   if (!playerCols.includes('profile_screen')) db.exec('ALTER TABLE players ADD COLUMN profile_screen TEXT');
-  if (!playerCols.includes('post_as_character')) db.exec('ALTER TABLE players ADD COLUMN post_as_character INTEGER NOT NULL DEFAULT 0');
+  if (!playerCols.includes('post_as_character')) db.exec('ALTER TABLE players ADD COLUMN post_as_character INTEGER NOT NULL DEFAULT 1');
+  // One-time (2026-12-17): character posts became opt-out. Where the server switch
+  // was never set, no player ever saw the button, so none chose: switch them all on.
+  // Where it was set, players could have turned it off, so leave them alone.
+  if (!db.prepare("SELECT 1 FROM config WHERE key = 'post_as_character_opt_out'").get()) {
+    db.transaction(() => {
+      if (!db.prepare("SELECT 1 FROM config WHERE key = 'character_posts'").get()) db.exec('UPDATE players SET post_as_character = 1');
+      db.prepare("INSERT INTO config (key, value) VALUES ('post_as_character_opt_out', '1')").run();
+    })();
+  }
   if (!playerCols.includes('narration_language')) db.exec('ALTER TABLE players ADD COLUMN narration_language TEXT');
   // Additive migration: add transit_routes.charter_fuel_cost / rotation if an older DB predates them.
   const routeCols = (db.prepare('PRAGMA table_info(transit_routes)').all() as { name: string }[]).map((c) => c.name);

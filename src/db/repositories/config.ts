@@ -267,5 +267,6 @@ export function getVoiceName(db: Db, which: 'world' | 'mud' = 'world'): string {
 }
 
 /** Characters post their players' messages on this server (off until a GM turns it on). */
-export const isCharacterPostsEnabled = (db: Db): boolean => getConfig(db, 'character_posts') === '1';
+/** On unless a GM has turned it off (opt-out since 2026-12-17). */
+export const isCharacterPostsEnabled = (db: Db): boolean => getConfig(db, 'character_posts') !== '0';
 export const setCharacterPostsEnabled = (db: Db, on: boolean): void => setConfig(db, 'character_posts', on ? '1' : '0');

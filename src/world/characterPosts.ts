@@ -76,6 +76,11 @@ export function planCharacterPost(db: Db, m: IncomingMessage): PostPlan {
   return { post: true, name, locationId: location.id, channelId: location.id, ...(m.parentId ? { threadId: m.channelId } : {}) };
 }
 
+/** Whether a player's messages are reposted as their character now: the bot reads messages, and the server's and the player's switches are on. */
+export function postsAsCharacterNow(db: Db, userId: string, readsMessages: boolean): boolean {
+  return readsMessages && isCharacterPostsEnabled(db) && getPlayer(db, userId)?.post_as_character === 1;
+}
+
 /**
  * The name to post under, or null where Discord refuses it: a webhook name
  * can't contain "discord" or "clyde", nor be "everyone" or "here".

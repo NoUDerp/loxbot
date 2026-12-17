@@ -33,14 +33,20 @@ export async function reportError(
   }
 }
 
+let processHandlersInstalled = false;
+
 /**
  * Keep the process alive on operational errors. Process-level errors aren't
  * tied to any one guild's database, so they go to the container logs; per-guild,
  * context-rich errors are reported to that guild's error channel via reportError.
  */
 export function installGlobalHandlers(client: Client): void {
-  process.on('unhandledRejection', (reason) => console.error('[unhandledRejection]', reason));
-  process.on('uncaughtException', (error) => console.error('[uncaughtException]', error));
+  // Once per process, however many clients are built (a refused login builds a second).
+  if (!processHandlersInstalled) {
+    processHandlersInstalled = true;
+    process.on('unhandledRejection', (reason) => console.error('[unhandledRejection]', reason));
+    process.on('uncaughtException', (error) => console.error('[uncaughtException]', error));
+  }
   client.on('error', (error) => console.error('[client.error]', error));
   client.on('warn', (info) => console.warn('[client.warn]', info));
 }

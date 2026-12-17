@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { ChannelType, type ButtonInteraction, type Client } from 'discord.js';
+import { ChannelType, GatewayIntentBits, IntentsBitField, type ButtonInteraction, type Client } from 'discord.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { addSpecies } from '../db/repositories/species.js';
@@ -185,7 +185,10 @@ describe('runOrientation — starting over, all the way through', () => {
       id: 'i1',
       guildId: 'g1',
       user: { id: 'u1' },
-      client: { channels: { fetch: vi.fn(async (id: string) => ({ far, spawn, t1: thread, t2: guestRoom } as Record<string, unknown>)[id] ?? null) } },
+      client: {
+        channels: { fetch: vi.fn(async (id: string) => ({ far, spawn, t1: thread, t2: guestRoom } as Record<string, unknown>)[id] ?? null) },
+        options: { intents: new IntentsBitField([GatewayIntentBits.MessageContent]) }, // the bot reads messages
+      },
       guild: { members: { fetch: vi.fn(async () => ({ id: 'u1', setNickname: async () => { throw new Error('the owner cannot be renamed'); } })) } },
       reply: vi.fn(async () => {}),
       editReply: vi.fn(async () => {}),
@@ -204,7 +207,9 @@ describe('runOrientation — starting over, all the way through', () => {
     expect(sub.reply).not.toHaveBeenCalled();
     expect((sub.editReply.mock.calls[0] as unknown as [{ content: string }])[0].content).toBe(
       "You've started over. Welcome, Mira.\n\nYou're in <#spawn>: go there to begin. Its pinned roster shows who's here; "
-      + '`/move` takes you onward, `/map` shows the places you\'ve found, and `/character` shows your sheet.',
+      + '`/move` takes you onward, `/map` shows the places you\'ve found, and `/character` shows your sheet.'
+      // Character posts are on by default, and the player kept theirs on.
+      + '\n\nYour messages in game channels are reposted as your character. Start one with `\\` to speak as yourself, or turn it off on `/character`.',
     );
   });
 });
