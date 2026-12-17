@@ -743,10 +743,17 @@ the content-safety layer (§7c) before it is posted.
   `{ line, reason? }` (used by the smoke script to say why a model's reply failed).
   `NAME_RULE` (2026-12-17, line narration only): where the event line names a
   character, call them by that name; a description goes with the name, never
-  instead of it. `retryNote(reason, req, language?)`: the note for one retry
-  after a `missing "…"` or `too long` rejection (asking for the line's language
-  again when not English), else null. `inspectNarration(…, { lenient: true })`
-  skips just those two checks.
+  instead of it. `SELF_RULE` (2026-12-17, both prompts): the narrator is never
+  in the scene (no I/me/my/we/us/our in its own words, no remarks about its
+  observing); the `/do` prompt's "your own quiet interest" became "a quiet
+  interest … shown in what you notice". `inspectNarration` rejects an English
+  line (`pronouns` given) with `first person ("I")` from
+  `narratorFirstPerson` (src/ai/pronouns.ts: outside double-quoted speech, names
+  skipped; not "mine", all-caps US/ME or hyphenated Unit-I).
+  `retryNote(reason, req, language?)`: the note for one retry after a
+  `missing "…"`, `too long` or `first person` rejection (asking for the line's
+  language again when not English), else null. `inspectNarration(…, { lenient:
+  true })` skips just those three checks.
 - **narrator.ts** — `narrate(db, req, ai: AiClients | null, now)`: checks first —
   clients + enabled, the server not safety-paused (`isAiPaused`), no `keep` name on
   a blocklist (a blocked name skips the model entirely), and with an `actorId` not
@@ -909,7 +916,10 @@ the content-safety layer (§7c) before it is posted.
     runs, `log.mannerDropped`; a flagged roleplay summary refuses) →
     drop / vehicle-fare confirmation (`deps.ask.yesNo`) → the player still at
     `scene.locationId` (else stage `moved`, nothing runs) → `deps.execute` →
-    narrator → every `keep` name present → `checkAiOutput` (≤ 600 chars) →
+    narrator → (English) `withoutFirstPersonSentences` drops the sentences
+    where the narrator speaks as itself, logged `narration.dropped`; nothing
+    left or a `keep` gone with them → the plain line (2026-12-17); every later
+    check reads the trimmed text → every `keep` name present → `checkAiOutput` (≤ 600 chars) →
     `{stage, privateReply, publicPost}`; the public post is the narration or
     the plain line, plus `-#` subtext; a blocklisted kept name means no public
     line at all (stage `silent`). One `ai_audit` row of kind `do`. The
@@ -1565,7 +1575,7 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `aiWrittenMessage(db,text)` (`{ content: signAsAI(…), allowedMentions: NO_PINGS }`
   — a card's plain fallback), `narrationMessage(db,text,embed=true)`
   (2026-12-17: narration as a card — `{ embeds: [{ color: NARRATION_COLOR
-  (0x9b87f5), author: { name: world AI, cut to 256 }, description, footer? }],
+  (0x9b87f5), description, footer? }]` (no author since 2026-12-17),
   allowedMentions: NO_PINGS }`, a trailing `\n-# subtext` moved to the footer;
   `embed` false → `aiWrittenMessage`), `canEmbed(channel)` (the bot's Embed
   Links there; unknown → true) and `sendNarration(channel,db,text)` (the card

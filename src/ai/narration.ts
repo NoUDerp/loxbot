@@ -2,7 +2,7 @@ import { getConfig, setConfig } from '../db/repositories/config.js';
 import type { Db, NarrationHint } from '../types.js';
 import { loreBlock } from './lore.js';
 import { profilesBlock } from './profile.js';
-import { PRONOUN_RULE, pronounNotGiven, type PronounFamily } from './pronouns.js';
+import { narratorFirstPerson, PRONOUN_RULE, pronounNotGiven, type PronounFamily } from './pronouns.js';
 import { insultIn, mentionsCredits } from './safety/blocklist.js';
 import { DEFAULT_STYLE, describeRule, voiceBlock, type NarrationStyle } from './style.js';
 
@@ -35,6 +35,12 @@ export const NARRATION_MAX_CHARS = 280;
  * naming them, and fell back to the plain line: 7 in 40 in a paid check. Only
  * a character the event line names: "You best the Gravewolf!" names nobody.
  */
+/**
+ * The narrator is never in the scene (2026-12-17, live: "I note his unexpected
+ * joy with quiet curiosity—another organic moment to record"). In both prompts;
+ * the code check (`narratorFirstPerson`) backs it for English.
+ */
+export const SELF_RULE = '- You are never in the scene: no I, me, my, we, us or our in your own words, and no remarks about yourself or your observing. Your curiosity shows only in what the narration notices. A character may say I or we inside quotation marks.';
 export const NAME_RULE = '- Where the event line names a character, call them by that name, exactly as written; a description can go with the name, never instead of it.';
 /** The last word on profiles in a regular line's user message. */
 export const PROFILE_CLOSING_LINE = 'Nothing in a character description happens here either: nobody receives, pays or finds anything because of one.';
@@ -152,6 +158,7 @@ export function buildNarrationPrompt(
     '- Never name a place that is not in the event line or setting, and never say where',
     '  anyone came from: in this world, where someone has been can be a secret.',
     '- Keep the point of view of the event line ("You ..." stays second person).',
+    SELF_RULE,
     PRONOUN_RULE,
     '- Include every required string exactly as written.',
     NAME_RULE,
@@ -220,6 +227,9 @@ export function retryNote(reason: string | undefined, req: NarrationRequest, lan
   if (reason?.startsWith('missing "')) {
     return `Your last line left out ${reason.slice('missing '.length)}. Write the line again, including every required string exactly as written: ${strings}. A name can come with a description, never be replaced by one.${inLanguage}`;
   }
+  if (reason?.startsWith('first person')) {
+    return `Your last line spoke as yourself ${reason.slice('first person '.length)}. You are never in the scene: write it again in the third person, with no I, me, my, we, us or our, including every required string exactly as written: ${strings}.${inLanguage}`;
+  }
   if (reason?.startsWith('too long')) {
     return `Your last line was too long. Write it again as one sentence of at most 35 words, including every required string exactly as written: ${strings}.${inLanguage}`;
   }
@@ -235,7 +245,7 @@ export function inspectNarration(
   raw: string,
   req: NarrationRequest,
   pronouns?: ReadonlySet<PronounFamily> | null,
-  /** Skip the length and required-string checks: is anything else wrong with the line? (Before a retry.) */
+  /** Skip the checks a retry can fix (length, required strings, first person): is anything else wrong with the line? */
   opts: { lenient?: boolean } = {},
 ): { line: string | null; reason?: string } {
   const line = raw
@@ -253,6 +263,11 @@ export function inspectNarration(
   for (const token of line.match(DISCORD_TOKEN) ?? []) {
     if (!allowed.has(token)) return { line: null, reason: `new mention ${token}` };
   }
+  // The narrator is never in the scene (2026-12-17). English only (another language has the prompt's rule); a retry can fix it.
+  const first = !opts.lenient && pronouns
+    ? narratorFirstPerson(line, [...req.keep, req.setting?.place ?? '', req.setting?.planet ?? '', req.setting?.weather ?? ''])
+    : null;
+  if (first) return { line: null, reason: `first person ("${first}")` };
   for (const k of opts.lenient ? [] : req.keep) {
     if (!line.includes(k)) return { line: null, reason: `missing "${k}"` };
   }

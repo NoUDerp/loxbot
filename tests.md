@@ -251,7 +251,7 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 ---
 
 - [ ] Narration cards (2026-12-17): `/move` → the departure and the arrival are
-  cards with a lavender bar, the narrator's name on top and the line inside
+  cards with a lavender bar and the line inside (no name on top)
   (also with narration off: the plain line, as a card). A weather change → a
   card, deleted after the usual time. `/do` with a hunt → a card with "Victory ·
   Loot: …" as its footer. A shuttle's departure and arrival lines → cards
@@ -710,6 +710,17 @@ style cases in `src/ai/do/run.test.ts`, `src/ai/narrator.test.ts`,
   works.
 - [ ] `/gm starport add` again (same location, new `interval:`) while a shuttle
   boards → the board still names its destination and it lands there.
+
+## 18. The narrator never in the scene; cards without a name (2026-12-17)
+
+- [ ] `/do` a few emotional actions ("cheers wildly", "laughs at the joke") →
+  the narration never says "I note", "we see" or the like. In the AI log, a
+  `/do` whose narration had such a sentence shows `dropped: first person (…)`
+  and the post is the rest of it; a line narration shows one retry.
+- [ ] A `/do` where a character speaks ("says I'll be back") → their quoted
+  "I" stays.
+- [ ] Narration cards show the lavender bar and the line, with no
+  "The Curious" line on top.
 
 ## Regression smoke (any release)
 

@@ -163,6 +163,46 @@ function withoutNames(text: string, names: readonly string[]): string {
     .reduce((t, n) => t.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escape(n)}(?![\\p{L}\\p{N}])`, 'giu'), ' '), text);
 }
 
+/**
+ * The narrator speaking as itself (2026-12-17, live: "I note his unexpected
+ * joy with quiet curiosity"): I, me, my, myself, we, us, our, ours, ourselves.
+ * Not "mine" (the game has mines), nor an all-caps US or ME (codes), nor a
+ * letter in a hyphenated name (Unit-I).
+ */
+const FIRST_PERSON = /(?<![\p{L}\p{N}'’-])(?:I|[Mm]e|[Mm]y|[Mm]yself|[Ww]e|[Uu]s|[Oo]ur|[Oo]urs|[Oo]urselves)(?![\p{L}\p{N}-])/gu;
+
+/**
+ * The first word where the narrator speaks as itself, or null. A character's
+ * own words in double quotation marks may say I or we; `names` (the game's)
+ * are skipped. English narration only: another language has the prompt's rule.
+ */
+export function narratorFirstPerson(text: string, names: readonly string[] = []): string | null {
+  const checked = withoutNames(text, names);
+  const spans = quotedSpans(checked);
+  for (const m of checked.matchAll(FIRST_PERSON)) {
+    if (!spans.some(([a, b]) => m.index! > a && m.index! < b)) return m[0];
+  }
+  return null;
+}
+
+/**
+ * The text without its sentences where the narrator speaks as itself (a `/do`
+ * narration of 2–3 sentences keeps the rest). Sentences end at . ! ? or …
+ * outside quoted speech; an empty string if none is left.
+ */
+export function withoutFirstPersonSentences(text: string, names: readonly string[] = []): string {
+  const spans = quotedSpans(text);
+  const sentences: string[] = [];
+  let start = 0;
+  for (const m of text.matchAll(/[.!?…]+["”’)]*\s+/g)) {
+    if (spans.some(([a, b]) => m.index! > a && m.index! < b)) continue;
+    sentences.push(text.slice(start, m.index! + m[0].length));
+    start = m.index! + m[0].length;
+  }
+  sentences.push(text.slice(start));
+  return sentences.map((s) => s.trim()).filter((s) => s && !narratorFirstPerson(s, names)).join(' ');
+}
+
 /** English function words no other narration language uses as words ("as" is Portuguese; "he" is Spanish). */
 const ENGLISH = /\b(?:the|and|with|their|they|them|of|is|into|from)\b/gi;
 /**

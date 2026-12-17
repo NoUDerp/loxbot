@@ -80,7 +80,7 @@ describe('/look', () => {
     await runLook(f.interaction as unknown as ChatInputCommandInteraction, db, NOW);
     expect(f.reply().content).toBe('**Vael** noticed you looking.');
     expect(f.send).toHaveBeenCalledWith({
-      embeds: [{ color: NARRATION_COLOR, author: { name: 'The Curious' }, description: '*Vael notices Derpy watching.*' }],
+      embeds: [{ color: NARRATION_COLOR, description: '*Vael notices Derpy watching.*' }],
       allowedMentions: { parse: [] },
     });
     const again = fake('u2');

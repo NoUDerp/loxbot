@@ -29,7 +29,7 @@ describe('shuttle lines (2026-12-17)', () => {
     const deps = buildTransitDeps({ channels: { fetch: vi.fn(async () => channel) } } as never, db);
     await deps.announce('c1', 'A shuttle arrives, carrying Vael.');
     expect(send).toHaveBeenLastCalledWith({
-      embeds: [{ color: NARRATION_COLOR, author: { name: 'The Curious' }, description: 'A shuttle arrives, carrying Vael.' }],
+      embeds: [{ color: NARRATION_COLOR, description: 'A shuttle arrives, carrying Vael.' }],
       allowedMentions: { parse: [] },
     });
     expect('openBoarding' in deps).toBe(false); // boarding is on the departures board now, never a new post

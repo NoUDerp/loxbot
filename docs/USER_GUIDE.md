@@ -248,12 +248,13 @@ A GM may rename The Curious and The Order.
 arrivals, departures, weather changes and hunt results in a line of prose. The
 game still decides everything. The narrator only describes what already
 happened, and if it can't write a safe line, the plain game line is posted
-instead.
+instead. It narrates from outside the scene, in the third person: it never says
+"I" or "we" itself (a character may, in quoted speech).
 
 In game channels, narration (arrivals, departures, weather, shuttles and
 `/do` lines) appears as a **card**, so it's easy to tell apart from players'
-messages: a coloured bar down the left, the narrator's name on top, and the
-line inside. Hunt results are private, so they aren't cards. If you've switched off "embeds and link previews" in your Discord
+messages: a coloured bar down the left and the line inside (no name on top:
+the bot posting it already bears the narrator's name). Hunt results are private, so they aren't cards. If you've switched off "embeds and link previews" in your Discord
 settings, you won't see the cards.
 
 **Each server's narrator.** The GMs may give the narrator its own voice, such

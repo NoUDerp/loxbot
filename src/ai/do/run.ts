@@ -12,7 +12,7 @@ import { getPlayer } from '../../db/repositories/players.js';
 import type { Db } from '../../types.js';
 import { loreForPrompt } from '../lore.js';
 import { givenPronouns, isYoung, namedPeople, profileForPrompt, screenLater } from '../profile.js';
-import { looksEnglish, pronounNotGiven } from '../pronouns.js';
+import { looksEnglish, narratorFirstPerson, pronounNotGiven, withoutFirstPersonSentences } from '../pronouns.js';
 import { numberNotIn } from '../narration.js';
 import { styleFor } from '../style.js';
 import type { Completer } from '../llmClient.js';
@@ -300,41 +300,50 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   }
   if (!res.text) return fallback(['no narration']);
   output = res.text;
-  const lower = res.text.toLowerCase();
+  const names = [...facts.keep, scene.actor, ...scene.present, ...sceneNames];
+  const english = !style.language || looksEnglish(res.text, names);
+  // The narrator is never in the scene (2026-12-17, live: "I note his unexpected joy with quiet curiosity"):
+  // a sentence where it speaks as itself is dropped, if the rest still says everything; otherwise the plain line.
+  // Every check below reads what would be posted. English only (another language has the prompt's rule).
+  let text = res.text;
+  const first = english ? narratorFirstPerson(text, names) : null;
+  const dropped = first ? [`first person ("${first}")`] : [];
+  if (first) text = withoutFirstPersonSentences(text, names);
+  const lower = text.toLowerCase();
+  if (first && (!text || facts.keep.some((k) => !lower.includes(k.toLowerCase())))) return fallback(dropped);
   const missing = facts.keep.find((k) => !lower.includes(k.toLowerCase()));
   if (missing) return fallback([`left out "${missing}"`]);
   const given = [...facts.keep, ...facts.facts, scene.place, scene.planet, manner ?? ''].join(' ');
   // Behind the voice and lore screens, for free: no money the event didn't have, no insults. A plain line, not a flag.
-  if (mentionsCredits(res.text) && !mentionsCredits(given)) return fallback(['credits not in the event']);
+  if (mentionsCredits(text) && !mentionsCredits(given)) return fallback(['credits not in the event']);
   // Now that buys, sales and bets carry credits, the amounts themselves must be the event's (review, 2026-12-16) —
   // and then the facts alone vouch for numbers, not the player's "how" ("shouting I'll win 9000").
   const forNumbers = facts.facts.some(mentionsCredits) ? [...facts.keep, ...facts.facts, scene.place, scene.planet].join(' ') : given;
-  const number = numberNotIn(res.text, forNumbers);
+  const number = numberNotIn(text, forNumbers);
   if (number) return fallback([`number ${number} not in the event`]);
-  const insult = insultIn(res.text, given);
+  const insult = insultIn(text, given);
   if (insult) return fallback([`insult ("${insult}")`]);
   // He/she only for characters whose profiles in the prompt give it (English; another language has the rule alone).
   // Not from the player's words: a word can't say whom it means, and their "her" for Vael let the narrator call
   // Kestrel "she" (do-gate n4, 2026-12-16) — the plain line carries their words instead. Names are skipped. Their
   // exact words may stand inside double quotation marks: the character saying them aloud, where "he" is never them.
-  const names = [...facts.keep, scene.actor, ...scene.present, ...sceneNames];
-  const english = !style.language || looksEnglish(res.text, names);
-  const pronoun = english ? pronounNotGiven(res.text, givenPronouns(db, ids), '', names, input.text) : null;
+  const pronoun = english ? pronounNotGiven(text, givenPronouns(db, ids), '', names, input.text) : null;
   if (pronoun) return fallback([`pronoun ("${pronoun}") nobody gave`]);
   const v = await checkAiOutput(
     db,
-    res.text,
+    text,
     { maxChars: DO_NARRATION_MAX_CHARS, singleLine: true, facts: [...facts.keep, ...facts.facts, scene.place, scene.planet].join(' '), young, language: style.language },
     d.classifiers,
   );
   // Unchecked bios are screened now, for next time — after this narration's own calls and checks.
   screenLater(db, ids, d.classifiers, now);
+  const droppedNote = dropped.length ? { dropped } : {};
   if (!v.ok) {
-    log.narration = reasonsOf(v);
+    log.narration = { ...reasonsOf(v), ...droppedNote };
     if (v.flagged) await narrationFlag(`failed the safety check (${categories(v)})`, v);
     return fallback(v.reasons);
   }
   output = v.text;
-  log.narration = reasonsOf(v);
+  log.narration = { ...reasonsOf(v), ...droppedNote };
   return finish('narrated', outcome.privateReply, withSubtext(v.text), 'posted');
 }

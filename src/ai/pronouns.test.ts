@@ -6,7 +6,7 @@ import type { Completer } from './llmClient.js';
 import type { SafetyClassifier } from './safety/classifier.js';
 
 const SAFE: SafetyClassifier = { name: 'stub', complete: (async () => 'SAFE') as Completer };
-import { hyphenatedPronouns, looksEnglish, plainPronouns, pronounFamilies, pronounNotGiven, PLAYER_PRONOUN_RULE, PRONOUN_RULE } from './pronouns.js';
+import { hyphenatedPronouns, looksEnglish, plainPronouns, pronounFamilies, pronounNotGiven, PLAYER_PRONOUN_RULE, PRONOUN_RULE, narratorFirstPerson, withoutFirstPersonSentences } from './pronouns.js';
 
 describe('pronounFamilies', () => {
   it('reads she and he from what a player wrote, and nothing from other sets', () => {
@@ -218,5 +218,30 @@ describe('givenPronouns', () => {
     expect([...givenPronouns(db, ['doran'])]).toEqual([]); // unchecked: the narrator isn't given the bio yet
     await screenProfile(db, 'doran', [SAFE], NOW);
     expect([...givenPronouns(db, ['doran'])]).toEqual(['he']); // "any" in a bio is just a word
+  });
+});
+
+describe('narratorFirstPerson / withoutFirstPersonSentences — the narrator never speaks as itself (2026-12-17)', () => {
+  const live = 'Derpy\'s gruff voice cuts through the hum as Derpy throws both arms wide. "Hell yes, this is great!" Derpy yells, grinning. I note this unexpected joy with quiet curiosity—another organic moment to record.';
+
+  it('finds I, me, my, we, us and our in the narrator\'s own words', () => {
+    expect(narratorFirstPerson(live)).toBe('I');
+    for (const [t, w] of [['Vael arrives; we watch.', 'we'], ['The crowd parts for us.', 'us'], ['Vael meets my gaze.', 'my'], ["I'm told Vael arrives.", 'I'], ['Our station hums.', 'Our'], ['Vael ignores me.', 'me']] as const) {
+      expect(narratorFirstPerson(t), t).toBe(w);
+    }
+  });
+
+  it('allows them inside a character\'s quoted words, in names, and in ordinary words that only look alike', () => {
+    expect(narratorFirstPerson('"I want my money back," Vael snaps, and "we" means everyone.')).toBeNull();
+    expect(narratorFirstPerson('“Leave us,” Kestrel says.')).toBeNull();
+    expect(narratorFirstPerson('Vael reaches Our Lady Dock.', ['Our Lady Dock'])).toBeNull();
+    expect(narratorFirstPerson('Kestrel works the old mine; the US-7 drone hums; Unit-I idles.')).toBeNull();
+    expect(narratorFirstPerson('Vael arrives, damp from the rain.')).toBeNull();
+  });
+
+  it('drops only the sentences where the narrator speaks as itself', () => {
+    expect(withoutFirstPersonSentences(live)).toBe('Derpy\'s gruff voice cuts through the hum as Derpy throws both arms wide. "Hell yes, this is great!" Derpy yells, grinning.');
+    expect(withoutFirstPersonSentences('I watch. We wait.')).toBe('');
+    expect(withoutFirstPersonSentences('Vael waits. "I will go," Vael says.')).toBe('Vael waits. "I will go," Vael says.');
   });
 });

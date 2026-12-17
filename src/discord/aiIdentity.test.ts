@@ -34,7 +34,7 @@ describe('narrationMessage — narration as a card (2026-12-17)', () => {
     const db = freshDb();
     setWorldAiName(db, 'Aletheia');
     expect(narrationMessage(db, '*Vael arrives.*')).toEqual({
-      embeds: [{ color: NARRATION_COLOR, author: { name: 'Aletheia' }, description: '*Vael arrives.*' }],
+      embeds: [{ color: NARRATION_COLOR, description: '*Vael arrives.*' }],
       allowedMentions: { parse: [] },
     });
   });
@@ -75,11 +75,11 @@ describe('sendNarration', () => {
     expect(ch.send).toHaveBeenCalledWith(aiWrittenMessage(db, '*Vael arrives.*'));
   });
 
-  it("cuts a narrator's name to the 256 characters a card's author can hold", () => {
+  it("carries no narrator's name: the bar marks it, and the bot posting it bears the name", () => {
     const db = freshDb();
     setWorldAiName(db, 'N'.repeat(300));
-    const msg = narrationMessage(db, 'x') as { embeds: { author: { name: string } }[] };
-    expect(msg.embeds[0]!.author.name).toHaveLength(256);
+    const msg = narrationMessage(db, 'Vael arrives.') as { embeds: Record<string, unknown>[] };
+    expect(msg.embeds[0]).toEqual({ color: NARRATION_COLOR, description: 'Vael arrives.' });
   });
 });
 

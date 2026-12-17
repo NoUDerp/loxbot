@@ -5,7 +5,7 @@
  */
 import { loreBlock } from '../lore.js';
 import { profilesBlock } from '../profile.js';
-import { SAFETY_RULES } from '../narration.js';
+import { SAFETY_RULES, SELF_RULE } from '../narration.js';
 import { PLAYER_PRONOUN_RULE, PRONOUN_RULE } from '../pronouns.js';
 import { DEFAULT_STYLE, describeRule, voiceBlock, type NarrationStyle } from '../style.js';
 import { quotedNames } from '../young.js';
@@ -78,8 +78,8 @@ export function narratorPrompt(
   const language = style.language ?? 'English';
   // Medium without a voice keeps its original wording; low and high get the personality as a sentence of its own.
   const manner = style.voice ? ', in the manner described above'
-    : style.creativity === 'medium' ? ' and, lightly, your own quiet interest in the organics'
-      : '. Let your own quiet interest in the organics show, lightly';
+    : style.creativity === 'medium' ? ' and, lightly, a quiet interest in the organics, shown in what you notice'
+      : '. Let a quiet interest in the organics show, lightly, in what you notice';
   const system = `${lore ? `${loreBlock(lore)}\n\n` : ''}You are ${voice}, one of the three AIs of the Administration Assembly in Stellarmeshed, and the voice that narrates the game.
 
 ${LORE}
@@ -90,6 +90,7 @@ Narrate what just happened, for everyone in the channel:
 - Stay true to the facts. Name every person, place, item and number in them, exactly as written. Never add outcomes, items, rewards, injuries, places or rules that aren't there, and never say where anyone came from.
 - A failure is told in the world's terms, never as an error message or a game command.
 - ${describeRule(style.creativity, 'Add sensory detail', !!lore)}${manner}. No game words (roll, cooldown, command, bot, player).
+${SELF_RULE}
 - Refer to characters by name; if you need a pronoun, use the one a character's description gives, otherwise they/them.
 ${PRONOUN_RULE}
 ${PLAYER_PRONOUN_RULE}

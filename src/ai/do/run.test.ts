@@ -603,6 +603,31 @@ describe('runDo — insults and invented credits (paid style check, 2026-12-15)'
   });
 });
 
+describe('runDo — the narrator never speaks as itself (2026-12-17)', () => {
+  it('drops the sentence where it did, and posts the rest', async () => {
+    const { deps, audit } = setup({ narrator: narrator('Kestrel drinks a Water Flask in one long pull. I note this quiet thirst with curiosity.').c });
+    const r = await runDo(deps);
+    expect(r).toMatchObject({ stage: 'narrated' });
+    expect(r.publicPost).toContain('Kestrel drinks a Water Flask in one long pull.');
+    expect(r.publicPost).not.toMatch(/\bI note\b/);
+    expect(JSON.parse(audit().verdict!).narration.dropped).toEqual(['first person ("I")']);
+  });
+
+  it('posts the plain line when nothing would be left, or a required word would go with it', async () => {
+    const { deps, audit } = setup({ narrator: narrator('I watch Kestrel drink a Water Flask.').c });
+    expect((await runDo(deps)).stage).toBe('fallback');
+    expect(JSON.parse(audit().verdict!).narration.reasons).toEqual(['first person ("I")']);
+    const half = setup({ narrator: narrator('The cantina hums. We see Kestrel drink a Water Flask.').c });
+    expect((await runDo(half.deps)).stage).toBe('fallback');
+    expect(JSON.parse(half.audit().verdict!).narration.reasons).toEqual(['first person ("We")']); // said as such, not as a left-out name
+  });
+
+  it('leaves a character\'s quoted words alone', async () => {
+    const { deps } = setup({ narrator: narrator('Kestrel drinks a Water Flask. "I needed that," Kestrel sighs.').c });
+    expect(await runDo(deps)).toMatchObject({ stage: 'narrated' });
+  });
+});
+
 describe('runDo — pronouns nobody gave (2026-12-16)', () => {
   it('posts the plain line when the narration calls a character he or she that no description named so', async () => {
     const { deps, audit } = setup({ narrator: narrator('Kestrel drinks a Water Flask, wiping her mouth.').c });
