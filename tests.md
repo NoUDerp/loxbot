@@ -882,7 +882,7 @@ day: see §28.
   and …") → only the first runs, as before.
 - [ ] A long `/do` with one off-limits phrase at the end → refused, as with a
   short one (the whole text is screened).
-- [ ] `/ai audit` → the long input shows its first 140 characters, then "…".
+- [ ] `/ai audit` → the long input is cut to 140 characters, ending in "…".
 
 ## Regression smoke (any release)
 
