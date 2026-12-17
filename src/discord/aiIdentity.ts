@@ -1,4 +1,4 @@
-import { ChannelType, type Client, type Guild } from 'discord.js';
+import { ChannelType, PermissionFlagsBits, type Client, type Guild } from 'discord.js';
 import { getModFeedChannelId, getSafetyAiName, getWorldAiName } from '../db/repositories/config.js';
 import { getPlayer } from '../db/repositories/players.js';
 import type { Db } from '../types.js';
@@ -34,6 +34,52 @@ export const NO_PINGS = { parse: [] as never[] };
  */
 export function aiWrittenMessage(db: Db, text: string): { content: string; allowedMentions: typeof NO_PINGS } {
   return { content: signAsAI(db, text), allowedMentions: NO_PINGS };
+}
+
+/** The colour of the bar down the left of a narration card. */
+export const NARRATION_COLOR = 0x9b87f5;
+
+const SUBTEXT = '\n-# ';
+
+/** A narration card: what Discord gets for an embed. */
+export interface NarrationCard {
+  color: number;
+  author: { name: string };
+  description: string;
+  footer?: { text: string };
+}
+
+/**
+ * A narrated line, as a card that stands apart from players' chat
+ * (2026-12-17): a coloured bar, the narrator's name on top, the line inside, and
+ * a `/do`'s subtext line ("Victory · 2 hide") as the card's small footer. A
+ * mention in a card never notifies, and Discord is told to ping nobody anyway.
+ * `embed` false (no Embed Links in that channel): the signed line instead.
+ */
+export function narrationMessage(db: Db, text: string, embed = true):
+  | { embeds: NarrationCard[]; allowedMentions: typeof NO_PINGS }
+  | ReturnType<typeof aiWrittenMessage> {
+  if (!embed) return aiWrittenMessage(db, text);
+  const cut = text.lastIndexOf(SUBTEXT);
+  const card: NarrationCard = cut === -1
+    ? { color: NARRATION_COLOR, author: { name: getWorldAiName(db) }, description: text }
+    : { color: NARRATION_COLOR, author: { name: getWorldAiName(db) }, description: text.slice(0, cut), footer: { text: text.slice(cut + SUBTEXT.length) } };
+  return { embeds: [card], allowedMentions: NO_PINGS };
+}
+
+/**
+ * Whether the bot may embed links in this channel, which a card needs (without
+ * it Discord drops the embed). Unknown — no cached member or no permissions —
+ * counts as yes: the invite asks for Embed Links.
+ */
+export function canEmbed(channel: unknown): boolean {
+  const c = channel as {
+    guild?: { members?: { me?: unknown } };
+    permissionsFor?: (member: never) => { has(bit: bigint): boolean } | null;
+  };
+  const me = c.guild?.members?.me;
+  if (!me || typeof c.permissionsFor !== 'function') return true;
+  return c.permissionsFor(me as never)?.has(PermissionFlagsBits.EmbedLinks) ?? true;
 }
 
 /** Sign a mod-feed line as the private watcher voice (The Safety). */

@@ -1479,10 +1479,18 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   (`**<world AI>** · msg` — wraps every `announce`/`openBoarding` send in
   the movement/transit/mining deps plus the weather-change and steal-caught sends),
   `aiWrittenMessage(db,text)` (`{ content: signAsAI(…), allowedMentions: NO_PINGS }`
-  — used by every send whose text a model may have written: the hinted
-  `MovementDeps.announce`, the weather-change line, and, via `NO_PINGS` on
-  `editReply`, the `/hunt`-style encounter result; un-hinted game lines keep
-  their mentions),
+  — via `NO_PINGS` on `editReply`, the `/hunt`-style encounter result; un-hinted
+  game lines keep their mentions), `narrationMessage(db,text,embed=true)`
+  (2026-12-17: narration as a card — `{ embeds: [{ color: NARRATION_COLOR
+  (0x9b87f5), author: { name: world AI }, description, footer? }], allowedMentions:
+  NO_PINGS }`, a trailing `\n-# subtext` moved to the footer; `embed` false →
+  `aiWrittenMessage`) and `canEmbed(channel)` (the bot's Embed Links there;
+  unknown → true). Every send whose text a model may have written goes through
+  `narrationMessage(db, text, canEmbed(channel))`: the hinted
+  `MovementDeps.announce` (the AI line or its static stand-in), the weather-change
+  line and the public `/do` line. `handleReportReaction` matches a reported
+  message's content plus its embeds' descriptions and footers against the audit
+  (`findPostedInMessage`), so a 🚩 on a card still reads as AI-written,
   and the mod-feed: `postModFeed(client,db,text)` sends `formatModFeed(db,text)`
   (signed by `getSafetyAiName`) to `mod_feed_channel_id` with
   `allowedMentions: { parse: [] }` (no-op if unset). Helpers `feedWho(db,id)`

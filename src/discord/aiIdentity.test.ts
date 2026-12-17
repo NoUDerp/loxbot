@@ -1,10 +1,10 @@
 import Database from 'better-sqlite3';
-import { ChannelType, type Client } from 'discord.js';
+import { ChannelType, PermissionFlagsBits, type Client } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { setModFeedChannelId, setSafetyAiName, setWorldAiName } from '../db/repositories/config.js';
 import { createPlayer } from '../db/repositories/players.js';
-import { aiWrittenMessage, feedWhere, feedWho, formatModFeed, postModFeed, signAsAI } from './aiIdentity.js';
+import { aiWrittenMessage, canEmbed, feedWhere, feedWho, formatModFeed, NARRATION_COLOR, narrationMessage, postModFeed, signAsAI } from './aiIdentity.js';
 
 function freshDb() {
   const db = new Database(':memory:');
@@ -26,6 +26,42 @@ describe('aiWrittenMessage', () => {
     const msg = aiWrittenMessage(freshDb(), '*@everyone <@123> arrives.*');
     expect(msg.content).toBe('**The Curious** · *@everyone <@123> arrives.*');
     expect(msg.allowedMentions).toEqual({ parse: [] });
+  });
+});
+
+describe('narrationMessage — narration as a card (2026-12-17)', () => {
+  it("puts the line in a coloured card under the narrator's name, and pings nobody", () => {
+    const db = freshDb();
+    setWorldAiName(db, 'Aletheia');
+    expect(narrationMessage(db, '*Vael arrives.*')).toEqual({
+      embeds: [{ color: NARRATION_COLOR, author: { name: 'Aletheia' }, description: '*Vael arrives.*' }],
+      allowedMentions: { parse: [] },
+    });
+  });
+
+  it("moves a /do's subtext line into the card's footer", () => {
+    const msg = narrationMessage(freshDb(), 'Vael bests the Gravewolf.\n-# Victory · 2 hide');
+    expect(msg.embeds[0]).toMatchObject({ description: 'Vael bests the Gravewolf.', footer: { text: 'Victory · 2 hide' } });
+  });
+
+  it('falls back to the signed line where the bot may not embed links', () => {
+    const db = freshDb();
+    expect(narrationMessage(db, '*Vael arrives.*', false)).toEqual(aiWrittenMessage(db, '*Vael arrives.*'));
+  });
+});
+
+describe('canEmbed', () => {
+  const me = { id: 'bot' };
+  const channel = (allowed: boolean | null) => ({
+    guild: { members: { me } },
+    permissionsFor: (m: unknown) => (m === me && allowed !== null ? { has: (bit: bigint) => bit === PermissionFlagsBits.EmbedLinks && allowed } : null),
+  });
+  it("is the bot's Embed Links permission in the channel; unknown counts as yes", () => {
+    expect(canEmbed(channel(true))).toBe(true);
+    expect(canEmbed(channel(false))).toBe(false);
+    expect(canEmbed(channel(null))).toBe(true);
+    expect(canEmbed({})).toBe(true);
+    expect(canEmbed({ guild: { members: { me: null } }, permissionsFor: () => null })).toBe(true);
   });
 });
 

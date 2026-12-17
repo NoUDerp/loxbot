@@ -2,6 +2,7 @@ import Database from 'better-sqlite3';
 import { describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { buildMovementDeps } from './movementDeps.js';
+import { NARRATION_COLOR } from './aiIdentity.js';
 
 describe('buildMovementDeps timer registry', () => {
   it('runs a scheduled callback, and cancel stops it', () => {
@@ -26,19 +27,32 @@ describe('buildMovementDeps timer registry', () => {
 });
 
 describe('buildMovementDeps announce', () => {
-  function setup() {
+  function setup(embedLinks: boolean | null = null) {
     const db = new Database(':memory:');
     applySchema(db);
     const send = vi.fn<(payload: unknown) => Promise<object>>(async () => ({}));
-    const channel = { isSendable: () => true, send };
+    const me = { id: 'bot' };
+    const channel = {
+      isSendable: () => true, send,
+      ...(embedLinks === null ? {} : { guild: { members: { me } }, permissionsFor: () => ({ has: () => embedLinks }) }),
+    };
     const client = { channels: { fetch: vi.fn(async () => channel) }, users: { fetch: vi.fn() } } as never;
     return { deps: buildMovementDeps(client, db), send };
   }
 
-  it('sends a narratable line with pings blocked at the Discord level', async () => {
+  it('sends a narratable line as a narration card, with pings blocked at the Discord level', async () => {
     const { deps, send } = setup();
     // Narration is on by default, so the line is queued, not awaited; with no AI client the static line goes out.
     await deps.announce('c1', '*Vael arrives.*', { kind: 'arrival', keep: ['Vael'] });
+    await vi.waitFor(() => expect(send).toHaveBeenCalledWith({
+      embeds: [{ color: NARRATION_COLOR, author: { name: 'The Curious' }, description: '*Vael arrives.*' }],
+      allowedMentions: { parse: [] },
+    }));
+  });
+
+  it("sends the signed line instead where the bot can't embed links", async () => {
+    const { deps, send } = setup(false);
+    await deps.announce('c2', '*Vael arrives.*', { kind: 'arrival', keep: ['Vael'] });
     await vi.waitFor(() => expect(send).toHaveBeenCalledWith({
       content: '**The Curious** · *Vael arrives.*',
       allowedMentions: { parse: [] },

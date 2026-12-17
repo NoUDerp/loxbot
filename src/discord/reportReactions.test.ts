@@ -9,7 +9,7 @@ applySchema(db);
 vi.mock('../db/connection.js', () => ({ getDb: () => db }));
 const { handleReportReaction } = await import('./reportReactions.js');
 
-function fakeReaction(opts: { emoji?: string; authorId?: string; content?: string; messageId?: string; webhookId?: string; applicationId?: string }) {
+function fakeReaction(opts: { emoji?: string; authorId?: string; content?: string; embeds?: { description?: string | null; footer?: { text: string } | null }[]; messageId?: string; webhookId?: string; applicationId?: string }) {
   const feedSends: unknown[] = [];
   const removed: string[] = [];
   const feed = { type: 0, send: vi.fn(async (p: unknown) => { feedSends.push(p); }) };
@@ -21,7 +21,7 @@ function fakeReaction(opts: { emoji?: string; authorId?: string; content?: strin
     users: { remove: vi.fn(async (id: string) => { removed.push(id); }) },
     message: {
       partial: false, guildId: 'g1', channelId: 'c1', id: opts.messageId ?? 'm1', url: 'https://discord.com/channels/g1/c1/m1',
-      webhookId: opts.webhookId ?? null, applicationId: opts.applicationId ?? null, author: { id: opts.authorId ?? 'bot' }, content: opts.content ?? '**The Curious** · *Vael slips in.*',
+      webhookId: opts.webhookId ?? null, applicationId: opts.applicationId ?? null, author: { id: opts.authorId ?? 'bot' }, content: opts.content ?? '**The Curious** · *Vael slips in.*', embeds: opts.embeds ?? [],
     },
   };
   return { reaction: reaction as never, feedSends, removed };
@@ -41,6 +41,16 @@ describe('handleReportReaction', () => {
     expect(sent.content).not.toContain('slips in');
     expect(sent.allowedMentions).toEqual({ parse: [] });
     expect(listAudit(db)[0]).toMatchObject({ kind: 'report', outcome: 'reported', user_id: 'u1', message_id: 'm1' });
+  });
+
+  it('knows an AI-written narration card (2026-12-17): the line is in the embed, not the content', async () => {
+    setModFeedChannelId(db, 'feed');
+    recordAudit(db, { at: Date.now(), kind: 'narration', output: 'Vael slips in, rain on her coat.', outcome: 'posted' });
+    const { reaction, feedSends } = fakeReaction({ messageId: 'm-card', content: '', embeds: [{ description: '*Vael slips in, rain on her coat.*', footer: null }] });
+    await handleReportReaction(reaction, reporter('u-card'));
+    expect((feedSends[0] as { content: string }).content).toContain('AI-written');
+    expect(listAudit(db)[0]).toMatchObject({ kind: 'report' });
+    expect(JSON.parse(listAudit(db)[0]!.verdict ?? '{}')).toMatchObject({ aiWritten: true });
   });
 
   it('counts one report per person per message', async () => {

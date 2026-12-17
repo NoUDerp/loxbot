@@ -59,7 +59,9 @@ export async function handleReportReaction(
     await postModFeed(reaction.client, db, `🚩 ${feedWho(db, user.id)} reported a **character post** ${by}${feedWhere(message.channelId)}: ${message.url}`);
     return;
   }
-  const ai = findPostedInMessage(db, message.content ?? '', now - AUDIT_RETENTION_MS);
+  // Narration is posted as a card (2026-12-17): its line is in the embed, not the content.
+  const text = [message.content ?? '', ...(message.embeds ?? []).flatMap((e) => [e.description ?? '', e.footer?.text ?? ''])].join('\n');
+  const ai = findPostedInMessage(db, text, now - AUDIT_RETENTION_MS);
   recordAudit(db, {
     at: now, kind: 'report', userId: user.id, locationId: message.channelId, outcome: 'reported', messageId: message.id,
     verdict: { aiWritten: !!ai, auditId: ai?.id ?? null },

@@ -46,8 +46,15 @@ location you currently occupy.
   Assembly, three AI characters (personas, not literal subsystems):
   - **The Curious** — the benevolent observer and the bot's public voice. The bot
     wears this name as its server nickname and signs every system announcement
-    (`**The Curious** · *Vael arrives.*`) and embed with it. Configurable via
-    `/gm config ai-name`.
+    (`**The Curious** · 💀 <@id> is slain…`) and embed with it. Configurable via
+    `/gm config ai-name`. **Narration** (arrivals, departures, weather changes
+    and `/do` lines, whether the AI wrote them or the plain line stood in) is
+    posted as a **card** (2026-12-17), so it stands apart from players' chat:
+    a lavender bar down the left, the narrator's name on top, the line
+    inside, and a `/do`'s small result line ("Victory · 2 hide") as the
+    card's footer. Where the bot lacks Embed Links in a channel it's the signed
+    line instead. A player who has switched off "embeds and link previews" in
+    their Discord settings doesn't see cards.
   - **The Safety** — the auditor of the economy and of the other two AIs. It signs
     the private **mod-feed** ([Ch. 17](#17-law--policing)).
   - **The Order** — keeper of the law; reserved for a future dungeon/law voice

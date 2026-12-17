@@ -2,7 +2,7 @@ import { SlashCommandBuilder } from 'discord.js';
 import { getAiClients } from '../ai/llmClient.js';
 import { PLAYER_TEXT_MAX_CHARS } from '../ai/safety/guard.js';
 import { getDb } from '../db/connection.js';
-import { aiWrittenMessage } from '../discord/aiIdentity.js';
+import { canEmbed, narrationMessage } from '../discord/aiIdentity.js';
 import { performDoOutcome } from '../discord/doFlow.js';
 import { runDoWithRetry } from '../discord/doRetry.js';
 import { doHooks } from '../discord/lawEffects.js';
@@ -36,7 +36,7 @@ const doCommand: Command = {
         },
         post: async (channelId, line) => {
           const channel = await interaction.client.channels.fetch(channelId).catch(() => null);
-          if (channel && 'isSendable' in channel && channel.isSendable()) await channel.send(aiWrittenMessage(db, line)).catch(() => {});
+          if (channel && 'isSendable' in channel && channel.isSendable()) await channel.send(narrationMessage(db, line, canEmbed(channel))).catch(() => {});
         },
       });
     };
