@@ -27,13 +27,20 @@ export interface DoFlowDeps {
   ask: DoAsk;
   /** The commands' after-effects (wanted role, public lines, mod feed) and the other player's trade answer. */
   hooks: DoHooks;
-  /** Send an AI-written line to a channel (pings blocked). */
-  post: (channelId: string, text: string) => Promise<void>;
+  /** Send an AI-written line to a channel (pings blocked); whether it was sent. */
+  post: (channelId: string, text: string) => Promise<boolean>;
   rng?: () => number;
 }
 
-/** A `/do`'s private reply; `retryAt` (the movement clock, ms) when it was only the per-player wait. */
+/**
+ * A `/do`'s private reply; `retryAt` (the movement clock, ms) when it was only
+ * the per-player wait. An empty reply: nothing to say beyond the posted line, so
+ * the reply is removed.
+ */
 export interface DoOutcome { reply: string; retryAt?: number }
+
+/** A `/do` whose only answer was its public line, when that line couldn't be posted. */
+export const NOT_POSTED = "That couldn't be posted in the channel.";
 
 /** Runs a `/do` and returns the private reply. */
 export async function performDo(d: DoFlowDeps): Promise<string> {
@@ -60,8 +67,9 @@ export async function performDoOutcome(d: DoFlowDeps): Promise<DoOutcome> {
       vehicleFare: (placeId) => vehicleFare(db, userId, placeId),
       strikePlayer: DO_STRIKES,
     });
-    if (result.publicPost) await d.post(scene.locationId, result.publicPost);
-    return result.privateReply;
+    const posted = result.publicPost ? await d.post(scene.locationId, result.publicPost) : false;
+    if (result.privateReply) return result.privateReply;
+    return posted ? '' : NOT_POSTED;
   });
   return { reply };
 }

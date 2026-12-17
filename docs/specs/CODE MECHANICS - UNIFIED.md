@@ -948,7 +948,10 @@ the content-safety layer (§7c) before it is posted.
     `DO_COOLDOWN_MS`) and busy (`now`: try any time).
   - **`src/discord/doFlow.ts`** — `performDoOutcome(deps)` → `{reply, retryAt?}`
     (gate → scene → `runDo` → post in the player's location channel);
-    `performDo` returns just the reply. `src/commands/do.ts` builds one
+    `performDo` returns just the reply. `deps.post` says whether the line was
+    sent. An empty `privateReply` (roleplay, 2026-12-17: no more "Done.") gives
+    an empty reply when the line was posted, which `runDoWithRetry` turns into
+    `deleteReply()` (if that fails, "Posted."), else `NOT_POSTED`. `src/commands/do.ts` builds one
     attempt (fresh `getAiClients`, movement deps, hooks) wiring
     `askChoice`/`askYesNo` with `private: true`, `sendNarration` (a card), and the
     hooks from `doHooks` (`src/discord/lawEffects.ts`), and runs it through

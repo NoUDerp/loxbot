@@ -123,5 +123,6 @@ describe('executeDoAction', () => {
   it('narrates roleplay as having no game effect', async () => {
     const out = await setup().run('roleplay', { summary: 'waves at Vael.' });
     expect(out.narration?.facts).toEqual(['Kestrel waves at Vael.', 'This is roleplay: nothing changes in the game.']);
+    expect(out.privateReply).toBe(''); // the posted line says it all: no "Done." (2026-12-17)
   });
 });

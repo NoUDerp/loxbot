@@ -729,6 +729,14 @@ style cases in `src/ai/do/run.test.ts`, `src/ai/narrator.test.ts`,
 - [ ] Narration cards show the lavender bar and the line, with no
   "The Curious" line on top.
 
+## 19. No "Done." after roleplay (2026-12-17)
+
+- [ ] `/do wave at someone` → the narration is posted and the private
+  "thinking…" reply disappears; no "Done.".
+- [ ] `/do drop one ore` → the private reply still says what was dropped.
+- [ ] Roleplay in a channel where the bot can't send messages → the private
+  reply says it couldn't be posted.
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.
