@@ -2,9 +2,9 @@ import Database from 'better-sqlite3';
 import { ChannelType, PermissionFlagsBits, type Client } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
-import { setModFeedChannelId, setSafetyAiName, setWorldAiName } from '../db/repositories/config.js';
+import { getBotName, setBotName, setModFeedChannelId, setSafetyAiName, setWorldAiName } from '../db/repositories/config.js';
 import { createPlayer } from '../db/repositories/players.js';
-import { aiWrittenMessage, canEmbed, feedWhere, feedWho, formatModFeed, NARRATION_COLOR, narrationMessage, postModFeed, sendNarration, signAsAI } from './aiIdentity.js';
+import { aiWrittenMessage, botName, canEmbed, feedWhere, feedWho, formatModFeed, NARRATION_COLOR, narrationMessage, postModFeed, sendNarration, signAsAI, syncBotNickname } from './aiIdentity.js';
 
 function freshDb() {
   const db = new Database(':memory:');
@@ -144,5 +144,44 @@ describe('postModFeed', () => {
     await postModFeed(client, db, 'Theft by <@1>');
     expect(fetched).toEqual(['feed']);
     expect(sent).toEqual([{ content: '**The Safety** · Theft by <@1>', allowedMentions: { parse: [] } }]);
+  });
+});
+
+describe("the bot's own name, apart from the narrator's (2026-12-17)", () => {
+  // The user: rename the bot "Roleplay" instead of "The Curious"; the narrator stays The Curious in the story.
+  const guild = (nickname: string | null, fail = false) => {
+    const me = { nickname, setNickname: vi.fn(async (n: string) => { if (fail) throw new Error('Missing Permissions'); me.nickname = n; }) };
+    return { g: { id: 'g1', members: { fetchMe: async () => me } } as never, me };
+  };
+
+  it("wears the narrator's name until a GM gives it its own, and goes back when that's cleared", async () => {
+    const db = freshDb();
+    expect(botName(db)).toBe('The Curious');
+    const { g, me } = guild(null);
+    expect(await syncBotNickname(g, db)).toBe(true);
+    expect(me.nickname).toBe('The Curious');
+    setBotName(db, 'Roleplay');
+    expect(getBotName(db)).toBe('Roleplay');
+    expect(await syncBotNickname(g, db)).toBe(true);
+    expect(me.nickname).toBe('Roleplay');
+    // Renaming the narrator leaves the bot's own name alone; the narrator's signature follows the narrator.
+    setWorldAiName(db, 'Aletheia');
+    await syncBotNickname(g, db);
+    expect(me.nickname).toBe('Roleplay');
+    expect(signAsAI(db, 'hi')).toBe('**Aletheia** · hi');
+    setBotName(db, null);
+    expect(getBotName(db)).toBeUndefined();
+    await syncBotNickname(g, db);
+    expect(me.nickname).toBe('Aletheia');
+  });
+
+  it("doesn't rename itself when the name is already right, and says when Discord refused", async () => {
+    const db = freshDb();
+    setBotName(db, 'Roleplay');
+    const same = guild('Roleplay');
+    expect(await syncBotNickname(same.g, db)).toBe(true);
+    expect(same.me.setNickname).not.toHaveBeenCalled();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await syncBotNickname(guild(null, true).g, db)).toBe(false);
   });
 });

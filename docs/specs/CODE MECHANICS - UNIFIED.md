@@ -377,7 +377,8 @@ Stored as strings; typed accessors coerce and supply defaults.
 | `drip_cap_per_window` | get/setDripCapPerWindow | 50 (max drip per window) |
 | `drip_window_seconds` | get/setDripWindowSeconds | 3600 (drip window length) |
 | `gambling_location_ids` | get/add/removeGamblingLocation (JSON) + isGamblingLocation | `[]` |
-| `world_ai_name` | get/setWorldAiName | 'The Curious' (public world voice: nickname + signed announcements) |
+| `world_ai_name` | get/setWorldAiName | 'The Curious' (public world voice: signed announcements, and the nickname unless `bot_name` is set) |
+| `bot_name` | getBotName / setBotName(name \| null: deletes the row) | unset (the bot's own nickname, apart from the narrator's name; 2026-12-17) |
 | `mud_ai_name` | get/setMudAiName | 'The Order' (reserved MUD/law voice; unused) |
 | `safety_ai_name` | get/setSafetyAiName | 'The Safety' (signs mod-feed lines) |
 | `mod_feed_channel_id` | get/setModFeedChannelId | — (mod-feed is a no-op until set) |
@@ -1665,14 +1666,16 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   retire locations whose channel was deleted (guarded against fetch failures).
 - **guildSetup.ts** — `setupGuild(guild)`: per-guild reconcile of locations,
   movement, weather, transit, mining, wanted role, presence; also
-  `syncBotNickname` (renames the bot to the AI name on startup + join).
+  `syncBotNickname` (renames the bot to `botName` on startup + join).
 - **characterForm.ts** (2026-12-17) — `editDetails(btn, db, view)`: the Edit
   Character form from a button, shared by `/character` and `/profile`;
   its own form id per press (`<button id>:form:<interaction id>`), saved
   through `editCharacter`, then `view(note)` redraws the message, and again
   after `checkProfileAfterSave`.
-- **aiIdentity.ts** — `syncBotNickname(guild,db)` (best-effort: set the bot's OWN
-  server nickname to `getWorldAiName(db)`), `aiFooter(db)` (`{ text }` embed footer
+- **aiIdentity.ts** — `botName(db)` (`getBotName` else `getWorldAiName`, cut to
+  32 characters), `syncBotNickname(guild,db)` (best-effort: set the bot's OWN server
+  nickname to `botName(db)`; resolves whether it wears it, false when Discord
+  refused, which `/gm config bot-name` reports), `aiFooter(db)` (`{ text }` embed footer
   with the AI name, added to the weather/error/character embeds), `signAsAI(db,msg)`
   (`**<world AI>** · msg` — the game notices: un-hinted `MovementDeps.announce`
   lines such as deaths, which keep their mentions, mining and the
@@ -1829,7 +1832,7 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   (`profileTextProblem`), a name Discord refuses for webhooks
   (`webhookName`: no "discord"/"clyde", not "everyone"/"here"), and a name
   that would pass for someone else (`impersonates`: the world, MUD or safety
-  AI name, or another active player's character name, NFKC-folded,
+  AI name, `getBotName` when set, or another active player's character name, NFKC-folded,
   case- and space-insensitive). Also there:
   `replyHeader` (a reply's first line, `-# ↪ replying to <name>: <link>`),
   `splitReplyHeader`/`editProblem` (edits get the same checks), `postAsButton`.

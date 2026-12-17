@@ -1,16 +1,20 @@
 import { ChannelType, PermissionFlagsBits, type Client, type Guild } from 'discord.js';
-import { getModFeedChannelId, getSafetyAiName, getWorldAiName } from '../db/repositories/config.js';
+import { getBotName, getModFeedChannelId, getSafetyAiName, getWorldAiName } from '../db/repositories/config.js';
 import { getPlayer } from '../db/repositories/players.js';
 import type { Db } from '../types.js';
 
-/** Best-effort: set the bot's own server nickname to the configured AI name. */
-export async function syncBotNickname(guild: Guild, db: Db): Promise<void> {
-  const name = getWorldAiName(db).slice(0, 32);
+/** The bot's server nickname: a GM's bot name (`/gm config bot-name`), else the narrator's name. Discord's limit is 32, counted in characters. */
+export const botName = (db: Db): string => [...(getBotName(db) ?? getWorldAiName(db))].slice(0, 32).join('');
+
+/** Best-effort: set the bot's own server nickname to `botName`. Whether it wears it now (false: Discord refused). */
+export async function syncBotNickname(guild: Guild, db: Db): Promise<boolean> {
+  const name = botName(db);
   const me = await guild.members.fetchMe().catch(() => null);
-  if (!me) return;
-  if (me.nickname === name) return;
-  await me.setNickname(name).catch((err) => {
+  if (!me) return false;
+  if (me.nickname === name) return true;
+  return me.setNickname(name).then(() => true, (err: unknown) => {
     console.warn(`Could not set bot nickname in ${guild.id}: ${err instanceof Error ? err.message : err}`);
+    return false;
   });
 }
 
@@ -52,8 +56,8 @@ export interface NarrationCard {
  * A narrated line, as a card that stands apart from players' chat
  * (2026-12-17): a coloured bar, the line inside, and a `/do`'s subtext line
  * ("Victory · 2 hide") as the card's small footer. No narrator's name on top:
- * the bar marks it as narration, and the bot posting it already bears the name
- * (the user, 2026-12-17: "there is no need for The Curious in that"). A
+ * the bar marks it as narration, and the bot's own name is on the post (the
+ * user, 2026-12-17: "there is no need for The Curious in that"). A
  * mention in a card never notifies, and Discord is told to ping nobody anyway.
  * `embed` false (no Embed Links in that channel): the signed line instead.
  */

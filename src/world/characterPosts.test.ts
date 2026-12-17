@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
-import { setCharacterPostsEnabled, setWorldAiName } from '../db/repositories/config.js';
+import { setBotName, setCharacterPostsEnabled, setWorldAiName } from '../db/repositories/config.js';
 import { retireLocation, upsertLocation } from '../db/repositories/locations.js';
 import { createPlayer, getPlayer, retirePlayer, setPlayerLocation, setPostAsCharacter } from '../db/repositories/players.js';
 import { createRoom } from '../db/repositories/rooms.js';
@@ -149,6 +149,11 @@ describe('names that would pass for someone else (the review of 2026-12-14)', ()
     setWorldAiName(db, 'Mother');
     expect(impersonates(db, 'u1', 'mother')).toBe(true);
     expect(impersonates(db, 'u1', 'The Curious')).toBe(false);
+    // The bot's own name, apart from the narrator's (review, 2026-12-17): its posts would look like the bot's.
+    expect(impersonates(db, 'u1', 'Roleplay')).toBe(false);
+    setBotName(db, 'Roleplay');
+    expect(impersonates(db, 'u1', 'roleplay')).toBe(true);
+    expect(impersonates(db, 'u1', 'mother')).toBe(true);
     createPlayer(db, { userId: 'u2', characterName: 'Mira Tal', species: 'human', locationId: 'bar', now: 0 });
     expect(impersonates(db, 'u1', 'MIRA TAL')).toBe(true);
     expect(impersonates(db, 'u2', 'Mira Tal')).toBe(false); // their own name

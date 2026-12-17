@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
-import { isGm, runBackup } from './gm.js';
+import gm, { isGm, runBackup } from './gm.js';
 
 describe('isGm', () => {
   const db = new Database(':memory:');
@@ -33,5 +33,20 @@ describe('runBackup', () => {
     const path = runBackup(db, dir, 1700000000000);
     expect(existsSync(path)).toBe(true);
     expect(path).toMatch(/world-\d+\.db$/);
+  });
+});
+
+describe('/gm stays within Discord\'s limits (review, 2026-12-17: it was at 7,919 of 8,000)', () => {
+  type Opt = { name: string; description: string; options?: Opt[]; choices?: { name: string; value: string | number }[] };
+  it('100-character descriptions, and under 8,000 characters in all, or Discord refuses the whole command', () => {
+    let total = 0;
+    const walk = (o: Opt) => {
+      expect(o.description.length, o.name).toBeLessThanOrEqual(100);
+      total += o.name.length + o.description.length;
+      for (const c of o.choices ?? []) total += c.name.length + String(c.value).length;
+      for (const c of o.options ?? []) walk(c);
+    };
+    walk(gm.data.toJSON() as unknown as Opt);
+    expect(total).toBeLessThan(8000);
   });
 });

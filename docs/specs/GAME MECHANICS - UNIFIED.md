@@ -46,14 +46,24 @@ location you currently occupy.
 - **The bot is an in-story AI.** The world is run by the Administration
   Assembly, three AI characters (personas, not literal subsystems):
   - **The Curious** — the benevolent observer and the bot's public voice. The bot
-    wears this name as its server nickname and signs every system announcement
+    wears this name as its server nickname (unless a GM gave the bot its own,
+    below) and signs every system announcement
     (`**The Curious** · 💀 <@id> is slain…`) and embed with it. Configurable via
-    `/gm config ai-name`. **Narration** (arrivals and departures, `/gm move`
+    `/gm config ai-name`. **The bot's own name** (2026-12-17, the user: "rename
+    my bot 'Roleplay' instead of 'The Curious'"): `/gm config bot-name
+    name:Roleplay` sets the bot's server nickname (up to 32 characters) apart
+    from the narrator, who stays The Curious in the story and in signed lines;
+    leaving `name` out goes back to the narrator's name. The bot puts its
+    nickname back on every startup, so a rename by hand in Discord doesn't
+    last; it needs **Change Nickname**, and the GM is told if Discord refuses.
+    With a bot name set, narration cards show only that name (they carry no
+    name of their own); The Curious still signs notices and embed footers. No
+    character may post under the bot's name. **Narration** (arrivals and departures, `/gm move`
     arrivals included, weather changes, shuttle announcements and `/do` lines,
     whether the AI wrote them or the plain line stood in) is posted as a
     **card** (2026-12-17), so it stands apart from players' chat: a lavender
     bar down the left, the line inside (no name on top since 2026-12-17: the
-    bot posting it bears the narrator's name), and a
+    bot's own name is on the post), and a
     `/do`'s small result line ("Victory · Loot: 2× hide.") as the card's footer.
     The narrator is **never in the scene** (2026-12-17: a live `/do` ended "I
     note his unexpected joy with quiet curiosity"): no I, me, my, we, us or our
@@ -894,7 +904,8 @@ chosen.
   character name Discord won't allow for a webhook (containing "discord" or
   "clyde", or "everyone"/"here"); a character name that would pass for
   someone else — the game's AI voices (The Curious, The Order, The Safety, or
-  whatever a GM named them) or another active character's name, in any case.
+  whatever a GM named them), the bot's own name if a GM gave it one, or
+  another active character's name, in any case.
 - **A new player starts with the switch on**; a rejoining player, or one who
   starts over, keeps the setting they had. A post can't show link previews if
   you can't embed links there yourself.
@@ -964,7 +975,7 @@ chosen.
 | Group | Subcommands |
 |---|---|
 | `/gm world` | `add-planet`, `remove-planet`, `list` |
-| `/gm config` | `spawn`, `respawn`, `error-channel`, `gm-role`, `orientation-channel`, `ai-name`, `mud-ai-name`, `mod-feed-channel`, `narration`, `character-posts`, `wanted-role`, `wanted-duration`, `wanted-fine`, `restitution-pct` |
+| `/gm config` | `spawn`, `respawn`, `error-channel`, `gm-role`, `orientation-channel`, `ai-name`, `bot-name`, `mud-ai-name`, `mod-feed-channel`, `narration`, `character-posts`, `wanted-role`, `wanted-duration`, `wanted-fine`, `restitution-pct` |
 | `/gm traits` | `set` (pronouns/origin/demeanor option lists), `list` |
 | `/gm economy` | `gambling-add`, `gambling-remove`, `gambling-list`, `house-edge`, `drip` |
 | `/gm link` | `add` (endpoints, allow-vehicle, walk/vehicle seconds, fare), `remove`, `list` |

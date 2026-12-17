@@ -251,6 +251,17 @@ export function isGamblingLocation(db: Db, locationId: string | null | undefined
 export const getWorldAiName = (db: Db): string => getConfig(db, 'world_ai_name') ?? 'The Curious';
 export const setWorldAiName = (db: Db, name: string): void => setConfig(db, 'world_ai_name', name);
 
+/**
+ * The bot's own display name on this server (2026-12-17, the user: "rename my
+ * bot 'Roleplay' instead of 'The Curious'"), apart from the narrator's
+ * in-story name, which stays. Unset: the bot wears the narrator's name.
+ */
+export const getBotName = (db: Db): string | undefined => getConfig(db, 'bot_name') || undefined;
+export function setBotName(db: Db, name: string | null): void {
+  if (name) setConfig(db, 'bot_name', name);
+  else db.prepare("DELETE FROM config WHERE key = 'bot_name'").run();
+}
+
 /** The reserved MUD/law voice ("The Order"); unused until a second voice ships. */
 export const getMudAiName = (db: Db): string => getConfig(db, 'mud_ai_name') ?? 'The Order';
 export const setMudAiName = (db: Db, name: string): void => setConfig(db, 'mud_ai_name', name);
