@@ -72,6 +72,7 @@ import { addSpecies, removeSpecies } from '../db/repositories/species.js';
 import { deleteTransit } from '../db/repositories/transits.js';
 import { createRoute, getRoute, listStarports, removeRoute, setNextDeparture, setRouteCharterFuelCost } from '../db/repositories/transitRoutes.js';
 import { clearPassengers, deleteFlight, getFlight } from '../db/repositories/flights.js';
+import { clearBookings } from '../db/repositories/shuttleBookings.js';
 import { buildTransitDeps } from '../discord/transitDeps.js';
 import { tickTransit } from '../world/transit.js';
 import { hideChannel, grantRoleView } from '../discord/visibility.js';
@@ -925,6 +926,7 @@ const gm: Command = {
         const location = interaction.options.getChannel('location', true).id;
         deleteFlight(db, location);
         clearPassengers(db, location);
+        clearBookings(db, location);
         removeRoute(db, location);
         await removeBoard(interaction.client, db, location);
         message = 'Starport removed.';

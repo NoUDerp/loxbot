@@ -689,17 +689,24 @@ style cases in `src/ai/do/run.test.ts`, `src/ai/narrator.test.ts`,
 ## 17. Departures board (2026-12-17)
 
 - [ ] Start the bot with a starport → its channel gets one **Departures**
-  message, pinned: "Next shuttle: **X**. Boarding opens in …, departs at …",
-  with a greyed-out **🚀 Book a seat**. The countdown moves on its own.
+  message, pinned: "Next shuttle: **X**. Boarding opens in …, departs at ….
+  Book a seat any time.", with **🚀 Book a seat**. The countdown moves on its
+  own.
 - [ ] When boarding opens → the same message now says "Now boarding: **X**,
-  departs in …" and the button lights up. **No new message** in the channel,
-  and no unread mark for it.
+  departs in …". **No new message** in the channel, and no unread mark for it.
 - [ ] Press **Book a seat** → a private "Seat booked to **X** …". Press again →
   "Seat given up." Book again and wait → you're sealed into the shuttle at
   departure; the board says "The shuttle to **X** is in flight …", then the
   next shuttle.
+- [ ] Before boarding, press **Book a seat** → "Seat booked on the next shuttle
+  to **X**: boarding opens …". Press again → "Booking cancelled." Book, wait for
+  boarding without pressing anything → you're on it and fly at departure.
+  Book, leave the starport, miss the departure → no seat, nothing happens.
+- [ ] While a shuttle is in flight, the board names the next one; booking works.
+- [ ] Book at one starport, travel to another, book there → only the new
+  booking stands.
 - [ ] Press it while wanted, or from another starport's old board → a private
-  refusal, no seat.
+  refusal, no seat. Book, then get wanted before boarding opens → not seated.
 - [ ] Delete the board message → a new one appears within 5 minutes (at once
   after a restart).
 - [ ] Restart the bot mid-boarding → the same board stays (edited, not

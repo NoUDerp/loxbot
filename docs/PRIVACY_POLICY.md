@@ -24,7 +24,8 @@ controlled by the Server operator:
   and portrait image link, current location, imprisonment status.
 - **Gameplay state** — your inventory (item stacks and unique items, including
   each unique item's history of events such as created/traded/stolen/looted),
-  credit balance, mining/travel/flight state, discovered locations, and skill
+  credit balance, mining/travel/flight state (with any shuttle seat booked
+  ahead), discovered locations, and skill
   points (Perception) with what raised them: the places you first stood in, and,
   for about two days (cleared every hour after that), which characters you
   looked at with `/look` (to count each once a day).

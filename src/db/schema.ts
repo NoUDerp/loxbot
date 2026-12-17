@@ -117,6 +117,13 @@ CREATE TABLE IF NOT EXISTS starport_boards (
   message_id TEXT NOT NULL,
   content TEXT NOT NULL
 );
+-- A seat booked ahead on a starport's next shuttle (2026-12-17): one per player;
+-- moved onto the passenger list (flight_passengers) when that shuttle starts boarding.
+CREATE TABLE IF NOT EXISTS shuttle_bookings (
+  user_id TEXT PRIMARY KEY,
+  route_id TEXT NOT NULL,
+  booked_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS flights (
   route_id TEXT PRIMARY KEY,
   kind TEXT NOT NULL DEFAULT 'scheduled',

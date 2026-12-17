@@ -52,14 +52,14 @@ function discord(opts: { sendable?: boolean; fetchError?: { code: number } } = {
 const button = (p: Payload) => p.components[0]!.toJSON().components[0]!;
 
 describe('refreshBoard', () => {
-  it('posts the board once, pinned, with a greyed-out button while not boarding; no pings', async () => {
+  it('posts the board once, pinned, with the button on (booking ahead works any time); no pings', async () => {
     const db = world();
     const d = discord();
     await refreshBoard(d.client, db, 'hub');
     expect(d.send).toHaveBeenCalledTimes(1);
     const payload = d.send.mock.calls[0]![0];
     expect(payload.content).toMatch(/^🚀 \*\*Departures\*\*\nNext shuttle: \*\*Vael Dock\*\*/);
-    expect(button(payload)).toMatchObject({ custom_id: `${SEAT_PREFIX}hub`, disabled: true, label: 'Book a seat' });
+    expect(button(payload)).toMatchObject({ custom_id: `${SEAT_PREFIX}hub`, disabled: false, label: 'Book a seat' });
     expect(payload.allowedMentions).toEqual({ parse: [] });
     expect(d.messages.get('m1')!.pin).toHaveBeenCalled();
     expect(getStarportBoard(db, 'hub')?.message_id).toBe('m1');
@@ -97,6 +97,14 @@ describe('refreshBoard', () => {
     await refreshBoard(flaky.client, db, 'hub');
     expect(flaky.send).not.toHaveBeenCalled(); // a blip: try again next tick, no duplicate
     expect(getStarportBoard(db, 'hub')?.message_id).toBe('m2');
+  });
+
+  it('greys the button out with nowhere to fly', async () => {
+    const db = world();
+    db.prepare("DELETE FROM transit_routes WHERE id = 'dock'").run();
+    const d = discord();
+    await refreshBoard(d.client, db, 'hub');
+    expect(button(d.send.mock.calls[0]![0]).disabled).toBe(true);
   });
 
   it('does nothing where the bot cannot post, or for a starport that is gone', async () => {

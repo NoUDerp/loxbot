@@ -1,7 +1,9 @@
 import Database from 'better-sqlite3';
 import { describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
-import { createPlayer, getPlayer, setPlayerLocation } from '../db/repositories/players.js';
+import { createPlayer, getPlayer, retirePlayer, setPlayerLocation } from '../db/repositories/players.js';
+import { listBookings, setBooking } from '../db/repositories/shuttleBookings.js';
+import { markWanted } from './law.js';
 import { createRoute, getRoute } from '../db/repositories/transitRoutes.js';
 import { getFlight, listPassengers } from '../db/repositories/flights.js';
 import type { TransitDeps, TransitRouteRow } from '../types.js';
@@ -112,5 +114,23 @@ describe('tickTransit (starports)', () => {
     deps.refreshBoard = vi.fn(async (id: string) => void boards.push(id));
     await reconcileTransit(deps);
     expect(boards.sort()).toEqual(['dest', 'hub']);
+  });
+
+  it('moves seats booked ahead onto the shuttle when it starts boarding (not a wanted or gone character), then flies the ones present', async () => {
+    const deps = makeDeps(0) as TransitDeps & { calls: string[]; _set(t: number): void };
+    createPlayer(deps.db, { userId: 'u2', characterName: 'Vael', species: 's', locationId: 'hub', now: 1 });
+    createPlayer(deps.db, { userId: 'u3', characterName: 'Mira', species: 's', locationId: 'hub', now: 1 });
+    createPlayer(deps.db, { userId: 'u4', characterName: 'Kes', species: 's', locationId: 'far', now: 1 });
+    for (const u of ['u1', 'u2', 'u3', 'u4']) setBooking(deps.db, u, 'hub', 0);
+    markWanted(deps.db, { userId: 'u2', crime: 'theft', finable: 1, fine: 10, victimId: null }, 0);
+    retirePlayer(deps.db, 'u3');
+    deps._set(1000 - 30);
+    await tickTransit(deps); // boarding opens
+    expect(listPassengers(deps.db, 'hub').sort()).toEqual(['u1', 'u4']); // u4 is elsewhere for now: dropped at departure unless back
+    expect(listBookings(deps.db, 'hub')).toEqual([]);
+    deps._set(1000);
+    await tickTransit(deps); // departs
+    expect(listPassengers(deps.db, 'hub')).toEqual(['u1']);
+    expect(getPlayer(deps.db, 'u1')?.current_location_id).toBeNull();
   });
 });
