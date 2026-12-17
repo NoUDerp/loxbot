@@ -1,9 +1,9 @@
 /**
  * Try again after the per-player `/do` wait (2026-12-17). When the gate's only
- * objection is the wait, the reply gets a **Try again** button that sends the
- * same text through the whole gate again. It can be pressed at once: an early
- * press waits out the rest (at most 15 s) and then sends. One press, one
- * attempt; nothing repeats on its own.
+ * objection is the wait (or the player's last `/do` still running), the reply
+ * gets a **Try again** button that sends the same text through the whole gate
+ * again. It can be pressed at once: an early press waits out the rest (at most
+ * 15 s) and then sends. One press, one attempt; nothing repeats on its own.
  */
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType, type ChatInputCommandInteraction } from 'discord.js';
 import type { DoOutcome } from './doFlow.js';
@@ -33,9 +33,22 @@ export async function runDoWithRetry(
 ): Promise<void> {
   const quoted = `> ${text}`;
   for (let round = 0; ; round++) {
-    const outcome = await attempt();
-    if (outcome.retryAt === undefined || round >= DO_RETRY_ROUNDS) {
+    let outcome: DoOutcome;
+    try {
+      outcome = await attempt();
+    } catch (error) {
+      if (round === 0) throw error; // the command handler reports it, as before
+      // After a press the reply has been edited, so the handler would add a second message instead (review).
+      console.error('/do: a retried attempt failed', error);
+      await interaction.editReply({ content: 'Something went wrong running that command.', components: [] }).catch(() => {});
+      return;
+    }
+    if (outcome.retryAt === undefined) {
       await interaction.editReply({ content: outcome.reply, components: [] });
+      return;
+    }
+    if (round >= DO_RETRY_ROUNDS) {
+      await interaction.editReply({ content: `${outcome.reply}\n${quoted}`, components: [] });
       return;
     }
     const message = await interaction.editReply({
@@ -51,8 +64,10 @@ export async function runDoWithRetry(
       await interaction.editReply({ content: `Not sent. Use \`/do\` again when you're ready.\n${quoted}`, components: [] }).catch(() => {});
       return;
     }
-    const wait = outcome.retryAt + MARGIN_MS - clock.now();
-    await press.update({ content: wait > 0 ? `Trying again in ${Math.ceil(wait / 1000)}s…` : 'Trying again…', components: [] }).catch(() => {});
-    if (wait > 0) await clock.sleep(wait);
+    const left = outcome.retryAt - clock.now();
+    const trying = { content: left > 0 ? `Trying again in ${Math.ceil(left / 1000)}s…` : 'Trying again…', components: [] };
+    // If the press can't be answered, the command's own reply still can (review).
+    await press.update(trying).catch(() => interaction.editReply(trying).catch(() => {}));
+    if (left + MARGIN_MS > 0) await clock.sleep(left + MARGIN_MS);
   }
 }

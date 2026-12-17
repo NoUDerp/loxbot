@@ -21,3 +21,20 @@ repeat when the time comes up and it will resend the /do command".
    15-minute token, so a retried run's private questions still work.
 
 No prompt changes, so no paid run.
+
+## Independent review (after)
+
+No way around the gate, no repeat without a press, no spending without one.
+Fixed:
+- A retry landing on "busy" (the earlier `/do` still waiting on answers)
+  dropped the words with no button. Busy now offers Try again too.
+- An error in a retried attempt left the reply on "Trying again…" and the
+  handler added a second message; it is now shown in the reply.
+- If answering the press failed, the button stayed though the `/do` still
+  sent; the command's reply is now edited instead.
+- The private question menus read any button as an answer; they now accept
+  only their own (`ask:`).
+- After the last round the quoted words are kept; "Trying again in Ns"
+  counts to the wait, not the margin.
+Not fixed: after a bot restart inside the 2-minute window the button does
+nothing (nothing routes `do:retry`); the player types `/do` again.

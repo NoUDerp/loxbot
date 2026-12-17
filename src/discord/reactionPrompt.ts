@@ -301,7 +301,8 @@ async function askByComponents(
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const picked = await message
-      .awaitMessageComponent({ time: Math.max(1, deadline - Date.now()), filter: (i) => i.user.id === userId })
+      // Only this question's own components: another button on the reply (e.g. /do's Try again) isn't an answer (review).
+      .awaitMessageComponent({ time: Math.max(1, deadline - Date.now()), filter: (i) => i.user.id === userId && i.customId.startsWith('ask:') })
       .catch(() => null);
     if (!picked) {
       await done();

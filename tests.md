@@ -375,7 +375,11 @@ location with a creature.
   action happens with no retyping. Press it after the pause → "Trying
   again…". Leave it 2 minutes → "Not sent. Use `/do` again when you're
   ready." A risky retry (a steal) still asks its private 👍/👎.
-- [ ] Other refusals (narration off, the limit reached) → no button.
+- [ ] Start a `/do` trade and, while it waits for answers, `/do` again → "Your
+  last action is still under way." with **Try again**; press it once the
+  trade is done → the second action happens.
+- [ ] Narration off, or the hourly limit already reached → no button. (A
+  button offered during the pause can still end in the limit message.)
 - [ ] `/do` with a slur or a hate figure's name → "That isn't something that can
   happen here."; the mod-feed gets a line from The Safety naming you but not the
   text; `/ai audit` shows a `do` row, **blocked**, with the reason and your text.

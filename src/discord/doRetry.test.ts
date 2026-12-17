@@ -6,7 +6,7 @@ import type { DoOutcome } from './doFlow.js';
 const WAIT = 'Give it a moment — you can act again in 9s.';
 
 /** A fake /do reply: each press is answered from `presses` (null = no press before the window ends). */
-function fake(presses: (null | 'press')[]) {
+function fake(presses: (null | 'press' | 'press, update fails')[]) {
   const shown: { content: string; button: { label: string; custom_id: string; disabled?: boolean } | null }[] = [];
   const updates: string[] = [];
   const waits: { time: number; filterOk: boolean; filterOther: boolean }[] = [];
@@ -16,7 +16,13 @@ function fake(presses: (null | 'press')[]) {
       waits.push({ time: o.time, filterOk: o.filter({ user: { id: 'u1' }, customId: DO_RETRY_ID }), filterOther: o.filter({ user: { id: 'u2' }, customId: DO_RETRY_ID }) });
       const next = presses.shift();
       if (!next) throw new Error('time');
-      return { update: vi.fn(async (u: { content: string; components: unknown[] }) => { expect(u.components).toEqual([]); updates.push(u.content); }) };
+      return {
+        update: vi.fn(async (u: { content: string; components: unknown[] }) => {
+          if (next === 'press, update fails') throw new Error('Unknown interaction');
+          expect(u.components).toEqual([]);
+          updates.push(u.content);
+        }),
+      };
     }),
   };
   const interaction = {
@@ -69,7 +75,7 @@ describe('runDoWithRetry — Try again after the per-player wait (2026-12-17)', 
     });
     expect(shown[0].button?.disabled).toBeFalsy();
     expect(waits).toEqual([{ time: DO_RETRY_WINDOW_MS, filterOk: true, filterOther: false }]);
-    expect(updates).toEqual(['Trying again in 10s…']);
+    expect(updates).toEqual(['Trying again in 9s…']);
     expect(c.slept).toEqual([9_000 + 250]);
     expect(attempt).toHaveBeenCalledTimes(2);
     expect(shown[1]).toEqual({ content: 'Dropped 2× Ferrite Ore.', button: null });
@@ -93,12 +99,46 @@ describe('runDoWithRetry — Try again after the per-player wait (2026-12-17)', 
     expect(shown.at(-1)).toEqual({ content: "Not sent. Use `/do` again when you're ready.\n> drop two ore", button: null });
   });
 
-  it('a second wait offers the button again, up to a limit; then the wait is shown with none', async () => {
+  it('a second wait offers the button again, up to a limit; then the wait is shown with the words and no button', async () => {
     const { interaction, shown } = fake(Array(DO_RETRY_ROUNDS + 1).fill('press'));
     const attempt = vi.fn(async (): Promise<DoOutcome> => ({ reply: WAIT, retryAt: 0 }));
     await runDoWithRetry(interaction, 'drop two ore', attempt, clock(0));
     expect(attempt).toHaveBeenCalledTimes(DO_RETRY_ROUNDS + 1);
     expect(shown.filter((s) => s.button)).toHaveLength(DO_RETRY_ROUNDS);
-    expect(shown.at(-1)).toEqual({ content: WAIT, button: null });
+    expect(shown.at(-1)).toEqual({ content: `${WAIT}\n> drop two ore`, button: null });
+  });
+
+  it('says when it will send by the wait itself, not the small margin added to it', async () => {
+    const { interaction, updates } = fake(['press']);
+    const c = clock(1000);
+    const outcomes: DoOutcome[] = [{ reply: WAIT, retryAt: 10_000 }, { reply: 'Done.' }];
+    await runDoWithRetry(interaction, 'x', vi.fn(async () => outcomes.shift()!), c);
+    expect(updates).toEqual(['Trying again in 9s…']);
+  });
+
+  it('if answering the press fails, the reply still shows it is trying again, with the button gone (review)', async () => {
+    const { interaction, shown } = fake(['press, update fails']);
+    const outcomes: DoOutcome[] = [{ reply: WAIT, retryAt: 0 }, { reply: 'Done.' }];
+    await runDoWithRetry(interaction, 'x', vi.fn(async () => outcomes.shift()!), clock(0));
+    expect(shown.map((x) => [x.content.split(' **')[0], !!x.button])).toEqual([[WAIT, true], ['Trying again…', false], ['Done.', false]]);
+  });
+
+  it('an error in a retried /do is shown in the reply, not left on "Trying again…" (review)', async () => {
+    const { interaction, shown } = fake(['press']);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let n = 0;
+    const attempt = vi.fn(async (): Promise<DoOutcome> => {
+      if (n++ === 0) return { reply: WAIT, retryAt: 0 };
+      throw new Error('discord down');
+    });
+    await runDoWithRetry(interaction, 'x', attempt, clock(0));
+    expect(shown.at(-1)).toEqual({ content: 'Something went wrong running that command.', button: null });
+    expect(errors).toHaveBeenCalled();
+    errors.mockRestore();
+  });
+
+  it('the first attempt still throws to the command handler, as before', async () => {
+    const { interaction } = fake([]);
+    await expect(runDoWithRetry(interaction, 'x', async () => { throw new Error('boom'); }, clock(0))).rejects.toThrow('boom');
   });
 });
