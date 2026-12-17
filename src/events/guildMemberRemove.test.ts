@@ -28,4 +28,12 @@ describe('a player leaving the server', () => {
     expect(getBooking(db, 'u1')).toBeUndefined();
     expect(listPassengers(db, 'hub')).toEqual(['u2']);
   });
+
+  it('gives up a seat on a shuttle in flight too: a new character would be landed elsewhere (review)', async () => {
+    createPlayer(db, { userId: 'u3', characterName: 'Mira', species: 's', locationId: null, now: 1 });
+    createFlight(db, { route_id: 'yard', kind: 'scheduled', phase: 'in_flight', depart_at: 1000, arrive_at: 1060 });
+    addPassenger(db, 'yard', 'u3');
+    await guildMemberRemove.execute({ id: 'u3', guild: { id: 'g1' }, client: {} });
+    expect(listPassengers(db, 'yard')).toEqual([]);
+  });
 });

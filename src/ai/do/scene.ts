@@ -17,6 +17,7 @@ import { shopListing } from '../../world/market.js';
 import { availableResources, biomeResourceFor } from '../../world/mining.js';
 import { reachableForPlayer } from '../../world/prison.js';
 import { boardingFlightForRoute, otherStarports, upcomingDestination } from '../../world/transit.js';
+import { starportName } from '../../world/departures.js';
 import { listStarports } from '../../db/repositories/transitRoutes.js';
 import { listPassengers } from '../../db/repositories/flights.js';
 import { getBooking } from '../../db/repositories/shuttleBookings.js';
@@ -78,7 +79,9 @@ export interface DoScene {
 function shuttleAt(db: Db, userId: string, hereId: string): SceneShuttle | undefined {
   const route = listStarports(db).find((r) => r.hub_location_id === hereId);
   if (!route) return undefined;
-  const named = (id: string) => ({ id, name: getLocation(db, id)?.name ?? id });
+  // With the planet where two share a name, as the board says them; unique, as a tool's enum must be (review, 2026-12-17).
+  const destinations = uniqueNames(otherStarports(db, route.id).map((r) => ({ id: r.hub_location_id, name: starportName(db, r.hub_location_id) })), (d) => d.name);
+  const named = (id: string) => destinations.find((d) => d.id === id) ?? { id, name: starportName(db, id) };
   const boarding = !!boardingFlightForRoute(db, route.id);
   const nextId = boarding ? route.dest_location_id : upcomingDestination(db, route);
   const booking = getBooking(db, userId);
@@ -88,7 +91,7 @@ function shuttleAt(db: Db, userId: string, hereId: string): SceneShuttle | undef
     routeId: route.id,
     next: nextId ? named(nextId) : null,
     boarding,
-    destinations: otherStarports(db, route.id).map((r) => named(r.hub_location_id)),
+    destinations,
     seat,
   };
 }

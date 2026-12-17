@@ -4,6 +4,8 @@ import { setPlayerLocation } from '../../db/repositories/players.js';
 import { createFlight, listPassengers } from '../../db/repositories/flights.js';
 import { getBooking } from '../../db/repositories/shuttleBookings.js';
 import { createRoute } from '../../db/repositories/transitRoutes.js';
+import { upsertLocation } from '../../db/repositories/locations.js';
+import { markWanted } from '../../world/law.js';
 import type { Db, MovementDeps, TransitRouteRow } from '../../types.js';
 import { ACTOR, NOW, buildWorld, evalHooks } from '../doEval/world.js';
 import { executeDoAction, type RunnableAction } from './execute.js';
@@ -100,6 +102,55 @@ describe('/do books a shuttle seat (2026-12-17)', () => {
     const out = await run('move', { destination: 'Abrogate Tavern' });
     expect(out.ok).toBe(false);
     expect(out.privateReply).toMatch(/^Cannot move: .*\. To reach another planet, take a shuttle from Landing Port 36\.$/);
+  });
+
+  it('starports sharing a name are told apart by planet, in the tool, the scene and the replies (review)', async () => {
+    const { db, run } = setup();
+    db.prepare("DELETE FROM transit_routes WHERE id = 'abrogate-tavern'").run();
+    upsertLocation(db, { id: 'sp-relaah', planet: 'relaah', place: 'starport', name: 'Starport', now: 0 });
+    upsertLocation(db, { id: 'sp-vael', planet: 'vael-prime', place: 'starport', name: 'Starport', now: 0 });
+    createRoute(db, port('sp-relaah'));
+    createRoute(db, port('sp-vael'));
+    const scene = buildDoScene(db, ACTOR, NOW)!;
+    const tool = doTools(scene).find((t) => t.name === 'book_shuttle')!;
+    expect((tool.parameters as { properties: { destination: { enum: string[] } } }).properties.destination.enum).toEqual(['Starport (Relaah)', 'Starport (Vael Prime)']);
+    expect(sceneText(scene)).toContain('the next one flies to Starport (Relaah); it serves the other starports in turn (Starport (Relaah), Starport (Vael Prime)).');
+    expect((await run('book_shuttle', { destination: 'Starport (Vael Prime)' })).privateReply).toMatch(/^The next shuttle from here flies to \*\*Starport \(Relaah\)\*\*, not \*\*Starport \(Vael Prime\)\*\*/);
+    expect((await run('book_shuttle', { destination: 'Starport (Relaah)' })).privateReply).toMatch(/^Seat booked on the next shuttle to \*\*Starport \(Relaah\)\*\*/);
+    expect(booking(db)?.dest_location_id).toBe('sp-relaah');
+  });
+
+  it('a walk to a starport on this planet stays a walk, never a flight (review)', async () => {
+    const { db, run } = setup();
+    createRoute(db, port('moon-pool-hanger')); // Retaw, like Landing Port 36
+    addDiscovery(db, ACTOR, 'moon-pool-hanger', NOW);
+    const out = await run('move', { destination: 'Moon Pool Hangar' });
+    expect(out.privateReply).not.toMatch(/Seat booked|next shuttle/);
+    expect(booking(db)).toBeUndefined();
+  });
+
+  it("a booking that won't be seated isn't \"already booked\": a player wanted since is told why (review)", async () => {
+    const { db, run } = setup();
+    await run('book_shuttle', {});
+    markWanted(db, { userId: ACTOR, crime: 'theft', finable: 1, fine: 10, victimId: null }, NOW);
+    expect(await run('book_shuttle', {})).toEqual({ ok: false, privateReply: "You're wanted — public transit won't take you." });
+  });
+
+  it('takes "true" as a cancel too (review)', () => {
+    const { db } = setup();
+    expect(parseDoCall({ name: 'book_shuttle', args: { cancel: 'true' }, raw: '' }, buildDoScene(db, ACTOR, NOW)!)).toMatchObject({ kind: 'book_shuttle', cancel: true });
+  });
+
+  it('at a starport, a move to another planet points to the shuttle here; elsewhere, to a starport the player knows of, else any (review)', async () => {
+    const { db, run } = setup();
+    addDiscovery(db, ACTOR, 'abrogate-mine', NOW);
+    expect((await run('move', { destination: 'Abrogate Mine' })).privateReply).toMatch(/ To reach another planet, book a seat on the shuttle here\.$/);
+    // On Relaah, by a starport nobody there has heard of.
+    setPlayerLocation(db, ACTOR, 'abrogate-shop');
+    addDiscovery(db, ACTOR, 'main-complex', NOW);
+    db.prepare("DELETE FROM player_discoveries WHERE location_id = 'abrogate-tavern'").run();
+    db.prepare("DELETE FROM routes WHERE a_id IN ('abrogate-mine', 'abrogate-shop', 'abrogate-tavern') OR b_id IN ('abrogate-mine', 'abrogate-shop', 'abrogate-tavern')").run();
+    expect((await run('move', { destination: 'Main Complex' })).privateReply).toMatch(/ To reach another planet, take a shuttle from a starport\.$/);
   });
 
   it('a starport not on the list is no booking', () => {

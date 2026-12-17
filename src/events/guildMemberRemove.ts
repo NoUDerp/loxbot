@@ -7,7 +7,6 @@ import { deleteTransit, getTransit } from '../db/repositories/transits.js';
 import { deleteSession } from '../db/repositories/miningSessions.js';
 import { deleteBooking } from '../db/repositories/shuttleBookings.js';
 import { findPassengerRoute, removePassenger } from '../db/repositories/flights.js';
-import { boardingFlightForRoute } from '../world/transit.js';
 import type { BotEvent } from '../lib/loadEvents.js';
 
 const guildMemberRemove: BotEvent = {
@@ -27,11 +26,11 @@ const guildMemberRemove: BotEvent = {
       deleteTransit(db, member.id);
     }
     deleteSession(db, member.id);
-    // A seat booked ahead, or one on a shuttle still boarding, goes with them: else a
-    // character made on rejoining would be flown off (review, 2026-12-17).
+    // A seat booked ahead, or on a shuttle boarding or in flight, goes with them: else a
+    // character made on rejoining would be flown off, or landed elsewhere (review, 2026-12-17).
     deleteBooking(db, member.id);
     const seat = findPassengerRoute(db, member.id);
-    if (seat && boardingFlightForRoute(db, seat)) removePassenger(db, seat, member.id);
+    if (seat) removePassenger(db, seat, member.id);
     retirePlayer(db, member.id);
     if (lastLocation) await refreshPresence(member.client, db, lastLocation).catch(() => {});
   },

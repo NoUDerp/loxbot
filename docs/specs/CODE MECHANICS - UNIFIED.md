@@ -933,7 +933,11 @@ the content-safety layer (§7c) before it is posted.
     unless a named starport isn't the live next destination); a `move` that
     can't be walked, from a starport to another starport, goes there too; a
     failed `move` to another planet adds where shuttles leave from on this
-    one (`shuttleHint`).
+    one (`shuttleHint`: the shuttle here at a starport, else a starport on
+    this planet in `scene.places`, else "a starport"). The redirect
+    (`shuttleTarget`) takes only another planet's starport. `starportName`
+    (departures.ts) adds the planet when two starports share a name; the
+    scene's destinations use it, made unique (review, 2026-12-17).
   - **run.ts** — `runDo(deps)`: `screenPlayerText` (a gore-only flag goes on,
     `log.input.passedAsGore`; names and bios keep the strict screen, as the
     pass is here) → `withTools` → `parseDoCall`

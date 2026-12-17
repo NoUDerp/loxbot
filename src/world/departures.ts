@@ -7,13 +7,23 @@
 import { getLocation } from '../db/repositories/locations.js';
 import { findPassengerRoute, getFlight, listPassengers, removePassenger } from '../db/repositories/flights.js';
 import { deleteBooking, getBooking, setBooking } from '../db/repositories/shuttleBookings.js';
-import { getRoute } from '../db/repositories/transitRoutes.js';
+import { getRoute, listStarports } from '../db/repositories/transitRoutes.js';
 import type { Db, TransitRouteRow } from '../types.js';
 import { aboardFlight, boardFlight, boardingFlightForRoute, shuttleRefusal, upcomingDestination } from './transit.js';
 
 const HEADER = '🚀 **Departures**';
 const at = (ms: number, style: 'R' | 't') => `<t:${Math.floor(ms / 1000)}:${style}>`;
-const placeName = (db: Db, id: string) => getLocation(db, id)?.name ?? 'another starport';
+/**
+ * A starport's name, with its planet when another starport shares it (a
+ * "starport" channel on every planet; review, 2026-12-17).
+ */
+export function starportName(db: Db, id: string): string {
+  const loc = getLocation(db, id);
+  if (!loc) return 'another starport';
+  const twin = listStarports(db).some((r) => r.hub_location_id !== id && getLocation(db, r.hub_location_id)?.name === loc.name);
+  return twin ? `${loc.name} (${loc.planet.replace(/(^|-)(\w)/g, (_, sep: string, c: string) => (sep ? ' ' : '') + c.toUpperCase())})` : loc.name;
+}
+const placeName = starportName;
 
 /**
  * What a starport's board says now, and whether its booking button is on:
@@ -70,12 +80,13 @@ export function bookSeat(db: Db, userId: string, routeId: string, now: number): 
   const opensAt = route.next_departure_at - route.boarding_window;
   if (boarding && listPassengers(db, routeId).includes(userId)) return { ok: true, kind: 'seat', destId: route.dest_location_id, departAt: boarding.depart_at, already: true };
   const booking = getBooking(db, userId);
+  if (aboardFlight(db, userId)) return { ok: false, reason: "You're aboard a shuttle already." };
+  // Before "already booked": a booking that won't be seated (wanted or held since) isn't one (review, 2026-12-17).
+  const refusal = shuttleRefusal(db, userId, route, now);
+  if (refusal) return { ok: false, reason: refusal };
   if (!boarding && destId && booking?.route_id === routeId && booking.dest_location_id === destId) {
     return { ok: true, kind: 'booked', destId, opensAt, departAt: route.next_departure_at, already: true };
   }
-  if (aboardFlight(db, userId)) return { ok: false, reason: "You're aboard a shuttle already." };
-  const refusal = shuttleRefusal(db, userId, route, now);
-  if (refusal) return { ok: false, reason: refusal };
   if (!destId) return { ok: false, reason: 'No other starports to fly to yet.' };
   deleteBooking(db, userId);
   const elsewhere = findPassengerRoute(db, userId);

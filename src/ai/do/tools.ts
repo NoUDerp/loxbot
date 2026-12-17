@@ -240,7 +240,7 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
       return { kind: 'look' };
     case 'book_shuttle': {
       if (!scene.shuttle) return { kind: 'invalid', reason: 'not at a starport' };
-      const cancel = a.cancel === true;
+      const cancel = a.cancel === true || a.cancel === 'true';
       if (a.destination === undefined || a.destination === null || a.destination === '' || cancel) return { kind: 'book_shuttle', destId: null, destination: null, cancel };
       const d = pick(scene.shuttle.destinations, a.destination);
       if (!d) return { kind: 'invalid', reason: 'unknown starport' };

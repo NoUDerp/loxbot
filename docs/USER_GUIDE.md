@@ -288,7 +288,8 @@ can type up to 300 characters, in any language.
   seat as the board's button, and only you see the reply. Asking again won't
   cancel it; say "cancel my seat" for that. If the next shuttle flies
   somewhere else, nothing is booked and you're told where it goes. Elsewhere,
-  asking to go to another planet tells you which starport to head for.
+  asking to go to a place you know on another planet tells you to take a
+  shuttle, and from which starport if you know one.
 - **Your words stay private.** What you typed is never posted. Questions such
   as "which item?" or "pay the fare?" come to you privately.
 - **One action at a time:** "walk to the market and buy bread" does only the

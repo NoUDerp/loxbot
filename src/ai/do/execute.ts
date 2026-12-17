@@ -10,7 +10,7 @@ import { getPlayer } from '../../db/repositories/players.js';
 import { getLocation } from '../../db/repositories/locations.js';
 import { getRoute, listStarports } from '../../db/repositories/transitRoutes.js';
 import type { Db, MovementDeps, TradeItem } from '../../types.js';
-import { bookSeat, cancelSeat, seatDestination, seatMessage } from '../../world/departures.js';
+import { bookSeat, cancelSeat, seatDestination, seatMessage, starportName } from '../../world/departures.js';
 import { formatDeltas } from '../../discord/moodFormat.js';
 import { departFor } from '../../world/depart.js';
 import { applyEncounterDeath, resolveEncounter } from '../../world/encounters.js';
@@ -115,7 +115,7 @@ function shuttleSeat(scene: DoScene, want: { destId: string | null; destination:
   if (!route) return { ok: false, privateReply: "Shuttles leave from a starport, and you aren't at one." };
   const next = seatDestination(db, route);
   if (want.destId && next && next !== want.destId) {
-    const name = (id: string) => getLocation(db, id)?.name ?? 'another starport';
+    const name = (id: string) => starportName(db, id);
     return { ok: false, privateReply: `The next shuttle from here flies to **${name(next)}**, not **${name(want.destId)}**, so nothing was booked. Shuttles from here serve the other starports in turn.` };
   }
   const r = bookSeat(db, scene.userId, route.id, now);
@@ -123,13 +123,25 @@ function shuttleSeat(scene: DoScene, want: { destId: string | null; destination:
   return { ok: true, privateReply: seatMessage(db, r, now, SHUTTLE_CANCEL) };
 }
 
-/** For a move that can't be made to another planet: where shuttles leave from on this one, if anywhere. */
+/**
+ * For a move that can't be made to another planet: the shuttle. At a starport,
+ * this one's; else one on this planet the player knows of (fog of war), else
+ * just "a starport" (review, 2026-12-17).
+ */
 function shuttleHint(db: Db, scene: DoScene, placeId: string): string {
   const here = getLocation(db, scene.locationId);
   const there = getLocation(db, placeId);
   if (!here || !there || here.planet === there.planet) return '';
-  const port = listStarports(db).map((r) => getLocation(db, r.hub_location_id)).find((l) => l && l.planet === here.planet);
-  return port ? ` To reach another planet, take a shuttle from ${port.name}.` : '';
+  if (scene.shuttle) return ' To reach another planet, book a seat on the shuttle here.';
+  const ports = new Set(listStarports(db).map((r) => r.hub_location_id));
+  const known = scene.places.find((p) => ports.has(p.id) && getLocation(db, p.id)?.planet === here.planet);
+  return known ? ` To reach another planet, take a shuttle from ${known.display}.` : ' To reach another planet, take a shuttle from a starport.';
+}
+
+/** A move there, from a starport, is a flight (the live request): another planet's starport only. */
+function shuttleTarget(db: Db, scene: DoScene, placeId: string): boolean {
+  if (!scene.shuttle?.destinations.some((d) => d.id === placeId)) return false;
+  return getLocation(db, placeId)?.planet !== getLocation(db, scene.locationId)?.planet;
 }
 
 export async function executeDoAction(scene: DoScene, action: RunnableAction, ctx: ExecuteContext): Promise<DoOutcome> {
@@ -140,7 +152,8 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       return shuttleSeat(scene, action, db, ctx.now);
     case 'move': {
       // "Fly to <another starport>" read as a move (live, 2026-12-17): from a starport, that's a shuttle seat.
-      if (!action.reachable && scene.shuttle?.destinations.some((d) => d.id === action.placeId)) {
+      // Not a starport on this planet: walking there stays a walk (review, 2026-12-17).
+      if (shuttleTarget(db, scene, action.placeId)) {
         return shuttleSeat(scene, { destId: action.placeId, destination: action.place, cancel: false }, db, ctx.now);
       }
       const r = await departFor(ctx.movement, userId, action.placeId, action.method);

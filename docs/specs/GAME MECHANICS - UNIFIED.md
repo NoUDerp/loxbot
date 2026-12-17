@@ -535,8 +535,9 @@ location you currently occupy.
   booking, or a seat on a boarding shuttle, there. A booking flies only to the
   starport it named: if a GM adds or removes a starport and the rotation moves,
   it's dropped, never flown elsewhere. With nowhere left to fly, bookings go.
-  Start over or leaving the server drops a booking and a seat on a shuttle still
-  boarding; start over is refused only once the shuttle has left (review,
+  Start over drops a booking and a seat on a shuttle still boarding, and is
+  refused only once the shuttle has left; leaving the server drops a booking
+  and any seat, boarding or in flight (review,
   2026-12-17). While boarding, the board adds that a seat booked ahead is yours
   already (pressing would give it up).
 - **Booking with `/do`** (2026-12-17; live, "book a seat on the shuttle to
@@ -544,9 +545,13 @@ location you currently occupy.
   book or cancel the board's own seat, privately (nothing is posted). Asking
   twice says the seat is yours already, never cancels it. A named starport the
   next shuttle isn't flying to books nothing, and the reply says where it does
-  fly. A move from a starport to another starport is taken as booking. Away
-  from a starport, a move to another planet says which starport on this one
-  shuttles leave from.
+  fly. A move from a starport to a starport on another planet is taken as
+  booking (one on the same planet stays a walk). A booking that won't be
+  seated (wanted or held since) is refused, not "already booked". Starports
+  sharing a name are told apart by planet, on the board and in `/do`. A move
+  that can't be made to another planet says: at a starport, to book the
+  shuttle here; elsewhere, which starport on this planet you know of
+  (else "a starport") (review, 2026-12-17).
 - At departure, everyone still at the starport with a seat is sealed into the
   **shuttle channel** (no location, roleplay en route); wanderers are dropped. At
   arrival, passengers are moved to the destination starport. A departure with
