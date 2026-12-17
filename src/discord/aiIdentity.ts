@@ -1,4 +1,4 @@
-import { ChannelType, type Client, type Guild } from 'discord.js';
+import { ChannelType, PermissionFlagsBits, type Client, type Guild } from 'discord.js';
 import { getModFeedChannelId, getSafetyAiName, getWorldAiName } from '../db/repositories/config.js';
 import { getPlayer } from '../db/repositories/players.js';
 import type { Db } from '../types.js';
@@ -34,6 +34,77 @@ export const NO_PINGS = { parse: [] as never[] };
  */
 export function aiWrittenMessage(db: Db, text: string): { content: string; allowedMentions: typeof NO_PINGS } {
   return { content: signAsAI(db, text), allowedMentions: NO_PINGS };
+}
+
+/** The colour of the bar down the left of a narration card. */
+export const NARRATION_COLOR = 0x9b87f5;
+
+const SUBTEXT = '\n-# ';
+
+/** A narration card: what Discord gets for an embed. */
+export interface NarrationCard {
+  color: number;
+  author: { name: string };
+  description: string;
+  footer?: { text: string };
+}
+
+/**
+ * A narrated line, as a card that stands apart from players' chat
+ * (2026-12-17): a coloured bar, the narrator's name on top, the line inside, and
+ * a `/do`'s subtext line ("Victory · 2 hide") as the card's small footer. A
+ * mention in a card never notifies, and Discord is told to ping nobody anyway.
+ * `embed` false (no Embed Links in that channel): the signed line instead.
+ */
+export function narrationMessage(db: Db, text: string, embed = true):
+  | { embeds: NarrationCard[]; allowedMentions: typeof NO_PINGS }
+  | ReturnType<typeof aiWrittenMessage> {
+  if (!embed) return aiWrittenMessage(db, text);
+  const cut = text.lastIndexOf(SUBTEXT);
+  // A card's author holds 256 characters; the AI name has no cap of its own.
+  const author = { name: getWorldAiName(db).slice(0, 256) };
+  const card: NarrationCard = cut === -1
+    ? { color: NARRATION_COLOR, author, description: text }
+    : { color: NARRATION_COLOR, author, description: text.slice(0, cut), footer: { text: text.slice(cut + SUBTEXT.length) } };
+  return { embeds: [card], allowedMentions: NO_PINGS };
+}
+
+/**
+ * Send a narrated line: a card where the bot may embed links, else the signed
+ * line; and if Discord turns the card down, the signed line after all, so a
+ * line is never lost to its look (review, 2026-12-17). The sent message, or
+ * null if nothing could be sent. Never throws.
+ */
+export async function sendNarration<C extends { send(options: never): Promise<unknown> }>(
+  channel: C,
+  db: Db,
+  text: string,
+): Promise<Awaited<ReturnType<C['send']>> | null> {
+  type Sent = Awaited<ReturnType<C['send']>>;
+  const send = (options: unknown) => (channel.send as (o: unknown) => Promise<Sent>).call(channel, options);
+  if (canEmbed(channel)) {
+    try {
+      return await send(narrationMessage(db, text));
+    } catch (err) {
+      console.warn('Narration card refused; sending the plain line:', err);
+    }
+  }
+  return send(aiWrittenMessage(db, text)).catch(() => null);
+}
+
+/**
+ * Whether the bot may embed links in this channel, which a card needs (without
+ * it Discord drops the embed). Unknown — no cached member or no permissions —
+ * counts as yes: the invite asks for Embed Links.
+ */
+export function canEmbed(channel: unknown): boolean {
+  const c = channel as {
+    guild?: { members?: { me?: unknown } };
+    permissionsFor?: (member: never) => { has(bit: bigint): boolean } | null;
+  };
+  const me = c.guild?.members?.me;
+  if (!me || typeof c.permissionsFor !== 'function') return true;
+  return c.permissionsFor(me as never)?.has(PermissionFlagsBits.EmbedLinks) ?? true;
 }
 
 /** Sign a mod-feed line as the private watcher voice (The Safety). */

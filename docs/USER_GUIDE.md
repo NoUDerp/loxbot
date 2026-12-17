@@ -227,6 +227,12 @@ game still decides everything. The narrator only describes what already
 happened, and if it can't write a safe line, the plain game line is posted
 instead.
 
+In game channels, narration (arrivals, departures, weather, shuttles and
+`/do` lines) appears as a **card**, so it's easy to tell apart from players'
+messages: a coloured bar down the left, the narrator's name on top, and the
+line inside. Hunt results are private, so they aren't cards. If you've switched off "embeds and link previews" in your Discord
+settings, you won't see the cards.
+
 **Each server's narrator.** The GMs may give the narrator its own voice, such
 as gruff, poetic or wry, and choose how much description it adds.
 

@@ -885,7 +885,7 @@ the content-safety layer (§7c) before it is posted.
     (gate → scene → `runDo` → post in the player's location channel);
     `performDo` returns just the reply. `src/commands/do.ts` builds one
     attempt (fresh `getAiClients`, movement deps, hooks) wiring
-    `askChoice`/`askYesNo` with `private: true`, `aiWrittenMessage`, and the
+    `askChoice`/`askYesNo` with `private: true`, `sendNarration` (a card), and the
     hooks from `doHooks` (`src/discord/lawEffects.ts`), and runs it through
     `runDoWithRetry`.
   - **`src/discord/doRetry.ts`** (2026-12-17) — `runDoWithRetry(interaction,
@@ -1504,13 +1504,26 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
 - **aiIdentity.ts** — `syncBotNickname(guild,db)` (best-effort: set the bot's OWN
   server nickname to `getWorldAiName(db)`), `aiFooter(db)` (`{ text }` embed footer
   with the AI name, added to the weather/error/character embeds), `signAsAI(db,msg)`
-  (`**<world AI>** · msg` — wraps every `announce`/`openBoarding` send in
-  the movement/transit/mining deps plus the weather-change and steal-caught sends),
+  (`**<world AI>** · msg` — the game notices: un-hinted `MovementDeps.announce`
+  lines such as deaths, which keep their mentions, mining, `openBoarding` and the
+  steal-caught send),
   `aiWrittenMessage(db,text)` (`{ content: signAsAI(…), allowedMentions: NO_PINGS }`
-  — used by every send whose text a model may have written: the hinted
-  `MovementDeps.announce`, the weather-change line, and, via `NO_PINGS` on
-  `editReply`, the `/hunt`-style encounter result; un-hinted game lines keep
-  their mentions),
+  — a card's plain fallback), `narrationMessage(db,text,embed=true)`
+  (2026-12-17: narration as a card — `{ embeds: [{ color: NARRATION_COLOR
+  (0x9b87f5), author: { name: world AI, cut to 256 }, description, footer? }],
+  allowedMentions: NO_PINGS }`, a trailing `\n-# subtext` moved to the footer;
+  `embed` false → `aiWrittenMessage`), `canEmbed(channel)` (the bot's Embed
+  Links there; unknown → true) and `sendNarration(channel,db,text)` (the card
+  where `canEmbed`, else the signed line; if Discord refuses the card, the
+  signed line after all; the sent message or null; never throws). Every
+  narration send goes through `sendNarration`: the hinted
+  `MovementDeps.announce` (the AI line or its static stand-in; `/gm move`'s
+  arrival is hinted too, without an actor), the weather-change line, the
+  public `/do` line and `TransitDeps.announce` (shuttle lines: character names,
+  no mentions). The `/hunt`-style encounter result is a private `editReply`
+  with `NO_PINGS`, not a card. `handleReportReaction` matches a reported
+  message's content plus its embeds' descriptions and footers against the audit
+  (`findPostedInMessage`), so a 🚩 on a card still reads as AI-written,
   and the mod-feed: `postModFeed(client,db,text)` sends `formatModFeed(db,text)`
   (signed by `getSafetyAiName`) to `mod_feed_channel_id` with
   `allowedMentions: { parse: [] }` (no-op if unset). Helpers `feedWho(db,id)`

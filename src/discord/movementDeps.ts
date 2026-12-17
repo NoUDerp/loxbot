@@ -2,7 +2,7 @@ import type { Client } from 'discord.js';
 import type { Db, MovementDeps } from '../types.js';
 import { makeVisibilityFns } from './visibility.js';
 import { refreshPresence } from './presenceDisplay.js';
-import { aiWrittenMessage, signAsAI } from './aiIdentity.js';
+import { sendNarration, signAsAI } from './aiIdentity.js';
 import { evictGuestFromRooms } from './roomThreads.js';
 import { postNarrated } from './narratedLine.js';
 
@@ -22,9 +22,9 @@ export function buildMovementDeps(client: Client, db: Db): MovementDeps {
         await channel.send(signAsAI(db, message)).catch(() => {});
         return;
       }
-      // A hinted line may come back AI-written, so it is sent with pings blocked.
+      // A hinted line is narration (AI-written or the plain line standing in): a card, pings blocked.
       await postNarrated(db, channelId, message, hint, async (text) => {
-        await channel.send(aiWrittenMessage(db, text)).catch(() => {});
+        await sendNarration(channel, db, text);
       });
     },
     schedule(userId, delayMs, run) {

@@ -249,6 +249,19 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 
 ---
 
+- [ ] Narration cards (2026-12-17): `/move` → the departure and the arrival are
+  cards with a lavender bar, the narrator's name on top and the line inside
+  (also with narration off: the plain line, as a card). A weather change → a
+  card, deleted after the usual time. `/do` with a hunt → a card with "Victory ·
+  Loot: …" as its footer. A shuttle's departure and arrival lines → cards; its
+  boarding notice stays a signed line with the reaction. `/gm move` → the
+  arrival is a narrated card. Deaths, mining and wanted lines stay plain signed
+  lines and still mention the player.
+- [ ] Deny the bot **Embed Links** in one location → narration there is the
+  signed line (`**The Curious** · *…*`) instead of a card.
+- [ ] 🚩 on a narration card the AI wrote → the mod-feed says "an **AI-written**
+  message".
+
 ## 9. Reaction questions
 
 - [ ] `/move` with two or more exits → the bot posts "@you Where to?" in the
