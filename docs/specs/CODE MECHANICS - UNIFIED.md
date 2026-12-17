@@ -44,8 +44,9 @@ this is the map a new engineer reads before touching the code.
   default) the client also asks for **GuildMessages** and the privileged
   **MessageContent**: `loginWithFallback` (src/lib/intents.ts, 2026-12-17) logs
   in through `buildClient(messages)`; if that login fails for any reason, it
-  destroys that client, warns once (switch the intent on in the Developer Portal,
-  or set `CHARACTER_POSTS=false`), builds one without the message intents and
+  destroys that client, warns once (how to switch the intent on, or set
+  `CHARACTER_POSTS=false`, only when the error is "disallowed intents"; any other
+  error is logged as it is), builds one without the message intents and
   logs in again; a second failure exits as before. A refused intent (close code
   4014) makes discord.js reject the login with "Used disallowed intents" (read
   from the library source; not tried against Discord). `readsMessages(client)`
@@ -1653,7 +1654,9 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   rejoin; `startOver` carries the old value (with `narration_language`): the
   person's choice, not the character's. `postsAsCharacterNow(db, userId,
   readsMessages)` (world/characterPosts.ts) says whether posts reach a player
-  now; the welcome uses it.
+  now; the welcome uses it. `/character`'s switch passes `readsMessages` to
+  `postAsButton(name, on, reading)`: when the bot isn't reading messages, the
+  note says character posts aren't running yet and the switch is kept for later.
   With `CHARACTER_POSTS`, `messageCacheOptions` caps the message cache (50 per
   channel, swept after 30 minutes) and `messageDelete`/`messageDeleteBulk`
   forget deleted posts' records. `handleCharacterPost` checks Manage Webhooks and Manage Messages

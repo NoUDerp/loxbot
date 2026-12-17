@@ -125,6 +125,16 @@ describe("the sheet's switch", () => {
     expect(on.note).toContain('`\\`, `((` or `//`');
     expect(on.note).toMatch(/anyone there can see/);
   });
+
+  it("doesn't claim posting while the bot can't read messages: the switch is kept for when it can", () => {
+    for (const was of [true, false]) {
+      const b = postAsButton('Vael', was, false);
+      expect(b.label).toBe(postAsButton('Vael', was).label);
+      expect(b.note).toMatch(/aren't running on this bot yet/);
+      expect(b.note).not.toMatch(/are reposted as/);
+      expect(b.note).toContain(was ? '**on**' : '**off**');
+    }
+  });
 });
 
 describe('names that would pass for someone else (the review of 2026-12-14)', () => {

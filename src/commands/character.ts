@@ -9,6 +9,7 @@ import { getPlayer, setPostAsCharacter } from '../db/repositories/players.js';
 import { postAsButton } from '../world/characterPosts.js';
 import { chooseOwnLanguage, ownLanguageNote } from '../discord/languageChoice.js';
 import { isNarrationEnabled } from '../ai/narration.js';
+import { readsMessages } from '../lib/intents.js';
 import type { Command } from '../types.js';
 
 const character: Command = {
@@ -36,14 +37,14 @@ const character: Command = {
       .setCustomId('character:edit')
       .setLabel('Edit Character')
       .setStyle(ButtonStyle.Secondary);
-    // With character posts on here: the player's own switch, off until they turn it on.
+    // With character posts on here: the player's own switch (on unless they turned it off).
     const buttons = () => {
       const row = new ActionRowBuilder<ButtonBuilder>().addComponents(editButton);
       // Which narration language is in use: while narration runs, or just after the player chose one.
       const language = isNarrationEnabled(db) || typed !== null ? ownLanguageNote(db, interaction.user.id) : '';
       if (!isCharacterPostsEnabled(db)) return { content: language, components: [row] };
       const name = buildCharacterSheet(db, interaction.user.id)?.name ?? sheet.name;
-      const b = postAsButton(name, getPlayer(db, interaction.user.id)?.post_as_character === 1);
+      const b = postAsButton(name, getPlayer(db, interaction.user.id)?.post_as_character === 1, readsMessages(interaction.client));
       row.addComponents(new ButtonBuilder().setCustomId('character:post-as').setLabel(b.label)
         .setStyle(b.on ? ButtonStyle.Success : ButtonStyle.Secondary));
       return { content: [language, b.note].filter(Boolean).join('\n'), components: [row] };

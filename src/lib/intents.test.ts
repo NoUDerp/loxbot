@@ -64,7 +64,17 @@ describe('loginWithFallback', () => {
     expect(refused.destroy).toHaveBeenCalled();
     expect(out).toEqual({ client: plain, messages: false });
     expect(log).toHaveBeenCalledTimes(1);
-    expect(String(log.mock.calls[0]![0])).toMatch(/Message Content/);
+    expect(String(log.mock.calls[0]![0])).toMatch(/refused the Message Content intent/);
+  });
+
+  it("falls back on any failed login, but advises on the intent only when that's what Discord refused", async () => {
+    const log = vi.fn();
+    const other = { login: vi.fn(async () => { throw new Error('getaddrinfo EAI_AGAIN discord.com'); }), destroy: vi.fn(async () => {}) };
+    const plain = fakeClient(false);
+    const out = await loginWithFallback(true, async (m) => (m ? other : plain), 't', log);
+    expect(out).toEqual({ client: plain, messages: false });
+    expect(String(log.mock.calls[0]![0])).not.toMatch(/Message Content/);
+    expect(log.mock.calls[0]![1]).toBeInstanceOf(Error);
   });
 
   it('a second failure is thrown, as is any failure without the message intents', async () => {

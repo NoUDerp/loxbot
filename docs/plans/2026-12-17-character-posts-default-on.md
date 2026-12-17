@@ -60,3 +60,27 @@ character; start one with `\` to speak as yourself, or press the button on
 The bot can't switch on the Message Content intent in the Developer Portal.
 Until the user does that and restarts the bot, character posts stay off and
 the log says why.
+
+## Independent review (2026-12-17)
+
+Fixed:
+- `/character` said "Posting as X ✓ … your messages are reposted" while the
+  bot couldn't read messages, which is every host until the intent is switched
+  on. `postAsButton(name, on, reading)` now says character posts aren't running
+  yet and keeps the switch for later.
+- The fallback's warning gave intent advice for any failure, a bad token
+  included. It now advises on the intent only for "disallowed intents" and logs
+  any other error as it is. Any failure still falls back, so the bot always
+  starts. The trade-off: a network blip at that one moment leaves character
+  posts off until the next restart, and the log says so.
+- Stale opt-in wording: `.env.sample`, GAME MECHANICS ("a new character starts
+  with the switch off"), tests.md, a stacked comment in config.ts, the guide's
+  command table.
+- The missing-permission notice now reaches GMs who never turned the feature
+  on, so it says how to turn it off.
+- A test for a database from before this change: the column there defaults to
+  0, no marker.
+
+Not changed (pre-existing): rejoining through `/register` keeps the old
+character's bio and portrait. Rejoining used to reset the post switch, so the
+old portrait now shows on the new character's posts straight away.

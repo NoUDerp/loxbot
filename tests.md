@@ -541,8 +541,10 @@ for the bot in game channels. `CHARACTER_POSTS` unset or blank means on.
 - [ ] A message in a channel that isn't a location, or in a location where your
   character isn't → left as typed.
 - [ ] In your room (thread) at your location → reposted in the room.
-- [ ] Switch off on the sheet → left as typed. Another player who never opted in
+- [ ] Switch off on the sheet → left as typed. Another player who turned it off
   → left as typed.
+- [ ] With the bot not reading messages (intent off) → `/character` keeps the
+  switch but says character posts aren't running on this bot yet.
 - [ ] Right-click a post → Apps → **Who posted this?** → "<@you>, as **Name**",
   privately, no ping. On an ordinary message → "That isn't a character post".
 - [ ] **Edit character post** on your own post → a form with the text (without

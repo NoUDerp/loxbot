@@ -720,7 +720,8 @@ Post as your character instead of yourself, Tupperbox-style. **On by default**
   stop, press again to resume).
 
 A new player starts with it on, and a player's choice is kept when they rejoin
-or start over. While posts reach them, the welcome after making a character
+or start over. While the bot can't read messages, the sheet keeps the switch
+but says character posts aren't running yet. While posts reach them, the welcome after making a character
 says so and how to stop. When this changed, worlds where no GM had ever set
 the server switch had every player switched on once: nobody there could have
 chosen.
@@ -737,9 +738,9 @@ chosen.
   "clyde", or "everyone"/"here"); a character name that would pass for
   someone else — the game's AI voices (The Curious, The Order, The Safety, or
   whatever a GM named them) or another active character's name, in any case.
-- **A new character starts with the switch off**, even if a retired one of
-  yours had it on. A post can't show link previews if you can't embed links
-  there yourself.
+- **A new player starts with the switch on**; a rejoining player, or one who
+  starts over, keeps the setting they had. A post can't show link previews if
+  you can't embed links there yourself.
 - **Your portrait shows publicly** on every post (it must be an https link;
   if it is a Discord attachment link that has expired, your own avatar is used).
   A GM can remove one with `/gm player clear-portrait`.

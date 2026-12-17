@@ -89,7 +89,21 @@ describe('character posts switches', () => {
     const db = olderDb();
     applySchema(db);
     expect(getPlayer(db, 'u1')?.post_as_character).toBe(1);
-    // A new player there is on too, though the added column's default is 0.
+    // A new player there is on too.
+    createPlayer(db, { userId: 'u2', characterName: 'Mira', species: 'thren', locationId: 'L', now: 1 });
+    expect(getPlayer(db, 'u2')?.post_as_character).toBe(1);
+  });
+
+  it('upgrades a database from before this change: the column there defaults to 0, the players are at 0, and no marker', () => {
+    const db = new Database(':memory:');
+    db.exec(`CREATE TABLE players (user_id TEXT PRIMARY KEY, character_name TEXT NOT NULL, species TEXT NOT NULL,
+      current_location_id TEXT, state TEXT NOT NULL DEFAULT 'active', created_at INTEGER NOT NULL,
+      post_as_character INTEGER NOT NULL DEFAULT 0)`);
+    db.exec('CREATE TABLE config (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    db.prepare("INSERT INTO players (user_id, character_name, species, created_at) VALUES ('u1', 'Vael', 'thren', 0)").run();
+    applySchema(db);
+    expect(getPlayer(db, 'u1')?.post_as_character).toBe(1);
+    // The column's default there is still 0: a new player is on all the same.
     createPlayer(db, { userId: 'u2', characterName: 'Mira', species: 'thren', locationId: 'L', now: 1 });
     expect(getPlayer(db, 'u2')?.post_as_character).toBe(1);
   });

@@ -130,8 +130,19 @@ export function editProblem(db: Db, text: string, header: string | null, attachm
   return null;
 }
 
-/** The sheet's switch for posting as the character: its label, and the line above the sheet. */
-export function postAsButton(name: string, on: boolean): { label: string; on: boolean; note: string } {
+/**
+ * The sheet's switch for posting as the character: its label, and the line
+ * above the sheet. `reading`: whether the bot gets message text at all; when
+ * it doesn't, nothing is reposted, and the switch is only kept for later.
+ */
+export function postAsButton(name: string, on: boolean, reading = true): { label: string; on: boolean; note: string } {
+  const label = (on ? `Posting as ${name} ✓` : `Post as ${name}`).slice(0, 80);
+  if (!reading) {
+    return {
+      label, on,
+      note: `Character posts aren't running on this bot yet (it can't read messages), so nothing is reposted. Your switch is **${on ? 'on' : 'off'}** for when they start.`,
+    };
+  }
   return on
     ? {
         label: `Posting as ${name} ✓`.slice(0, 80), on,

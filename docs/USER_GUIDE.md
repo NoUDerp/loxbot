@@ -314,7 +314,8 @@ and each player can turn it off for themselves.
 
 - **To turn it off:** press **Posting as <name> ✓** on your `/character` sheet.
   Press it again to turn it back on. Your choice stays if you start over or
-  leave and come back.
+  leave and come back. If the sheet says character posts aren't running on
+  this bot yet, nothing is reposted until the host sets them up.
 - **What happens:**
   - Your message in a game channel, or in a room there, is reposted under your
     character's name and portrait, and your original is deleted.
@@ -368,7 +369,7 @@ Full details: [Privacy Policy](PRIVACY_POLICY.md) and
 | Command | What it does |
 |---|---|
 | **Begin Orientation** (button in #orientation) | Create your character, or start over from scratch |
-| `/character` | Your sheet; **Edit Character**; **Post as <name>** when character posts are on; `language:` your narration language |
+| `/character` | Your sheet; **Edit Character**; while character posts are on, **Posting as <name> ✓** (press to turn it off); `language:` your narration language |
 | `/register` | Fallback character creation (no bio or traits) |
 | `/do text:<…>` | Act in your own words (when AI narration is on) |
 | `/move` | Travel to a linked place |

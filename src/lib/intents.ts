@@ -64,9 +64,13 @@ export async function loginWithFallback<C extends Loginable>(
     return { client, messages };
   } catch (error) {
     if (!messages) throw error;
+    // Any failure falls back, so the bot always starts; only the advice depends on what Discord said.
+    const refused = /disallowed intents/i.test(error instanceof Error ? error.message : String(error));
     warn(
-      'Login with the message intents failed, so character posts are off until a restart. Switch on the Message Content intent '
-        + '(Developer Portal → Bot → Privileged Gateway Intents), or set CHARACTER_POSTS=false to skip this. The error:',
+      refused
+        ? 'Discord refused the Message Content intent, so character posts are off until a restart. Switch it on '
+          + '(Developer Portal → Bot → Privileged Gateway Intents) and restart, or set CHARACTER_POSTS=false to skip this.'
+        : 'Login with the message intents failed; logging in once more without them, so character posts are off until a restart. The error:',
       error,
     );
     await Promise.resolve().then(() => client.destroy()).catch(() => {});
