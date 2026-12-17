@@ -1543,7 +1543,10 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   Continue → modal (`orientationModal(pick)`: name/pronouns/bio/portrait, the
   pronouns box starting from the menu's pick; read with `editedFields`) →
   `registerCharacter` → grantView +
-  `recordDiscovery` + `refreshPresence` + `setCharacterNickname` → sheet embed.
+  `recordDiscovery` + `refreshPresence` + `setCharacterNickname` → the welcome
+  plus `whereToStart(spawnId, imprisoned)` (src/commands/register.ts,
+  2026-12-17: a link to the start channel and what to do there; `/register`'s
+  reply adds it too) → sheet embed.
   Timeout-guarded; post-submit errors reply honestly (not disguised as timeouts).
   After the save, Discord steps (grantView included) are best-effort, and
   run even if deferring the form's answer fails. `createPlayer` resets

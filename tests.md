@@ -66,7 +66,10 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 - [ ] Start over with a refused name → the reply says why and the old
   character is unchanged.
 - [ ] Begin → ephemeral wizard: Rules → Age → species + trait selects → Continue
-  → modal (name/bio/portrait) → character created.
+  → modal (name/bio/portrait) → character created. The reply links your start
+  channel ("You're in #…: go there to begin…"); click it → you're taken there.
+  With a prison set up, it says "Your cell is #…" instead. `/register` → the
+  same link.
 - [ ] After finishing: `/balance` shows **1000**, your server **nickname** is the
   character name, and you're placed at spawn.
 - [ ] `/character` shows the sheet (portrait, traits, bio, mood, credits,

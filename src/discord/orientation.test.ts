@@ -202,6 +202,9 @@ describe('runOrientation — starting over, all the way through', () => {
     expect(far.permissionOverwrites.delete).toHaveBeenCalledWith('u1');
     expect(spawn.permissionOverwrites.edit).toHaveBeenCalledWith('u1', { ViewChannel: true });
     expect(sub.reply).not.toHaveBeenCalled();
-    expect((sub.editReply.mock.calls[0] as unknown as [{ content: string }])[0].content).toBe("You've started over. Welcome, Mira.");
+    expect((sub.editReply.mock.calls[0] as unknown as [{ content: string }])[0].content).toBe(
+      "You've started over. Welcome, Mira.\n\nYou're in <#spawn>: go there to begin. Its pinned roster shows who's here; "
+      + '`/move` takes you onward, `/map` shows the places you\'ve found, and `/character` shows your sheet.',
+    );
   });
 });
