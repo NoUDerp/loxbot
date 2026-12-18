@@ -4,7 +4,10 @@
  * Nothing risky runs without the player's 👍 (run.ts).
  */
 import { getBalance } from '../../db/repositories/players.js';
-import { getStealChance, getWantedDurationMs, getWantedFine } from '../../db/repositories/config.js';
+import { getFuelItemId, getStealChance, getWantedDurationMs, getWantedFine } from '../../db/repositories/config.js';
+import { getStack } from '../../db/repositories/inventoryStacks.js';
+import { getRoute } from '../../db/repositories/transitRoutes.js';
+import { charterCost } from '../../world/charter.js';
 import type { Db } from '../../types.js';
 import { GAMBLE_GAMES, gambleProfit } from '../../world/gambling.js';
 import type { RunnableAction } from './execute.js';
@@ -26,6 +29,9 @@ const minutes = (ms: number) => {
   return m === 1 ? '1 minute' : `${m} minutes`;
 };
 
+/** Seconds under two minutes, else minutes. */
+const duration = (ms: number) => (ms < 120_000 ? `${Math.max(1, Math.round(ms / 1000))} seconds` : minutes(ms));
+
 /** The question for a risky action, or null for a safe one. */
 export function confirmRisky(db: Db, scene: DoScene, run: RunnableAction): string | null {
   switch (run.kind) {
@@ -43,6 +49,31 @@ export function confirmRisky(db: Db, scene: DoScene, run: RunnableAction): strin
       return `Accuse ${who(run.person)} of a crime? They become wanted for ${minutes(getWantedDurationMs(db))}, and anyone can then apprehend them, which kills their character. It's announced in the channel.`;
     case 'apprehend':
       return `Apprehend ${who(run.person)}? This kills their character: they wake at the respawn point and their belongings stay here for anyone to take. It's announced in the channel.`;
+    // Not a risky kind (nothing can go wrong), but it costs: asked when the game would take it (2026-12-18).
+    // The fine is the live one runDo read (review, 2026-12-18); none means no fine can settle it.
+    case 'pay_fine': {
+      const balance = getBalance(db, scene.userId);
+      return run.fine !== undefined && balance >= run.fine ? `Pay your fine of ${run.fine} credits? You have ${balance}. You will no longer be wanted.` : null;
+    }
+    // Flying their own ship burns fuel (2026-12-18): asked, with the fuel and the time; the ship is known by now.
+    case 'charter': {
+      const source = getRoute(db, scene.locationId);
+      if (!run.ship || !source) return null;
+      const { fuel, durationMs } = charterCost(source, run.ship);
+      const fuelId = getFuelItemId(db);
+      const held = fuelId ? getStack(db, 'player', scene.userId, fuelId)?.quantity ?? 0 : 0;
+      const uses = fuel > 0 ? ` It uses ${fuel} fuel (you have ${held})` : ' It uses no fuel';
+      return `Fly your ${run.ship.name} to ${run.destination}?${uses} and takes about ${duration(durationMs)}.`;
+    }
+    // A room's thread and all said in it go; a key lets someone in (2026-12-18).
+    case 'room': {
+      const name = scene.rooms.owned?.name ?? 'your room';
+      // Its name, shown first (2026-12-18, paid check: "open up a private room for us" made a room called "for us").
+      if (run.action === 'create') return `Create a private room here called "${run.name}"? Only you, and those you give a key to, can enter it.`;
+      if (run.action === 'disband') return `Disband your room "${name}"? Its private thread, and everything said in it, is deleted.`;
+      if (run.action === 'key') return `Give ${who(run.person)} a key to your room "${name}"? They can then enter it.`;
+      return null;
+    }
     case 'trade': {
       const offer = `${run.offer.ref.kind === 'instance' ? 1 : run.offerQuantity}× ${run.offer.display}`;
       return `Offer ${who(run.person)} ${offer} for ${run.wantQuantity}× ${run.want}? They are asked in the channel and have ${minutes(TRADE_ANSWER_MS)} to answer.`;

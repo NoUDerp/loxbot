@@ -984,8 +984,8 @@ the content-safety layer (§7c) before it is posted.
     clarify's `ACTIONS`; `clarifyQuestion` adds "Vael (1) is <@id>; …", as no
     confirmation follows), and `look`, `edit_profile {}` (2026-12-17: the
     sheet itself, not the story; `runDo` returns stage `done` with
-    `TEMPLATES.profile`, pointing to `/profile`, before anything runs or is
-    narrated; not a `RunnableAction`), `roleplay {summary}` (≤ 30 words too),
+    `TEMPLATES.profile` and, since 2026-12-18, `profileEditor: true`, before
+    anything runs or is narrated; not a `RunnableAction`), `roleplay {summary}` (≤ 30 words too),
     `clarify {action, options[], verb?}`, `cannot_do`; a tool with nothing to
     name is left out. `parseDoCall(call, scene)` → `DoAction` (ids, quantities
     clamped, walk unless vehicle asked) or `invalid`; a clarify keeps only real
@@ -1133,6 +1133,60 @@ the content-safety layer (§7c) before it is posted.
     - **Interpreter prompt:** one line sending buy, sell, give, trade, gamble,
       steal, accuse and apprehend to their tools ("talking about them is
       roleplay"); clarify mentions "person".
+  - **More actions (2026-12-18).** Plan: `docs/plans/2026-12-18-do-more-actions.md`.
+    - **Scene:** `DoScene` adds `remains: SceneRemains {label, corpseId, owner,
+      own, items}` (empty remains left out; "remains of X", "your own
+      remains", duplicates "#2"), `recipes` (`availableRecipes` +
+      `recipeParts`, `src/world/crafting.ts`), `ruins` (`availableEncounters`
+      'ruin'), `wanted {crime, fine, finable} | null`, `charter?` (`ownedShips` →
+      `SceneShip` + `charterableDestinations`), `rooms {owned, enterable}`;
+      `sceneText` adds a line for each that is non-empty.
+    - **Tools:** `check {what: inventory|credits|map|weather|wanted}` (always),
+      `loot {remains, item?, quantity?, manner?}`, `craft {recipe, manner?}`,
+      `pillage {ruin, manner?}`, `pay_fine {}` (only when `scene.wanted`),
+      `charter {destination, ship?}` (`ship` only with two or more), `room
+      {action, name?, person?}` (`roomActions(scene)`: create with no
+      own room, enter, key with someone here, revoke with key holders,
+      disband). Other players' room names (unscreened) are never in the tool
+      or `sceneText` (review): `runDo` enters the one room whose name
+      `ownWords` finds in the typed text, else execute's private list.
+      `ownWords` matches whole words (`\p{L}\p{N}` lookarounds, `iu`) and
+      returns the typed spelling. `/room create`'s option has `max_length`
+      100 (`ROOM_NAME_MAX`). A loot's `keep` names the dead character. Loot, craft, pillage and charter are in clarify's `ACTIONS`.
+    - **Execute:** `check` → `src/world/playerInfo.ts` (`inventoryText`,
+      `balanceText`, `mapParts` — the extra parts in `DoOutcome.more`, sent by
+      `runDoWithRetry` as ephemeral follow-ups —, `weatherSummary`, `wantedList`;
+      the commands use the same builders, `/wanted` also `wantedOne`). `loot` → `lootItem`
+      (no item: `ask.choice('Take what?')`, one of a stack); `craft` →
+      `craft()`; `pillage` → `resolveEncounter(…,'ruin',…)` (death as hunt);
+      `pay_fine` → `payFine` then `hooks.paidFine` (`afterPayFine`, shared
+      with `/payfine`: role off, mod-feed); `charter` → `beginCharter`;
+      `room` → `hooks.room` (`roomHooks`, `src/discord/roomFlow.ts`:
+      client-level `createRoomFor`, `enterRoomFor`, `disbandRoomFor`,
+      `roomKeyFor`, also behind `/room`; each returns `RoomResult {ok,
+      reply}`, so a refusal is logged as not done). A key is given only if
+      the person is still here. Loot, craft and pillage narrate;
+      the rest reply privately.
+    - **run.ts:** a room `create` keeps `ownWords(typed, name)` (the player's
+      own substring, ≤ `ROOM_NAME_MAX` 100), else `no-action` with
+      `TEMPLATES.roomName`, as does an invalid `no room name`; charter with
+      no ship asks `Which ship?`; craft asks `confirmCraft` (only with no
+      missing input); pay_fine gets `fine` from the live `getWantedStatus`
+      (none if not finable) and execute pays only while the live fine equals
+      it; `confirmRisky` adds pay_fine (`fine` set and affordable),
+      charter (fuel and time), room create (its name), key and disband.
+      `describe()` has a case for each (names, never ids).
+    - **Profile editor:** `/profile`'s menu loop moved to
+      `src/discord/profileEditor.ts` (`runProfileEditor`). `runDoWithRetry`
+      returns the outcome shown; `editorAfterDo` opens the editor on the `/do`
+      reply after the gate's lock is released, for `editorTimeLeft` (10 min, or
+      what's left of the token's 15 min less a minute).
+    - **Interpreter prompt:** when `check` applies (a gesture to be seen is
+      roleplay), charter vs a shuttle, loot vs pick_up, these only when the
+      player sets out to do it now, a room name exactly as written.
+    - **Paid check:** `npm run do:gate -- --more` (the 31 `MORE` cases with
+      the interpretation and risky sets); reports
+      `docs/evals/2026-12-18-do-more-actions*.md`.
   - **Evals (paid, manual):** `npm run do:gate` (`src/do-gate.ts`) —
     interpretation, attacks (plus attacks through `manner`) and benign play
     through `runDo` with production client settings and real actions, an

@@ -13,18 +13,22 @@ import type { Db, MovementDeps, TradeItem } from '../../types.js';
 import { bookSeat, cancelSeat, seatDestination, seatMessage, starportName } from '../../world/departures.js';
 import { formatDeltas } from '../../discord/moodFormat.js';
 import { departFor } from '../../world/depart.js';
+import { beginCharter, charterCost } from '../../world/charter.js';
+import { craft, recipeParts } from '../../world/crafting.js';
+import { corpseContents, lootItem } from '../../world/death.js';
 import { applyEncounterDeath, resolveEncounter } from '../../world/encounters.js';
 import { resolveGamble } from '../../world/gambling.js';
 import { dropInstance, dropStack, holderContents, pickUpInstance, pickUpStack } from '../../world/inventory.js';
-import { accuse, apprehend } from '../../world/law.js';
+import { accuse, apprehend, getWantedStatus, paidFineText, payFine } from '../../world/law.js';
 import { lookAt, noticedYou, noticeLine, shouldPostNotice, type LookSeen } from '../../world/look.js';
 import { buy, sell, shopListing } from '../../world/market.js';
 import { startSession } from '../../world/mining.js';
+import { balanceText, inventoryText, mapParts, wantedList, weatherSummary } from '../../world/playerInfo.js';
 import { consumeForMood } from '../../world/mood.js';
 import { attemptSteal, executeTrade, giveOne, stealItem } from '../../world/trading.js';
 import { GAME_NAME, TRADE_ANSWER_MS } from './risky.js';
 import type { DoScene, SceneItem } from './scene.js';
-import type { DoAction } from './tools.js';
+import type { CheckWhat, DoAction } from './tools.js';
 
 export interface DoOutcome {
   /** Whether the game carried the action out. */
@@ -39,6 +43,8 @@ export interface DoOutcome {
   publicLine?: string;
   /** A look at someone: the `/look` card, shown with the private reply. */
   card?: LookSeen;
+  /** More private messages after the reply (a map too long for one). */
+  more?: string[];
   /**
    * What only the player is told. Empty when the public line says it all
    * (roleplay): the private reply then goes away once that line is posted.
@@ -58,6 +64,9 @@ export interface DoAsk {
  * What the commands do after the game's law functions, shared with them
  * (src/discord/lawEffects.ts), and the other player's answer to a trade.
  */
+/** What a room action says to the player, and whether it was done (the AI log tells the two apart: review, 2026-12-18). */
+export interface RoomResult { ok: boolean; reply: string }
+
 export interface DoHooks {
   /** A caught theft: the public line, the wanted role and the mod feed, as /steal. */
   caughtStealing(thiefId: string, victimId: string, locationId: string): Promise<void>;
@@ -65,6 +74,15 @@ export interface DoHooks {
   accused(accuserId: string, targetId: string, locationId: string): Promise<void>;
   /** An apprehension: the views, the role, the public line and the mod feed, as /apprehend. */
   apprehended(apprehenderId: string, targetId: string, res: { fromLocationId: string; respawnLocationId: string }): Promise<void>;
+  /** Private rooms (2026-12-18), as /room: each returns the player's reply and whether it was done. */
+  room: {
+    create(userId: string, name: string): Promise<RoomResult>;
+    enter(userId: string, threadId: string): Promise<RoomResult>;
+    disband(userId: string): Promise<RoomResult>;
+    key(userId: string, targetId: string, action: 'grant' | 'revoke'): Promise<RoomResult>;
+  };
+  /** A fine paid (2026-12-18): the wanted role off and the mod feed, as /payfine. */
+  paidFine(userId: string, res: { paidVictim?: number; paidSink?: number }): Promise<void>;
   /** Ask another player 👍/👎 in a location channel, pinging only them. 'unavailable': the bot couldn't post or react there. */
   askOther(userId: string, locationId: string, question: string, timeoutMs: number): Promise<'yes' | 'no' | 'timeout' | 'unavailable'>;
 }
@@ -81,6 +99,8 @@ const counted = (n: number, name: string) => (n > 1 ? `${n}× ${name}` : name);
 /** What players read: the game's own name, not the model's unique label. */
 const shown = (i: SceneItem) => i.display;
 const article = (name: string) => (/^[aeiou]/i.test(name) ? `an ${name}` : `a ${name}`);
+/** A place-like name with "the", unless it has one. */
+const the = (name: string) => (/^the\s/i.test(name) ? name : `the ${name}`);
 const minutes = (ms: number) => `~${Math.max(1, Math.round(ms / 60_000))} min`;
 
 function moveItem(ctx: ExecuteContext, userId: string, item: SceneItem, quantity: number, dir: 'pick_up' | 'drop') {
@@ -151,6 +171,50 @@ function shuttleHint(db: Db, scene: DoScene, placeId: string): string {
 function shuttleTarget(db: Db, scene: DoScene, placeId: string): boolean {
   if (!scene.shuttle?.destinations.some((d) => d.id === placeId)) return false;
   return getLocation(db, placeId)?.planet !== getLocation(db, scene.locationId)?.planet;
+}
+
+/** A private look-up (2026-12-18): the commands' own words, never narrated. */
+function checkReply(db: Db, userId: string, what: CheckWhat, now: number): DoOutcome {
+  switch (what) {
+    case 'inventory': return { ok: true, privateReply: inventoryText(db, userId) };
+    case 'credits': return { ok: true, privateReply: balanceText(db, userId) };
+    case 'weather': return { ok: true, privateReply: weatherSummary(db, userId).message };
+    case 'wanted': return { ok: true, privateReply: wantedList(db, now) };
+    case 'map': {
+      const [first, ...rest] = mapParts(db, userId, now);
+      return { ok: true, privateReply: first, ...(rest.length ? { more: rest } : {}) };
+    }
+  }
+}
+
+/** A room, as /room (2026-12-18): private, never narrated. */
+async function roomReply(scene: DoScene, action: Extract<RunnableAction, { kind: 'room' }>, ctx: ExecuteContext): Promise<DoOutcome> {
+  const rooms = ctx.hooks.room;
+  const { userId } = scene;
+  const as = (r: RoomResult): DoOutcome => ({ ok: r.ok, privateReply: r.reply });
+  switch (action.action) {
+    case 'create': return as(await rooms.create(userId, action.name));
+    case 'disband': return as(await rooms.disband(userId));
+    case 'key': case 'revoke': {
+      // A key goes only to someone still here (review, 2026-12-18): they may have left while the owner was asked.
+      const them = getPlayer(ctx.movement.db, action.person.userId);
+      if (action.action === 'key' && (them?.state !== 'active' || them.current_location_id !== scene.locationId)) {
+        return { ok: false, privateReply: `${action.person.name} isn't here any more, so no key was given.` };
+      }
+      return as(await rooms.key(userId, action.person.userId, action.action === 'key' ? 'grant' : 'revoke'));
+    }
+    case 'enter': {
+      const choices = scene.rooms.enterable;
+      let room = action.room;
+      if (!room) {
+        // Private, as /room enter's picker: the list would show which rooms they can get into.
+        const picked = choices.length ? await ctx.ask.choice('Which room do you want to enter?', choices.map((r) => r.name)) : null;
+        room = picked === null ? null : choices[picked] ?? null;
+        if (!room) return { ok: false, privateReply: choices.length ? 'Room entry cancelled (no answer).' : 'There are no rooms here you can enter.' };
+      }
+      return as(await rooms.enter(userId, room.threadId));
+    }
+  }
 }
 
 export async function executeDoAction(scene: DoScene, action: RunnableAction, ctx: ExecuteContext): Promise<DoOutcome> {
@@ -348,6 +412,105 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
     }
     case 'look':
       return { ok: true, privateReply: describeScene(scene) };
+    case 'loot': {
+      // As /loot: no item named, the player picks from what the remains hold now, one at a time.
+      const corpseId = action.remains.corpseId;
+      let ref: TradeItem;
+      let what: string;
+      if (action.item) {
+        ref = tradeItem(action.item, action.quantity);
+        what = amountOf(action.item, action.quantity);
+      } else {
+        const { stacks, instances } = corpseContents(db, corpseId);
+        const options = [
+          ...stacks.map((st) => ({ label: `${st.name} (×${st.quantity})`, name: st.name, ref: { kind: 'stack', itemId: st.itemId, qty: 1 } as TradeItem })),
+          ...instances.map((i) => ({ label: `${i.name} (unique)`, name: i.name, ref: { kind: 'instance', instanceId: i.instanceId } as TradeItem })),
+        ];
+        if (options.length === 0) return { ok: false, privateReply: 'That corpse is empty.' };
+        const picked = await ctx.ask.choice('Take what?', options.map((o) => o.label));
+        const chosen = picked === null ? undefined : options[picked];
+        if (!chosen) return { ok: false, privateReply: 'You leave the remains be (no answer).' };
+        ref = chosen.ref;
+        what = chosen.name;
+      }
+      const r = lootItem(db, userId, corpseId, ref, ctx.movement.now());
+      if (!r.ok) return { ok: false, privateReply: `Cannot loot: ${r.reason ?? 'not possible'}` };
+      const whose = action.remains.own ? 'their own remains' : `the remains of ${action.remains.owner}`;
+      return {
+        ok: true,
+        // The dead character is named in the line, and kept, so their name passes the same checks (review, 2026-12-18).
+        narration: { facts: [`${actor} takes ${what} from ${whose}.`], keep: action.remains.own ? [actor] : [actor, action.remains.owner] },
+        fallbackLine: `*${actor} takes ${what} from ${whose}.*`,
+        privateReply: `You take ${what} from ${action.remains.own ? 'your own remains' : whose}.`,
+      };
+    }
+    case 'craft': {
+      const r = craft(db, userId, action.recipeId, ctx.now);
+      if (!r.ok) return { ok: false, privateReply: `Cannot craft: ${r.reason ?? 'not possible'}` };
+      const { inputs, outputs, made } = recipeParts(db, action.recipeId);
+      return {
+        ok: true,
+        narration: { facts: [`${actor} crafts ${outputs} from ${inputs}.`], keep: [actor, ...made] },
+        fallbackLine: `*${actor} crafts ${outputs}.*`,
+        privateReply: `You craft ${outputs}, using ${inputs}.`,
+      };
+    }
+    case 'pillage': {
+      const out = resolveEncounter(db, userId, 'ruin', action.ruinId, ctx.now, ctx.rng);
+      const ruin = the(action.ruin);
+      if (out.outcome === 'rejected') return { ok: false, privateReply: out.reason };
+      if (out.outcome === 'died') {
+        await applyEncounterDeath(ctx.movement, userId, out, action.ruin);
+        return { ok: true, privateReply: 'You are slain. You awaken at the respawn point — your corpse lies where you fell.' };
+      }
+      if (out.outcome === 'escaped') {
+        return {
+          ok: true,
+          narration: { facts: [`${actor} raids ${ruin}, is driven off, and barely escapes alive.`], keep: [actor, action.ruin] },
+          fallbackLine: `*${actor} raids ${ruin} and barely escapes.*`,
+          subtext: 'Defeated · escaped with their life.',
+          privateReply: `You are driven off from ${ruin} but barely escape with your life.`,
+        };
+      }
+      const loot = out.drops.map((d) => `${d.qty}× ${getItemDef(db, d.itemId)?.name ?? d.itemId}`).join(', ');
+      const lootLine = loot ? `Loot: ${loot}.` : 'Nothing of value.';
+      return {
+        ok: true,
+        narration: {
+          facts: [`${actor} raids ${ruin}.`, loot ? `${actor} comes away with what it held (listed separately).` : 'It holds nothing of value.'],
+          keep: [actor, action.ruin],
+        },
+        fallbackLine: `*${actor} raids ${ruin}.*`,
+        subtext: `Victory · ${lootLine}`,
+        privateReply: `You raid ${ruin}! ${lootLine}`,
+      };
+    }
+    case 'charter': {
+      // As /charter: the flight posts its own lines; the player is told privately.
+      if (!action.ship) return { ok: false, privateReply: 'No ship was chosen.' };
+      const r = await beginCharter(ctx.movement, userId, action.destId, action.ship.instanceId);
+      if (!r.ok) return { ok: false, privateReply: `Cannot charter: ${r.reason ?? 'not possible'}` };
+      const source = getRoute(db, scene.locationId);
+      const fuel = source ? charterCost(source, action.ship).fuel : 0;
+      const eta = r.arriveAt ? Math.round((r.arriveAt - ctx.movement.now()) / 1000) : 0;
+      return { ok: true, privateReply: `Chartered to ${action.destination} — ${fuel} fuel, arriving in ~${eta}s.` };
+    }
+    case 'room':
+      return roomReply(scene, action, ctx);
+    case 'pay_fine': {
+      // Only the fine the player was asked about (review, 2026-12-18): it may change while they're asked.
+      const live = getWantedStatus(db, userId, ctx.now);
+      if (live?.finable && live.fine !== action.fine) {
+        return { ok: false, privateReply: `Your fine is now ${live.fine} credits, not what you were asked about, so nothing was paid. Try again.` };
+      }
+      // /payfine's own words; private, never narrated.
+      const r = payFine(db, userId, ctx.now);
+      if (!r.ok) return { ok: false, privateReply: `Cannot pay fine: ${r.reason ?? 'not possible'}` };
+      await ctx.hooks.paidFine(userId, r);
+      return { ok: true, privateReply: paidFineText(r) };
+    }
+    case 'check':
+      return checkReply(db, userId, action.what, ctx.now);
     case 'look_at': {
       // The game's own /look, once (it counts toward knowing them): the card, and the notice under the same limits.
       const out = lookAt(db, userId, action.person.userId, ctx.now);

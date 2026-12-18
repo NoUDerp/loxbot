@@ -10,9 +10,14 @@ import { getConsumableEffect } from '../../db/repositories/mood.js';
 import { listDiscoveries } from '../../db/repositories/playerDiscoveries.js';
 import { getBalance, getPlayer, listActivePlayersAt } from '../../db/repositories/players.js';
 import type { Db } from '../../types.js';
+import { listCorpsesAt } from '../../db/repositories/corpses.js';
+import { listRoomKeys, listRoomsAt, listRoomsOwnedAt } from '../../db/repositories/rooms.js';
+import { canEnterRoom, ROOM_NAME_MAX } from '../../world/rooms.js';
+import { charterableDestinations, ownedShips, type OwnedShip } from '../../world/charter.js';
+import { availableRecipes, recipeParts } from '../../world/crafting.js';
 import { availableEncounters } from '../../world/encounters.js';
 import { holderContents } from '../../world/inventory.js';
-import { isWanted } from '../../world/law.js';
+import { getWantedStatus, isWanted } from '../../world/law.js';
 import { shopListing } from '../../world/market.js';
 import { availableResources, biomeResourceFor } from '../../world/mining.js';
 import { reachableForPlayer } from '../../world/prison.js';
@@ -28,6 +33,14 @@ export interface SceneItem { name: string; display: string; ref: ItemRef; quanti
 export interface ScenePlace { name: string; display: string; id: string; planet: string; reachable: boolean }
 /** A character here. `name` is the character's name; `label` is what the model picks from (made unique). */
 export interface ScenePerson { name: string; userId: string; label: string; wanted: boolean }
+/**
+ * A dead character's remains here, with what they still hold (2026-12-18, `/do`
+ * loot). `label` is what the model picks ("remains of Doran", "your own
+ * remains"; numbered when two share it); `owner` the dead character's name.
+ */
+export interface SceneRemains { label: string; corpseId: number; owner: string; own: boolean; items: SceneItem[] }
+/** One of the player's own ships; `label` is what the model picks (numbered when two share a name). */
+export type SceneShip = OwnedShip & { label: string };
 /** An item at the shop here, at its current price (credits each), with whole items in stock. `name` is the model's (unique) label; `display` the game's name. */
 export interface ShopEntry { name: string; display: string; itemId: string; price: number; stock: number }
 
@@ -74,6 +87,18 @@ export interface DoScene {
   allItems: { name: string; display: string; itemId: string }[];
   /** Present only at a starport. */
   shuttle?: SceneShuttle;
+  /** Remains here with something in them (2026-12-18). */
+  remains: SceneRemains[];
+  /** Recipes that can be made here, whether or not the inputs are carried (2026-12-18). */
+  recipes: { name: string; display: string; recipeId: string; inputs: string; outputs: string }[];
+  /** Ruins here to pillage (2026-12-18). */
+  ruins: { name: string; id: string }[];
+  /** At a starport, owning a ship (2026-12-18, `/do` charter): where they can fly it, and their ships. */
+  charter?: { destinations: { id: string; name: string }[]; ships: SceneShip[] };
+  /** Private rooms here (2026-12-18, `/do` room): the player's own, with who holds a key, and those they may enter. */
+  rooms: { owned: { threadId: string; name: string; keyHolders: ScenePerson[] } | null; enterable: { threadId: string; name: string }[] };
+  /** The player's own wanted status, if any (2026-12-18, `/do` pay_fine). */
+  wanted: { crime: string; fine: number; finable: boolean } | null;
 }
 
 function shuttleAt(db: Db, userId: string, hereId: string): SceneShuttle | undefined {
@@ -128,7 +153,7 @@ function people(db: Db, others: { user_id: string; character_name: string }[], n
   });
 }
 
-function items(db: Db, holder: { type: 'player' | 'location'; id: string }): SceneItem[] {
+function items(db: Db, holder: { type: 'player' | 'location' | 'corpse'; id: string }): SceneItem[] {
   const { stacks, instances } = holderContents(db, holder);
   return uniqueNames(
     [
@@ -137,6 +162,43 @@ function items(db: Db, holder: { type: 'player' | 'location'; id: string }): Sce
     ],
     (i) => (i.ref.kind === 'instance' ? `${i.name} (unique)` : i.name),
   );
+}
+
+/** The player's room here (with its key holders, wherever they are) and the rooms here they may enter. */
+function roomsAt(db: Db, userId: string, locationId: string, now: number): DoScene['rooms'] {
+  const own = listRoomsOwnedAt(db, userId, locationId)[0];
+  const holders = own ? listRoomKeys(db, own.thread_id).filter((id) => id !== userId).flatMap((id) => {
+    const p = getPlayer(db, id);
+    return p ? [{ user_id: id, character_name: p.character_name }] : [];
+  }) : [];
+  return {
+    owned: own ? { threadId: own.thread_id, name: own.name, keyHolders: people(db, holders, now) } : null,
+    enterable: uniqueNames(listRoomsAt(db, locationId).filter((r) => canEnterRoom(db, userId, r, locationId).ok).map((r) => ({ name: r.name, threadId: r.thread_id })), (r) => r.name),
+  };
+}
+
+/** Their own ships and the starports they can fly them to, at a starport; else undefined. */
+function charterAt(db: Db, userId: string): DoScene['charter'] {
+  const ships = ownedShips(db, userId);
+  const dests = charterableDestinations(db, userId);
+  if (ships.length === 0 || dests.length === 0) return undefined;
+  return {
+    destinations: uniqueNames(dests.map((d) => ({ id: d.id, name: starportName(db, d.id) })), (d) => d.name),
+    // Two of the same ship read "Scout" and "Scout #2"; `name` stays the game's.
+    ships: uniqueNames(ships.map((sh) => ({ name: sh.name, sh })), (x) => x.name).map((x) => ({ ...x.sh, label: x.name })),
+  };
+}
+
+/** Remains here that still hold something: the player's own, or "remains of <name>", numbered when two share a label. */
+function remainsAt(db: Db, userId: string, locationId: string): SceneRemains[] {
+  const found = listCorpsesAt(db, locationId).flatMap((c) => {
+    const held = items(db, { type: 'corpse', id: String(c.id) });
+    if (held.length === 0) return [];
+    const own = c.owner_id === userId;
+    const owner = getPlayer(db, c.owner_id)?.character_name ?? 'someone';
+    return [{ name: own ? 'your own remains' : `remains of ${owner}`, corpseId: c.id, owner, own, items: held }];
+  });
+  return uniqueNames(found, (r) => r.name).map(({ name, ...r }) => ({ label: name, ...r }));
 }
 
 export function buildDoScene(db: Db, userId: string, now: number): DoScene | null {
@@ -185,6 +247,15 @@ export function buildDoScene(db: Db, userId: string, now: number): DoScene | nul
     // A trade asks for a stack (executeTrade), so unique items can't be asked for.
     allItems: uniqueNames(listItemDefs(db).filter((d) => !d.is_unique).map((d) => ({ name: d.name, display: d.name, itemId: d.id })), byId),
     ...((shuttle) => (shuttle ? { shuttle } : {}))(shuttleAt(db, userId, here.id)),
+    remains: remainsAt(db, userId, here.id),
+    recipes: uniqueNames(availableRecipes(db, userId).map((r) => {
+      const { inputs, outputs } = recipeParts(db, r.id);
+      return { name: r.name, display: r.name, recipeId: r.id, inputs, outputs };
+    }), (r) => `${r.name} (${r.outputs})`),
+    ruins: availableEncounters(db, userId, 'ruin', now).map((e) => ({ name: e.name, id: e.id })),
+    ...((charter) => (charter ? { charter } : {}))(charterAt(db, userId)),
+    rooms: roomsAt(db, userId, here.id, now),
+    wanted: ((w) => (w ? { crime: w.crime, fine: w.fine, finable: !!w.finable } : null))(getWantedStatus(db, userId, now)),
   };
 }
 
@@ -217,5 +288,14 @@ export function sceneText(s: DoScene): string {
     `- The shop here buys: ${list(s.buying.map((e) => `${e.name} (${e.price} credits each)`))}`,
     `- Gambling here: ${s.gambling ? 'coin flip, dice' : 'none'}`,
     ...(s.shuttle ? [shuttleLine(s.shuttle)] : []),
+    // Only where there are some (2026-12-18), so the scene elsewhere reads as before.
+    ...(s.remains.length ? [`- Remains here: ${s.remains.map((r) => `${r.label} (holding ${counted(r.items)})`).join('; ')}`] : []),
+    ...(s.recipes.length ? [`- Can be crafted here: ${s.recipes.map((r) => `${r.name} (${r.inputs} → ${r.outputs})`).join('; ')}`] : []),
+    ...(s.ruins.length ? [`- Ruins to pillage here: ${list(s.ruins.map((r) => r.name))}`] : []),
+    ...(s.charter ? [`- The player's own ship${s.charter.ships.length > 1 ? 's' : ''}: ${s.charter.ships.map((sh) => sh.label).join(', ')} (can fly to ${s.charter.destinations.map((d) => d.name).join(', ')})`] : []),
+    ...(s.rooms.owned ? [`- The player's own room here: ${Array.from(s.rooms.owned.name).slice(0, ROOM_NAME_MAX).join('')} (keys held by: ${list(s.rooms.owned.keyHolders.map((p) => p.label))})`] : []),
+    // Other players' room names are their unscreened words: never given to the AI (review, 2026-12-18).
+    ...(s.rooms.enterable.some((r) => r.threadId !== s.rooms.owned?.threadId) ? ['- The player holds a key to a private room here that someone else owns (its name is not given; the game asks which)'] : []),
+    ...(s.wanted ? [`- The player is wanted for ${s.wanted.crime} (${s.wanted.finable ? `a fine of ${s.wanted.fine} credits settles it` : 'no fine can settle it'})`] : []),
   ].join('\n');
 }

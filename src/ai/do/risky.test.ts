@@ -178,6 +178,21 @@ describe('parsing risky calls', () => {
   });
 });
 
+describe('confirmRisky — pay_fine (2026-12-18)', () => {
+  it('asks with the fine and the balance when the game would take it; otherwise no question (the game says why)', () => {
+    const db = buildWorld();
+    // runDo puts the live fine on the action (none: no fine can settle it).
+    const q = (fine?: number) => {
+      markWanted(db, { userId: ACTOR, crime: 'theft', finable: 1, fine: fine ?? 10, victimId: null }, NOW - 1000);
+      const s = buildDoScene(db, ACTOR, NOW)!;
+      return confirmRisky(db, s, { ...(parseDoCall(call('pay_fine', {}), s) as RunnableAction), ...(fine === undefined ? {} : { fine }) } as RunnableAction);
+    };
+    expect(q(100)).toBe('Pay your fine of 100 credits? You have 120. You will no longer be wanted.');
+    expect(q(121)).toBeNull();
+    expect(q()).toBeNull();
+  });
+});
+
 describe('confirmRisky', () => {
   const db = buildWorld();
   addGamblingLocation(db, 'main-complex');

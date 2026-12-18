@@ -1,9 +1,10 @@
-import { ComponentType, EmbedBuilder, type ChatInputCommandInteraction } from 'discord.js';
+import { ComponentType, EmbedBuilder, MessageFlags, type ChatInputCommandInteraction } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 import { DO_RETRY_ID, DO_RETRY_ROUNDS, DO_RETRY_WINDOW_MS, runDoWithRetry } from './doRetry.js';
 import type { DoOutcome } from './doFlow.js';
 
 const WAIT = 'Give it a moment — you can act again in 9s.';
+const TEMPLATES_PROFILE = 'To change your character, use `/profile`.';
 
 /** A fake /do reply: each press is answered from `presses` (null = no press before the window ends). */
 function fake(presses: (null | 'press' | 'press, update fails')[], deleteFails = false) {
@@ -85,6 +86,34 @@ describe('runDoWithRetry — Try again after the per-player wait (2026-12-17)', 
     const plain = fake([]);
     await runDoWithRetry(plain.interaction, 'lift the shard', async () => ({ reply: 'You lift Data Shard.' }), clock(0));
     expect((plain.interaction.editReply as unknown as { mock: { calls: [{ embeds?: unknown[] }][] } }).mock.calls[0]![0].embeds).toEqual([]);
+  });
+
+  it('a long map (2026-12-18): the rest comes as private follow-ups that ping no one, as /map sends it', async () => {
+    const { interaction, shown } = fake([]);
+    const followUp = vi.fn(async () => ({}));
+    (interaction as unknown as { followUp: typeof followUp }).followUp = followUp;
+    await runDoWithRetry(interaction, 'show my map', async () => ({ reply: 'part 1', more: ['part 2', 'part 3'] }), clock(0));
+    expect(shown).toEqual([{ content: 'part 1', button: null }]);
+    expect(followUp.mock.calls).toEqual([
+      [{ content: 'part 2', flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } }],
+      [{ content: 'part 3', flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } }],
+    ]);
+    // None: no follow-up.
+    const plain = fake([]);
+    const none = vi.fn(async () => ({}));
+    (plain.interaction as unknown as { followUp: typeof none }).followUp = none;
+    await runDoWithRetry(plain.interaction, 'look', async () => ({ reply: 'Here.' }), clock(0));
+    expect(none).not.toHaveBeenCalled();
+  });
+
+  it('returns the outcome shown (so the command can open the profile editor), or null when none ran (2026-12-18)', async () => {
+    const shown = { reply: TEMPLATES_PROFILE, profileEditor: true as const };
+    expect(await runDoWithRetry(fake([]).interaction, 'change my bio', async () => shown, clock(0))).toBe(shown);
+    // The wait and no press: nothing ran.
+    expect(await runDoWithRetry(fake([null]).interaction, 'change my bio', async () => ({ reply: WAIT, retryAt: 9000 }), clock(0))).toBeNull();
+    // The wait past the limit: nothing ran.
+    const presses = Array.from({ length: DO_RETRY_ROUNDS }, () => 'press' as const);
+    expect(await runDoWithRetry(fake(presses).interaction, 'change my bio', async () => ({ reply: WAIT, retryAt: 0 }), clock(0))).toBeNull();
   });
 
   it('a reply that is not the wait is shown as it is, with no button', async () => {

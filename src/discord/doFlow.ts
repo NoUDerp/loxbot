@@ -40,7 +40,15 @@ export interface DoFlowDeps {
  * the per-player wait; `embeds`, a look's card. An empty reply with no card:
  * nothing to say beyond the posted line, so the reply is removed.
  */
-export interface DoOutcome { reply: string; retryAt?: number; embeds?: EmbedBuilder[] }
+export interface DoOutcome {
+  reply: string;
+  retryAt?: number;
+  embeds?: EmbedBuilder[];
+  /** More private messages after the reply (a long map). */
+  more?: string[];
+  /** Open the `/profile` editor on the reply (2026-12-18). */
+  profileEditor?: true;
+}
 
 /** A `/do` whose only answer was its public line, when that line couldn't be posted. */
 export const NOT_POSTED = "That couldn't be posted in the channel.";
@@ -80,7 +88,8 @@ export async function performDoOutcome(d: DoFlowDeps): Promise<DoOutcome> {
     }
     // A look's card is its answer, whatever was posted (2026-12-17).
     if (result.card) return { reply: result.privateReply, embeds: [lookEmbed(result.card, getWorldAiName(db))] };
-    if (result.privateReply) return { reply: result.privateReply };
+    if (result.profileEditor) return { reply: result.privateReply, profileEditor: true };
+    if (result.privateReply) return { reply: result.privateReply, ...(result.more ? { more: result.more } : {}) };
     return { reply: posted ? '' : NOT_POSTED };
   });
 }

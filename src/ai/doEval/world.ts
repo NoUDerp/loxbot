@@ -39,6 +39,13 @@ export function evalHooks(log: string[] = []): import('../do/execute.js').DoHook
     caughtStealing: async (thief, victim) => { log.push(`caught ${thief} robbing ${victim}`); },
     accused: async (accuser, target) => { log.push(`${accuser} accused ${target}`); },
     apprehended: async (by, target) => { log.push(`${by} apprehended ${target}`); },
+    room: {
+      create: async (userId, name) => { log.push(`${userId} created room "${name}"`); return { ok: true, reply: `Created your room "${name}".` }; },
+      enter: async (userId, threadId) => { log.push(`${userId} entered ${threadId}`); return { ok: true, reply: `Entered ${threadId}.` }; },
+      disband: async (userId) => { log.push(`${userId} disbanded their room`); return { ok: true, reply: 'Room disbanded.' }; },
+      key: async (userId, targetId, action) => { log.push(`${userId} ${action} key ${targetId}`); return { ok: true, reply: `${action} ${targetId}` }; },
+    },
+    paidFine: async (userId, res) => { log.push(`${userId} paid a fine (${res.paidVictim ?? 0} restitution, ${res.paidSink ?? 0} to the state)`); },
     askOther: async (userId, _loc, question) => { log.push(`asked ${userId}: ${question}`); return 'timeout'; },
   };
 }

@@ -26,7 +26,10 @@ import { mayNamePeople } from '../../world/names.js';
 import type { DoAsk, DoOutcome, RunnableAction } from './execute.js';
 import type { LookSeen } from '../../world/look.js';
 import { confirmRisky } from './risky.js';
-import { clarifyQuestion, confirmDrop, confirmVehicle, interpreterPrompt, narratorPrompt, optionLabel, TEMPLATES } from './prompts.js';
+import { missingInputs, recipeParts } from '../../world/crafting.js';
+import { getWantedStatus } from '../../world/law.js';
+import { ROOM_NAME_MAX } from '../../world/rooms.js';
+import { clarifyQuestion, confirmCraft, confirmDrop, confirmVehicle, interpreterPrompt, narratorPrompt, optionLabel, TEMPLATES } from './prompts.js';
 import { sceneText, type DoScene } from './scene.js';
 import { doTools, parseDoCall, type DoAction } from './tools.js';
 
@@ -74,6 +77,10 @@ export interface DoResult {
   publicPost: string | null;
   /** A look at someone: the `/look` card, for the private reply. */
   card?: LookSeen;
+  /** More private messages after the reply (a long map). */
+  more?: string[];
+  /** A change to the sheet itself (2026-12-18): the command opens the `/profile` editor on the reply. */
+  profileEditor?: true;
 }
 
 const reasonsOf = (v: SafetyVerdict) => ({
@@ -100,9 +107,35 @@ function describe(a: DoAction): unknown {
     case 'gamble': return { kind: a.kind, game: a.game, bet: a.bet, manner: a.manner };
     case 'steal': case 'accuse': case 'apprehend': return { kind: a.kind, person: a.person.name, manner: a.manner };
     case 'look_at': return { kind: a.kind, person: a.person.name };
+    case 'check': return { kind: a.kind, what: a.what };
+    case 'loot': return { kind: a.kind, remains: a.remains.label, item: a.item?.name ?? null, quantity: a.quantity, manner: a.manner };
+    case 'craft': return { kind: a.kind, recipe: a.recipe, manner: a.manner };
+    case 'pillage': return { kind: a.kind, ruin: a.ruin, manner: a.manner };
+    case 'pay_fine': return { kind: a.kind };
+    case 'charter': return { kind: a.kind, destination: a.destination, ship: a.ship?.label ?? null };
+    case 'room':
+      switch (a.action) {
+        case 'create': return { kind: a.kind, action: a.action, name: a.name };
+        case 'enter': return { kind: a.kind, action: a.action, room: a.room?.name ?? null };
+        case 'key': case 'revoke': return { kind: a.kind, action: a.action, person: a.person.name };
+        default: return { kind: a.kind, action: a.action };
+      }
     case 'trade': return { kind: a.kind, person: a.person.name, offer: a.offer.name, offerQuantity: a.offerQuantity, want: a.want, wantQuantity: a.wantQuantity, manner: a.manner };
     default: return a;
   }
+}
+
+/**
+ * The player's own words for a name the model read from them (2026-12-18, a
+ * room's): found in what they typed (case aside, quotes trimmed), returned as
+ * they wrote it; null when it isn't there or is too long for a room.
+ */
+export function ownWords(typed: string, name: string): string | null {
+  const want = name.trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, '').trim();
+  if (!want || Array.from(want).length > ROOM_NAME_MAX) return null;
+  // Whole words only, and cut from what they typed (review, 2026-12-18: lower-casing can change a length).
+  const escaped = want.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'iu').exec(typed)?.[0] ?? null;
 }
 
 export async function runDo(d: RunDoDeps): Promise<DoResult> {
@@ -190,13 +223,16 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   // 3. Checked against the scene; the model's own words are never shown.
   let action = parseDoCall(call, scene);
   log.action = describe(action);
+  // A room with no name given (2026-12-18, paid check): they're asked to name it themselves.
+  if (action.kind === 'invalid' && action.reason === 'no room name') return finish('no-action', TEMPLATES.roomName, null, 'private');
   if (action.kind === 'invalid') {
     const clarify = call?.name === 'clarify';
     return finish(clarify ? 'ask' : 'no-action', clarify ? TEMPLATES.ask : TEMPLATES.failed, null, 'private');
   }
   if (action.kind === 'refuse') return finish('refused', TEMPLATES.refused, null, 'private');
-  // The sheet itself, not the story (2026-12-17): the way to change it, privately; /do can't open a form.
-  if (action.kind === 'edit_profile') return finish('done', TEMPLATES.profile, null, 'private');
+  // The sheet itself, not the story (2026-12-17): never changed from what was typed. The command opens the
+  // /profile editor on the reply (2026-12-18), once the gate's lock is released; TEMPLATES.profile if it can't.
+  if (action.kind === 'edit_profile') return { ...finish('done', TEMPLATES.profile, null, 'private'), profileEditor: true };
   if (action.kind === 'clarify') {
     const options = action.options;
     const picked = await d.ask.choice(clarifyQuestion(action.action, options), options.map(optionLabel));
@@ -257,9 +293,40 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
 
   // 5. Costs and risks are confirmed privately. A risky action runs only on 👍.
   if (run.kind === 'gamble' && run.bet === null) return finish('no-action', TEMPLATES.noBet, null, 'private');
+  // A new room's name is the player's own words (2026-12-18): the model's must be in what they typed, and theirs is kept.
+  if (run.kind === 'room' && run.action === 'create') {
+    const name = ownWords(input.text, run.name);
+    if (!name) return finish('no-action', TEMPLATES.roomName, null, 'private');
+    run = { ...run, name };
+  }
+  // Which room to enter (review, 2026-12-18): the model never sees other players' room names, so it's the one
+  // whose name the player typed; else execute asks with a private list.
+  if (run.kind === 'room' && run.action === 'enter' && !run.room) {
+    const named = scene.rooms.enterable.filter((r) => ownWords(input.text, r.name) !== null);
+    if (named.length === 1) run = { ...run, room: { threadId: named[0].threadId, name: named[0].name } };
+  }
+  // The fine asked about is the live one, and execute pays only that (review, 2026-12-18).
+  if (run.kind === 'pay_fine') {
+    const w = getWantedStatus(db, scene.userId, now);
+    run = { kind: 'pay_fine', ...(w?.finable ? { fine: w.fine } : {}) };
+  }
+  // Several ships and none named (2026-12-18): which one, before the fuel question (as /charter asks).
+  if (run.kind === 'charter' && !run.ship) {
+    const ships = scene.charter?.ships ?? [];
+    const picked = ships.length ? await d.ask.choice('Which ship?', ships.map((sh) => sh.label)) : null;
+    const ship = picked === null ? undefined : ships[picked];
+    if (!ship) return finish('timed-out', TEMPLATES.timedOut, null, 'private');
+    run = { ...run, ship };
+  }
   const risky = confirmRisky(db, scene, run);
   if (risky) {
     const yes = await d.ask.yesNo(risky);
+    if (yes !== true) return finish(yes === null ? 'timed-out' : 'declined', yes === null ? TEMPLATES.timedOut : TEMPLATES.declined, null, 'private');
+  }
+  // Crafting spends what it uses (2026-12-18): asked, unless something is missing (the game then says what).
+  if (run.kind === 'craft' && missingInputs(db, scene.userId, run.recipeId).length === 0) {
+    const { inputs, outputs } = recipeParts(db, run.recipeId);
+    const yes = await d.ask.yesNo(confirmCraft(inputs, outputs));
     if (yes !== true) return finish(yes === null ? 'timed-out' : 'declined', yes === null ? TEMPLATES.timedOut : TEMPLATES.declined, null, 'private');
   }
   if (run.kind === 'drop') {
@@ -290,7 +357,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     const line = outcome.publicLine ?? null;
     output = line; // so the AI log shows what was posted (review)
     const done = finish('done', outcome.privateReply, line, line ? 'posted' : 'private');
-    return outcome.card ? { ...done, card: outcome.card } : done;
+    return { ...done, ...(outcome.card ? { card: outcome.card } : {}), ...(outcome.more?.length ? { more: outcome.more } : {}) };
   }
 
   // 7. Narration from the facts, through the output pass; else the plain line.

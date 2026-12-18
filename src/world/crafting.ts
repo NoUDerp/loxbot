@@ -8,6 +8,14 @@ import { takeItem, giveItem } from './inventory.js';
 import { listRecipeItems } from '../db/repositories/recipeItems.js';
 import type { Db, RecipeRow } from '../types.js';
 
+/** A recipe's two sides in words ("2× Ferrite Ore + 1× Water Flask"), and what it makes, by name. */
+export function recipeParts(db: Db, recipeId: string): { inputs: string; outputs: string; made: string[] } {
+  const lines = listRecipeItems(db, recipeId);
+  const name = (id: string) => getItemDef(db, id)?.name ?? id;
+  const part = (role: string) => lines.filter((l) => l.role === role).map((l) => `${l.qty}× ${name(l.item_id)}`).join(' + ') || '—';
+  return { inputs: part('input'), outputs: part('output'), made: lines.filter((l) => l.role === 'output').map((l) => name(l.item_id)) };
+}
+
 export function recipeValidHere(db: Db, userId: string, recipe: RecipeRow): boolean {
   const player = getPlayer(db, userId);
   if (!player || player.state !== 'active' || !player.current_location_id) return false;

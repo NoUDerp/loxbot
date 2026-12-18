@@ -2,16 +2,12 @@ import { SlashCommandBuilder } from 'discord.js';
 import { askChoice } from '../discord/reactionPrompt.js';
 import { getDb } from '../db/connection.js';
 import { getPlayer } from '../db/repositories/players.js';
-import { getItemDef } from '../db/repositories/itemDefs.js';
-import { listRecipeItems } from '../db/repositories/recipeItems.js';
-import { availableRecipes, craft, missingInputs } from '../world/crafting.js';
+import { availableRecipes, craft, missingInputs, recipeParts } from '../world/crafting.js';
 import type { Command } from '../types.js';
 
 function summarise(db: ReturnType<typeof getDb>, recipeId: string): string {
-  const lines = listRecipeItems(db, recipeId);
-  const part = (role: string) => lines.filter((l) => l.role === role)
-    .map((l) => `${l.qty}× ${getItemDef(db, l.item_id)?.name ?? l.item_id}`).join(' + ') || '—';
-  return `${part('input')} → ${part('output')}`.slice(0, 100);
+  const { inputs, outputs } = recipeParts(db, recipeId);
+  return `${inputs} → ${outputs}`.slice(0, 100);
 }
 
 const craftCommand: Command = {

@@ -1,6 +1,9 @@
 import { hasRoomKey, listRoomsAt, setRoomsLockedForOwnerAt } from '../db/repositories/rooms.js';
 import type { Db, RoomRow } from '../types.js';
 
+/** The longest room name: Discord's limit for a thread name. */
+export const ROOM_NAME_MAX = 100;
+
 export function lockOwnerRooms(db: Db, ownerId: string, locationId: string): void {
   setRoomsLockedForOwnerAt(db, ownerId, locationId, true);
 }

@@ -8,6 +8,15 @@ import { getPlayer, setPlayerLocation } from '../../db/repositories/players.js';
 import type { Db, MovementDeps } from '../../types.js';
 import { giveItem, holderContents } from '../../world/inventory.js';
 import { ACTOR, NOW, buildWorld, evalHooks } from '../doEval/world.js';
+import { upsertLocation } from '../../db/repositories/locations.js';
+import { createCorpse, deleteCorpse, getCorpse } from '../../db/repositories/corpses.js';
+import { setRecipe } from '../../db/repositories/recipes.js';
+import { setBiomeEncounter } from '../../db/repositories/biomeEncounters.js';
+import { setEncounterLoot } from '../../db/repositories/encounterLoot.js';
+import { upsertSpawn } from '../../db/repositories/encounterSpawns.js';
+import { setRecipeItem } from '../../db/repositories/recipeItems.js';
+import { corpseContents } from '../../world/death.js';
+import { inventoryText, mapParts, weatherSummary } from '../../world/playerInfo.js';
 import { executeDoAction, type DoAsk, type RunnableAction } from './execute.js';
 import { buildDoScene } from './scene.js';
 import { parseDoCall } from './tools.js';
@@ -130,5 +139,147 @@ describe('executeDoAction', () => {
     const out = await setup().run('roleplay', { summary: 'waves at Vael.' });
     expect(out.narration?.facts).toEqual(['Kestrel waves at Vael.', 'This is roleplay: nothing changes in the game.']);
     expect(out.privateReply).toBe(''); // the posted line says it all: no "Done." (2026-12-17)
+  });
+
+  it('check (2026-12-18): the commands\' own private text, never narrated', async () => {
+    const { db, run } = setup();
+    const inv = await run('check', { what: 'inventory' });
+    expect(inv).toEqual({ ok: true, privateReply: inventoryText(db, ACTOR) });
+    expect(inv.privateReply).toContain('Water Flask ×2');
+    expect(await run('check', { what: 'credits' })).toEqual({ ok: true, privateReply: '💳 You have 120 credits.' });
+    expect(await run('check', { what: 'weather' })).toEqual({ ok: true, privateReply: weatherSummary(db, ACTOR).message });
+    expect(await run('check', { what: 'wanted' })).toEqual({ ok: true, privateReply: 'No one is currently wanted.' });
+    const map = await run('check', { what: 'map' });
+    expect(map).toEqual({ ok: true, privateReply: mapParts(db, ACTOR, NOW)[0] });
+    expect(map.privateReply).toContain('Main Complex');
+  });
+
+  it('check: a map too long for one message comes in parts, the rest as more', async () => {
+    const { db, run } = setup();
+    // Many places found: the map outgrows one message.
+    // The map lists the places' channel names.
+    for (let i = 0; i < 120; i++) {
+      upsertLocation(db, { id: `far-${i}`, planet: 'retaw', place: `a-rather-distant-outpost-${i}`, name: `Outpost ${i}`, now: 0 });
+      addDiscovery(db, ACTOR, `far-${i}`, NOW);
+    }
+    const parts = mapParts(db, ACTOR, NOW);
+    expect(parts.length).toBeGreaterThan(1);
+    expect(await run('check', { what: 'map' })).toEqual({ ok: true, privateReply: parts[0], more: parts.slice(1) });
+  });
+
+  describe('the other commands\' actions (2026-12-18)', () => {
+    /** Doran's remains here, holding two Data Shards and a Ration Bar; and a recipe and a ruin. */
+    function world(at = 'main-complex') {
+      const t = setup(at);
+      const corpseId = createCorpse(t.db, { location_id: 'main-complex', owner_id: 'doran', died_at: 0 });
+      giveItem(t.db, { type: 'corpse', id: String(corpseId) }, 'data-shard', 2, 0);
+      giveItem(t.db, { type: 'corpse', id: String(corpseId) }, 'ration-bar', 1, 0);
+      setRecipe(t.db, { id: 'lamp-kit', name: 'Lamp Kit', required_biome: null });
+      setRecipeItem(t.db, 'lamp-kit', 'input', 'ferrite-ore', 2);
+      setRecipeItem(t.db, 'lamp-kit', 'output', 'hand-lamp', 1);
+      setBiomeEncounter(t.db, { id: 'old-vault', biome: 'tunnels', name: 'Old Vault', kind: 'ruin', success_chance: 0.5, death_chance: 0.2, max_spawns: 2, regen_rate: 0 });
+      setEncounterLoot(t.db, 'old-vault', 'glow-gland', 1, 1);
+      upsertSpawn(t.db, 'abrogate-mine', 'old-vault', 2, 0);
+      return { ...t, corpseId };
+    }
+
+    it('loot: a named item comes from the remains, narrated with whose they were', async () => {
+      const { db, run, corpseId } = world();
+      const out = await run('loot', { remains: 'remains of Doran', item: 'Data Shard', quantity: 2, manner: 'quietly' });
+      expect(out).toEqual({
+        ok: true,
+        narration: { facts: ['Kestrel takes 2× Data Shard from the remains of Doran.'], keep: ['Kestrel', 'Doran'] },
+        fallbackLine: '*Kestrel takes 2× Data Shard from the remains of Doran.*',
+        privateReply: 'You take 2× Data Shard from the remains of Doran.',
+      });
+      expect(carried(db, 'data-shard')).toBe(2);
+      expect(corpseContents(db, corpseId).stacks.map((x) => x.itemId)).toEqual(['ration-bar']);
+    });
+
+    it('loot: no item named, the player picks privately (as /loot), one at a time; the empty remains go', async () => {
+      const { db, corpseId } = world();
+      const asked: string[] = [];
+      const scene = buildDoScene(db, ACTOR, NOW)!;
+      const action = parseDoCall({ name: 'loot', args: { remains: 'remains of Doran' }, raw: '' }, scene) as RunnableAction;
+      const movement: MovementDeps = { db, now: () => NOW, grantView: async () => {}, revokeView: async () => {}, announce: async () => {}, schedule: () => {}, cancel: () => {} };
+      const ask: DoAsk = { choice: async (q, labels) => { asked.push(`${q} ${labels.join(' | ')}`); return 1; }, yesNo: async () => true };
+      const out = await executeDoAction(scene, action, { movement, now: NOW, rng: () => 0.5, ask, hooks: evalHooks() });
+      expect(asked).toEqual(['Take what? Data Shard (×2) | Ration Bar (×1)']);
+      expect(out.privateReply).toBe('You take Ration Bar from the remains of Doran.');
+      expect(carried(db, 'ration-bar')).toBe(1);
+      // No answer: nothing taken.
+      const none: DoAsk = { choice: async () => null, yesNo: async () => true };
+      const again = parseDoCall({ name: 'loot', args: { remains: 'remains of Doran' }, raw: '' }, buildDoScene(db, ACTOR, NOW)!) as RunnableAction;
+      expect((await executeDoAction(buildDoScene(db, ACTOR, NOW)!, again, { movement, now: NOW, rng: () => 0.5, ask: none, hooks: evalHooks() })).privateReply).toBe('You leave the remains be (no answer).');
+      expect(carried(db, 'data-shard')).toBe(0);
+      // One of a stack at a time (as /loot); emptied, the remains are gone.
+      const first: DoAsk = { choice: async () => 0, yesNo: async () => true };
+      await executeDoAction(buildDoScene(db, ACTOR, NOW)!, again, { movement, now: NOW, rng: () => 0.5, ask: first, hooks: evalHooks() });
+      expect(carried(db, 'data-shard')).toBe(1);
+      expect(getCorpse(db, corpseId)).toBeDefined();
+      await executeDoAction(buildDoScene(db, ACTOR, NOW)!, again, { movement, now: NOW, rng: () => 0.5, ask: first, hooks: evalHooks() });
+      expect(getCorpse(db, corpseId)).toBeUndefined();
+    });
+
+    it("loot: the player's own remains are theirs, in the narration too", async () => {
+      const { db, run } = world();
+      const own = createCorpse(db, { location_id: 'main-complex', owner_id: ACTOR, died_at: 0 });
+      giveItem(db, { type: 'corpse', id: String(own) }, 'hand-lamp', 1, 0);
+      const out = await run('loot', { remains: 'your own remains', item: 'Hand Lamp' });
+      expect(out.narration?.facts).toEqual(['Kestrel takes Hand Lamp from their own remains.']);
+      expect(out.narration?.keep).toEqual(['Kestrel']); // no one else to name
+      expect(out.privateReply).toBe('You take Hand Lamp from your own remains.');
+    });
+
+    it('loot: remains taken since are refused by the game', async () => {
+      const { db, run, corpseId } = world();
+      const scene = buildDoScene(db, ACTOR, NOW)!;
+      deleteCorpse(db, corpseId);
+      const action = parseDoCall({ name: 'loot', args: { remains: 'remains of Doran', item: 'Data Shard' }, raw: '' }, scene) as RunnableAction;
+      const movement: MovementDeps = { db, now: () => NOW, grantView: async () => {}, revokeView: async () => {}, announce: async () => {}, schedule: () => {}, cancel: () => {} };
+      expect(await executeDoAction(scene, action, { movement, now: NOW, rng: () => 0.5, ask: ASK, hooks: evalHooks() })).toEqual({ ok: false, privateReply: 'Cannot loot: There is no such corpse here.' });
+      void run;
+    });
+
+    it('craft: spends the inputs, makes the outputs, narrated', async () => {
+      const { db, run } = world();
+      const out = await run('craft', { recipe: 'Lamp Kit' });
+      expect(out).toEqual({
+        ok: true,
+        narration: { facts: ['Kestrel crafts 1× Hand Lamp from 2× Ferrite Ore.'], keep: ['Kestrel', 'Hand Lamp'] },
+        fallbackLine: '*Kestrel crafts 1× Hand Lamp.*',
+        privateReply: 'You craft 1× Hand Lamp, using 2× Ferrite Ore.',
+      });
+      expect(carried(db, 'ferrite-ore')).toBe(2);
+      expect(carried(db, 'hand-lamp')).toBe(1);
+    });
+
+    it("craft: something missing is the game's reason, privately; nothing changes", async () => {
+      const { db, run } = world();
+      await run('craft', { recipe: 'Lamp Kit' });
+      await run('craft', { recipe: 'Lamp Kit' });
+      expect(await run('craft', { recipe: 'Lamp Kit' })).toEqual({ ok: false, privateReply: "Cannot craft: You're missing 2× Ferrite Ore." });
+      expect(carried(db, 'hand-lamp')).toBe(2);
+    });
+
+    it('pillage: a win lists the loot as code-written subtext; an escape says so; the ruin is named with "the"', async () => {
+      const won = await world('abrogate-mine').run('pillage', { ruin: 'Old Vault' }, [0, 0]);
+      expect(won).toMatchObject({
+        ok: true,
+        narration: { facts: ['Kestrel raids the Old Vault.', 'Kestrel comes away with what it held (listed separately).'], keep: ['Kestrel', 'Old Vault'] },
+        subtext: 'Victory · Loot: 1× Glow Gland.',
+        privateReply: 'You raid the Old Vault! Loot: 1× Glow Gland.',
+      });
+      const escaped = await world('abrogate-mine').run('pillage', { ruin: 'Old Vault' }, [0.99, 0.99]);
+      expect(escaped).toMatchObject({ ok: true, narration: { facts: ['Kestrel raids the Old Vault, is driven off, and barely escapes alive.'] }, subtext: 'Defeated · escaped with their life.' });
+    });
+
+    it('pillage: a death is handled as a hunt death, with nothing narrated', async () => {
+      const { db, run } = world('abrogate-mine');
+      setRespawnLocationId(db, 'main-complex');
+      const out = await run('pillage', { ruin: 'Old Vault' }, [0.99, 0]);
+      expect(out).toEqual({ ok: true, privateReply: 'You are slain. You awaken at the respawn point — your corpse lies where you fell.' });
+      expect(getPlayer(db, ACTOR)?.current_location_id).toBe('main-complex');
+    });
   });
 });

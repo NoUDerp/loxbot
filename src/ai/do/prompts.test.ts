@@ -24,6 +24,17 @@ describe('/do prompts', () => {
     expect(TEMPLATES.profile).toBe('To change your character — species, origin, demeanor, name, pronouns, bio or portrait — use `/profile`.');
   });
 
+  it("says when the other commands' actions apply, and what stays roleplay (2026-12-18)", () => {
+    const { system } = interpreterPrompt('- Location: Main Complex', 'what am I carrying');
+    expect(system).toContain('- check when they want to know, for themselves, what they carry, how many credits they have, their map, the weather here, or who is wanted;');
+    expect(system).toContain('A gesture meant to be seen (patting their pockets, counting coins in front of someone) is roleplay; wanting to know what they have is check.');
+    expect(system).toContain('To fly their own ship (charter, pilot or take "my ship"), call charter when it is offered.');
+    expect(system).toContain("To take things from a dead character's remains, call loot when it is offered; pick_up is for things lying loose on the ground.");
+    expect(system).toContain('So do crafting, looting, pillaging, paying a fine, flying their own ship and their private room: call those tools only when the player sets out to do it now.');
+    expect(system).toContain("A new room's name is the player's own words: give it exactly as they wrote it.");
+    expect(TEMPLATES.roomName).toBe('Name the room in your own words, e.g. `/do make a room called The Den`.');
+  });
+
   it('puts the safety rules last in the narrator prompt, after the lore, with the AI name used', () => {
     const { system, user } = narratorPrompt('The Watcher', { place: 'Main Complex', planet: 'Retaw' }, { facts: ['Kestrel eats a Ration Bar.'], keep: ['Kestrel', 'Ration Bar'] }, 'hungrily');
     expect(system.startsWith('You are The Watcher')).toBe(true);

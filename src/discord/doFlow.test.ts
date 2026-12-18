@@ -11,6 +11,8 @@ import { setPlayerLocation } from '../db/repositories/players.js';
 import { addFamiliarity, getFamiliarity, INTERACT_GAIN, noteActivity, TOGETHER_GAIN } from '../world/familiarity.js';
 import { getBooking } from '../db/repositories/shuttleBookings.js';
 import { createRoute } from '../db/repositories/transitRoutes.js';
+import { upsertLocation } from '../db/repositories/locations.js';
+import { inventoryText, mapParts } from '../world/playerInfo.js';
 import { NOT_POSTED, performDo, performDoOutcome, type DoFlowDeps } from './doFlow.js';
 
 function clients(call: ToolReply['calls'][number] | null, narration: string | null): AiClients {
@@ -73,6 +75,30 @@ describe('performDo', () => {
   it('an action with something to say still says it, posted or not', async () => {
     const { deps } = setup({ post: async () => false });
     expect(await performDo(deps)).toBe('Dropped 2× Ferrite Ore.');
+  });
+
+  it('check (2026-12-18): "what am I carrying" answers privately with /inventory\'s words, posting nothing', async () => {
+    const { db, deps, posts } = setup({ text: 'what am I carrying?', ai: clients({ name: 'check', args: { what: 'inventory' }, raw: '' }, null) });
+    expect(await performDoOutcome(deps)).toEqual({ reply: inventoryText(db, ACTOR) });
+    expect(posts).toEqual([]);
+  });
+
+  it('a profile change (2026-12-18): the reply points to /profile and asks the command to open the editor; nothing posted', async () => {
+    const { deps, posts } = setup({ text: 'change my bio', ai: clients({ name: 'edit_profile', args: {}, raw: '' }, null) });
+    expect(await performDoOutcome(deps)).toEqual({ reply: TEMPLATES.profile, profileEditor: true });
+    expect(posts).toEqual([]);
+  });
+
+  it('check: a map too long for one message brings its other parts along', async () => {
+    const { db, deps } = setup({ text: 'show my map', ai: clients({ name: 'check', args: { what: 'map' }, raw: '' }, null) });
+    for (let i = 0; i < 120; i++) {
+      upsertLocation(db, { id: `far-${i}`, planet: 'retaw', place: `a-rather-distant-outpost-${i}`, name: `Outpost ${i}`, now: 0 });
+      addDiscovery(db, ACTOR, `far-${i}`, NOW);
+    }
+    const out = await performDoOutcome(deps);
+    const parts = mapParts(db, ACTOR, NOW);
+    expect(parts.length).toBeGreaterThan(1);
+    expect(out).toEqual({ reply: parts[0], more: parts.slice(1) });
   });
 
   it('the live request (2026-12-17): "book a seat on the shuttle to …" at a starport books it, privately, posting nothing', async () => {
