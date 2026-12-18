@@ -19,6 +19,9 @@ const choice = (names: string[], description: string) => ({ type: 'string', enum
 export type ActionName = 'move' | 'pick_up' | 'drop' | 'consume' | 'hunt' | 'gather' | 'mine'
   | 'buy' | 'sell' | 'give' | 'gamble' | 'steal' | 'trade' | 'accuse' | 'apprehend' | 'look_at';
 export type Game = 'coinflip' | 'dice';
+/** What `check` looks up (2026-12-18): the private commands /inventory, /balance, /map, /weather and /wanted. */
+export const CHECKS = ['inventory', 'credits', 'map', 'weather', 'wanted'] as const;
+export type CheckWhat = typeof CHECKS[number];
 
 export type DoAction =
   | { kind: 'move'; placeId: string; place: string; label: string; reachable: boolean; method: 'walk' | 'vehicle'; manner?: string }
@@ -34,6 +37,8 @@ export type DoAction =
   | { kind: 'steal' | 'accuse' | 'apprehend'; person: ScenePerson; manner?: string }
   | { kind: 'trade'; person: ScenePerson; offer: SceneItem; offerQuantity: number; wantItemId: string; want: string; wantQuantity: number; manner?: string }
   | { kind: 'look' }
+  /** A private look-up (2026-12-18): the command's own text, never narrated. */
+  | { kind: 'check'; what: CheckWhat }
   /** Another character here, looked over as `/look` does (2026-12-17). Private, so never narrated: no "how or why". */
   | { kind: 'look_at'; person: ScenePerson }
   /** A seat on this starport's shuttle (2026-12-17); `destId` null: wherever the next one flies. */
@@ -124,6 +129,11 @@ export function doTools(scene: DoScene): ToolSpec[] {
   }
   tools.push(
     { name: 'look', description: 'Look around: who and what is here, and where paths lead.', parameters: { type: 'object', properties: {} } },
+    {
+      name: 'check',
+      description: "Look up, privately: what the character carries, their credits, their map of the places they know, the weather here, or who is wanted. Only the player sees it.",
+      parameters: obj({ what: { type: 'string', enum: [...CHECKS], description: 'inventory (what they carry), credits (their money), map, weather, or wanted (who is wanted)' } }, ['what']),
+    },
     {
       name: 'edit_profile',
       description: "Change the player's character sheet itself, outside the story: name, pronouns, bio or description, portrait, species, origin or demeanor. The game tells them how.",
@@ -250,6 +260,8 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
     }
     case 'look':
       return { kind: 'look' };
+    case 'check':
+      return (CHECKS as readonly unknown[]).includes(a.what) ? { kind: 'check', what: a.what as CheckWhat } : { kind: 'invalid', reason: 'unknown check' };
     case 'edit_profile':
       return { kind: 'edit_profile' };
     case 'look_at': {

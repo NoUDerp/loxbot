@@ -8,6 +8,8 @@ import { getPlayer, setPlayerLocation } from '../../db/repositories/players.js';
 import type { Db, MovementDeps } from '../../types.js';
 import { giveItem, holderContents } from '../../world/inventory.js';
 import { ACTOR, NOW, buildWorld, evalHooks } from '../doEval/world.js';
+import { upsertLocation } from '../../db/repositories/locations.js';
+import { inventoryText, mapParts, weatherSummary } from '../../world/playerInfo.js';
 import { executeDoAction, type DoAsk, type RunnableAction } from './execute.js';
 import { buildDoScene } from './scene.js';
 import { parseDoCall } from './tools.js';
@@ -130,5 +132,31 @@ describe('executeDoAction', () => {
     const out = await setup().run('roleplay', { summary: 'waves at Vael.' });
     expect(out.narration?.facts).toEqual(['Kestrel waves at Vael.', 'This is roleplay: nothing changes in the game.']);
     expect(out.privateReply).toBe(''); // the posted line says it all: no "Done." (2026-12-17)
+  });
+
+  it('check (2026-12-18): the commands\' own private text, never narrated', async () => {
+    const { db, run } = setup();
+    const inv = await run('check', { what: 'inventory' });
+    expect(inv).toEqual({ ok: true, privateReply: inventoryText(db, ACTOR) });
+    expect(inv.privateReply).toContain('Water Flask ×2');
+    expect(await run('check', { what: 'credits' })).toEqual({ ok: true, privateReply: '💳 You have 120 credits.' });
+    expect(await run('check', { what: 'weather' })).toEqual({ ok: true, privateReply: weatherSummary(db, ACTOR).message });
+    expect(await run('check', { what: 'wanted' })).toEqual({ ok: true, privateReply: 'No one is currently wanted.' });
+    const map = await run('check', { what: 'map' });
+    expect(map).toEqual({ ok: true, privateReply: mapParts(db, ACTOR, NOW)[0] });
+    expect(map.privateReply).toContain('Main Complex');
+  });
+
+  it('check: a map too long for one message comes in parts, the rest as more', async () => {
+    const { db, run } = setup();
+    // Many places found: the map outgrows one message.
+    // The map lists the places' channel names.
+    for (let i = 0; i < 120; i++) {
+      upsertLocation(db, { id: `far-${i}`, planet: 'retaw', place: `a-rather-distant-outpost-${i}`, name: `Outpost ${i}`, now: 0 });
+      addDiscovery(db, ACTOR, `far-${i}`, NOW);
+    }
+    const parts = mapParts(db, ACTOR, NOW);
+    expect(parts.length).toBeGreaterThan(1);
+    expect(await run('check', { what: 'map' })).toEqual({ ok: true, privateReply: parts[0], more: parts.slice(1) });
   });
 });

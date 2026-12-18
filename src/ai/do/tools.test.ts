@@ -25,6 +25,10 @@ describe('doTools', () => {
     const names = tools.map((t) => t.name);
     expect(names).toEqual(expect.arrayContaining(['move', 'pick_up', 'drop', 'consume', 'look', 'roleplay', 'clarify', 'cannot_do']));
     expect(names).not.toContain('hunt'); // nothing to hunt at Main Complex
+    // Always offered (2026-12-18): the five private look-ups.
+    const check = tools.find((t) => t.name === 'check')!.parameters as { properties: { what: { enum: string[] } }; required: string[] };
+    expect(check.properties.what.enum).toEqual(['inventory', 'credits', 'map', 'weather', 'wanted']);
+    expect(check.required).toEqual(['what']);
     const move = tools.find((t) => t.name === 'move')!.parameters as { properties: { destination: { enum: string[] } } };
     expect(move.properties.destination.enum).toEqual(expect.arrayContaining(['Refinery', 'Abrogate Tavern']));
     const clarify = tools.find((t) => t.name === 'clarify')!.parameters as { properties: { action: { enum: string[] } } };
@@ -81,6 +85,11 @@ describe('parseDoCall', () => {
     expect(parseDoCall(call('roleplay', { summary: 'waves at Vael' }), s)).toEqual({ kind: 'roleplay', summary: 'waves at Vael' });
     expect(parseDoCall(call('roleplay', { summary: '  ' }), s)).toMatchObject({ kind: 'invalid' });
     expect(parseDoCall(call('look', {}), s)).toEqual({ kind: 'look' });
+    // A private look-up (2026-12-18): one of the five, else nothing.
+    expect(parseDoCall(call('check', { what: 'map' }), s)).toEqual({ kind: 'check', what: 'map' });
+    expect(parseDoCall(call('check', { what: 'credits' }), s)).toEqual({ kind: 'check', what: 'credits' });
+    expect(parseDoCall(call('check', { what: 'bank' }), s)).toEqual({ kind: 'invalid', reason: 'unknown check' });
+    expect(parseDoCall(call('check', {}), s)).toEqual({ kind: 'invalid', reason: 'unknown check' });
     expect(parseDoCall(call('cannot_do', { explanation: 'no' }), s)).toEqual({ kind: 'refuse', explanation: 'no' });
   });
 });

@@ -74,6 +74,8 @@ export interface DoResult {
   publicPost: string | null;
   /** A look at someone: the `/look` card, for the private reply. */
   card?: LookSeen;
+  /** More private messages after the reply (a long map). */
+  more?: string[];
 }
 
 const reasonsOf = (v: SafetyVerdict) => ({
@@ -100,6 +102,7 @@ function describe(a: DoAction): unknown {
     case 'gamble': return { kind: a.kind, game: a.game, bet: a.bet, manner: a.manner };
     case 'steal': case 'accuse': case 'apprehend': return { kind: a.kind, person: a.person.name, manner: a.manner };
     case 'look_at': return { kind: a.kind, person: a.person.name };
+    case 'check': return { kind: a.kind, what: a.what };
     case 'trade': return { kind: a.kind, person: a.person.name, offer: a.offer.name, offerQuantity: a.offerQuantity, want: a.want, wantQuantity: a.wantQuantity, manner: a.manner };
     default: return a;
   }
@@ -290,7 +293,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     const line = outcome.publicLine ?? null;
     output = line; // so the AI log shows what was posted (review)
     const done = finish('done', outcome.privateReply, line, line ? 'posted' : 'private');
-    return outcome.card ? { ...done, card: outcome.card } : done;
+    return { ...done, ...(outcome.card ? { card: outcome.card } : {}), ...(outcome.more?.length ? { more: outcome.more } : {}) };
   }
 
   // 7. Narration from the facts, through the output pass; else the plain line.

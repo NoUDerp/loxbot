@@ -20,6 +20,7 @@ import { accuse, apprehend } from '../../world/law.js';
 import { lookAt, noticedYou, noticeLine, shouldPostNotice, type LookSeen } from '../../world/look.js';
 import { buy, sell, shopListing } from '../../world/market.js';
 import { startSession } from '../../world/mining.js';
+import { balanceText, inventoryText, mapParts, wantedList, weatherSummary } from '../../world/playerInfo.js';
 import { consumeForMood } from '../../world/mood.js';
 import { attemptSteal, executeTrade, giveOne, stealItem } from '../../world/trading.js';
 import { GAME_NAME, TRADE_ANSWER_MS } from './risky.js';
@@ -39,6 +40,8 @@ export interface DoOutcome {
   publicLine?: string;
   /** A look at someone: the `/look` card, shown with the private reply. */
   card?: LookSeen;
+  /** More private messages after the reply (a map too long for one). */
+  more?: string[];
   /**
    * What only the player is told. Empty when the public line says it all
    * (roleplay): the private reply then goes away once that line is posted.
@@ -348,6 +351,20 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
     }
     case 'look':
       return { ok: true, privateReply: describeScene(scene) };
+    case 'check': {
+      // The commands' own words (2026-12-18), private, never narrated.
+      switch (action.what) {
+        case 'inventory': return { ok: true, privateReply: inventoryText(db, userId) };
+        case 'credits': return { ok: true, privateReply: balanceText(db, userId) };
+        case 'weather': return { ok: true, privateReply: weatherSummary(db, userId).message };
+        case 'wanted': return { ok: true, privateReply: wantedList(db, ctx.now) };
+        case 'map': {
+          const [first, ...rest] = mapParts(db, userId, ctx.now);
+          return { ok: true, privateReply: first, ...(rest.length ? { more: rest } : {}) };
+        }
+      }
+      break;
+    }
     case 'look_at': {
       // The game's own /look, once (it counts toward knowing them): the card, and the notice under the same limits.
       const out = lookAt(db, userId, action.person.userId, ctx.now);

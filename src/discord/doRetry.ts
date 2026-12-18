@@ -5,7 +5,7 @@
  * again. It can be pressed at once: an early press waits out the rest (at most
  * 15 s) and then sends. One press, one attempt; nothing repeats on its own.
  */
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType, type ChatInputCommandInteraction } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType, MessageFlags, type ChatInputCommandInteraction } from 'discord.js';
 import type { DoOutcome } from './doFlow.js';
 
 export const DO_RETRY_ID = 'do:retry';
@@ -47,6 +47,10 @@ export async function runDoWithRetry(
       // Nothing beyond the posted line (roleplay): the reply goes, rather than a "Done." (2026-12-17). A look's card stays.
       if (!outcome.reply && !outcome.embeds?.length) await interaction.deleteReply().catch(() => interaction.editReply({ content: 'Posted.', components: [] }).catch(() => {}));
       else await interaction.editReply({ content: outcome.reply, embeds: outcome.embeds ?? [], components: [] });
+      // A map too long for one message (2026-12-18): the rest privately, as /map sends it; place names never ping.
+      for (const part of outcome.more ?? []) {
+        await interaction.followUp({ content: part, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } }).catch(() => {});
+      }
       return;
     }
     if (round >= DO_RETRY_ROUNDS) {

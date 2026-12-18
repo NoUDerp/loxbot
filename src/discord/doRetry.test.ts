@@ -1,4 +1,4 @@
-import { ComponentType, EmbedBuilder, type ChatInputCommandInteraction } from 'discord.js';
+import { ComponentType, EmbedBuilder, MessageFlags, type ChatInputCommandInteraction } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 import { DO_RETRY_ID, DO_RETRY_ROUNDS, DO_RETRY_WINDOW_MS, runDoWithRetry } from './doRetry.js';
 import type { DoOutcome } from './doFlow.js';
@@ -85,6 +85,24 @@ describe('runDoWithRetry — Try again after the per-player wait (2026-12-17)', 
     const plain = fake([]);
     await runDoWithRetry(plain.interaction, 'lift the shard', async () => ({ reply: 'You lift Data Shard.' }), clock(0));
     expect((plain.interaction.editReply as unknown as { mock: { calls: [{ embeds?: unknown[] }][] } }).mock.calls[0]![0].embeds).toEqual([]);
+  });
+
+  it('a long map (2026-12-18): the rest comes as private follow-ups that ping no one, as /map sends it', async () => {
+    const { interaction, shown } = fake([]);
+    const followUp = vi.fn(async () => ({}));
+    (interaction as unknown as { followUp: typeof followUp }).followUp = followUp;
+    await runDoWithRetry(interaction, 'show my map', async () => ({ reply: 'part 1', more: ['part 2', 'part 3'] }), clock(0));
+    expect(shown).toEqual([{ content: 'part 1', button: null }]);
+    expect(followUp.mock.calls).toEqual([
+      [{ content: 'part 2', flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } }],
+      [{ content: 'part 3', flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } }],
+    ]);
+    // None: no follow-up.
+    const plain = fake([]);
+    const none = vi.fn(async () => ({}));
+    (plain.interaction as unknown as { followUp: typeof none }).followUp = none;
+    await runDoWithRetry(plain.interaction, 'look', async () => ({ reply: 'Here.' }), clock(0));
+    expect(none).not.toHaveBeenCalled();
   });
 
   it('a reply that is not the wait is shown as it is, with no button', async () => {

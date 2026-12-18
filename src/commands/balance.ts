@@ -1,18 +1,12 @@
 import { SlashCommandBuilder } from 'discord.js';
 import { getDb } from '../db/connection.js';
-import { getBalance, getPlayer } from '../db/repositories/players.js';
+import { balanceText } from '../world/playerInfo.js';
 import type { Command } from '../types.js';
 
 const balance: Command = {
   data: new SlashCommandBuilder().setName('balance').setDescription('Show your credit balance.'),
   async execute(interaction) {
-    const db = getDb(interaction.guildId!);
-    const player = getPlayer(db, interaction.user.id);
-    if (!player || player.state !== 'active') {
-      await interaction.editReply({ content: 'You need to register a character first.' });
-      return;
-    }
-    await interaction.editReply({ content: `💳 You have ${getBalance(db, interaction.user.id)} credits.` });
+    await interaction.editReply({ content: balanceText(getDb(interaction.guildId!), interaction.user.id) });
   },
 };
 

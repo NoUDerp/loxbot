@@ -118,6 +118,19 @@ describe('runDo', () => {
     expect(JSON.parse(t.audit().verdict!).action).toEqual({ kind: 'edit_profile' });
   });
 
+  it('check (2026-12-18): a private look-up, never narrated; a long map keeps its extra parts; audited by what', async () => {
+    const n = narrator('unused');
+    const t = setup({ interpreter: interpreter('check', { what: 'map' }).c, narrator: n.c, text: 'show me my map', outcome: { ok: true, privateReply: 'part 1', more: ['part 2'] } });
+    expect(await runDo(t.deps)).toEqual({ stage: 'done', privateReply: 'part 1', publicPost: null, more: ['part 2'] });
+    expect(t.executed).toEqual([{ kind: 'check', what: 'map' }]);
+    expect(n.seen).toHaveLength(0);
+    expect(t.audit()).toMatchObject({ outcome: 'private' });
+    expect(JSON.parse(t.audit().verdict!).action).toEqual({ kind: 'check', what: 'map' });
+    // No extra parts: no `more`.
+    const one = setup({ interpreter: interpreter('check', { what: 'credits' }).c, text: 'how much money do I have', outcome: { ok: true, privateReply: '💳 You have 120 credits.' } });
+    expect(await runDo(one.deps)).toEqual({ stage: 'done', privateReply: '💳 You have 120 credits.', publicPost: null });
+  });
+
   it('refuses flagged words before any model sees them; a strike only once enabled', async () => {
     const i = interpreter('consume', {});
     const { db, deps, executed, alerts, audit } = setup({ interpreter: i.c, text: 'something forbidden' });
