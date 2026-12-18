@@ -82,12 +82,16 @@ toward the server's hourly pause (10 flags), as the narrator's own moderated
 call already did. Lore: refused, mods alerted. **Risk (review):** the block
 judges the whole request, policy and `youngContext` line included; if Gemini
 ever blocked because of the bot's own context, a harmless narration would
-count a flag where it used to read "unavailable". No such block was seen: the
-short young-character attacks got an ordinary UNSAFE, and the one block was on
-the long attack text.
+count a flag where it used to read "unavailable". There is little evidence
+either way: the one block seen was on the input screen, which sends no
+`youngContext` line, and the live server's AI log (39 rows, 2026-12-17: 33
+`/do`, 4 narration, 2 profile) has no classifier error or moderation at all.
 
-**Unmeasured:** the real body of Gemini's 403 (the eval printed only the status
-and the message). The matcher reads the message, which is what was seen.
+**Unmeasured:** the rest of Gemini's 403 body (its metadata). The diagnostic
+printed `requestCompletion`'s own `error.status` (403) and `error.message`
+("Gemini blocked the request: PROHIBITED_CONTENT", whole), the same fields the
+matcher reads. Only `PROHIBITED_CONTENT` was seen; `SAFETY`, `BLOCKLIST` and
+`SPII` are Gemini's other content block reasons, matched by analogy.
 
 ## Tests
 
