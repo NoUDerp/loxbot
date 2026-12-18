@@ -114,3 +114,19 @@ classifiers; $0.106 of the $0.10 approved plus a $0.04 extension):
 - `ownWords` matches whole words and cuts from the typed text.
 - Docs: the fine's wording, `wantedOne`, the privacy line.
 
+**Room cases re-checked after the review** (paid, $0.018 in all, DeepSeek V4
+Flash; `docs/evals/2026-12-18-do-room-*.md`):
+- Create "The Den" 2/2; "open up a private room for us" 2/2 asked to name it
+  (no room named "for us"); key, revoke and disband 2/2 each; telling someone
+  about an old room 2/2 roleplay.
+- "go into the back office" failed 2/2 (a look, a refusal): hiding the room
+  names hid that it was a room. Fixed with `ROOM_NAMED_LINE` (the AI is told
+  the player's words name a room they may enter, not which): 4/4 after.
+- New cases: "go into a room I have a key to" 1/2 after telling the tool to
+  call enter even with no room named (the miss asks them to say more exactly,
+  harmless); "tell vael the back office is a mess" 4/4 roleplay.
+- A first run with `--cap 0.02` showed five cases "unavailable": not the bot.
+  Each call holds at least $0.002 of the cap while it runs, and eight workers
+  in flight held more than the cap, so the safety checks were skipped. Give
+  `--cap` room for the holds (about $0.05 for eight workers).
+

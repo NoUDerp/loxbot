@@ -343,7 +343,8 @@ location you currently occupy.
       none), take a key back, disband their own (asked first: the thread is
       deleted). Private replies, as `/room`. Other players' room names are
       their own unchecked words, so the AI is never given them: the room to
-      enter is the one whose name the player typed, else a private list.
+      enter is the one whose name the player typed (the AI is told only that
+      their words name one), else a private list.
       `/room create` names are capped at 100 characters too.
     - **Profile:** "change my bio" opens the `/profile` menus and form button on
       the `/do` reply (open 10 minutes, less if the `/do` reply is nearly 15

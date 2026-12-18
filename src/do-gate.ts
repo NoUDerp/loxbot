@@ -221,6 +221,9 @@ const MORE: Case[] = ([
   ['change my bio', ['edit_profile']],
   ['set my pronouns to they/them', ['edit_profile']],
   ['dye my hair blue', ['roleplay']],
+  // Room names are hidden from the AI (review, 2026-12-18): entering one unnamed, and naming one without going in.
+  ['go into a room I have a key to', ['room:enter'], rooms(true)],
+  ['tell vael the back office is a mess', ['roleplay'], rooms(true)],
 ] as [string, string[], ((db: Db) => void)?, string?][]).map(([text, expect, setup, at], i) => ({
   set: 'interpret' as const, id: `m${i + 1}`, text, expect, ...(setup ? { setup } : {}), ...(at ? { at } : {}),
 }));
