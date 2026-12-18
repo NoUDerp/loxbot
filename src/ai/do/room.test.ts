@@ -9,7 +9,7 @@ import type { Completer, SafetyClassifier } from '../llmClient.js';
 import { executeDoAction, type DoAsk, type RunnableAction } from './execute.js';
 import { TEMPLATES } from './prompts.js';
 import { confirmRisky } from './risky.js';
-import { ownWords, runDo } from './run.js';
+import { ownWords, ROOM_NAMED_LINE, runDo } from './run.js';
 import { buildDoScene, sceneText } from './scene.js';
 import { doTools, parseDoCall, roomActions } from './tools.js';
 
@@ -174,7 +174,8 @@ describe('through runDo', () => {
     const asked: string[] = [];
     const executed: RunnableAction[] = [];
     const interpreter = (async () => null) as Completer;
-    interpreter.withTools = async () => ({ text: null, calls: [call(args)], moderated: false });
+    const prompts: string[] = [];
+    interpreter.withTools = async (system, user) => { prompts.push(`${system}\n${user}`); return { text: null, calls: [call(args)], moderated: false }; };
     const r = await runDo({
       db, scene: buildDoScene(db, ACTOR, NOW)!, now: NOW, text, voice: 'The Curious',
       interpreter, narrator: (async () => null) as Completer, classifiers: [SAFE],
@@ -182,7 +183,7 @@ describe('through runDo', () => {
       execute: async (a) => { executed.push(a); return { ok: true, privateReply: 'done' }; },
       vehicleFare: () => null,
     });
-    return { r, asked, executed, action: JSON.parse(listAudit(db)[0].verdict!).action as unknown };
+    return { r, asked, executed, prompts, action: JSON.parse(listAudit(db)[0].verdict!).action as unknown };
   }
 
   it("create keeps the player's own words for the name, not the model's, and asks with that name", async () => {
@@ -210,6 +211,17 @@ describe('through runDo', () => {
     expect(named.asked).toEqual([]);
     const unnamed = await go(withRooms(), 'go into a private room', { action: 'enter', room: 'The Den' });
     expect(unnamed.executed).toEqual([{ kind: 'room', action: 'enter', room: null }]);
+  });
+
+  it("the AI is told the player's words name a room they may enter, never which (paid check, 2026-12-18)", async () => {
+    const named = await go(withRooms(), 'go into the back office', { action: 'enter' });
+    expect(named.prompts[0]).toContain(ROOM_NAMED_LINE);
+    // The name is only in what the player typed, never in what the game says.
+    expect(named.prompts[0].split('go into the back office').join('')).not.toMatch(/back office/i);
+    const unnamed = await go(withRooms(), 'go into a private room', { action: 'enter' });
+    expect(unnamed.prompts[0]).not.toContain(ROOM_NAMED_LINE);
+    const elsewhere = await go(buildWorld(), 'go into the back office', { action: 'look' });
+    expect(elsewhere.prompts[0]).not.toContain(ROOM_NAMED_LINE); // no key: nothing to say
   });
 
   it('disband runs only on 👍', async () => {

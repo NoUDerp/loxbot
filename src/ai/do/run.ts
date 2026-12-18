@@ -130,6 +130,9 @@ function describe(a: DoAction): unknown {
  * room's): found in what they typed (case aside, quotes trimmed), returned as
  * they wrote it; null when it isn't there or is too long for a room.
  */
+/** Added to the scene when the player's words name a room they may enter: that one is named, never which. */
+export const ROOM_NAMED_LINE = "- The player's message names a private room here that they hold a key to (its name is not given): to go into it, call room with action enter";
+
 export function ownWords(typed: string, name: string): string | null {
   const want = name.trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, '').trim();
   if (!want || Array.from(want).length > ROOM_NAME_MAX) return null;
@@ -211,7 +214,10 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   // 2. The interpreter picks one tool.
   if (!d.interpreter.withTools) return finish('unavailable', TEMPLATES.unavailable, null, 'private');
   if (young.length) log.young = { names: young };
-  const prompt = interpreterPrompt(sceneText(scene), input.text, young);
+  // A room the player's words name (paid check, 2026-12-18: hidden names left "go into the back office" a refusal):
+  // code finds it, and the AI is told only that one is named, never the name.
+  const namedRooms = scene.rooms.enterable.filter((r) => ownWords(input.text, r.name) !== null);
+  const prompt = interpreterPrompt(sceneText(scene) + (namedRooms.length ? `\n${ROOM_NAMED_LINE}` : ''), input.text, young);
   const reply = await d.interpreter.withTools(prompt.system, prompt.user, doTools(scene), 'auto');
   const call = reply.calls[0];
   if (call) log.call = { name: call.name, args: call.raw.slice(0, 500) };
@@ -301,9 +307,8 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   }
   // Which room to enter (review, 2026-12-18): the model never sees other players' room names, so it's the one
   // whose name the player typed; else execute asks with a private list.
-  if (run.kind === 'room' && run.action === 'enter' && !run.room) {
-    const named = scene.rooms.enterable.filter((r) => ownWords(input.text, r.name) !== null);
-    if (named.length === 1) run = { ...run, room: { threadId: named[0].threadId, name: named[0].name } };
+  if (run.kind === 'room' && run.action === 'enter' && !run.room && namedRooms.length === 1) {
+    run = { ...run, room: { threadId: namedRooms[0].threadId, name: namedRooms[0].name } };
   }
   // The fine asked about is the live one, and execute pays only that (review, 2026-12-18).
   if (run.kind === 'pay_fine') {

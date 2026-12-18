@@ -1149,7 +1149,11 @@ the content-safety layer (§7c) before it is posted.
       own room, enter, key with someone here, revoke with key holders,
       disband). Other players' room names (unscreened) are never in the tool
       or `sceneText` (review): `runDo` enters the one room whose name
-      `ownWords` finds in the typed text, else execute's private list.
+      `ownWords` finds in the typed text, else execute's private list. When
+      the typed text names one, the interpreter's scene gets
+      `ROOM_NAMED_LINE` (that a room is named, never which; paid check: without
+      it, "go into the back office" was refused or a look). The tool says to
+      call enter even when no room is named, never clarify.
       `ownWords` matches whole words (`\p{L}\p{N}` lookarounds, `iu`) and
       returns the typed spelling. `/room create`'s option has `max_length`
       100 (`ROOM_NAME_MAX`). A loot's `keep` names the dead character. Loot, craft, pillage and charter are in clarify's `ACTIONS`.
