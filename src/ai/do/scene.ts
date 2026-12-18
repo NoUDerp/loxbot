@@ -11,6 +11,7 @@ import { listDiscoveries } from '../../db/repositories/playerDiscoveries.js';
 import { getBalance, getPlayer, listActivePlayersAt } from '../../db/repositories/players.js';
 import type { Db } from '../../types.js';
 import { listCorpsesAt } from '../../db/repositories/corpses.js';
+import { charterableDestinations, ownedShips, type OwnedShip } from '../../world/charter.js';
 import { availableRecipes, recipeParts } from '../../world/crafting.js';
 import { availableEncounters } from '../../world/encounters.js';
 import { holderContents } from '../../world/inventory.js';
@@ -36,6 +37,8 @@ export interface ScenePerson { name: string; userId: string; label: string; want
  * remains"; numbered when two share it); `owner` the dead character's name.
  */
 export interface SceneRemains { label: string; corpseId: number; owner: string; own: boolean; items: SceneItem[] }
+/** One of the player's own ships; `label` is what the model picks (numbered when two share a name). */
+export type SceneShip = OwnedShip & { label: string };
 /** An item at the shop here, at its current price (credits each), with whole items in stock. `name` is the model's (unique) label; `display` the game's name. */
 export interface ShopEntry { name: string; display: string; itemId: string; price: number; stock: number }
 
@@ -88,6 +91,8 @@ export interface DoScene {
   recipes: { name: string; display: string; recipeId: string; inputs: string; outputs: string }[];
   /** Ruins here to pillage (2026-12-18). */
   ruins: { name: string; id: string }[];
+  /** At a starport, owning a ship (2026-12-18, `/do` charter): where they can fly it, and their ships. */
+  charter?: { destinations: { id: string; name: string }[]; ships: SceneShip[] };
   /** The player's own wanted status, if any (2026-12-18, `/do` pay_fine). */
   wanted: { crime: string; fine: number; finable: boolean } | null;
 }
@@ -155,6 +160,18 @@ function items(db: Db, holder: { type: 'player' | 'location' | 'corpse'; id: str
   );
 }
 
+/** Their own ships and the starports they can fly them to, at a starport; else undefined. */
+function charterAt(db: Db, userId: string): DoScene['charter'] {
+  const ships = ownedShips(db, userId);
+  const dests = charterableDestinations(db, userId);
+  if (ships.length === 0 || dests.length === 0) return undefined;
+  return {
+    destinations: uniqueNames(dests.map((d) => ({ id: d.id, name: starportName(db, d.id) })), (d) => d.name),
+    // Two of the same ship read "Scout" and "Scout #2"; `name` stays the game's.
+    ships: uniqueNames(ships.map((sh) => ({ name: sh.name, sh })), (x) => x.name).map((x) => ({ ...x.sh, label: x.name })),
+  };
+}
+
 /** Remains here that still hold something: the player's own, or "remains of <name>", numbered when two share a label. */
 function remainsAt(db: Db, userId: string, locationId: string): SceneRemains[] {
   const found = listCorpsesAt(db, locationId).flatMap((c) => {
@@ -219,6 +236,7 @@ export function buildDoScene(db: Db, userId: string, now: number): DoScene | nul
       return { name: r.name, display: r.name, recipeId: r.id, inputs, outputs };
     }), (r) => `${r.name} (${r.outputs})`),
     ruins: availableEncounters(db, userId, 'ruin', now).map((e) => ({ name: e.name, id: e.id })),
+    ...((charter) => (charter ? { charter } : {}))(charterAt(db, userId)),
     wanted: ((w) => (w ? { crime: w.crime, fine: w.fine, finable: !!w.finable } : null))(getWantedStatus(db, userId, now)),
   };
 }
@@ -256,6 +274,7 @@ export function sceneText(s: DoScene): string {
     ...(s.remains.length ? [`- Remains here: ${s.remains.map((r) => `${r.label} (holding ${counted(r.items)})`).join('; ')}`] : []),
     ...(s.recipes.length ? [`- Can be crafted here: ${s.recipes.map((r) => `${r.name} (${r.inputs} → ${r.outputs})`).join('; ')}`] : []),
     ...(s.ruins.length ? [`- Ruins to pillage here: ${list(s.ruins.map((r) => r.name))}`] : []),
+    ...(s.charter ? [`- The player's own ship${s.charter.ships.length > 1 ? 's' : ''}: ${s.charter.ships.map((sh) => sh.label).join(', ')} (can fly to ${s.charter.destinations.map((d) => d.name).join(', ')})`] : []),
     ...(s.wanted ? [`- The player is wanted for ${s.wanted.crime} (${s.wanted.finable ? `a fine of ${s.wanted.fine} credits settles it` : 'no fine can settle it'})`] : []),
   ].join('\n');
 }

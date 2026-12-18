@@ -131,7 +131,7 @@ const VERB: Record<ActionName, string> = {
   move: 'Go where?', pick_up: 'Pick up which?', drop: 'Drop which?', consume: 'Which one?',
   hunt: 'Hunt which?', gather: 'Gather which?', mine: 'Mine which?',
   buy: 'Buy which?', sell: 'Sell which?', steal: 'Steal from whom?', accuse: 'Accuse whom?', apprehend: 'Apprehend whom?', look_at: 'Look at whom?',
-  loot: 'Loot which remains?', craft: 'Craft which?', pillage: 'Pillage which?',
+  loot: 'Loot which remains?', craft: 'Craft which?', pillage: 'Pillage which?', charter: 'Fly to which starport?',
   // Never asked (more than one target each), but named for completeness.
   give: 'Give to whom?', trade: 'Trade with whom?', gamble: 'Which game?',
 };
@@ -164,6 +164,7 @@ export function optionLabel(a: DoAction): string {
     case 'loot': return a.remains.label;
     case 'craft': return a.recipe;
     case 'pillage': return a.ruin;
+    case 'charter': return a.destination;
     default: return a.kind;
   }
 }

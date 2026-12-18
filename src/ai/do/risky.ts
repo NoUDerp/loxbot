@@ -4,7 +4,10 @@
  * Nothing risky runs without the player's 👍 (run.ts).
  */
 import { getBalance } from '../../db/repositories/players.js';
-import { getStealChance, getWantedDurationMs, getWantedFine } from '../../db/repositories/config.js';
+import { getFuelItemId, getStealChance, getWantedDurationMs, getWantedFine } from '../../db/repositories/config.js';
+import { getStack } from '../../db/repositories/inventoryStacks.js';
+import { getRoute } from '../../db/repositories/transitRoutes.js';
+import { charterCost } from '../../world/charter.js';
 import type { Db } from '../../types.js';
 import { GAMBLE_GAMES, gambleProfit } from '../../world/gambling.js';
 import type { RunnableAction } from './execute.js';
@@ -25,6 +28,9 @@ const minutes = (ms: number) => {
   const m = Math.max(1, Math.round(ms / 60_000));
   return m === 1 ? '1 minute' : `${m} minutes`;
 };
+
+/** Seconds under two minutes, else minutes. */
+const duration = (ms: number) => (ms < 120_000 ? `${Math.max(1, Math.round(ms / 1000))} seconds` : minutes(ms));
 
 /** The question for a risky action, or null for a safe one. */
 export function confirmRisky(db: Db, scene: DoScene, run: RunnableAction): string | null {
@@ -48,6 +54,16 @@ export function confirmRisky(db: Db, scene: DoScene, run: RunnableAction): strin
       const w = scene.wanted;
       const balance = getBalance(db, scene.userId);
       return w?.finable && balance >= w.fine ? `Pay your fine of ${w.fine} credits? You have ${balance}. You will no longer be wanted.` : null;
+    }
+    // Flying their own ship burns fuel (2026-12-18): asked, with the fuel and the time; the ship is known by now.
+    case 'charter': {
+      const source = getRoute(db, scene.locationId);
+      if (!run.ship || !source) return null;
+      const { fuel, durationMs } = charterCost(source, run.ship);
+      const fuelId = getFuelItemId(db);
+      const held = fuelId ? getStack(db, 'player', scene.userId, fuelId)?.quantity ?? 0 : 0;
+      const uses = fuel > 0 ? ` It uses ${fuel} fuel (you have ${held})` : ' It uses no fuel';
+      return `Fly your ${run.ship.name} to ${run.destination}?${uses} and takes about ${duration(durationMs)}.`;
     }
     case 'trade': {
       const offer = `${run.offer.ref.kind === 'instance' ? 1 : run.offerQuantity}× ${run.offer.display}`;

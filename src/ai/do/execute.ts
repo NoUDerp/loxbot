@@ -13,6 +13,7 @@ import type { Db, MovementDeps, TradeItem } from '../../types.js';
 import { bookSeat, cancelSeat, seatDestination, seatMessage, starportName } from '../../world/departures.js';
 import { formatDeltas } from '../../discord/moodFormat.js';
 import { departFor } from '../../world/depart.js';
+import { beginCharter, charterCost } from '../../world/charter.js';
 import { craft, recipeParts } from '../../world/crafting.js';
 import { corpseContents, lootItem } from '../../world/death.js';
 import { applyEncounterDeath, resolveEncounter } from '../../world/encounters.js';
@@ -442,6 +443,16 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
         subtext: `Victory · ${lootLine}`,
         privateReply: `You raid ${ruin}! ${lootLine}`,
       };
+    }
+    case 'charter': {
+      // As /charter: the flight posts its own lines; the player is told privately.
+      if (!action.ship) return { ok: false, privateReply: 'No ship was chosen.' };
+      const r = await beginCharter(ctx.movement, userId, action.destId, action.ship.instanceId);
+      if (!r.ok) return { ok: false, privateReply: `Cannot charter: ${r.reason ?? 'not possible'}` };
+      const source = getRoute(db, scene.locationId);
+      const fuel = source ? charterCost(source, action.ship).fuel : 0;
+      const eta = r.arriveAt ? Math.round((r.arriveAt - ctx.movement.now()) / 1000) : 0;
+      return { ok: true, privateReply: `Chartered to ${action.destination} — ${fuel} fuel, arriving in ~${eta}s.` };
     }
     case 'pay_fine': {
       // /payfine's own words; private, never narrated.

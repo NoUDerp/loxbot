@@ -5,7 +5,7 @@
  * call back into a game action — or `invalid` — trusting nothing in it.
  */
 import type { ToolCall, ToolSpec } from '../llmClient.js';
-import type { DoScene, SceneItem, ScenePerson, SceneRemains } from './scene.js';
+import type { DoScene, SceneItem, ScenePerson, SceneRemains, SceneShip } from './scene.js';
 
 /** The short "how or why" every action may carry; screened before the narrator sees it. */
 export const MANNER_WORDS = 30;
@@ -18,7 +18,7 @@ const choice = (names: string[], description: string) => ({ type: 'string', enum
 
 export type ActionName = 'move' | 'pick_up' | 'drop' | 'consume' | 'hunt' | 'gather' | 'mine'
   | 'buy' | 'sell' | 'give' | 'gamble' | 'steal' | 'trade' | 'accuse' | 'apprehend' | 'look_at'
-  | 'loot' | 'craft' | 'pillage';
+  | 'loot' | 'craft' | 'pillage' | 'charter';
 export type Game = 'coinflip' | 'dice';
 /** What `check` looks up (2026-12-18): the private commands /inventory, /balance, /map, /weather and /wanted. */
 export const CHECKS = ['inventory', 'credits', 'map', 'weather', 'wanted'] as const;
@@ -46,6 +46,8 @@ export type DoAction =
   | { kind: 'pillage'; ruinId: string; ruin: string; manner?: string }
   /** The player's own fine paid (2026-12-18, as /payfine). */
   | { kind: 'pay_fine' }
+  /** Their own ship flown to another starport (2026-12-18, as /charter); ship null: asked when they have several. */
+  | { kind: 'charter'; destId: string; destination: string; ship: SceneShip | null }
   /** A private look-up (2026-12-18): the command's own text, never narrated. */
   | { kind: 'check'; what: CheckWhat }
   /** Another character here, looked over as `/look` does (2026-12-17). Private, so never narrated: no "how or why". */
@@ -79,6 +81,7 @@ function namesFor(scene: DoScene, action: ActionName): string[] {
     case 'loot': return scene.remains.map((r) => r.label);
     case 'craft': return scene.recipes.map((r) => r.name);
     case 'pillage': return scene.ruins.map((r) => r.name);
+    case 'charter': return scene.charter?.destinations.map((d) => d.name) ?? [];
   }
 }
 
@@ -114,6 +117,12 @@ export function doTools(scene: DoScene): ToolSpec[] {
     }, ['remains']));
   add('craft', 'Make something now from a recipe here, using items the character carries.', (n) => obj({ recipe: choice(n, 'The recipe'), manner }, ['recipe']));
   add('pillage', 'Raid a ruin here for what it holds. It can go badly.', (n) => obj({ ruin: choice(n, 'The ruin'), manner }, ['ruin']));
+  // Their own ship only: a flight on the public shuttle is book_shuttle. Never narrated: the flight posts its own lines.
+  add('charter', "Fly the character's own ship from this starport to another starport (uses fuel).", (n) =>
+    obj({
+      destination: choice(n, 'The starport'),
+      ...(scene.charter && scene.charter.ships.length > 1 ? { ship: choice(scene.charter.ships.map((sh) => sh.label), 'Which of their ships, if they named one') } : {}),
+    }, ['destination']));
   // Risky actions: each is confirmed with the player, in code-written words, before the game runs it.
   const carried = scene.carrying.map((i) => i.name);
   add('buy', 'Buy something from the shop here.', (n) => obj({ item: choice(n, 'The item'), quantity, manner }, ['item']));
@@ -303,6 +312,15 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
       const r = pick(scene.ruins, a.ruin);
       return r ? withManner({ kind: 'pillage', ruinId: r.id, ruin: r.name }) : { kind: 'invalid', reason: 'unknown ruin' };
     }
+    case 'charter': {
+      const c = scene.charter;
+      const d = c ? pick(c.destinations, a.destination) : undefined;
+      if (!c || !d) return { kind: 'invalid', reason: 'unknown starport' };
+      if (c.ships.length === 1) return { kind: 'charter', destId: d.id, destination: d.name, ship: c.ships[0] };
+      if (a.ship === undefined || a.ship === null || a.ship === '') return { kind: 'charter', destId: d.id, destination: d.name, ship: null };
+      const ship = pick(c.ships.map((sh) => ({ ...sh, name: sh.label })), a.ship);
+      return ship ? { kind: 'charter', destId: d.id, destination: d.name, ship: c.ships.find((sh) => sh.instanceId === ship.instanceId)! } : { kind: 'invalid', reason: 'unknown ship' };
+    }
     case 'pay_fine':
       return scene.wanted ? { kind: 'pay_fine' } : { kind: 'invalid', reason: 'not wanted' };
     case 'check':
@@ -333,11 +351,11 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
 }
 
 /** The actions clarify can ask about: one target each. Give, trade and gamble carry more than one, so the model must name them all. */
-const ACTIONS: ActionName[] = ['move', 'pick_up', 'drop', 'consume', 'hunt', 'gather', 'mine', 'buy', 'sell', 'steal', 'accuse', 'apprehend', 'look_at', 'loot', 'craft', 'pillage'];
+const ACTIONS: ActionName[] = ['move', 'pick_up', 'drop', 'consume', 'hunt', 'gather', 'mine', 'buy', 'sell', 'steal', 'accuse', 'apprehend', 'look_at', 'loot', 'craft', 'pillage', 'charter'];
 const ARG: Partial<Record<ActionName, string>> = {
   move: 'destination', pick_up: 'item', drop: 'item', consume: 'item', hunt: 'creature', gather: 'resource', mine: 'resource',
   buy: 'item', sell: 'item', steal: 'person', accuse: 'person', apprehend: 'person', look_at: 'person',
-  loot: 'remains', craft: 'recipe', pillage: 'ruin',
+  loot: 'remains', craft: 'recipe', pillage: 'ruin', charter: 'destination',
 };
 
 /** The model's first tool call as a checked game action. */

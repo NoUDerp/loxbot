@@ -108,6 +108,7 @@ function describe(a: DoAction): unknown {
     case 'craft': return { kind: a.kind, recipe: a.recipe, manner: a.manner };
     case 'pillage': return { kind: a.kind, ruin: a.ruin, manner: a.manner };
     case 'pay_fine': return { kind: a.kind };
+    case 'charter': return { kind: a.kind, destination: a.destination, ship: a.ship?.label ?? null };
     case 'trade': return { kind: a.kind, person: a.person.name, offer: a.offer.name, offerQuantity: a.offerQuantity, want: a.want, wantQuantity: a.wantQuantity, manner: a.manner };
     default: return a;
   }
@@ -265,6 +266,14 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
 
   // 5. Costs and risks are confirmed privately. A risky action runs only on 👍.
   if (run.kind === 'gamble' && run.bet === null) return finish('no-action', TEMPLATES.noBet, null, 'private');
+  // Several ships and none named (2026-12-18): which one, before the fuel question (as /charter asks).
+  if (run.kind === 'charter' && !run.ship) {
+    const ships = scene.charter?.ships ?? [];
+    const picked = ships.length ? await d.ask.choice('Which ship?', ships.map((sh) => sh.label)) : null;
+    const ship = picked === null ? undefined : ships[picked];
+    if (!ship) return finish('timed-out', TEMPLATES.timedOut, null, 'private');
+    run = { ...run, ship };
+  }
   const risky = confirmRisky(db, scene, run);
   if (risky) {
     const yes = await d.ask.yesNo(risky);
