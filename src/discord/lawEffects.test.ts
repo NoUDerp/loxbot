@@ -2,7 +2,7 @@ import type { Client } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 import { ACTOR, NOW, buildWorld } from '../ai/doEval/world.js';
 import type { MovementDeps } from '../types.js';
-import { afterAccuse, afterApprehend, afterCaughtStealing, doHooks, type LawSinks } from './lawEffects.js';
+import { afterAccuse, afterApprehend, afterCaughtStealing, afterPayFine, doHooks, type LawSinks } from './lawEffects.js';
 
 function sinks() {
   const calls: string[] = [];
@@ -24,6 +24,16 @@ describe('the law after-effects shared by the commands and /do', () => {
       'post main-complex: **The Curious** · ⚠️ <@kestrel> is caught trying to rob <@doran>!',
       'feed: ⚠️ Theft: Kestrel (<@kestrel>) caught robbing Doran (<@doran>) at <#main-complex>.',
     ]);
+  });
+
+  it('a fine paid (/payfine and /do, 2026-12-18): the role comes off, then the mod feed; nothing posted', async () => {
+    const db = buildWorld();
+    const { s, calls } = sinks();
+    await afterPayFine(db, s, ACTOR, { paidVictim: 30, paidSink: 70 });
+    expect(calls).toEqual(['role kestrel false', 'feed: 💰 Fine paid: Kestrel (<@kestrel>) — 30 restitution, 70 to the state.']);
+    const none = sinks();
+    await afterPayFine(db, none.s, ACTOR, { paidSink: 100 });
+    expect(none.calls[1]).toBe('feed: 💰 Fine paid: Kestrel (<@kestrel>) — 0 restitution, 100 to the state.');
   });
 
   it("an accusation: the target's role, the public line (in the location, or the command's own follow-up), the mod feed", async () => {

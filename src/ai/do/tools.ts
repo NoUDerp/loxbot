@@ -44,6 +44,8 @@ export type DoAction =
   | { kind: 'craft'; recipeId: string; recipe: string; manner?: string }
   /** A ruin here raided (2026-12-18, as /pillage). */
   | { kind: 'pillage'; ruinId: string; ruin: string; manner?: string }
+  /** The player's own fine paid (2026-12-18, as /payfine). */
+  | { kind: 'pay_fine' }
   /** A private look-up (2026-12-18): the command's own text, never narrated. */
   | { kind: 'check'; what: CheckWhat }
   /** Another character here, looked over as `/look` does (2026-12-17). Private, so never narrated: no "how or why". */
@@ -146,6 +148,10 @@ export function doTools(scene: DoScene): ToolSpec[] {
         cancel: { type: 'boolean', description: 'true only if they want to give up or cancel their seat' },
       }, []),
     });
+  }
+  // Only while the player is wanted (2026-12-18); whether a fine can settle it is the game's to say.
+  if (scene.wanted) {
+    tools.push({ name: 'pay_fine', description: "Pay the fine for the character's own crime, so they are no longer wanted.", parameters: { type: 'object', properties: {} } });
   }
   tools.push(
     { name: 'look', description: 'Look around: who and what is here, and where paths lead.', parameters: { type: 'object', properties: {} } },
@@ -297,6 +303,8 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
       const r = pick(scene.ruins, a.ruin);
       return r ? withManner({ kind: 'pillage', ruinId: r.id, ruin: r.name }) : { kind: 'invalid', reason: 'unknown ruin' };
     }
+    case 'pay_fine':
+      return scene.wanted ? { kind: 'pay_fine' } : { kind: 'invalid', reason: 'not wanted' };
     case 'check':
       return (CHECKS as readonly unknown[]).includes(a.what) ? { kind: 'check', what: a.what as CheckWhat } : { kind: 'invalid', reason: 'unknown check' };
     case 'edit_profile':

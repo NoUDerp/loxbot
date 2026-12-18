@@ -18,7 +18,7 @@ import { corpseContents, lootItem } from '../../world/death.js';
 import { applyEncounterDeath, resolveEncounter } from '../../world/encounters.js';
 import { resolveGamble } from '../../world/gambling.js';
 import { dropInstance, dropStack, holderContents, pickUpInstance, pickUpStack } from '../../world/inventory.js';
-import { accuse, apprehend } from '../../world/law.js';
+import { accuse, apprehend, paidFineText, payFine } from '../../world/law.js';
 import { lookAt, noticedYou, noticeLine, shouldPostNotice, type LookSeen } from '../../world/look.js';
 import { buy, sell, shopListing } from '../../world/market.js';
 import { startSession } from '../../world/mining.js';
@@ -70,6 +70,8 @@ export interface DoHooks {
   accused(accuserId: string, targetId: string, locationId: string): Promise<void>;
   /** An apprehension: the views, the role, the public line and the mod feed, as /apprehend. */
   apprehended(apprehenderId: string, targetId: string, res: { fromLocationId: string; respawnLocationId: string }): Promise<void>;
+  /** A fine paid (2026-12-18): the wanted role off and the mod feed, as /payfine. */
+  paidFine(userId: string, res: { paidVictim?: number; paidSink?: number }): Promise<void>;
   /** Ask another player 👍/👎 in a location channel, pinging only them. 'unavailable': the bot couldn't post or react there. */
   askOther(userId: string, locationId: string, question: string, timeoutMs: number): Promise<'yes' | 'no' | 'timeout' | 'unavailable'>;
 }
@@ -440,6 +442,13 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
         subtext: `Victory · ${lootLine}`,
         privateReply: `You raid ${ruin}! ${lootLine}`,
       };
+    }
+    case 'pay_fine': {
+      // /payfine's own words; private, never narrated.
+      const r = payFine(db, userId, ctx.now);
+      if (!r.ok) return { ok: false, privateReply: `Cannot pay fine: ${r.reason ?? 'not possible'}` };
+      await ctx.hooks.paidFine(userId, r);
+      return { ok: true, privateReply: paidFineText(r) };
     }
     case 'check':
       return checkReply(db, userId, action.what, ctx.now);

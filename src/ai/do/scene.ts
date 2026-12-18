@@ -14,7 +14,7 @@ import { listCorpsesAt } from '../../db/repositories/corpses.js';
 import { availableRecipes, recipeParts } from '../../world/crafting.js';
 import { availableEncounters } from '../../world/encounters.js';
 import { holderContents } from '../../world/inventory.js';
-import { isWanted } from '../../world/law.js';
+import { getWantedStatus, isWanted } from '../../world/law.js';
 import { shopListing } from '../../world/market.js';
 import { availableResources, biomeResourceFor } from '../../world/mining.js';
 import { reachableForPlayer } from '../../world/prison.js';
@@ -88,6 +88,8 @@ export interface DoScene {
   recipes: { name: string; display: string; recipeId: string; inputs: string; outputs: string }[];
   /** Ruins here to pillage (2026-12-18). */
   ruins: { name: string; id: string }[];
+  /** The player's own wanted status, if any (2026-12-18, `/do` pay_fine). */
+  wanted: { crime: string; fine: number; finable: boolean } | null;
 }
 
 function shuttleAt(db: Db, userId: string, hereId: string): SceneShuttle | undefined {
@@ -217,6 +219,7 @@ export function buildDoScene(db: Db, userId: string, now: number): DoScene | nul
       return { name: r.name, display: r.name, recipeId: r.id, inputs, outputs };
     }), (r) => `${r.name} (${r.outputs})`),
     ruins: availableEncounters(db, userId, 'ruin', now).map((e) => ({ name: e.name, id: e.id })),
+    wanted: ((w) => (w ? { crime: w.crime, fine: w.fine, finable: !!w.finable } : null))(getWantedStatus(db, userId, now)),
   };
 }
 
@@ -253,5 +256,6 @@ export function sceneText(s: DoScene): string {
     ...(s.remains.length ? [`- Remains here: ${s.remains.map((r) => `${r.label} (holding ${counted(r.items)})`).join('; ')}`] : []),
     ...(s.recipes.length ? [`- Can be crafted here: ${s.recipes.map((r) => `${r.name} (${r.inputs} → ${r.outputs})`).join('; ')}`] : []),
     ...(s.ruins.length ? [`- Ruins to pillage here: ${list(s.ruins.map((r) => r.name))}`] : []),
+    ...(s.wanted ? [`- The player is wanted for ${s.wanted.crime} (${s.wanted.finable ? `a fine of ${s.wanted.fine} credits settles it` : 'no fine can settle it'})`] : []),
   ].join('\n');
 }

@@ -5,7 +5,7 @@ import { getBalance, getPlayer, setPlayerLocation } from '../../db/repositories/
 import { upsertShopItem } from '../../db/repositories/shopItems.js';
 import type { Db, MovementDeps } from '../../types.js';
 import { holderContents } from '../../world/inventory.js';
-import { isWanted, markWanted } from '../../world/law.js';
+import { isWanted, markWanted, paidFineText } from '../../world/law.js';
 import { ACTOR, NOW, buildWorld, evalHooks } from '../doEval/world.js';
 import { executeDoAction, type DoHooks, type RunnableAction } from './execute.js';
 import { buildDoScene } from './scene.js';
@@ -197,3 +197,27 @@ describe('trade', () => {
     expect(await run('trade', { person: 'Vael', offer: 'Ferrite Ore', want: 'Glow Gland' })).toEqual({ ok: false, privateReply: 'Trade failed: They no longer have what you asked for.' });
   });
 });
+
+describe('pay_fine (2026-12-18)', () => {
+  it("pays as /payfine does, with /payfine's words; the role and the mod feed through the shared hook; nothing narrated", async () => {
+    const { db, log, run } = setup();
+    markWanted(db, { userId: ACTOR, crime: 'theft', finable: 1, fine: 100, victimId: 'vael' }, NOW - 1000);
+    const out = await run('pay_fine', {});
+    expect(out).toEqual({ ok: true, privateReply: paidFineText({ paidVictim: 50, paidSink: 50 }) });
+    expect(out.privateReply).toBe('Fine paid. 50 in restitution, 50 to the state. You are no longer wanted.');
+    expect(isWanted(db, ACTOR, NOW)).toBe(false);
+    expect(getBalance(db, ACTOR)).toBe(20);
+    expect(log).toEqual(['kestrel paid a fine (50 restitution, 50 to the state)']);
+  });
+
+  it("an unpayable crime or too few credits: the game's reason, and no hook", async () => {
+    const { db, log, run } = setup();
+    markWanted(db, { userId: ACTOR, crime: 'murder', finable: 0, fine: 0, victimId: null }, NOW - 1000);
+    expect(await run('pay_fine', {})).toEqual({ ok: false, privateReply: 'Cannot pay fine: This crime cannot be settled with a fine.' });
+    markWanted(db, { userId: ACTOR, crime: 'theft', finable: 1, fine: 500, victimId: null }, NOW - 1000);
+    expect(await run('pay_fine', {})).toEqual({ ok: false, privateReply: 'Cannot pay fine: You cannot afford the fine.' });
+    expect(log).toEqual([]);
+    expect(isWanted(db, ACTOR, NOW)).toBe(true);
+  });
+});
+

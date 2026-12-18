@@ -39,6 +39,7 @@ export function evalHooks(log: string[] = []): import('../do/execute.js').DoHook
     caughtStealing: async (thief, victim) => { log.push(`caught ${thief} robbing ${victim}`); },
     accused: async (accuser, target) => { log.push(`${accuser} accused ${target}`); },
     apprehended: async (by, target) => { log.push(`${by} apprehended ${target}`); },
+    paidFine: async (userId, res) => { log.push(`${userId} paid a fine (${res.paidVictim ?? 0} restitution, ${res.paidSink ?? 0} to the state)`); },
     askOther: async (userId, _loc, question) => { log.push(`asked ${userId}: ${question}`); return 'timeout'; },
   };
 }

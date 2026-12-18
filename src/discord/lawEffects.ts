@@ -62,12 +62,19 @@ export async function afterApprehend(
   await s.modFeed(`⚖️ Apprehend: ${feedWho(db, apprehenderId)} took down ${feedWho(db, targetId)}${feedWhere(res.fromLocationId)}.`);
 }
 
+/** A fine paid (/payfine and `/do`, 2026-12-18): the wanted role off, and the mod feed. */
+export async function afterPayFine(db: Db, s: LawSinks, userId: string, res: { paidVictim?: number; paidSink?: number }): Promise<void> {
+  await s.setWantedRole(userId, false);
+  await s.modFeed(`💰 Fine paid: ${feedWho(db, userId)} — ${res.paidVictim ?? 0} restitution, ${res.paidSink ?? 0} to the state.`);
+}
+
 /** `/do`'s hooks: the same after-effects, and a trade question in the location channel (as /trade asks). */
 export function doHooks(client: Client, guild: Guild | null, db: Db, movement: MovementDeps, sinks = discordLawSinks(client, guild, db)): DoHooks {
   return {
     caughtStealing: (thief, victim, loc) => afterCaughtStealing(db, sinks, thief, victim, loc),
     accused: (accuser, target, loc) => afterAccuse(db, sinks, accuser, target, loc),
     apprehended: (by, target, res) => afterApprehend(db, sinks, movement, by, target, res),
+    paidFine: (userId, res) => afterPayFine(db, sinks, userId, res),
     askOther: async (userId, locationId, question, timeoutMs) => {
       const channel = await sendable(client, locationId);
       if (!channel) return 'unavailable';

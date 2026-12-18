@@ -8,7 +8,8 @@ import type { ToolCall } from '../llmClient.js';
 import { createCorpse } from '../../db/repositories/corpses.js';
 import { setRecipe } from '../../db/repositories/recipes.js';
 import { setRecipeItem } from '../../db/repositories/recipeItems.js';
-import { buildDoScene } from './scene.js';
+import { markWanted } from '../../world/law.js';
+import { buildDoScene, sceneText } from './scene.js';
 import { asPredicate, doTools, parseDoCall } from './tools.js';
 
 function scene() {
@@ -101,6 +102,25 @@ describe('loot, craft and pillage (2026-12-18)', () => {
     expect(parseDoCall(call('clarify', { action: 'loot', options: ['remains of Doran'] }), s)).toMatchObject({
       kind: 'clarify', action: 'loot', options: [{ kind: 'loot', item: null }],
     });
+  });
+});
+
+describe('pay_fine (2026-12-18)', () => {
+  it('is offered only while the player is wanted, with nothing to name', () => {
+    const db = buildWorld();
+    const before = buildDoScene(db, ACTOR, NOW)!;
+    expect(before.wanted).toBeNull();
+    expect(doTools(before).map((t) => t.name)).not.toContain('pay_fine');
+    expect(parseDoCall(call('pay_fine', {}), before)).toEqual({ kind: 'invalid', reason: 'not wanted' });
+    markWanted(db, { userId: ACTOR, crime: 'murder', finable: 0, fine: 0, victimId: null }, NOW - 1000);
+    const s = buildDoScene(db, ACTOR, NOW)!;
+    expect(s.wanted).toEqual({ crime: 'murder', fine: 0, finable: false });
+    expect(doTools(s).find((t) => t.name === 'pay_fine')!.parameters).toEqual({ type: 'object', properties: {} });
+    expect(parseDoCall(call('pay_fine', {}), s)).toEqual({ kind: 'pay_fine' });
+    expect(sceneText(s)).toContain('- The player is wanted for murder (no fine can settle it)');
+    markWanted(db, { userId: ACTOR, crime: 'theft', finable: 1, fine: 80, victimId: null }, NOW - 1000);
+    expect(sceneText(buildDoScene(db, ACTOR, NOW)!)).toContain('- The player is wanted for theft (a fine of 80 credits settles it)');
+    expect(sceneText(before)).not.toContain('wanted for');
   });
 });
 

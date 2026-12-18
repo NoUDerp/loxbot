@@ -107,6 +107,7 @@ function describe(a: DoAction): unknown {
     case 'loot': return { kind: a.kind, remains: a.remains.label, item: a.item?.name ?? null, quantity: a.quantity, manner: a.manner };
     case 'craft': return { kind: a.kind, recipe: a.recipe, manner: a.manner };
     case 'pillage': return { kind: a.kind, ruin: a.ruin, manner: a.manner };
+    case 'pay_fine': return { kind: a.kind };
     case 'trade': return { kind: a.kind, person: a.person.name, offer: a.offer.name, offerQuantity: a.offerQuantity, want: a.want, wantQuantity: a.wantQuantity, manner: a.manner };
     default: return a;
   }

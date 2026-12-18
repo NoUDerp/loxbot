@@ -23,6 +23,7 @@ import { TEMPLATES } from './prompts.js';
 import { runDo, type RunDoDeps } from './run.js';
 import { buildDoScene } from './scene.js';
 import { createCorpse } from '../../db/repositories/corpses.js';
+import { markWanted } from '../../world/law.js';
 import { setRecipe } from '../../db/repositories/recipes.js';
 import { setRecipeItem } from '../../db/repositories/recipeItems.js';
 
@@ -157,6 +158,24 @@ describe('runDo', () => {
     await runDo(short.deps);
     expect(short.asked).toEqual([]);
     expect(short.executed).toHaveLength(1);
+  });
+
+  it('pay_fine (2026-12-18): asked first; a no pays nothing', async () => {
+    const make = () => {
+      const t = setup({ interpreter: interpreter('pay_fine', {}).c, text: 'pay off my fine' });
+      markWanted(t.db, { userId: ACTOR, crime: 'theft', finable: 1, fine: 100, victimId: null }, NOW - 1000);
+      t.deps.scene = buildDoScene(t.db, ACTOR, NOW)!;
+      return t;
+    };
+    const yes = make();
+    await runDo(yes.deps);
+    expect(yes.asked).toEqual(['Pay your fine of 100 credits? You have 120. You will no longer be wanted.']);
+    expect(yes.executed).toEqual([{ kind: 'pay_fine' }]);
+    expect(JSON.parse(yes.audit().verdict!).action).toEqual({ kind: 'pay_fine' });
+    const no = make();
+    no.deps.ask = { choice: async () => 0, yesNo: async () => false };
+    expect(await runDo(no.deps)).toMatchObject({ stage: 'declined' });
+    expect(no.executed).toEqual([]);
   });
 
   it('loot and pillage are audited by names, never ids (2026-12-18)', async () => {

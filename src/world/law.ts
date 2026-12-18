@@ -99,6 +99,10 @@ export function apprehend(
   }
 }
 
+/** What the player is told once a fine is paid (/payfine and `/do`). */
+export const paidFineText = (r: { paidVictim?: number; paidSink?: number }) =>
+  `Fine paid. ${r.paidVictim ? `${r.paidVictim} in restitution, ` : ''}${r.paidSink} to the state. You are no longer wanted.`;
+
 export function payFine(
   db: Db, userId: string, now: number,
 ): { ok: boolean; reason?: string; paidVictim?: number; paidSink?: number } {

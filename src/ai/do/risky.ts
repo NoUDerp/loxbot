@@ -43,6 +43,12 @@ export function confirmRisky(db: Db, scene: DoScene, run: RunnableAction): strin
       return `Accuse ${who(run.person)} of a crime? They become wanted for ${minutes(getWantedDurationMs(db))}, and anyone can then apprehend them, which kills their character. It's announced in the channel.`;
     case 'apprehend':
       return `Apprehend ${who(run.person)}? This kills their character: they wake at the respawn point and their belongings stay here for anyone to take. It's announced in the channel.`;
+    // Not a risky kind (nothing can go wrong), but it costs: asked when the game would take it (2026-12-18).
+    case 'pay_fine': {
+      const w = scene.wanted;
+      const balance = getBalance(db, scene.userId);
+      return w?.finable && balance >= w.fine ? `Pay your fine of ${w.fine} credits? You have ${balance}. You will no longer be wanted.` : null;
+    }
     case 'trade': {
       const offer = `${run.offer.ref.kind === 'instance' ? 1 : run.offerQuantity}× ${run.offer.display}`;
       return `Offer ${who(run.person)} ${offer} for ${run.wantQuantity}× ${run.want}? They are asked in the channel and have ${minutes(TRADE_ANSWER_MS)} to answer.`;
