@@ -888,7 +888,8 @@ day: see §28.
 
 - [ ] A long roleplay `/do` with a lot going on (a flirty line or an angry
   outburst, about 450 characters) → something is posted: the narration, or
-  the plain line in italics. Before, a reading past 240 characters posted
+  the plain line in italics (unless the reading calls someone "he" or "she"
+  nobody gave, as before). Before, a reading past 240 characters posted
   nothing; now it may be up to 400.
 - [ ] `/do drink my water, flipping a credit chip between my fingers` → if the
   narration mentions credits, the plain line is posted instead, with no flag

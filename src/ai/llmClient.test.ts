@@ -242,15 +242,25 @@ describe('createCompleter', () => {
       'Gemini blocked the request: PROHIBITED_CONTENTS',
       'This key is blocked in your region',
       'safety settings are not supported for this model',
+      'Your organization blocked the request: safety settings are locked', // the reasons are Gemini's, in capitals
     ]) {
       const client = createCompleter(opts(async () => reply(403, { error: { code: 403, message } })), { budget: unlimited });
       for (let i = 0; i < 3; i++) expect(await client.complete.detailed!('S', 'U'), message).toEqual({ text: null, moderated: false });
       expect(client.status(), message).toBe('paused');
     }
     for (const status of [400, 429, 502]) {
-      const res = await requestCompletion(opts(async () => reply(status, { error: { code: status, message: 'Gemini blocked the request: PROHIBITED_CONTENT' } })), 'S', 'U');
-      expect(res.moderated, String(status)).toBeUndefined();
+      const block = { error: { code: status, message: 'Gemini blocked the request: PROHIBITED_CONTENT' } };
+      expect((await requestCompletion(opts(async () => reply(status, block)), 'S', 'U')).moderated, String(status)).toBeUndefined();
+      expect((await requestCompletion(opts(async () => reply(200, block)), 'S', 'U')).moderated, `${status} in a 200 body`).toBeUndefined();
     }
+    const plain = await requestCompletion(opts(async () => reply(200, { error: { code: 403, message: 'guardrail' } })), 'S', 'U');
+    expect(plain.moderated, 'a plain 403 in a 200 body').toBeUndefined();
+  });
+
+  it("reads OpenRouter's moderation metadata on a 403 inside a 200 body too (one isModeration for both paths)", async () => {
+    const res = await requestCompletion(opts(async () => reply(200, { error: { code: 403, message: 'flagged', metadata: { reasons: ['hate'] } } })), 'S', 'U');
+    expect(res).toMatchObject({ moderated: true, error: { status: 403, message: 'flagged' } });
+    expect(costOf(res)).toBeUndefined(); // inside a 200 reply generation may have started: the hold is charged
   });
 
   it('pauses for 5 minutes after three failures in a row, then retries', async () => {

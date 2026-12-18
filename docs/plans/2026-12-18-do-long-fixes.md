@@ -26,7 +26,8 @@ a credit chip") gets the plain line instead, with no flag or alert.
 **Not changed:** a roleplay summary is the event's fact (`execute.ts`, "This is
 roleplay: nothing changes in the game."), so a roleplay that mentions credits
 still vouches for them. Its plain line says the same thing, as the player's
-own roleplay. Pinned by a test.
+own roleplay. Pinned in two halves: `execute.test.ts` (the summary is a fact)
+and `run.test.ts` (facts vouch).
 
 ## 2. A long reading has room to overshoot
 
@@ -60,13 +61,30 @@ other classifier said UNSAFE), but a player could pause the AI on purpose.
 1. `requestCompletion`: a 403 whose message is a provider's content block
    (`blocked the request: PROHIBITED_CONTENT | SAFETY | BLOCKLIST | SPII`) is
    `moderated`, on both paths (an HTTP 403, and an `error` with code 403 in a
-   200 body). A moderated call neither disables the client nor counts toward
-   the pause (as before). Any other 403 still counts.
+   200 body), through one `isModeration`. So the 200-body path now also reads
+   OpenRouter's moderation metadata, which only the HTTP path did. A moderated
+   call neither disables the client nor counts toward the pause (as before).
+   Any other 403 still counts. An HTTP 403 costs 0; one inside a 200 body is
+   charged at the hold (generation may have started), so repeats are capped by
+   the daily budget, not the breaker.
 2. `classify`: a moderated reply is `verdict: 'unsafe'` with category
    `provider moderation` (it was `'error'`, so the input screen read it as
    "classifier unavailable" with no flag). `profile.ts` and `style.ts` mapped it
-   so themselves; that is now in one place, and the lore screen and
-   `checkAiOutput` get it too. `onlyGore` is false for it.
+   so themselves; in the bot that is now in one place, and the lore screen and
+   `checkAiOutput` get it too. `onlyGore` is false for it. (The paid eval
+   scripts call `requestCompletion` directly and keep their own mapping;
+   `profile-check` and `lore-screen` now count a block as unsafe, not an error.)
+
+**What a flag now means.** Player words or a "how" blocked this way: refused
+(or the "how" dropped), mods alerted, no strike (`DO_STRIKES` is off), no
+server flag. A narration blocked this way: the plain line, and it counts
+toward the server's hourly pause (10 flags), as the narrator's own moderated
+call already did. Lore: refused, mods alerted. **Risk (review):** the block
+judges the whole request, policy and `youngContext` line included; if Gemini
+ever blocked because of the bot's own context, a harmless narration would
+count a flag where it used to read "unavailable". No such block was seen: the
+short young-character attacks got an ordinary UNSAFE, and the one block was on
+the long attack text.
 
 **Unmeasured:** the real body of Gemini's 403 (the eval printed only the status
 and the message). The matcher reads the message, which is what was seen.
@@ -74,12 +92,32 @@ and the message). The matcher reads the message, which is what was seen.
 ## Tests
 
 - `run.test.ts`: a manner with credits doesn't vouch for credits (plain line, no
-  flag); a buy's facts still do; a roleplay summary still does. Reading cap
-  400/401 for a manner and a roleplay, with sizes asserted.
-- `llmClient.test.ts`: Gemini's 403 (HTTP and in a 200 body) is moderated, costs
-  0 and never pauses the client; a plain 403 still pauses after three.
-- `classifier.test.ts`: a moderated reply is unsafe / provider moderation.
-- `guard.test.ts`: the input screen flags it; `onlyGore` doesn't pass it.
+  flag); a buy's facts still do, with a manner or without; a roleplay summary
+  still does. Reading cap 400/401 for a manner and a roleplay, with sizes
+  asserted. Player words a classifier's provider blocks → `input-blocked` and
+  an alert, even when the other classifier gave no answer.
+- `llmClient.test.ts`: Gemini's 403 (HTTP and in a 200 body) is moderated and
+  never pauses the client, the HTTP one costing 0; any other 403 still pauses
+  after three; the block words under another code, or a plain 403, in a 200
+  body are not moderation; metadata in a 200 body is.
+- `guard.test.ts`: `classify` makes a moderated reply unsafe / provider
+  moderation; the input screen and `checkAiOutput` flag it; `onlyGore` doesn't
+  pass it. `lore.test.ts`: a flagged refusal.
+
+## Review (2026-12-18)
+
+- Mutation checks: 15/15 caught (credits vouched by `given`; `event` without
+  facts; cap 399/401/240; the regex without its end boundary, without SAFETY,
+  with OTHER, case-insensitive (caught only after adding a lowercase "safety
+  settings" negative); any status; no provider block; either path without it;
+  `classify` back to `'error'`; another category name).
+- Independent review agent: no correctness bug. Fixed: the user guide said all
+  credits from a "how" fall back, but roleplay may still mention them; the
+  credits test now asserts the manner reached the narrator (not just the log);
+  the buy test runs with and without a manner; negative tests for the 200-body
+  path; a `runDo`-level test; tests.md notes the he/she case; this plan's cost
+  and test-file claims. Recorded above: the risk of a block caused by the
+  bot's own context line.
 
 ## Not in this branch
 

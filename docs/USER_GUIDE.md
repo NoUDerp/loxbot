@@ -341,9 +341,10 @@ detail of a long `/do` makes it into the line.
   minute. Talking about one ("I joke that Doran should be arrested") is just
   roleplay.
 - **What others see.** Buying, selling, giving, gambling and trades are
-  narrated in the channel, credits included. Only the game's own amounts
-  appear: if the narration of anything else mentions credits, even ones your
-  *how* brought up, the plain line is posted instead. `/sell`, `/give` and `/play`
+  narrated in the channel, credits included. Saying *how* you do something
+  can't add money: if the narration of another action mentions credits, even
+  ones your *how* brought up, the plain line is posted instead. Plain roleplay
+  ("I count my credits") may still mention them. `/sell`, `/give` and `/play`
   answer only you (`/buy` shows its list in the channel, but the purchase
   itself stays private). A successful theft is never posted: you pick
   what to take from a private list. Getting caught, an accusation and an

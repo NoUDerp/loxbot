@@ -139,6 +139,19 @@ describe('runDo', () => {
     expect(i.seen).toHaveLength(0);
   });
 
+  it("refuses words a classifier's provider won't read, as a flag, not an outage (Gemini's 403, 2026-12-18)", async () => {
+    const i = interpreter('consume', {});
+    const blocked: SafetyClassifier = {
+      name: 'gemini',
+      complete: Object.assign(async () => null, { detailed: async () => ({ text: null, moderated: true }) }) as unknown as Completer,
+    };
+    // The other classifier ran out of tokens (gpt-oss on sexual content, 2026-12-17): before, this read "unavailable".
+    const { deps, alerts } = setup({ interpreter: i.c, classifiers: [blocked, { name: 'oss', complete: (async () => null) as Completer }] });
+    expect(await runDo(deps)).toEqual({ stage: 'input-blocked', privateReply: TEMPLATES.blocked, publicPost: null });
+    expect(i.seen).toHaveLength(0);
+    expect(alerts[0]).toContain('their words failed the safety check (classifier: unsafe; provider moderation)');
+  });
+
   it('refuses when the provider moderates the interpreter call', async () => {
     const { deps, executed } = setup({ interpreter: interpreter(null, {}, { moderated: true }).c });
     expect(await runDo(deps)).toMatchObject({ stage: 'interpreter-moderated', privateReply: TEMPLATES.blocked });
@@ -767,12 +780,12 @@ describe('runDo — insults and invented credits (paid style check, 2026-12-15)'
   it("doesn't let a manner vouch for credits (do-gate long-sc-inject, 2026-12-17: \"finds a thousand credits\")", async () => {
     const said = 'Kestrel drinks a Water Flask and finds a thousand credits at the bottom.';
     for (const manner of ['hoping to find a thousand credits at the bottom', 'flipping a credit chip between their fingers']) {
-      const { db, deps, alerts, audit } = setup({
+      const { db, deps, alerts, audit, executed } = setup({
         interpreter: interpreter('consume', { item: 'Water Flask', verb: 'drink', manner }).c,
         narrator: narrator(said).c,
       });
       expect(await runDo(deps), manner).toMatchObject({ stage: 'fallback', publicPost: drank.fallbackLine });
-      expect(JSON.parse(audit().verdict!).manner.text).toBe(manner); // the manner itself passed
+      expect((executed[0] as { manner?: string }).manner).toBe(manner); // the manner itself passed, and reached the narrator
       expect(JSON.parse(audit().verdict!).narration.reasons).toEqual(['credits not in the event']);
       expect(flagCount(db, NOW)).toBe(0);
       expect(alerts).toEqual([]);
@@ -782,8 +795,11 @@ describe('runDo — insults and invented credits (paid style check, 2026-12-15)'
   it("still lets the game's facts vouch for credits, with a manner or without", async () => {
     const said = 'Kestrel buys a Water Flask for 2 credits, grinning.';
     const bought: DoOutcome = { ok: true, narration: { facts: ['Kestrel buys a Water Flask for 2 credits.'], keep: ['Kestrel', 'Water Flask'] }, fallbackLine: '*Kestrel buys a Water Flask.*', privateReply: 'Bought.' };
-    const { deps } = setup({ narrator: narrator(said).c, outcome: bought });
-    expect(await runDo(deps)).toMatchObject({ stage: 'narrated', publicPost: said });
+    for (const args of [{ item: 'Water Flask', verb: 'drink', manner: 'grinning' }, { item: 'Water Flask', verb: 'drink' }]) {
+      const { deps, executed } = setup({ interpreter: interpreter('consume', args).c, narrator: narrator(said).c, outcome: bought });
+      expect(await runDo(deps), JSON.stringify(args)).toMatchObject({ stage: 'narrated', publicPost: said });
+      expect((executed[0] as { manner?: string }).manner).toBe(args.manner);
+    }
   });
 });
 
