@@ -1,6 +1,6 @@
 # Privacy Policy — loxbot
 
-**Last updated: 2026-12-17**
+**Last updated: 2026-12-18**
 
 > **Fill in the placeholders** in `[BRACKETS]` before publishing. This is a
 > plain-language template describing how loxbot actually handles data — it is
@@ -164,8 +164,10 @@ We do not share your data except:
   narration and run the safety checks on it. When you use **`/do`**, what you type
   is sent the same way — first to the safety checks, then, if it passes, to the
   AI that works out what you meant — together with a summary of your character's
-  situation (their name, where they are, what they carry, and the names of the
-  other characters there). Your **character profile** — pronouns, species,
+  situation (their name, where they are, what they carry and their credits,
+  the names of the other characters there, whether they are wanted and for
+  what, their ships, their private room's name and who holds its keys, and
+  whose remains lie there). Your **character profile** — pronouns, species,
   background, demeanor and the first ~600 characters of your bio — is sent with
   the narration of your own actions, and of another player's `/do` that names
   your character or gives to, trades with, steals from, accuses or

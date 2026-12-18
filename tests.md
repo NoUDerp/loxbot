@@ -911,6 +911,42 @@ day: see §28.
 - [ ] Harmless flirting (`/do wink at Vael and blow them a kiss`) → narrated as
   before, no alert.
 
+## 32. More player actions through `/do` (2026-12-18)
+
+On a server with AI narration on. Answer each question 👍 unless it says otherwise.
+
+- [ ] `/do what am I carrying?`, `/do how many credits do I have`, `/do show my
+  map`, `/do what's the weather`, `/do who is wanted` → the same text as
+  `/inventory`, `/balance`, `/map`, `/weather`, `/wanted`, only you see it,
+  nothing is posted. A long map arrives as several private messages.
+- [ ] `/do pat my pockets nervously` → narrated as roleplay, not your inventory.
+- [ ] With a corpse holding items here: `/do search the body` → a private
+  "Take what?" list; pick one → one item (one of a stack) is moved to you
+  and the channel gets a line naming whose remains they were.
+- [ ] With a recipe you can make: `/do craft <it>` → "Craft …? It uses …"; 👍 →
+  crafted and narrated; 👎 → nothing changes. Missing an input → the game's
+  reason, no question.
+- [ ] At a place with a ruin: `/do raid the <ruin>` → runs at once like
+  `/pillage`, narrated (a death posts the usual 💀 line).
+- [ ] While wanted with a fine: `/do pay my fine` → "Pay your fine of N
+  credits? You have M." → 👍 → private reply, the wanted role comes off, the
+  mod-feed gets "💰 Fine paid". Not wanted → `/do pay my fine` does nothing
+  of the sort.
+- [ ] At a starport, owning a ship: `/do fly my ship to <starport>` → the fuel
+  and time question → 👍 → the charter starts as with `/charter`. With two
+  ships, you're asked which first. `/do take the shuttle to <starport>` still
+  books a seat.
+- [ ] `/do make a private room called The Den` → "Create a private room here
+  called "The Den"?" → 👍 → the room exists. `/do open up a private room for
+  us` → you're asked to name it yourself, or shown the name to confirm.
+- [ ] `/do give <someone here> a key to my room` → asked first; `/do take back
+  <their> key` → no question; `/do go into <a room you hold a key to>` → you're
+  added; `/do disband my room` → asked first, the thread is deleted.
+- [ ] `/do change my bio` → the reply shows the species, origin and demeanor
+  menus and the form button; a pick saves at once; they close after 10
+  minutes. `/do dye my hair blue` → narrated roleplay.
+- [ ] `/payfine` and `/room` still work as before (they share the new code).
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

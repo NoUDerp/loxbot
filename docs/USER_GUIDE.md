@@ -89,7 +89,8 @@ sheet. The welcome says when this applies to you.
 - `/profile` changes your whole profile: pick your species, origin and
   demeanor again from the server's lists (each saves at once), and its button
   opens the same form for your name, pronouns, bio and portrait. Only you see
-  it, and the menus close after 10 minutes. Asking `/do` to change your profile ("change my bio") points you here; a
+  it, and the menus close after 10 minutes. Asking `/do` to change your
+  profile ("change my bio") opens these same menus and button on its reply; a
   change in the story ("dye my hair") is roleplay and is narrated.
 - **Pronouns are yours to write.** In **Edit Character**, type any pronouns
   (they/them, she/her, xe/xem, "no pronouns, use my name"…), up to 30
@@ -311,7 +312,9 @@ detail of a long `/do` makes it into the line.
   exactly as the slash command would. The actions are move, pick up, drop, eat
   or drink, hunt, gather, mine, look around, look someone over, buy, sell,
   give, gamble, steal, trade, accuse, apprehend, book or cancel a shuttle
-  seat, or plain roleplay
+  seat, loot remains, craft, pillage a ruin, pay your fine, fly your own ship,
+  your private room, checking your things (below), opening your profile
+  editor, or plain roleplay
   such as a gesture, a line or a mood. The Curious then narrates the result in
   the channel. Plain roleplay gets no private reply, as the narration says it
   all; you're only told if it couldn't be posted.
@@ -321,6 +324,27 @@ detail of a long `/do` makes it into the line.
   somewhere else, nothing is booked and you're told where it goes. Elsewhere,
   asking to go to a place you know on another planet tells you to take a
   shuttle, and from which starport if you know one.
+- **Checking your things:** "what am I carrying?", "how many credits do I
+  have?", "show my map", "what's the weather?" or "who's wanted?" gives the
+  same answer as `/inventory`, `/balance`, `/map`, `/weather` or `/wanted`.
+  Only you see it, and nothing is narrated. Patting your pockets for others to
+  see is roleplay.
+- **Looting, crafting and pillaging:** "search Doran's body" takes something
+  from remains here, as `/loot` does. If you don't name an item, you pick one
+  from a private list, one at a time. "Craft a lamp kit" asks 👍/👎 first,
+  showing what it uses and makes. "Raid the old vault" runs straight away, as
+  `/pillage` does, and it can kill you. All three are narrated in the
+  channel; a loot names whose remains they were.
+- **Your fine, your ship, your room:** these work like their commands, and
+  the replies are private. "Pay my fine" works like `/payfine`. At a
+  starport, "fly my ship to Landing Port 36" works like `/charter`. If you have more
+  than one ship, you pick which; either way you're told the fuel and flight
+  time first. "Take the shuttle" still books a shuttle seat. For rooms: "make a room called The
+  Den" (the name must be in your own words, and you're shown it to confirm),
+  "go into the Back Office", "give Vael a key to my room", "take back Doran's
+  key" and "disband my room".
+- **Your profile:** "change my bio" or "set my pronouns" opens the `/profile`
+  menus and button on the reply. `/do` never changes your sheet itself.
 - **Looking someone over:** "look Vael over" or "inspect Vael" works like
   `/look`. Only you see their card, and nothing is narrated. If they notice,
   you're told and the same notice card is posted. A look meant to be seen,
@@ -337,7 +361,9 @@ detail of a long `/do` makes it into the line.
 - **Risky actions ask you first.** Before buying, selling, giving, gambling,
   stealing, trading, accusing or apprehending, you get a private 👍/👎 that says
   exactly what will happen: the price, the odds, the fine, or that apprehending
-  kills the other character. Nothing happens unless you press 👍 within a
+  kills the other character. So do crafting, paying a fine, flying your ship,
+  creating or disbanding a room (disbanding deletes its thread) and giving
+  someone a key. Nothing happens unless you press 👍 within a
   minute. Talking about one ("I joke that Doran should be arrested") is just
   roleplay.
 - **What others see.** Buying, selling, giving, gambling and trades are
@@ -453,7 +479,8 @@ and each player can turn it off for themselves.
   post. The mods get a private link to it, and the 🚩 disappears again so your
   report stays discreet.
 - **What is sent to AI providers:** while AI is on, character and place names,
-  profiles, `/do` text and the server's lore go to OpenRouter and the AI
+  profiles, `/do` text, private room names (with a `/do`) and the server's
+  lore go to OpenRouter and the AI
   provider it routes to. The bot uses only providers that don't keep or train
   on what they receive.
 - **The AI log:** every AI exchange is kept for 30 days for the server's GMs,

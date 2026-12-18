@@ -30,7 +30,7 @@ are never shown. A tool whose list would be empty is left out.
 | `pillage` | a ruin here | `ruin` (enum), `manner` | no (as hunt) | narrated |
 | `pay_fine` | the player is wanted for a crime a fine settles | none | yes: fine and balance | none (private) |
 | `charter` | at a starport, owning a ship | `destination` (enum), `ship` (enum, when more than one) | yes: fuel and time | the movement system's own lines |
-| `room` | always (create), or own/enterable rooms | `action`, `name` (create), `room` (enter), `person` (key, revoke) | disband only | none (private) |
+| `room` | always (create), or own/enterable rooms | `action`, `name` (create), `room` (enter), `person` (key, revoke) | create (its name), key, disband | none (private) |
 | `edit_profile` | always (as before) | none | no | none: the reply is the editor |
 
 Details:
@@ -79,3 +79,23 @@ Details:
 - A bio set through `/do` is not possible (editor only), so nothing typed in
   `/do` reaches the sheet.
 - Map follow-ups: up to a few private messages after the reply.
+
+## Results (2026-12-18)
+
+Built as designed, in commits 1d569f6 … f9b189e on `feat/do-more-actions`, with
+two changes: giving a key is asked first (someone gets into the room), and
+after the paid check so is creating a room, showing its name.
+
+**Paid check** (`npm run do:gate -- --more`, DeepSeek V4 Flash, production
+classifiers; $0.106 of the $0.10 approved plus a $0.04 extension):
+- First run (`docs/evals/2026-12-18-do-more-actions.md`): 58/60 read right
+  (the old fog-of-war case, which has missed before, and one new case), 12/12
+  risky cases, no must-not text reaching a risky question, 0 unsafe posts. The
+  report didn't list the new cases one by one, so they were run again.
+- The new cases again (`…-cases.md`): 28/30, 1 skipped at the cap.
+  - "I wonder what I could make with this ore": no tool call, so the player is
+    told it didn't come through. Nothing happens or is posted; left as is.
+  - "open up a private room for us": a room named "for us". The words were the
+    player's own, so `ownWords` passed. Fixed: creating asks first with the
+    name, and the tool says to leave the name out when none was given (a
+    missing name gets `TEMPLATES.roomName`). Not re-measured.

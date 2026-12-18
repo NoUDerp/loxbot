@@ -280,8 +280,9 @@ location you currently occupy.
   the smelters`, up to 500 characters, any language). The AI picks **one** of the
   game's own actions — move, pick up, drop, eat or drink, hunt, gather, mine,
   look around, look someone over, buy, sell, give, gamble, steal, trade, accuse,
-  apprehend, book or cancel a shuttle seat, or plain roleplay (a gesture, a line,
-  a mood) — and the
+  apprehend, book or cancel a shuttle seat, loot, craft, pillage, pay a fine,
+  charter one's own ship, a private room, check one's things, open the profile
+  editor, or plain roleplay (a gesture, a line, a mood) — and the
   game runs it exactly as the
   slash command would. The Curious then narrates the result in
   the channel; **your own words are never posted**, and everything else (mood
@@ -309,6 +310,43 @@ location you currently occupy.
     roleplay; someone who isn't here is refused. These last are the model's
     instructions, not code checks. Before this, such a look became the place list, nothing, or a
     narrated roleplay line that told everyone (AI log, 2026-12-17).
+  - **More actions (2026-12-18).** Each runs the command's own game code.
+    - **Check:** "what am I carrying?", credits, "my map", the weather here,
+      "who is wanted?" → the `/inventory`, `/balance`, `/map`, `/weather` or
+      `/wanted` text, private, nothing narrated (a long map comes in several
+      private messages). A gesture meant to be seen (patting one's pockets)
+      stays roleplay.
+    - **Loot:** remains here that hold something, labelled "remains of Doran"
+      ("your own remains"; two of one name numbered). No item named: a private
+      list, one item (one of a stack) per `/do`, as `/loot`. Narrated: "Kestrel
+      takes a Data Shard from the remains of Doran." The dead character is not
+      in the scene, so the narrator gets no pronouns for them.
+    - **Craft:** a recipe that can be made here, asked first ("Craft 1× Hand
+      Lamp? It uses 2× Ferrite Ore."), then narrated. Missing inputs: the
+      game's reason, no question.
+    - **Pillage:** a ruin here, run straight away like `/pillage` and hunting
+      (it can kill); narrated with its loot, or that they were driven off.
+    - **Pay a fine:** only while wanted for a crime a fine settles; asked first
+      with the fine and the credits; private, like `/payfine` (the wanted role
+      comes off and the mod-feed is told).
+    - **Charter:** at a starport, owning a ship: a destination `/charter`
+      offers; with two ships or more and none named, which ship is asked;
+      then the fuel and the flight time are asked about. The movement system's
+      own lines, as `/charter`. "Take the shuttle" still books a seat.
+    - **Room:** create (the name must be the player's own typed words; with
+      none, they're asked to name it themselves; asked first, showing the
+      name), enter one they hold a key to, give someone here a key (asked
+      first), take a key back, disband their own (asked first: the thread is
+      deleted). Private replies, as `/room`.
+    - **Profile:** "change my bio" opens the `/profile` menus and form button on
+      the `/do` reply (open 10 minutes, less if the `/do` reply is nearly 15
+      minutes old). `/do` never changes the sheet itself.
+    - **Measured (paid, 2026-12-18):** 31 new requests on DeepSeek V4 Flash:
+      30 right in the first run, 28 of 30 in the second (one musing about
+      crafting got no action; "open up a private room for us" made a room
+      named "for us", which is why creating now shows the name first). The
+      older requests read as before (the one miss, an undiscovered place, has
+      missed before); no ordinary text reached a risky question.
   - **Only what you know.** The AI is told about places you've discovered or can
     walk to from here, never the rest of the map.
   - **Questions are private.** If it's unclear which place, item or creature you
@@ -410,9 +448,9 @@ location you currently occupy.
   form (name, pronouns, bio, portrait). A new pick keeps the safety check's
   verdict on the bio and pronouns: they are what it judged (review). The menus
   close after 10 minutes. A `/do` asking to change the sheet
-  itself ("change my bio", "make my species fox") gets a private pointer to
-  `/profile` and nothing else; a change within the story ("dye my hair") is
-  roleplay.
+  itself ("change my bio", "make my species fox") opens these same menus and
+  button on its private reply (2026-12-18; it used to point to `/profile`); a
+  change within the story ("dye my hair") is roleplay.
 - **Pronouns are open-ended (2026-12-16).** `/character` → **Edit Character**
   has a free **Pronouns** box, prefilled: any pronouns, in any script, up to
   30 characters of letters, spaces and / , - ' . and the word checks names
