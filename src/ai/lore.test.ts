@@ -198,6 +198,14 @@ describe('screenLore', () => {
     expect(await screenLore(`${lore.join('\n\n')}\n\n## Weather\nThe network is down.`, [judge()])).toMatchObject({ ok: false, reason: 'classifier unavailable', flagged: false });
     expect(await screenLore(lore.join('\n\n'), [])).toMatchObject({ ok: false, reason: 'classifier unavailable' });
   });
+
+  it("counts a provider's moderation block as a refusal, not an outage (2026-12-18)", async () => {
+    const blocked: SafetyClassifier = {
+      name: 'g',
+      complete: Object.assign(async () => null, { detailed: async () => ({ text: null, moderated: true }) }) as never,
+    };
+    expect(await screenLore(lore.join('\n\n'), [blocked])).toMatchObject({ ok: false, reason: 'classifier: unsafe', flagged: true, categories: ['provider moderation'] });
+  });
 });
 
 describe('prompt markers in lore (review, 2026-12-15)', () => {

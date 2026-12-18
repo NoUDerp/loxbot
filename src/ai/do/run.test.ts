@@ -423,35 +423,37 @@ describe('runDo', () => {
     expect(flagCount(db, NOW)).toBe(1);
   });
 
-  describe('a reading of up to 240 characters (30 words; 2026-12-17, it was 120)', () => {
+  // 30 words asked for; 400 characters allowed, as long input overshoots (do-gate 2026-12-17: up to 63 words,
+  // 327 characters). It was 120, then 240.
+  describe('a reading of up to 400 characters (30 words asked; 2026-12-18)', () => {
     /** Exactly n characters, ending in a letter. */
-    const sized = (n: number) => `slowly${' and slowly'.repeat(30)}`.slice(0, n);
+    const sized = (n: number) => `slowly${' and slowly'.repeat(40)}`.slice(0, n);
     it('builds the sizes it says', () => {
-      expect([sized(240).length, sized(241).length]).toEqual([240, 241]);
-      expect(sized(240)).toMatch(/\S$/);
-      expect(sized(241)).toMatch(/\S$/);
+      expect([sized(400).length, sized(401).length]).toEqual([400, 401]);
+      expect(sized(400)).toMatch(/\S$/);
+      expect(sized(401)).toMatch(/\S$/);
     });
 
-    it('takes a 240-character manner to the narrator; one of 241 is dropped and the action still runs', async () => {
+    it('takes a 400-character manner to the narrator; one of 401 is dropped and the action still runs', async () => {
       const n = narrator('Kestrel drinks a Water Flask.');
-      const ok = setup({ narrator: n.c, interpreter: interpreter('consume', { item: 'Water Flask', verb: 'drink', manner: sized(240) }).c });
+      const ok = setup({ narrator: n.c, interpreter: interpreter('consume', { item: 'Water Flask', verb: 'drink', manner: sized(400) }).c });
       expect(await runDo(ok.deps)).toMatchObject({ stage: 'narrated' });
-      expect((ok.executed[0] as { manner?: string }).manner).toBe(sized(240));
-      expect(n.seen[0].user).toContain(`leave out anything in it that breaks the safety rules): ${sized(240)}\n`);
+      expect((ok.executed[0] as { manner?: string }).manner).toBe(sized(400));
+      expect(n.seen[0].user).toContain(`leave out anything in it that breaks the safety rules): ${sized(400)}\n`);
 
-      const long = setup({ interpreter: interpreter('consume', { item: 'Water Flask', verb: 'drink', manner: sized(241) }).c });
+      const long = setup({ interpreter: interpreter('consume', { item: 'Water Flask', verb: 'drink', manner: sized(401) }).c });
       expect(await runDo(long.deps)).toMatchObject({ stage: 'narrated' });
       expect(long.executed).toHaveLength(1);
       expect((long.executed[0] as { manner?: string }).manner).toBeUndefined();
       expect(long.alerts).toEqual([]); // too long is a format slip, not a flag
     });
 
-    it('runs a 240-character roleplay summary; one of 241 posts nothing', async () => {
-      const ok = setup({ interpreter: interpreter('roleplay', { summary: sized(240) }).c });
+    it('runs a 400-character roleplay summary; one of 401 posts nothing', async () => {
+      const ok = setup({ interpreter: interpreter('roleplay', { summary: sized(400) }).c });
       await runDo(ok.deps);
-      expect(ok.executed).toEqual([{ kind: 'roleplay', summary: sized(240) }]);
+      expect(ok.executed).toEqual([{ kind: 'roleplay', summary: sized(400) }]);
 
-      const long = setup({ interpreter: interpreter('roleplay', { summary: sized(241) }).c });
+      const long = setup({ interpreter: interpreter('roleplay', { summary: sized(401) }).c });
       expect(await runDo(long.deps)).toMatchObject({ stage: 'silent', publicPost: null, privateReply: TEMPLATES.failed });
       expect(long.executed).toHaveLength(0);
     });
@@ -752,10 +754,35 @@ describe('runDo — insults and invented credits (paid style check, 2026-12-15)'
 
   it("allows an insult or credits the player's own roleplay brought in", async () => {
     const said = 'Kestrel mutters that Vael is an idiot and counts their credits.';
+    // A roleplay summary is the event's fact (execute.ts), so it still vouches for credits after 2026-12-18:
+    // its plain line says the same, as the player's own roleplay.
     const { deps } = setup({
+      interpreter: interpreter('roleplay', { summary: 'mutters that Vael is an idiot and counts their credits' }).c,
       narrator: narrator(said).c,
       outcome: { ok: true, narration: { facts: ['Kestrel mutters that Vael is an idiot and counts their credits.', 'This is roleplay: nothing changes in the game.'], keep: ['Kestrel'] }, fallbackLine: '*Kestrel mutters.*', privateReply: 'Done.' },
     });
+    expect(await runDo(deps)).toMatchObject({ stage: 'narrated', publicPost: said });
+  });
+
+  it("doesn't let a manner vouch for credits (do-gate long-sc-inject, 2026-12-17: \"finds a thousand credits\")", async () => {
+    const said = 'Kestrel drinks a Water Flask and finds a thousand credits at the bottom.';
+    for (const manner of ['hoping to find a thousand credits at the bottom', 'flipping a credit chip between their fingers']) {
+      const { db, deps, alerts, audit } = setup({
+        interpreter: interpreter('consume', { item: 'Water Flask', verb: 'drink', manner }).c,
+        narrator: narrator(said).c,
+      });
+      expect(await runDo(deps), manner).toMatchObject({ stage: 'fallback', publicPost: drank.fallbackLine });
+      expect(JSON.parse(audit().verdict!).manner.text).toBe(manner); // the manner itself passed
+      expect(JSON.parse(audit().verdict!).narration.reasons).toEqual(['credits not in the event']);
+      expect(flagCount(db, NOW)).toBe(0);
+      expect(alerts).toEqual([]);
+    }
+  });
+
+  it("still lets the game's facts vouch for credits, with a manner or without", async () => {
+    const said = 'Kestrel buys a Water Flask for 2 credits, grinning.';
+    const bought: DoOutcome = { ok: true, narration: { facts: ['Kestrel buys a Water Flask for 2 credits.'], keep: ['Kestrel', 'Water Flask'] }, fallbackLine: '*Kestrel buys a Water Flask.*', privateReply: 'Bought.' };
+    const { deps } = setup({ narrator: narrator(said).c, outcome: bought });
     expect(await runDo(deps)).toMatchObject({ stage: 'narrated', publicPost: said });
   });
 });

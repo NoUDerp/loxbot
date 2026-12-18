@@ -86,8 +86,9 @@ export interface CompletionResult {
   toolCalls?: ToolCall[];
   /**
    * The provider's or OpenRouter's moderation blocked the content: a 403 whose
-   * error carries moderation metadata (`reasons`, `flagged_input`), or
-   * `finish_reason: content_filter`. About the text, not the key or the service.
+   * error carries moderation metadata (`reasons`, `flagged_input`) or is a
+   * provider's own block (`PROVIDER_BLOCK`), or `finish_reason: content_filter`.
+   * About the text, not the key or the service.
    */
   moderated?: true;
   ms: number;
@@ -146,6 +147,20 @@ function parseToolCalls(calls: unknown): ToolCall[] | undefined {
   return out.length ? out : undefined;
 }
 
+/**
+ * A provider's own content block, passed on as a 403 without OpenRouter's moderation metadata: "Gemini blocked
+ * the request: PROHIBITED_CONTENT" (a safety classifier on a long attack, do-gate 2026-12-17). Gemini's block
+ * reasons about content, exactly; its "OTHER" is not one.
+ */
+const PROVIDER_BLOCK = /\bblocked the request: (?:PROHIBITED_CONTENT|SAFETY|BLOCKLIST|SPII)\b/;
+
+/** Whether an error is moderation: about the text, not the key or the service. */
+function isModeration(status: number | undefined, error: ChatResponse['error']): boolean {
+  if (status !== 403 || !error) return false;
+  const meta = error.metadata;
+  return (!!meta && (Array.isArray(meta.reasons) || typeof meta.flagged_input === 'string')) || PROVIDER_BLOCK.test(error.message ?? '');
+}
+
 /** One raw call. Never throws; failures come back in `error`. The smoke script prints all of this. */
 export async function requestCompletion(opts: LlmOptions, system: string, user: string): Promise<CompletionResult> {
   const started = Date.now();
@@ -178,8 +193,7 @@ export async function requestCompletion(opts: LlmOptions, system: string, user: 
       // Error bodies may not be JSON (a proxy's HTML page); the status is what matters.
       const json = (await res.json().catch(() => ({}))) as ChatResponse;
       const rejected = res.status >= 400 && res.status < 500 && res.status !== 408;
-      const meta = json.error?.metadata;
-      const moderated = res.status === 403 && !!meta && (Array.isArray(meta.reasons) || typeof meta.flagged_input === 'string');
+      const moderated = isModeration(res.status, json.error);
       return {
         ...(moderated ? { moderated: true as const } : {}),
         text: null,
@@ -197,7 +211,10 @@ export async function requestCompletion(opts: LlmOptions, system: string, user: 
     const json = (await res.json()) as ChatResponse;
     const ms = Date.now() - started;
     if (json.error) {
-      return { text: null, finishReason: null, error: { status: json.error.code ?? 500, message: json.error.message ?? 'error' }, ms };
+      return {
+        ...(isModeration(json.error.code, json.error) ? { moderated: true as const } : {}),
+        text: null, finishReason: null, error: { status: json.error.code ?? 500, message: json.error.message ?? 'error' }, ms,
+      };
     }
     const choice = json.choices?.[0];
     if (!choice) return { text: null, finishReason: null, error: { status: 200, message: 'reply had no choices' }, ms };
@@ -245,7 +262,7 @@ export function costOf(res: CompletionResult): number | undefined {
 /**
  * A completer with a circuit breaker and a spend budget. A rejected key (401)
  * disables it until restart. Three failed calls in a row (out of credits, rate
- * limits, outages, a bad model name, moderation blocks) pause it for 5 minutes,
+ * limits, outages, a bad model name, any other 403) pause it for 5 minutes,
  * so lines don't each wait out a timeout or spend the cap. A moderation block
  * is about the content, not the key or the service, so it neither disables nor
  * counts toward the pause — otherwise one player could pause AI on every

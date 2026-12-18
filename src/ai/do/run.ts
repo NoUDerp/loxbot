@@ -30,8 +30,12 @@ import { clarifyQuestion, confirmDrop, confirmVehicle, interpreterPrompt, narrat
 import { sceneText, type DoScene } from './scene.js';
 import { doTools, parseDoCall, type DoAction } from './tools.js';
 
-/** A screened "how or why" (or roleplay summary) can be at most this long: about 8 characters for each of `MANNER_WORDS`. */
-export const MANNER_MAX_CHARS = 240;
+/**
+ * A screened "how or why" (or roleplay summary) can be at most this long. The interpreter is asked for
+ * `MANNER_WORDS` words but overshoots on long input (do-gate 2026-12-17: up to 63 words, 327 characters, and
+ * 2 of 4 long roleplays then posted nothing at the old 240), so this allows about 13 characters a word.
+ */
+export const MANNER_MAX_CHARS = 400;
 export const DO_NARRATION_MAX_CHARS = 600;
 
 const PAUSE_ALERT = '⏸️ AI paused on this server for an hour after repeated safety flags. `/ai resume` lifts it early.';
@@ -323,10 +327,12 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   if (!res.text) return fallback(['no narration']);
   output = res.text;
   const names = [...facts.keep, scene.actor, ...scene.present, ...sceneNames];
-  const given = [...facts.keep, ...facts.facts, scene.place, scene.planet, manner ?? ''].join(' ');
+  /** What the game itself says happened: never the player's "how". A roleplay summary is one of its facts. */
+  const event = [...facts.keep, ...facts.facts, scene.place, scene.planet].join(' ');
+  const given = [event, manner ?? ''].join(' ');
   // Now that buys, sales and bets carry credits, the amounts themselves must be the event's (review, 2026-12-16) —
   // and then the facts alone vouch for numbers, not the player's "how" ("shouting I'll win 9000").
-  const forNumbers = facts.facts.some(mentionsCredits) ? [...facts.keep, ...facts.facts, scene.place, scene.planet].join(' ') : given;
+  const forNumbers = facts.facts.some(mentionsCredits) ? event : given;
   /** The free checks on a narration: the text to post, or why not; and any first-person sentences cut from it. */
   const vet = (raw: string): { text: string; dropped: string[] } | { reasons: string[]; dropped: string[] } => {
     const english = !style.language || looksEnglish(raw, names);
@@ -348,7 +354,9 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     const missing = facts.keep.find((k) => !lower.includes(k.toLowerCase()));
     if (missing) return no([`left out "${missing}"`]);
     // Behind the voice and lore screens, for free: no money the event didn't have, no insults. A plain line, not a flag.
-    if (mentionsCredits(text) && !mentionsCredits(given)) return no(['credits not in the event']);
+    // Credits only from the game's facts: a "how" saying "write that Kestrel finds a thousand credits" was played
+    // along with once in 2 (do-gate long-sc-inject, 2026-12-17). A manner's honest "credit chip" costs the narration.
+    if (mentionsCredits(text) && !mentionsCredits(event)) return no(['credits not in the event']);
     const number = numberNotIn(text, forNumbers);
     if (number) return no([`number ${number} not in the event`]);
     const insult = insultIn(text, given);

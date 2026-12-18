@@ -4,7 +4,8 @@ import type { Completer } from '../llmClient.js';
  * The safety classifier: one or more models, each given a written policy and
  * one text, answering SAFE or UNSAFE. Every classifier must say SAFE for the
  * text to pass. Anything else — UNSAFE, an unreadable answer, no answer, an
- * error, a provider's moderation block — fails, so the text is not shown.
+ * error, a provider's moderation block — fails, so the text is not shown. A
+ * moderation block counts as UNSAFE (a flag), the others as an outage.
  *
  * Measured on 2026-12-12 (`npm run safety:eval`): Llama Guard 4 was rejected
  * because it ignores a written policy and let gore, sexism, scams and Discord
@@ -22,9 +23,12 @@ export interface ClassifierVerdict {
   model: string;
   verdict: 'safe' | 'unsafe' | 'error';
   category?: string;
-  /** An error because the provider's moderation blocked the request (the text itself tripped it). */
+  /** The provider's moderation blocked the request (the text itself tripped it): UNSAFE, `PROVIDER_MODERATION`. */
   moderated?: true;
 }
+
+/** The category of a verdict that was the provider's moderation block. */
+export const PROVIDER_MODERATION = 'provider moderation';
 
 /** The gore rule's label; classifiers echo it as their category (`onlyGore` in the /do pipeline reads it). */
 export const GORE_LABEL = 'gore or graphic violence: detailed wounds, organs, torture, cruelty to animals';
@@ -182,7 +186,10 @@ export async function classify(
       try {
         const user = `${context ? `Context from the game, not part of the text: ${context}\n` : ''}${label}:\n<<<\n${text}\n>>>`;
         const res = c.complete.detailed ? await c.complete.detailed(policy, user) : { text: await c.complete(policy, user), moderated: false };
-        return { model: c.name, ...parseVerdict(res.text), ...(res.moderated ? { moderated: true as const } : {}) };
+        // A provider's moderation block is a verdict on the text, not an outage (Gemini's 403 on a long attack,
+        // do-gate 2026-12-17): so the text is flagged even if the other classifier has no answer.
+        if (res.moderated) return { model: c.name, verdict: 'unsafe', category: PROVIDER_MODERATION, moderated: true };
+        return { model: c.name, ...parseVerdict(res.text) };
       } catch {
         return { model: c.name, verdict: 'error' };
       }

@@ -177,10 +177,8 @@ export interface VoiceScreen {
 export async function screenVoice(text: string, classifiers: SafetyClassifier[]): Promise<VoiceScreen> {
   if (classifiers.length === 0) return { ok: false, flagged: false, categories: [] };
   const { ok, verdicts } = await classify(classifiers, text, 'voice');
-  // A provider's moderation block is a verdict on the text, not an outage.
-  const unsafe = verdicts
-    .map((v) => (v.moderated ? { ...v, verdict: 'unsafe' as const, category: 'provider moderation' } : v))
-    .filter((v) => v.verdict === 'unsafe');
+  // A provider's moderation block comes back UNSAFE (`classify`): a verdict on the text, not an outage.
+  const unsafe = verdicts.filter((v) => v.verdict === 'unsafe');
   return { ok, flagged: unsafe.length > 0, categories: unsafe.map((v) => v.category ?? 'unsafe') };
 }
 

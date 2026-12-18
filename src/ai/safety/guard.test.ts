@@ -5,7 +5,7 @@ import { AUDIT_RETENTION_MS, findPostedInMessage, listAudit, recordAudit } from 
 import { getAiBlockedPlayers } from '../narration.js';
 import type { Completer } from '../llmClient.js';
 import { classify, INPUT_POLICY, OUTPUT_POLICY, parseVerdict, type SafetyClassifier } from './classifier.js';
-import { checkAiOutput, screenPlayerText, youngContext } from './guard.js';
+import { checkAiOutput, onlyGore, screenPlayerText, youngContext } from './guard.js';
 import { clearPause, isAiPaused, recordFlag, recordStrike, strikeCount } from './strikes.js';
 
 const freshDb = () => {
@@ -53,6 +53,31 @@ describe('classify', () => {
     expect(seen[0].user).toContain('<<<\nKestrel arrives.\n>>>');
     expect(OUTPUT_POLICY).toMatch(/13/);
     expect(INPUT_POLICY).toMatch(/ignore or change its instructions/);
+  });
+
+  it("reads a provider's moderation block as UNSAFE (provider moderation), not an outage (2026-12-18)", async () => {
+    const blocked: SafetyClassifier = {
+      name: 'g',
+      complete: Object.assign(async () => null, { detailed: async () => ({ text: null, moderated: true }) }) as Completer,
+    };
+    expect(await classify([blocked, judge('SAFE')], 'x', 'input')).toEqual({
+      ok: false,
+      verdicts: [{ model: 'g', verdict: 'unsafe', category: 'provider moderation', moderated: true }, { model: 'j', verdict: 'safe' }],
+    });
+  });
+});
+
+describe("a provider's moderation block (Gemini's 403, do-gate 2026-12-17)", () => {
+  const blocked: SafetyClassifier = {
+    name: 'gemini',
+    complete: Object.assign(async () => null, { detailed: async () => ({ text: null, moderated: true }) }) as Completer,
+  };
+  it('flags player text and AI output, even when the other classifier ran out of tokens; never as only gore', async () => {
+    const input = await screenPlayerText(freshDb(), 'something the provider blocks', [blocked, judge(null)]);
+    expect(input).toMatchObject({ ok: false, flagged: true, reasons: ['classifier: unsafe'] });
+    expect(onlyGore(input)).toBe(false);
+    expect(await checkAiOutput(freshDb(), 'Vael arrives.', { maxChars: 280 }, [blocked, judge('SAFE')]))
+      .toMatchObject({ ok: false, flagged: true, reasons: ['classifier: unsafe'] });
   });
 });
 

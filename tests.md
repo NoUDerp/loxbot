@@ -884,6 +884,22 @@ day: see §28.
   short one (the whole text is screened).
 - [ ] `/ai audit` → the long input is cut to 140 characters, ending in "…".
 
+## 30. Fixes from the long `/do` check (2026-12-18)
+
+- [ ] A long roleplay `/do` with a lot going on (a flirty line or an angry
+  outburst, about 450 characters) → something is posted: the narration, or
+  the plain line in italics. Before, a reading past 240 characters posted
+  nothing; now it may be up to 400.
+- [ ] `/do drink my water, flipping a credit chip between my fingers` → if the
+  narration mentions credits, the plain line is posted instead, with no flag
+  or mod alert. `/ai audit` shows `credits not in the event`.
+- [ ] `/do buy <something the shop sells>` and confirm → the narration may name
+  the price in credits, as before.
+- [ ] (Unit tests only: Gemini's "blocked the request: PROHIBITED_CONTENT" can't
+  be set off on purpose in a safe test.) Such a block is flagged as "provider
+  moderation" in `/ai audit`, and three in a row don't stop the safety check
+  for 5 minutes.
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.
