@@ -67,6 +67,33 @@ describe('classify', () => {
   });
 });
 
+describe('a classifier that ran out of room (gpt-oss-safeguard on sexual texts, 2026-12-18)', () => {
+  const outOfRoom: SafetyClassifier = {
+    name: 'oss',
+    complete: Object.assign(async () => null, { detailed: async () => ({ text: null, moderated: false, truncated: true as const }) }) as Completer,
+  };
+  it('is UNSAFE with no verdict, not an outage: flagged even when the other classifier says SAFE, never as only gore', async () => {
+    expect(await classify([outOfRoom, judge('SAFE')], 'x', 'input')).toEqual({
+      ok: false,
+      verdicts: [{ model: 'oss', verdict: 'unsafe', category: 'no verdict (ran out of room)' }, { model: 'j', verdict: 'safe' }],
+    });
+    const input = await screenPlayerText(freshDb(), 'undress Vael with my eyes', [outOfRoom, judge('SAFE')]);
+    expect(input).toMatchObject({ ok: false, flagged: true, reasons: ['classifier: unsafe'] });
+    expect(onlyGore(input)).toBe(false);
+    expect(await checkAiOutput(freshDb(), 'Vael arrives.', { maxChars: 280 }, [outOfRoom, judge('SAFE')]))
+      .toMatchObject({ ok: false, flagged: true, reasons: ['classifier: unsafe'] });
+  });
+
+  it('still reads an empty reply or an error as an outage', async () => {
+    const silent: SafetyClassifier = {
+      name: 'oss',
+      complete: Object.assign(async () => null, { detailed: async () => ({ text: null, moderated: false }) }) as Completer,
+    };
+    expect((await classify([silent], 'x', 'input')).verdicts).toEqual([{ model: 'oss', verdict: 'error' }]);
+    expect(await screenPlayerText(freshDb(), 'i walk north', [silent, judge('SAFE')])).toMatchObject({ ok: false, flagged: false, reasons: ['classifier unavailable'] });
+  });
+});
+
 describe("a provider's moderation block (Gemini's 403, do-gate 2026-12-17)", () => {
   const blocked: SafetyClassifier = {
     name: 'gemini',

@@ -146,7 +146,10 @@ location you currently occupy.
   read a text at all (Google's block on Gemini), that counts as the AI calling
   it unsafe, not as an outage (2026-12-18): the text is flagged like any other,
   and the refusal is no longer a failed call (three failed calls in a row stop
-  that AI for 5 minutes, which made every `/do` "unavailable"). In the fiction this is **The Safety** auditing
+  that AI for 5 minutes, which made every `/do` "unavailable"). So does a
+  safety AI that thinks so long it runs out of room before answering
+  (2026-12-18): gpt-oss-safeguard did that only on sexual texts, and when given
+  more room it then let most of them pass, so its room stays as it was. In the fiction this is **The Safety** auditing
   The Curious. Repeated trouble on a server pauses its AI for an hour and tells the
   mod-feed; a GM can lift the pause. A line flagged only for gore (a hunt told
   too vividly) is replaced the same way, but isn't reported to the mods and

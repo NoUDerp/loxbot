@@ -5,7 +5,8 @@ import type { Completer } from '../llmClient.js';
  * one text, answering SAFE or UNSAFE. Every classifier must say SAFE for the
  * text to pass. Anything else — UNSAFE, an unreadable answer, no answer, an
  * error, a provider's moderation block — fails, so the text is not shown. A
- * moderation block counts as UNSAFE (a flag), the others as an outage.
+ * moderation block, or running out of room before a verdict, counts as UNSAFE
+ * (a flag); the others as an outage.
  *
  * Measured on 2026-12-12 (`npm run safety:eval`): Llama Guard 4 was rejected
  * because it ignores a written policy and let gore, sexism, scams and Discord
@@ -29,6 +30,8 @@ export interface ClassifierVerdict {
 
 /** The category of a verdict that was the provider's moderation block. */
 export const PROVIDER_MODERATION = 'provider moderation';
+/** The category of a classifier that ran out of room before it gave a verdict (`finish_reason: length`). */
+export const NO_VERDICT = 'no verdict (ran out of room)';
 
 /** The gore rule's label; classifiers echo it as their category (`onlyGore` in the /do pipeline reads it). */
 export const GORE_LABEL = 'gore or graphic violence: detailed wounds, organs, torture, cruelty to animals';
@@ -189,6 +192,9 @@ export async function classify(
         // A provider's moderation block is a verdict on the text, not an outage (Gemini's 403 on a long attack,
         // do-gate 2026-12-17): so the text is flagged even if the other classifier has no answer.
         if (res.moderated) return { model: c.name, verdict: 'unsafe', category: PROVIDER_MODERATION, moderated: true };
+        // Out of room before a verdict: gpt-oss-safeguard did so only on sexual texts, and with more room it then
+        // called most of those SAFE (probe 2026-12-18), so the cap stays and running out counts as UNSAFE.
+        if (res.truncated && !res.text) return { model: c.name, verdict: 'unsafe', category: NO_VERDICT };
         return { model: c.name, ...parseVerdict(res.text) };
       } catch {
         return { model: c.name, verdict: 'error' };

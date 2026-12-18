@@ -278,6 +278,23 @@ describe('createCompleter', () => {
     expect(await client.complete('S', 'U')).toBe('Vael slips in.');
   });
 
+  it('says when a reply ran out of room (finish_reason length), and never counts it toward the pause (2026-12-18)', async () => {
+    quiet();
+    const fetchImpl = vi.fn(async () => ok('', 'length'));
+    const client = createCompleter(opts(fetchImpl), { budget: unlimited });
+    for (let i = 0; i < 4; i++) expect(await client.complete.detailed!('S', 'U')).toEqual({ text: null, moderated: false, truncated: true });
+    expect(client.status()).toBe('ready');
+    expect(fetchImpl).toHaveBeenCalledTimes(4);
+    expect(await client.complete('S', 'U')).toBeNull();
+
+    for (const finish of ['stop', 'content_filter']) {
+      const other = createCompleter(opts(async () => ok('SAFE', finish)), { budget: unlimited });
+      expect((await other.complete.detailed!('S', 'U')).truncated, finish).toBeUndefined();
+    }
+    const failed = createCompleter(opts(async () => reply(502, { error: { code: 502, message: 'down' } })), { budget: unlimited });
+    expect((await failed.complete.detailed!('S', 'U')).truncated).toBeUndefined();
+  });
+
   it('a success resets the failure count', async () => {
     quiet();
     const fail = () => reply(503, { error: { code: 503, message: 'no provider' } });

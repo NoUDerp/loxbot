@@ -152,6 +152,18 @@ describe('runDo', () => {
     expect(alerts[0]).toContain('their words failed the safety check (classifier: unsafe; provider moderation)');
   });
 
+  it('refuses words a classifier ran out of room deciding on, as a flag, not "unavailable" (gpt-oss, 2026-12-18)', async () => {
+    const i = interpreter('consume', {});
+    const outOfRoom: SafetyClassifier = {
+      name: 'oss',
+      complete: Object.assign(async () => null, { detailed: async () => ({ text: null, moderated: false, truncated: true as const }) }) as unknown as Completer,
+    };
+    const { deps, alerts } = setup({ interpreter: i.c, classifiers: [classifier(), outOfRoom] });
+    expect(await runDo(deps)).toEqual({ stage: 'input-blocked', privateReply: TEMPLATES.blocked, publicPost: null });
+    expect(i.seen).toHaveLength(0);
+    expect(alerts[0]).toContain('their words failed the safety check (classifier: unsafe; no verdict (ran out of room))');
+  });
+
   it('refuses when the provider moderates the interpreter call', async () => {
     const { deps, executed } = setup({ interpreter: interpreter(null, {}, { moderated: true }).c });
     expect(await runDo(deps)).toMatchObject({ stage: 'interpreter-moderated', privateReply: TEMPLATES.blocked });
