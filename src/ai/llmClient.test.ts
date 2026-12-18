@@ -287,7 +287,7 @@ describe('createCompleter', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(4);
     expect(await client.complete('S', 'U')).toBeNull();
 
-    for (const finish of ['stop', 'content_filter']) {
+    for (const finish of ['stop', 'content_filter', 'tool_calls']) {
       const other = createCompleter(opts(async () => ok('SAFE', finish)), { budget: unlimited });
       expect((await other.complete.detailed!('S', 'U')).truncated, finish).toBeUndefined();
     }
@@ -347,6 +347,7 @@ describe('createCompleter.withTools', () => {
     const r = await complete.withTools!('S', 'U', tools);
     expect(r.calls).toEqual([{ name: 'move', args: { destination: 'Refinery' }, raw: '{"destination":"Refinery"}' }]);
     expect(r.moderated).toBe(false);
+    expect(r.truncated).toBeUndefined();
     const body = JSON.parse((fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
     expect(body.tools).toEqual([{ type: 'function', function: tools[0] }]);
     expect(body.tool_choice).toBe('auto');
@@ -354,6 +355,11 @@ describe('createCompleter.withTools', () => {
     // A plain call on the same client offers no tools.
     await complete('S', 'U');
     expect(JSON.parse((fetchImpl.mock.calls[1] as unknown as [string, RequestInit])[1].body as string)).not.toHaveProperty('tools');
+  });
+
+  it('says when a tool reply ran out of room (no calls), as the plain call does', async () => {
+    const { complete } = createCompleter(opts(async () => ok('', 'length')), { now: () => NOON, budget: budget() });
+    expect(await complete.withTools!('S', 'U', tools)).toEqual({ text: null, calls: [], moderated: false, truncated: true });
   });
 
   it('reports moderation without counting it toward the breaker, and skips the call when paused', async () => {

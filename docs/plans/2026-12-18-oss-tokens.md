@@ -81,3 +81,28 @@ its own paid check.
   empty reply that wasn't cut off is still an outage.
 - `run.test.ts`: such player words → `input-blocked` with an alert naming "no
   verdict (ran out of room)".
+- `profile.test.ts`: a bio a classifier ran out of room on is refused, the
+  mods alerted.
+
+## Review (2026-12-18)
+
+- Mutation checks: 9/9 caught (classify ignoring `truncated`; reading it as
+  an error; with text too, caught after a test that an answer still wins; any
+  empty reply as no verdict; another category; the completer never or on any
+  non-stop finish setting it, caught after adding `tool_calls`; `detailed`
+  dropping it; counting it toward the breaker).
+- Independent review agent: no correctness bug. Fixed: the user guide and
+  tests.md said "can't reach an answer", which would cover timeouts and empty
+  replies (still outages); CODE MECHANICS' `ToolReply`; the paid scripts
+  `do-false-blocks` and `red-team` now read running out of room as production
+  does, and `do-gate`'s no-input-screen wrapper and `profile-check`'s
+  `watchSafety` keep `detailed` (they had dropped moderation too); tests for a
+  cut-off tool reply and a bio.
+- **Risks, recorded (the user chose this behaviour):**
+  - A bio refused this way stays refused until it is edited, with a mod alert
+    (an outage would have retried later). The same text can run out one time
+    and answer the next, so a harmless bio could be refused by chance.
+    Past profile checks saw gpt-oss errors only on bios meant to be refused.
+  - If a provider started cutting off most replies (say it ignored `@low`),
+    narrations would be flagged and count toward the server's hourly pause,
+    where before they read "unavailable"; no breaker stops that.

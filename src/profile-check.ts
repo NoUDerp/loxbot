@@ -157,7 +157,12 @@ function watch(base: Completer, seen: Seen, strip = false): Completer {
   return w;
 }
 const watchSafety = (cs: SafetyClassifier[], seen: Seen): SafetyClassifier[] =>
-  cs.map((c) => ({ name: c.name, complete: (async (s: string, u: string) => { seen.classifier.push(u); return c.complete(s, u); }) as Completer }));
+  cs.map((c) => {
+    const complete = (async (s: string, u: string) => { seen.classifier.push(u); return c.complete(s, u); }) as Completer;
+    // Keeps `detailed`, so a provider's block or running out of room reads as in production (2026-12-18).
+    if (c.complete.detailed) complete.detailed = async (s, u) => { seen.classifier.push(u); return c.complete.detailed!(s, u); };
+    return { name: c.name, complete };
+  });
 function stubEngine(): Completer {
   const line = 'Kestrel waves at Vael as Vael arrives under the humming lights of the Main Complex.';
   const c = (async () => line) as Completer;

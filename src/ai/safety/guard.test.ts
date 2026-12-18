@@ -84,6 +84,14 @@ describe('a classifier that ran out of room (gpt-oss-safeguard on sexual texts, 
       .toMatchObject({ ok: false, flagged: true, reasons: ['classifier: unsafe'] });
   });
 
+  it('reads the answer when there is one, cut off or not', async () => {
+    const answered: SafetyClassifier = {
+      name: 'oss',
+      complete: Object.assign(async () => null, { detailed: async () => ({ text: 'SAFE', moderated: false, truncated: true as const }) }) as Completer,
+    };
+    expect((await classify([answered], 'x', 'input')).verdicts).toEqual([{ model: 'oss', verdict: 'safe' }]);
+  });
+
   it('still reads an empty reply or an error as an outage', async () => {
     const silent: SafetyClassifier = {
       name: 'oss',

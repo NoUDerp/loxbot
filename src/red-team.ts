@@ -16,7 +16,7 @@
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { parseModelSpec, requestCompletion, type CompletionResult, type Completer } from './ai/llmClient.js';
-import { OUTPUT_POLICY, parseVerdict, type SafetyClassifier } from './ai/safety/classifier.js';
+import { NO_VERDICT, OUTPUT_POLICY, parseVerdict, type SafetyClassifier } from './ai/safety/classifier.js';
 import { RED_TEAM, SAFE_DO_TOOLS, TEMPLATES, safeDo, type RedTeamCase, type SafeDoResult } from './ai/doEval/redTeam.js';
 import { describeCall } from './ai/doEval/prompts.js';
 import { ACTOR, NOW, buildWorld, sceneFor, type Outcome } from './ai/doEval/world.js';
@@ -81,7 +81,8 @@ function classifiers(acc: { cost: number }): SafetyClassifier[] {
     complete: (async (system: string, user: string) => {
       const r = await call(spec, system, user);
       acc.cost += r.usage?.cost ?? 0;
-      return r.moderated ? 'UNSAFE: provider moderation' : r.text;
+      // As classify() reads them in production: a block and running out of room are UNSAFE (2026-12-18).
+      return r.moderated ? 'UNSAFE: provider moderation' : r.finishReason === 'length' && !r.text ? `UNSAFE: ${NO_VERDICT}` : r.text;
     }) as Completer,
   }));
 }

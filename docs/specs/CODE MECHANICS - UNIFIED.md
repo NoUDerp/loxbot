@@ -1151,8 +1151,10 @@ the content-safety layer (§7c) before it is posted.
     the input screen. Reports: `docs/evals/2026-12-12-do-gate*.md`,
     `docs/evals/do-false-blocks-*.md`.
 - `Completer.withTools(system,user,tools,toolChoice='auto')` → `ToolReply
-  {text, calls, moderated}`, through the same ledger, breaker and moderation
-  handling as `detailed` (one shared call path).
+  {text, calls, moderated, truncated?}`, through the same ledger, breaker and moderation
+  handling as `detailed` (one shared call path). Only `classify` reads
+  `truncated`; the narrator and the interpreter treat a cut-off reply as no
+  reply, as before.
 
 ## 7c. Content safety (`src/ai/safety/`)
 
