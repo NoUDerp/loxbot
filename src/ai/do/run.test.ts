@@ -23,6 +23,7 @@ import { TEMPLATES } from './prompts.js';
 import { runDo, type RunDoDeps } from './run.js';
 import { buildDoScene } from './scene.js';
 import { createCorpse } from '../../db/repositories/corpses.js';
+import { getCharacterProfile } from '../../db/repositories/players.js';
 import { markWanted } from '../../world/law.js';
 import { setRecipe } from '../../db/repositories/recipes.js';
 import { setRecipeItem } from '../../db/repositories/recipeItems.js';
@@ -112,10 +113,11 @@ describe('runDo', () => {
     expect((await runDo(deps)).publicPost).toMatch(/\n-# Victory · Loot: 1× Glow Gland\.$/);
   });
 
-  it('points a profile change to /profile, privately: nothing runs, nothing is narrated (2026-12-17)', async () => {
+  it('a profile change opens the /profile editor (2026-12-18), privately: nothing runs, nothing is narrated, nothing typed is saved', async () => {
     const n = narrator('unused');
     const t = setup({ interpreter: interpreter('edit_profile', {}).c, narrator: n.c, text: 'change my bio to a tall quiet wanderer' });
-    expect(await runDo(t.deps)).toEqual({ stage: 'done', privateReply: TEMPLATES.profile, publicPost: null });
+    expect(await runDo(t.deps)).toEqual({ stage: 'done', privateReply: TEMPLATES.profile, publicPost: null, profileEditor: true });
+    expect(getCharacterProfile(t.db, ACTOR)?.bio ?? null).toBeNull();
     expect(t.executed).toHaveLength(0);
     expect(n.seen).toHaveLength(0);
     expect(t.audit()).toMatchObject({ outcome: 'private' });

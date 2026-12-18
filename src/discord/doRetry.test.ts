@@ -4,6 +4,7 @@ import { DO_RETRY_ID, DO_RETRY_ROUNDS, DO_RETRY_WINDOW_MS, runDoWithRetry } from
 import type { DoOutcome } from './doFlow.js';
 
 const WAIT = 'Give it a moment — you can act again in 9s.';
+const TEMPLATES_PROFILE = 'To change your character, use `/profile`.';
 
 /** A fake /do reply: each press is answered from `presses` (null = no press before the window ends). */
 function fake(presses: (null | 'press' | 'press, update fails')[], deleteFails = false) {
@@ -103,6 +104,16 @@ describe('runDoWithRetry — Try again after the per-player wait (2026-12-17)', 
     (plain.interaction as unknown as { followUp: typeof none }).followUp = none;
     await runDoWithRetry(plain.interaction, 'look', async () => ({ reply: 'Here.' }), clock(0));
     expect(none).not.toHaveBeenCalled();
+  });
+
+  it('returns the outcome shown (so the command can open the profile editor), or null when none ran (2026-12-18)', async () => {
+    const shown = { reply: TEMPLATES_PROFILE, profileEditor: true as const };
+    expect(await runDoWithRetry(fake([]).interaction, 'change my bio', async () => shown, clock(0))).toBe(shown);
+    // The wait and no press: nothing ran.
+    expect(await runDoWithRetry(fake([null]).interaction, 'change my bio', async () => ({ reply: WAIT, retryAt: 9000 }), clock(0))).toBeNull();
+    // The wait past the limit: nothing ran.
+    const presses = Array.from({ length: DO_RETRY_ROUNDS }, () => 'press' as const);
+    expect(await runDoWithRetry(fake(presses).interaction, 'change my bio', async () => ({ reply: WAIT, retryAt: 0 }), clock(0))).toBeNull();
   });
 
   it('a reply that is not the wait is shown as it is, with no button', async () => {

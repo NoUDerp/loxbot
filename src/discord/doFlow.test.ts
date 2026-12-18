@@ -83,6 +83,12 @@ describe('performDo', () => {
     expect(posts).toEqual([]);
   });
 
+  it('a profile change (2026-12-18): the reply points to /profile and asks the command to open the editor; nothing posted', async () => {
+    const { deps, posts } = setup({ text: 'change my bio', ai: clients({ name: 'edit_profile', args: {}, raw: '' }, null) });
+    expect(await performDoOutcome(deps)).toEqual({ reply: TEMPLATES.profile, profileEditor: true });
+    expect(posts).toEqual([]);
+  });
+
   it('check: a map too long for one message brings its other parts along', async () => {
     const { db, deps } = setup({ text: 'show my map', ai: clients({ name: 'check', args: { what: 'map' }, raw: '' }, null) });
     for (let i = 0; i < 120; i++) {

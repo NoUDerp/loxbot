@@ -209,7 +209,7 @@ export function doTools(scene: DoScene): ToolSpec[] {
     },
     {
       name: 'edit_profile',
-      description: "Change the player's character sheet itself, outside the story: name, pronouns, bio or description, portrait, species, origin or demeanor. The game tells them how.",
+      description: "Change the player's character sheet itself, outside the story: name, pronouns, bio or description, portrait, species, origin or demeanor. The game opens the sheet's editor for them.",
       parameters: { type: 'object', properties: {} },
     },
     {

@@ -5,6 +5,7 @@ import { getDb } from '../db/connection.js';
 import { sendNarration } from '../discord/aiIdentity.js';
 import { performDoOutcome } from '../discord/doFlow.js';
 import { runDoWithRetry } from '../discord/doRetry.js';
+import { editorAfterDo } from '../discord/profileEditor.js';
 import { doHooks } from '../discord/lawEffects.js';
 import { buildMovementDeps } from '../discord/movementDeps.js';
 import { askChoice, askYesNo } from '../discord/reactionPrompt.js';
@@ -41,7 +42,9 @@ const doCommand: Command = {
         },
       });
     };
-    await runDoWithRetry(interaction, text, attempt);
+    const shown = await runDoWithRetry(interaction, text, attempt);
+    // "Change my bio" (2026-12-18): the /profile editor, on the reply, after the /do's own lock is released.
+    await editorAfterDo(interaction, db, shown);
   },
 };
 
