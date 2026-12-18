@@ -190,7 +190,7 @@ export function doTools(scene: DoScene): ToolSpec[] {
       description: "The character's private room here (a private thread): create one, enter one they have a key to, give someone here a key, take a key back, or disband their own.",
       parameters: obj({
         action: { type: 'string', enum: rooms, description: 'What to do' },
-        ...(rooms.includes('create') ? { name: { type: 'string', description: "For create: the new room's name, exactly as the player wrote it" } } : {}),
+        ...(rooms.includes('create') ? { name: { type: 'string', description: "For create: the name the player gave the new room, exactly as they wrote it; leave it out if they gave it no name" } } : {}),
         ...(rooms.includes('enter') ? { room: choice(enterable.map((r) => r.name), 'For enter: which room, if they named one') } : {}),
         ...(persons.length ? { person: choice(persons, 'For key: who here gets one; for revoke: whose key is taken back') } : {}),
       }, ['action']),

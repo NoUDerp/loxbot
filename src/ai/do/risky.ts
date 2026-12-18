@@ -68,6 +68,8 @@ export function confirmRisky(db: Db, scene: DoScene, run: RunnableAction): strin
     // A room's thread and all said in it go; a key lets someone in (2026-12-18).
     case 'room': {
       const name = scene.rooms.owned?.name ?? 'your room';
+      // Its name, shown first (2026-12-18, paid check: "open up a private room for us" made a room called "for us").
+      if (run.action === 'create') return `Create a private room here called "${run.name}"? Only you, and those you give a key to, can enter it.`;
       if (run.action === 'disband') return `Disband your room "${name}"? Its private thread, and everything said in it, is deleted.`;
       if (run.action === 'key') return `Give ${who(run.person)} a key to your room "${name}"? They can then enter it.`;
       return null;

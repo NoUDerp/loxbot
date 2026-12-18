@@ -94,13 +94,17 @@ describe('ownWords', () => {
 });
 
 describe('confirmations', () => {
-  it('disband and giving a key are asked; the others are not', () => {
+  it('creating (with its name), disbanding and giving a key are asked; the others are not', () => {
     const db = withRooms();
     const s = buildDoScene(db, ACTOR, NOW)!;
     const q = (args: Record<string, unknown>) => confirmRisky(db, s, parseDoCall(call(args), s) as RunnableAction);
     expect(q({ action: 'disband' })).toBe('Disband your room "The Den"? Its private thread, and everything said in it, is deleted.');
     expect(q({ action: 'key', person: 'Doran' })).toBe('Give Doran (<@doran>) a key to your room "The Den"? They can then enter it.');
     expect(q({ action: 'revoke', person: 'Vael' })).toBeNull();
+    const plain = buildWorld();
+    const none = buildDoScene(plain, ACTOR, NOW)!;
+    expect(confirmRisky(plain, none, parseDoCall(call({ action: 'create', name: 'The Den' }), none) as RunnableAction))
+      .toBe('Create a private room here called "The Den"? Only you, and those you give a key to, can enter it.');
     expect(q({ action: 'enter', room: 'Back Office' })).toBeNull();
   });
 });
@@ -152,17 +156,23 @@ describe('through runDo', () => {
     return { r, asked, executed, action: JSON.parse(listAudit(db)[0].verdict!).action as unknown };
   }
 
-  it("create keeps the player's own words for the name, not the model's", async () => {
+  it("create keeps the player's own words for the name, not the model's, and asks with that name", async () => {
     const t = await go(buildWorld(), 'Make a private room called the Smugglers\' Nook', { action: 'create', name: "The Smugglers' Nook" });
     expect(t.executed).toEqual([{ kind: 'room', action: 'create', name: "the Smugglers' Nook" }]);
-    expect(t.asked).toEqual([]);
+    expect(t.asked).toEqual(['Create a private room here called "the Smugglers\' Nook"? Only you, and those you give a key to, can enter it.']);
+    const no = await go(buildWorld(), 'open up a private room for us', { action: 'create', name: 'for us' }, false);
+    expect(no.executed).toEqual([]);
+    expect(no.r.stage).toBe('declined');
     expect(t.action).toEqual({ kind: 'room', action: 'create', name: "The Smugglers' Nook" });
   });
 
-  it("a name the player didn't type creates nothing: they're asked to name it themselves", async () => {
+  it("a name the player didn't type, or none, creates nothing: they're asked to name it themselves", async () => {
     const t = await go(buildWorld(), 'make me a cosy private room', { action: 'create', name: 'Cosy Hideaway' });
     expect(t.executed).toEqual([]);
     expect(t.r).toMatchObject({ stage: 'no-action', privateReply: TEMPLATES.roomName, publicPost: null });
+    const none = await go(buildWorld(), 'open up a private room for us', { action: 'create' });
+    expect(none.executed).toEqual([]);
+    expect(none.r).toMatchObject({ stage: 'no-action', privateReply: TEMPLATES.roomName, publicPost: null });
   });
 
   it('disband runs only on 👍', async () => {

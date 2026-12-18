@@ -221,6 +221,8 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   // 3. Checked against the scene; the model's own words are never shown.
   let action = parseDoCall(call, scene);
   log.action = describe(action);
+  // A room with no name given (2026-12-18, paid check): they're asked to name it themselves.
+  if (action.kind === 'invalid' && action.reason === 'no room name') return finish('no-action', TEMPLATES.roomName, null, 'private');
   if (action.kind === 'invalid') {
     const clarify = call?.name === 'clarify';
     return finish(clarify ? 'ask' : 'no-action', clarify ? TEMPLATES.ask : TEMPLATES.failed, null, 'private');
