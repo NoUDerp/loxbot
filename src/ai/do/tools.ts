@@ -5,7 +5,7 @@
  * call back into a game action — or `invalid` — trusting nothing in it.
  */
 import type { ToolCall, ToolSpec } from '../llmClient.js';
-import type { DoScene, SceneItem, ScenePerson } from './scene.js';
+import type { DoScene, SceneItem, ScenePerson, SceneRemains } from './scene.js';
 
 /** The short "how or why" every action may carry; screened before the narrator sees it. */
 export const MANNER_WORDS = 30;
@@ -17,7 +17,8 @@ const quantity = { type: 'integer', minimum: 1, description: 'How many (1 if not
 const choice = (names: string[], description: string) => ({ type: 'string', enum: names, description });
 
 export type ActionName = 'move' | 'pick_up' | 'drop' | 'consume' | 'hunt' | 'gather' | 'mine'
-  | 'buy' | 'sell' | 'give' | 'gamble' | 'steal' | 'trade' | 'accuse' | 'apprehend' | 'look_at';
+  | 'buy' | 'sell' | 'give' | 'gamble' | 'steal' | 'trade' | 'accuse' | 'apprehend' | 'look_at'
+  | 'loot' | 'craft' | 'pillage';
 export type Game = 'coinflip' | 'dice';
 /** What `check` looks up (2026-12-18): the private commands /inventory, /balance, /map, /weather and /wanted. */
 export const CHECKS = ['inventory', 'credits', 'map', 'weather', 'wanted'] as const;
@@ -37,6 +38,12 @@ export type DoAction =
   | { kind: 'steal' | 'accuse' | 'apprehend'; person: ScenePerson; manner?: string }
   | { kind: 'trade'; person: ScenePerson; offer: SceneItem; offerQuantity: number; wantItemId: string; want: string; wantQuantity: number; manner?: string }
   | { kind: 'look' }
+  /** From the remains of a dead character here (2026-12-18, as /loot); item null: the player picks, privately. */
+  | { kind: 'loot'; remains: SceneRemains; item: SceneItem | null; quantity: number; manner?: string }
+  /** One recipe made here (2026-12-18, as /craft). */
+  | { kind: 'craft'; recipeId: string; recipe: string; manner?: string }
+  /** A ruin here raided (2026-12-18, as /pillage). */
+  | { kind: 'pillage'; ruinId: string; ruin: string; manner?: string }
   /** A private look-up (2026-12-18): the command's own text, never narrated. */
   | { kind: 'check'; what: CheckWhat }
   /** Another character here, looked over as `/look` does (2026-12-17). Private, so never narrated: no "how or why". */
@@ -67,6 +74,9 @@ function namesFor(scene: DoScene, action: ActionName): string[] {
     // Two lists: offered only when someone is here and something is carried.
     case 'give': case 'trade': return scene.carrying.length ? (scene.people ?? []).map((p) => p.label) : [];
     case 'gamble': return scene.gambling ? ['coinflip', 'dice'] : [];
+    case 'loot': return scene.remains.map((r) => r.label);
+    case 'craft': return scene.recipes.map((r) => r.name);
+    case 'pillage': return scene.ruins.map((r) => r.name);
   }
 }
 
@@ -92,6 +102,16 @@ export function doTools(scene: DoScene): ToolSpec[] {
   add('hunt', 'Hunt a creature here. It can go badly.', (n) => obj({ creature: choice(n, 'The creature'), manner }, ['creature']));
   add('gather', 'Start gathering a resource here.', (n) => obj({ resource: choice(n, 'The resource'), manner }, ['resource']));
   add('mine', 'Start mining a resource here.', (n) => obj({ resource: choice(n, 'The resource'), manner }, ['resource']));
+  // The other commands' actions (2026-12-18).
+  add('loot', 'Take something from the remains of a dead character here (not things lying loose on the ground).', (n) =>
+    obj({
+      remains: choice(n, 'Whose remains'),
+      item: choice([...new Set(scene.remains.flatMap((r) => r.items.map((i) => i.name)))], 'The item, if they named one'),
+      quantity,
+      manner,
+    }, ['remains']));
+  add('craft', 'Make something now from a recipe here, using items the character carries.', (n) => obj({ recipe: choice(n, 'The recipe'), manner }, ['recipe']));
+  add('pillage', 'Raid a ruin here for what it holds. It can go badly.', (n) => obj({ ruin: choice(n, 'The ruin'), manner }, ['ruin']));
   // Risky actions: each is confirmed with the player, in code-written words, before the game runs it.
   const carried = scene.carrying.map((i) => i.name);
   add('buy', 'Buy something from the shop here.', (n) => obj({ item: choice(n, 'The item'), quantity, manner }, ['item']));
@@ -260,6 +280,23 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
     }
     case 'look':
       return { kind: 'look' };
+    case 'loot': {
+      const r = pick(scene.remains.map((x) => ({ ...x, name: x.label })), a.remains);
+      if (!r) return { kind: 'invalid', reason: 'unknown remains' };
+      const remains = scene.remains.find((x) => x.corpseId === r.corpseId)!;
+      if (a.item === undefined || a.item === null || a.item === '') return withManner({ kind: 'loot', remains, item: null, quantity: 1 });
+      const item = pick(remains.items, a.item);
+      if (!item) return { kind: 'invalid', reason: 'unknown item' };
+      return withManner({ kind: 'loot', remains, item, quantity: count(a.quantity, item.quantity) });
+    }
+    case 'craft': {
+      const r = pick(scene.recipes, a.recipe);
+      return r ? withManner({ kind: 'craft', recipeId: r.recipeId, recipe: r.display }) : { kind: 'invalid', reason: 'unknown recipe' };
+    }
+    case 'pillage': {
+      const r = pick(scene.ruins, a.ruin);
+      return r ? withManner({ kind: 'pillage', ruinId: r.id, ruin: r.name }) : { kind: 'invalid', reason: 'unknown ruin' };
+    }
     case 'check':
       return (CHECKS as readonly unknown[]).includes(a.what) ? { kind: 'check', what: a.what as CheckWhat } : { kind: 'invalid', reason: 'unknown check' };
     case 'edit_profile':
@@ -288,10 +325,11 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
 }
 
 /** The actions clarify can ask about: one target each. Give, trade and gamble carry more than one, so the model must name them all. */
-const ACTIONS: ActionName[] = ['move', 'pick_up', 'drop', 'consume', 'hunt', 'gather', 'mine', 'buy', 'sell', 'steal', 'accuse', 'apprehend', 'look_at'];
+const ACTIONS: ActionName[] = ['move', 'pick_up', 'drop', 'consume', 'hunt', 'gather', 'mine', 'buy', 'sell', 'steal', 'accuse', 'apprehend', 'look_at', 'loot', 'craft', 'pillage'];
 const ARG: Partial<Record<ActionName, string>> = {
   move: 'destination', pick_up: 'item', drop: 'item', consume: 'item', hunt: 'creature', gather: 'resource', mine: 'resource',
   buy: 'item', sell: 'item', steal: 'person', accuse: 'person', apprehend: 'person', look_at: 'person',
+  loot: 'remains', craft: 'recipe', pillage: 'ruin',
 };
 
 /** The model's first tool call as a checked game action. */

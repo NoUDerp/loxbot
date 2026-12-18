@@ -5,6 +5,9 @@ import { addDiscovery } from '../../db/repositories/playerDiscoveries.js';
 import { giveItem } from '../../world/inventory.js';
 import { ACTOR, NOW, buildWorld } from '../doEval/world.js';
 import type { ToolCall } from '../llmClient.js';
+import { createCorpse } from '../../db/repositories/corpses.js';
+import { setRecipe } from '../../db/repositories/recipes.js';
+import { setRecipeItem } from '../../db/repositories/recipeItems.js';
 import { buildDoScene } from './scene.js';
 import { asPredicate, doTools, parseDoCall } from './tools.js';
 
@@ -42,6 +45,62 @@ describe('doTools', () => {
     expect(field('consume', 'manner')).toContain('in at most 30 plain English words');
     expect(field('move', 'manner')).toContain('in at most 30 plain English words');
     expect(field('roleplay', 'summary')).toContain('in at most 30 plain English words');
+  });
+});
+
+describe('loot, craft and pillage (2026-12-18)', () => {
+  function rich() {
+    const db = buildWorld();
+    const corpse = createCorpse(db, { location_id: 'main-complex', owner_id: 'doran', died_at: 0 });
+    giveItem(db, { type: 'corpse', id: String(corpse) }, 'data-shard', 3, 0);
+    setRecipe(db, { id: 'lamp-kit', name: 'Lamp Kit', required_biome: null });
+    setRecipeItem(db, 'lamp-kit', 'input', 'ferrite-ore', 2);
+    setRecipeItem(db, 'lamp-kit', 'output', 'hand-lamp', 1);
+    return { db, corpse, s: buildDoScene(db, ACTOR, NOW)! };
+  }
+  type Params = { properties: Record<string, { enum?: string[] }>; required: string[] };
+  const params = (tools: ReturnType<typeof doTools>, name: string) => tools.find((t) => t.name === name)?.parameters as Params | undefined;
+
+  it('are offered only where there is something: remains holding things, a recipe, a ruin', () => {
+    expect(doTools(scene()).map((t) => t.name)).not.toEqual(expect.arrayContaining(['loot']));
+    expect(doTools(scene()).map((t) => t.name).filter((n) => ['loot', 'craft', 'pillage'].includes(n))).toEqual([]);
+    const tools = doTools(rich().s);
+    expect(params(tools, 'loot')).toMatchObject({ required: ['remains'], properties: { remains: { enum: ['remains of Doran'] }, item: { enum: ['Data Shard'] } } });
+    expect(params(tools, 'craft')).toMatchObject({ required: ['recipe'], properties: { recipe: { enum: ['Lamp Kit'] } } });
+    expect(params(tools, 'pillage')).toBeUndefined();
+    // Clarifiable, by their one target.
+    expect(params(tools, 'clarify')!.properties.action.enum).toEqual(expect.arrayContaining(['loot', 'craft']));
+  });
+
+  it('parse: loot with or without an item; an item not in those remains, or unknown remains, is invalid', () => {
+    const { s, corpse } = rich();
+    const remains = s.remains[0];
+    expect(remains.corpseId).toBe(corpse);
+    expect(parseDoCall(call('loot', { remains: 'Remains of Doran', item: 'data shard', quantity: 9, manner: 'grimly' }), s)).toEqual({
+      kind: 'loot', remains, item: remains.items[0], quantity: 3, manner: 'grimly',
+    });
+    expect(parseDoCall(call('loot', { remains: 'remains of Doran' }), s)).toEqual({ kind: 'loot', remains, item: null, quantity: 1 });
+    expect(parseDoCall(call('loot', { remains: 'remains of Doran', item: 'Hand Lamp' }), s)).toEqual({ kind: 'invalid', reason: 'unknown item' });
+    expect(parseDoCall(call('loot', { remains: 'remains of Vael', item: 'Data Shard' }), s)).toEqual({ kind: 'invalid', reason: 'unknown remains' });
+  });
+
+  it('parse: craft by recipe name, pillage by ruin; unknown ones are invalid', () => {
+    const { s } = rich();
+    expect(parseDoCall(call('craft', { recipe: 'lamp kit', manner: 'carefully' }), s)).toEqual({ kind: 'craft', recipeId: 'lamp-kit', recipe: 'Lamp Kit', manner: 'carefully' });
+    expect(parseDoCall(call('craft', { recipe: 'Fuel Cell' }), s)).toEqual({ kind: 'invalid', reason: 'unknown recipe' });
+    expect(parseDoCall(call('pillage', { ruin: 'Old Vault' }), s)).toEqual({ kind: 'invalid', reason: 'unknown ruin' });
+    const withRuin = { ...s, ruins: [{ name: 'Old Vault', id: 'old-vault' }] };
+    expect(parseDoCall(call('pillage', { ruin: 'old vault' }), withRuin)).toEqual({ kind: 'pillage', ruinId: 'old-vault', ruin: 'Old Vault' });
+  });
+
+  it('clarify lists real recipes or remains to choose from', () => {
+    const { s } = rich();
+    expect(parseDoCall(call('clarify', { action: 'craft', options: ['Lamp Kit', 'Nothing'] }), s)).toEqual({
+      kind: 'clarify', action: 'craft', options: [{ kind: 'craft', recipeId: 'lamp-kit', recipe: 'Lamp Kit' }],
+    });
+    expect(parseDoCall(call('clarify', { action: 'loot', options: ['remains of Doran'] }), s)).toMatchObject({
+      kind: 'clarify', action: 'loot', options: [{ kind: 'loot', item: null }],
+    });
   });
 });
 

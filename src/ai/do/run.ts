@@ -26,7 +26,8 @@ import { mayNamePeople } from '../../world/names.js';
 import type { DoAsk, DoOutcome, RunnableAction } from './execute.js';
 import type { LookSeen } from '../../world/look.js';
 import { confirmRisky } from './risky.js';
-import { clarifyQuestion, confirmDrop, confirmVehicle, interpreterPrompt, narratorPrompt, optionLabel, TEMPLATES } from './prompts.js';
+import { missingInputs, recipeParts } from '../../world/crafting.js';
+import { clarifyQuestion, confirmCraft, confirmDrop, confirmVehicle, interpreterPrompt, narratorPrompt, optionLabel, TEMPLATES } from './prompts.js';
 import { sceneText, type DoScene } from './scene.js';
 import { doTools, parseDoCall, type DoAction } from './tools.js';
 
@@ -103,6 +104,9 @@ function describe(a: DoAction): unknown {
     case 'steal': case 'accuse': case 'apprehend': return { kind: a.kind, person: a.person.name, manner: a.manner };
     case 'look_at': return { kind: a.kind, person: a.person.name };
     case 'check': return { kind: a.kind, what: a.what };
+    case 'loot': return { kind: a.kind, remains: a.remains.label, item: a.item?.name ?? null, quantity: a.quantity, manner: a.manner };
+    case 'craft': return { kind: a.kind, recipe: a.recipe, manner: a.manner };
+    case 'pillage': return { kind: a.kind, ruin: a.ruin, manner: a.manner };
     case 'trade': return { kind: a.kind, person: a.person.name, offer: a.offer.name, offerQuantity: a.offerQuantity, want: a.want, wantQuantity: a.wantQuantity, manner: a.manner };
     default: return a;
   }
@@ -263,6 +267,12 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const risky = confirmRisky(db, scene, run);
   if (risky) {
     const yes = await d.ask.yesNo(risky);
+    if (yes !== true) return finish(yes === null ? 'timed-out' : 'declined', yes === null ? TEMPLATES.timedOut : TEMPLATES.declined, null, 'private');
+  }
+  // Crafting spends what it uses (2026-12-18): asked, unless something is missing (the game then says what).
+  if (run.kind === 'craft' && missingInputs(db, scene.userId, run.recipeId).length === 0) {
+    const { inputs, outputs } = recipeParts(db, run.recipeId);
+    const yes = await d.ask.yesNo(confirmCraft(inputs, outputs));
     if (yes !== true) return finish(yes === null ? 'timed-out' : 'declined', yes === null ? TEMPLATES.timedOut : TEMPLATES.declined, null, 'private');
   }
   if (run.kind === 'drop') {

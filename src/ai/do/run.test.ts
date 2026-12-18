@@ -22,6 +22,9 @@ import { PLAYER_PRONOUN_RULE, PRONOUN_RULE } from '../pronouns.js';
 import { TEMPLATES } from './prompts.js';
 import { runDo, type RunDoDeps } from './run.js';
 import { buildDoScene } from './scene.js';
+import { createCorpse } from '../../db/repositories/corpses.js';
+import { setRecipe } from '../../db/repositories/recipes.js';
+import { setRecipeItem } from '../../db/repositories/recipeItems.js';
 
 /** UNSAFE (hate) about "forbidden", UNSAFE (gore) about "gory"; null (an outage) about "outage". */
 const classifier = (seen: string[] = []): SafetyClassifier => ({
@@ -129,6 +132,41 @@ describe('runDo', () => {
     // No extra parts: no `more`.
     const one = setup({ interpreter: interpreter('check', { what: 'credits' }).c, text: 'how much money do I have', outcome: { ok: true, privateReply: '💳 You have 120 credits.' } });
     expect(await runDo(one.deps)).toEqual({ stage: 'done', privateReply: '💳 You have 120 credits.', publicPost: null });
+  });
+
+  it('craft (2026-12-18): asked first, in code-written words, as it spends what it uses; a no makes nothing', async () => {
+    const recipe = (t: ReturnType<typeof setup>) => {
+      setRecipe(t.db, { id: 'lamp-kit', name: 'Lamp Kit', required_biome: null });
+      setRecipeItem(t.db, 'lamp-kit', 'input', 'ferrite-ore', 2);
+      setRecipeItem(t.db, 'lamp-kit', 'output', 'hand-lamp', 1);
+      t.deps.scene = buildDoScene(t.db, ACTOR, NOW)!;
+      return t;
+    };
+    const yes = recipe(setup({ interpreter: interpreter('craft', { recipe: 'Lamp Kit' }).c, text: 'craft a lamp kit' }));
+    await runDo(yes.deps);
+    expect(yes.asked).toEqual(['Craft 1× Hand Lamp? It uses 2× Ferrite Ore.']);
+    expect(yes.executed).toEqual([{ kind: 'craft', recipeId: 'lamp-kit', recipe: 'Lamp Kit' }]);
+    expect(JSON.parse(yes.audit().verdict!).action).toEqual({ kind: 'craft', recipe: 'Lamp Kit' });
+    const no = recipe(setup({ interpreter: interpreter('craft', { recipe: 'Lamp Kit' }).c, text: 'craft a lamp kit' }));
+    no.deps.ask = { choice: async () => 0, yesNo: async () => false };
+    expect(await runDo(no.deps)).toMatchObject({ stage: 'declined', privateReply: TEMPLATES.declined });
+    expect(no.executed).toEqual([]);
+    // Something missing: no question; the game says what (the executor runs and refuses).
+    const short = recipe(setup({ interpreter: interpreter('craft', { recipe: 'Lamp Kit' }).c, text: 'craft a lamp kit' }));
+    setRecipeItem(short.db, 'lamp-kit', 'input', 'glow-gland', 1);
+    await runDo(short.deps);
+    expect(short.asked).toEqual([]);
+    expect(short.executed).toHaveLength(1);
+  });
+
+  it('loot and pillage are audited by names, never ids (2026-12-18)', async () => {
+    const t = setup({ interpreter: interpreter('loot', { remains: 'remains of Doran', item: 'Data Shard' }).c, text: "take the shard from Doran's body" });
+    const corpse = createCorpse(t.db, { location_id: 'main-complex', owner_id: 'doran', died_at: 0 });
+    giveItem(t.db, { type: 'corpse', id: String(corpse) }, 'data-shard', 1, 0);
+    t.deps.scene = buildDoScene(t.db, ACTOR, NOW)!;
+    await runDo(t.deps);
+    expect(t.asked).toEqual([]); // looting isn't asked about, as picking up isn't
+    expect(JSON.parse(t.audit().verdict!).action).toEqual({ kind: 'loot', remains: 'remains of Doran', item: 'Data Shard', quantity: 1 });
   });
 
   it('refuses flagged words before any model sees them; a strike only once enabled', async () => {

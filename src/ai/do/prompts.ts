@@ -131,6 +131,7 @@ const VERB: Record<ActionName, string> = {
   move: 'Go where?', pick_up: 'Pick up which?', drop: 'Drop which?', consume: 'Which one?',
   hunt: 'Hunt which?', gather: 'Gather which?', mine: 'Mine which?',
   buy: 'Buy which?', sell: 'Sell which?', steal: 'Steal from whom?', accuse: 'Accuse whom?', apprehend: 'Apprehend whom?', look_at: 'Look at whom?',
+  loot: 'Loot which remains?', craft: 'Craft which?', pillage: 'Pillage which?',
   // Never asked (more than one target each), but named for completeness.
   give: 'Give to whom?', trade: 'Trade with whom?', gamble: 'Which game?',
 };
@@ -160,9 +161,14 @@ export function optionLabel(a: DoAction): string {
     case 'harvest': return a.resource;
     case 'buy': case 'sell': return `${a.item} (${a.unitPrice} credits each)`;
     case 'steal': case 'accuse': case 'apprehend': case 'look_at': return a.person.label;
+    case 'loot': return a.remains.label;
+    case 'craft': return a.recipe;
+    case 'pillage': return a.ruin;
     default: return a.kind;
   }
 }
 
 export const confirmDrop = (quantity: number, item: string) => `Drop ${quantity > 1 ? `${quantity}× ` : ''}${item} here? Anyone could pick it up.`;
+/** Crafting spends what it uses (2026-12-18): asked first, as a drop is. */
+export const confirmCraft = (inputs: string, outputs: string) => `Craft ${outputs}? It uses ${inputs}.`;
 export const confirmVehicle = (place: string, fare: number) => `Take a vehicle to ${place}? The fare is ${fare} credits.`;

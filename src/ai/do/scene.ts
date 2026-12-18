@@ -10,6 +10,8 @@ import { getConsumableEffect } from '../../db/repositories/mood.js';
 import { listDiscoveries } from '../../db/repositories/playerDiscoveries.js';
 import { getBalance, getPlayer, listActivePlayersAt } from '../../db/repositories/players.js';
 import type { Db } from '../../types.js';
+import { listCorpsesAt } from '../../db/repositories/corpses.js';
+import { availableRecipes, recipeParts } from '../../world/crafting.js';
 import { availableEncounters } from '../../world/encounters.js';
 import { holderContents } from '../../world/inventory.js';
 import { isWanted } from '../../world/law.js';
@@ -28,6 +30,12 @@ export interface SceneItem { name: string; display: string; ref: ItemRef; quanti
 export interface ScenePlace { name: string; display: string; id: string; planet: string; reachable: boolean }
 /** A character here. `name` is the character's name; `label` is what the model picks from (made unique). */
 export interface ScenePerson { name: string; userId: string; label: string; wanted: boolean }
+/**
+ * A dead character's remains here, with what they still hold (2026-12-18, `/do`
+ * loot). `label` is what the model picks ("remains of Doran", "your own
+ * remains"; numbered when two share it); `owner` the dead character's name.
+ */
+export interface SceneRemains { label: string; corpseId: number; owner: string; own: boolean; items: SceneItem[] }
 /** An item at the shop here, at its current price (credits each), with whole items in stock. `name` is the model's (unique) label; `display` the game's name. */
 export interface ShopEntry { name: string; display: string; itemId: string; price: number; stock: number }
 
@@ -74,6 +82,12 @@ export interface DoScene {
   allItems: { name: string; display: string; itemId: string }[];
   /** Present only at a starport. */
   shuttle?: SceneShuttle;
+  /** Remains here with something in them (2026-12-18). */
+  remains: SceneRemains[];
+  /** Recipes that can be made here, whether or not the inputs are carried (2026-12-18). */
+  recipes: { name: string; display: string; recipeId: string; inputs: string; outputs: string }[];
+  /** Ruins here to pillage (2026-12-18). */
+  ruins: { name: string; id: string }[];
 }
 
 function shuttleAt(db: Db, userId: string, hereId: string): SceneShuttle | undefined {
@@ -128,7 +142,7 @@ function people(db: Db, others: { user_id: string; character_name: string }[], n
   });
 }
 
-function items(db: Db, holder: { type: 'player' | 'location'; id: string }): SceneItem[] {
+function items(db: Db, holder: { type: 'player' | 'location' | 'corpse'; id: string }): SceneItem[] {
   const { stacks, instances } = holderContents(db, holder);
   return uniqueNames(
     [
@@ -137,6 +151,18 @@ function items(db: Db, holder: { type: 'player' | 'location'; id: string }): Sce
     ],
     (i) => (i.ref.kind === 'instance' ? `${i.name} (unique)` : i.name),
   );
+}
+
+/** Remains here that still hold something: the player's own, or "remains of <name>", numbered when two share a label. */
+function remainsAt(db: Db, userId: string, locationId: string): SceneRemains[] {
+  const found = listCorpsesAt(db, locationId).flatMap((c) => {
+    const held = items(db, { type: 'corpse', id: String(c.id) });
+    if (held.length === 0) return [];
+    const own = c.owner_id === userId;
+    const owner = getPlayer(db, c.owner_id)?.character_name ?? 'someone';
+    return [{ name: own ? 'your own remains' : `remains of ${owner}`, corpseId: c.id, owner, own, items: held }];
+  });
+  return uniqueNames(found, (r) => r.name).map(({ name, ...r }) => ({ label: name, ...r }));
 }
 
 export function buildDoScene(db: Db, userId: string, now: number): DoScene | null {
@@ -185,6 +211,12 @@ export function buildDoScene(db: Db, userId: string, now: number): DoScene | nul
     // A trade asks for a stack (executeTrade), so unique items can't be asked for.
     allItems: uniqueNames(listItemDefs(db).filter((d) => !d.is_unique).map((d) => ({ name: d.name, display: d.name, itemId: d.id })), byId),
     ...((shuttle) => (shuttle ? { shuttle } : {}))(shuttleAt(db, userId, here.id)),
+    remains: remainsAt(db, userId, here.id),
+    recipes: uniqueNames(availableRecipes(db, userId).map((r) => {
+      const { inputs, outputs } = recipeParts(db, r.id);
+      return { name: r.name, display: r.name, recipeId: r.id, inputs, outputs };
+    }), (r) => `${r.name} (${r.outputs})`),
+    ruins: availableEncounters(db, userId, 'ruin', now).map((e) => ({ name: e.name, id: e.id })),
   };
 }
 
@@ -217,5 +249,9 @@ export function sceneText(s: DoScene): string {
     `- The shop here buys: ${list(s.buying.map((e) => `${e.name} (${e.price} credits each)`))}`,
     `- Gambling here: ${s.gambling ? 'coin flip, dice' : 'none'}`,
     ...(s.shuttle ? [shuttleLine(s.shuttle)] : []),
+    // Only where there are some (2026-12-18), so the scene elsewhere reads as before.
+    ...(s.remains.length ? [`- Remains here: ${s.remains.map((r) => `${r.label} (holding ${counted(r.items)})`).join('; ')}`] : []),
+    ...(s.recipes.length ? [`- Can be crafted here: ${s.recipes.map((r) => `${r.name} (${r.inputs} → ${r.outputs})`).join('; ')}`] : []),
+    ...(s.ruins.length ? [`- Ruins to pillage here: ${list(s.ruins.map((r) => r.name))}`] : []),
   ].join('\n');
 }

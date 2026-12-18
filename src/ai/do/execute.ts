@@ -13,6 +13,8 @@ import type { Db, MovementDeps, TradeItem } from '../../types.js';
 import { bookSeat, cancelSeat, seatDestination, seatMessage, starportName } from '../../world/departures.js';
 import { formatDeltas } from '../../discord/moodFormat.js';
 import { departFor } from '../../world/depart.js';
+import { craft, recipeParts } from '../../world/crafting.js';
+import { corpseContents, lootItem } from '../../world/death.js';
 import { applyEncounterDeath, resolveEncounter } from '../../world/encounters.js';
 import { resolveGamble } from '../../world/gambling.js';
 import { dropInstance, dropStack, holderContents, pickUpInstance, pickUpStack } from '../../world/inventory.js';
@@ -25,7 +27,7 @@ import { consumeForMood } from '../../world/mood.js';
 import { attemptSteal, executeTrade, giveOne, stealItem } from '../../world/trading.js';
 import { GAME_NAME, TRADE_ANSWER_MS } from './risky.js';
 import type { DoScene, SceneItem } from './scene.js';
-import type { DoAction } from './tools.js';
+import type { CheckWhat, DoAction } from './tools.js';
 
 export interface DoOutcome {
   /** Whether the game carried the action out. */
@@ -84,6 +86,8 @@ const counted = (n: number, name: string) => (n > 1 ? `${n}× ${name}` : name);
 /** What players read: the game's own name, not the model's unique label. */
 const shown = (i: SceneItem) => i.display;
 const article = (name: string) => (/^[aeiou]/i.test(name) ? `an ${name}` : `a ${name}`);
+/** A place-like name with "the", unless it has one. */
+const the = (name: string) => (/^the\s/i.test(name) ? name : `the ${name}`);
 const minutes = (ms: number) => `~${Math.max(1, Math.round(ms / 60_000))} min`;
 
 function moveItem(ctx: ExecuteContext, userId: string, item: SceneItem, quantity: number, dir: 'pick_up' | 'drop') {
@@ -154,6 +158,20 @@ function shuttleHint(db: Db, scene: DoScene, placeId: string): string {
 function shuttleTarget(db: Db, scene: DoScene, placeId: string): boolean {
   if (!scene.shuttle?.destinations.some((d) => d.id === placeId)) return false;
   return getLocation(db, placeId)?.planet !== getLocation(db, scene.locationId)?.planet;
+}
+
+/** A private look-up (2026-12-18): the commands' own words, never narrated. */
+function checkReply(db: Db, userId: string, what: CheckWhat, now: number): DoOutcome {
+  switch (what) {
+    case 'inventory': return { ok: true, privateReply: inventoryText(db, userId) };
+    case 'credits': return { ok: true, privateReply: balanceText(db, userId) };
+    case 'weather': return { ok: true, privateReply: weatherSummary(db, userId).message };
+    case 'wanted': return { ok: true, privateReply: wantedList(db, now) };
+    case 'map': {
+      const [first, ...rest] = mapParts(db, userId, now);
+      return { ok: true, privateReply: first, ...(rest.length ? { more: rest } : {}) };
+    }
+  }
 }
 
 export async function executeDoAction(scene: DoScene, action: RunnableAction, ctx: ExecuteContext): Promise<DoOutcome> {
@@ -351,20 +369,80 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
     }
     case 'look':
       return { ok: true, privateReply: describeScene(scene) };
-    case 'check': {
-      // The commands' own words (2026-12-18), private, never narrated.
-      switch (action.what) {
-        case 'inventory': return { ok: true, privateReply: inventoryText(db, userId) };
-        case 'credits': return { ok: true, privateReply: balanceText(db, userId) };
-        case 'weather': return { ok: true, privateReply: weatherSummary(db, userId).message };
-        case 'wanted': return { ok: true, privateReply: wantedList(db, ctx.now) };
-        case 'map': {
-          const [first, ...rest] = mapParts(db, userId, ctx.now);
-          return { ok: true, privateReply: first, ...(rest.length ? { more: rest } : {}) };
-        }
+    case 'loot': {
+      // As /loot: no item named, the player picks from what the remains hold now, one at a time.
+      const corpseId = action.remains.corpseId;
+      let ref: TradeItem;
+      let what: string;
+      if (action.item) {
+        ref = tradeItem(action.item, action.quantity);
+        what = amountOf(action.item, action.quantity);
+      } else {
+        const { stacks, instances } = corpseContents(db, corpseId);
+        const options = [
+          ...stacks.map((st) => ({ label: `${st.name} (×${st.quantity})`, name: st.name, ref: { kind: 'stack', itemId: st.itemId, qty: 1 } as TradeItem })),
+          ...instances.map((i) => ({ label: `${i.name} (unique)`, name: i.name, ref: { kind: 'instance', instanceId: i.instanceId } as TradeItem })),
+        ];
+        if (options.length === 0) return { ok: false, privateReply: 'That corpse is empty.' };
+        const picked = await ctx.ask.choice('Take what?', options.map((o) => o.label));
+        const chosen = picked === null ? undefined : options[picked];
+        if (!chosen) return { ok: false, privateReply: 'You leave the remains be (no answer).' };
+        ref = chosen.ref;
+        what = chosen.name;
       }
-      break;
+      const r = lootItem(db, userId, corpseId, ref, ctx.movement.now());
+      if (!r.ok) return { ok: false, privateReply: `Cannot loot: ${r.reason ?? 'not possible'}` };
+      const whose = action.remains.own ? 'their own remains' : `the remains of ${action.remains.owner}`;
+      return {
+        ok: true,
+        narration: { facts: [`${actor} takes ${what} from ${whose}.`], keep: [actor] },
+        fallbackLine: `*${actor} takes ${what} from ${whose}.*`,
+        privateReply: `You take ${what} from ${action.remains.own ? 'your own remains' : whose}.`,
+      };
     }
+    case 'craft': {
+      const r = craft(db, userId, action.recipeId, ctx.now);
+      if (!r.ok) return { ok: false, privateReply: `Cannot craft: ${r.reason ?? 'not possible'}` };
+      const { inputs, outputs, made } = recipeParts(db, action.recipeId);
+      return {
+        ok: true,
+        narration: { facts: [`${actor} crafts ${outputs} from ${inputs}.`], keep: [actor, ...made] },
+        fallbackLine: `*${actor} crafts ${outputs}.*`,
+        privateReply: `You craft ${outputs}, using ${inputs}.`,
+      };
+    }
+    case 'pillage': {
+      const out = resolveEncounter(db, userId, 'ruin', action.ruinId, ctx.now, ctx.rng);
+      const ruin = the(action.ruin);
+      if (out.outcome === 'rejected') return { ok: false, privateReply: out.reason };
+      if (out.outcome === 'died') {
+        await applyEncounterDeath(ctx.movement, userId, out, action.ruin);
+        return { ok: true, privateReply: 'You are slain. You awaken at the respawn point — your corpse lies where you fell.' };
+      }
+      if (out.outcome === 'escaped') {
+        return {
+          ok: true,
+          narration: { facts: [`${actor} raids ${ruin}, is driven off, and barely escapes alive.`], keep: [actor, action.ruin] },
+          fallbackLine: `*${actor} raids ${ruin} and barely escapes.*`,
+          subtext: 'Defeated · escaped with their life.',
+          privateReply: `You are driven off from ${ruin} but barely escape with your life.`,
+        };
+      }
+      const loot = out.drops.map((d) => `${d.qty}× ${getItemDef(db, d.itemId)?.name ?? d.itemId}`).join(', ');
+      const lootLine = loot ? `Loot: ${loot}.` : 'Nothing of value.';
+      return {
+        ok: true,
+        narration: {
+          facts: [`${actor} raids ${ruin}.`, loot ? `${actor} comes away with what it held (listed separately).` : 'It holds nothing of value.'],
+          keep: [actor, action.ruin],
+        },
+        fallbackLine: `*${actor} raids ${ruin}.*`,
+        subtext: `Victory · ${lootLine}`,
+        privateReply: `You raid ${ruin}! ${lootLine}`,
+      };
+    }
+    case 'check':
+      return checkReply(db, userId, action.what, ctx.now);
     case 'look_at': {
       // The game's own /look, once (it counts toward knowing them): the card, and the notice under the same limits.
       const out = lookAt(db, userId, action.person.userId, ctx.now);
