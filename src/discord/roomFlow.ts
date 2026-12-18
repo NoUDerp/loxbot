@@ -4,7 +4,7 @@
  * handlers only add the reply (and `/room enter`'s private picker).
  */
 import { ChannelType, type ChatInputCommandInteraction, type Client } from 'discord.js';
-import type { DoHooks } from '../ai/do/execute.js';
+import type { DoHooks, RoomResult } from '../ai/do/execute.js';
 import { askChoice } from './reactionPrompt.js';
 import { getDb } from '../db/connection.js';
 import { getPlayer } from '../db/repositories/players.js';
@@ -21,6 +21,9 @@ import { canEnterRoom, ROOM_NAME_MAX } from '../world/rooms.js';
 import { addRoomMember, removeRoomMember } from './roomThreads.js';
 import type { Db, RoomRow } from '../types.js';
 
+const done = (reply: string): RoomResult => ({ ok: true, reply });
+const no = (reply: string): RoomResult => ({ ok: false, reply });
+
 function resolveOwnedRoom(
   db: Db,
   userId: string,
@@ -35,28 +38,28 @@ function resolveOwnedRoom(
 }
 
 /** A new private thread in the location channel, the owner added. */
-export async function createRoomFor(client: Client, db: Db, userId: string, name: string): Promise<string> {
+export async function createRoomFor(client: Client, db: Db, userId: string, name: string): Promise<RoomResult> {
   const { locationId, room } = resolveOwnedRoom(db, userId);
-  if (!locationId) return 'You must be at a location.';
-  if (room) return 'You already own a room here.';
+  if (!locationId) return no('You must be at a location.');
+  if (room) return no('You already own a room here.');
   const channel = await client.channels.fetch(locationId).catch(() => null);
-  if (channel?.type !== ChannelType.GuildText) return 'You must be at a location.';
+  if (channel?.type !== ChannelType.GuildText) return no('You must be at a location.');
   const thread = await channel.threads
     .create({ name: name.slice(0, ROOM_NAME_MAX), type: ChannelType.PrivateThread, invitable: false })
     .catch(() => null);
-  if (!thread) return "Couldn't create the room — check my thread permissions.";
+  if (!thread) return no("Couldn't create the room — check my thread permissions.");
   await thread.members.add(userId).catch(() => {});
   createRoom(db, { threadId: thread.id, locationId, ownerId: userId, name });
-  return `Created your room "${name}".`;
+  return done(`Created your room "${name}".`);
 }
 
 /** Into a room here, checked again (the player may have moved, or lost the key). */
-export async function enterRoomFor(client: Client, db: Db, userId: string, threadId: string): Promise<string> {
+export async function enterRoomFor(client: Client, db: Db, userId: string, threadId: string): Promise<RoomResult> {
   const room = getRoom(db, threadId);
   const check = room ? canEnterRoom(db, userId, room, getPlayer(db, userId)?.current_location_id ?? null) : { ok: false, reason: 'That room no longer exists.' };
-  if (!room || !check.ok) return check.reason ?? "You can't enter that room.";
+  if (!room || !check.ok) return no(check.reason ?? "You can't enter that room.");
   await addRoomMember(client, room.thread_id, userId);
-  return `Entered "${room.name}".`;
+  return done(`Entered "${room.name}".`);
 }
 
 /** The rooms here the player may enter. */
@@ -65,28 +68,28 @@ export function enterableRooms(db: Db, userId: string): RoomRow[] {
   return locationId ? listRoomsAt(db, locationId).filter((r) => canEnterRoom(db, userId, r, locationId).ok) : [];
 }
 
-export async function disbandRoomFor(client: Client, db: Db, userId: string): Promise<string> {
+export async function disbandRoomFor(client: Client, db: Db, userId: string): Promise<RoomResult> {
   const { locationId, room } = resolveOwnedRoom(db, userId);
-  if (!locationId) return 'You must be at a location.';
-  if (!room) return "You don't own a room here.";
+  if (!locationId) return no('You must be at a location.');
+  if (!room) return no("You don't own a room here.");
   const thread = await client.channels.fetch(room.thread_id).catch(() => null);
   if (thread?.isThread()) await thread.delete().catch(() => {});
   deleteRoom(db, room.thread_id);
-  return 'Room disbanded.';
+  return done('Room disbanded.');
 }
 
 /** A key to the player's room here given, or taken back (and its holder taken out of the thread). */
-export async function roomKeyFor(client: Client, db: Db, userId: string, targetId: string, action: 'grant' | 'revoke'): Promise<string> {
+export async function roomKeyFor(client: Client, db: Db, userId: string, targetId: string, action: 'grant' | 'revoke'): Promise<RoomResult> {
   const { locationId, room } = resolveOwnedRoom(db, userId);
-  if (!locationId) return 'You must be at a location.';
-  if (!room) return "You don't own a room here.";
+  if (!locationId) return no('You must be at a location.');
+  if (!room) return no("You don't own a room here.");
   if (action === 'grant') {
     addRoomKey(db, room.thread_id, targetId);
-    return `Gave <@${targetId}> a key. They can \`/room enter\` here.`;
+    return done(`Gave <@${targetId}> a key. They can \`/room enter\` here.`);
   }
   removeRoomKey(db, room.thread_id, targetId);
   await removeRoomMember(client, room.thread_id, targetId);
-  return `Revoked <@${targetId}>'s key.`;
+  return done(`Revoked <@${targetId}>'s key.`);
 }
 
 /** `/do`'s room hooks: the same functions. */
@@ -100,7 +103,7 @@ export function roomHooks(client: Client, db: Db): DoHooks['room'] {
 }
 
 export async function runRoomCreate(interaction: ChatInputCommandInteraction, name: string): Promise<void> {
-  await interaction.editReply(await createRoomFor(interaction.client, getDb(interaction.guildId!), interaction.user.id, name));
+  await interaction.editReply((await createRoomFor(interaction.client, getDb(interaction.guildId!), interaction.user.id, name)).reply);
 }
 
 export async function runRoomEnter(interaction: ChatInputCommandInteraction): Promise<void> {
@@ -117,7 +120,7 @@ export async function runRoomEnter(interaction: ChatInputCommandInteraction): Pr
     return;
   }
   if (enterable.length === 1) {
-    await interaction.editReply(await enterRoomFor(interaction.client, db, userId, enterable[0].thread_id));
+    await interaction.editReply((await enterRoomFor(interaction.client, db, userId, enterable[0].thread_id)).reply);
     return;
   }
   // Private: the list would show everyone which rooms you can get into.
@@ -127,17 +130,17 @@ export async function runRoomEnter(interaction: ChatInputCommandInteraction): Pr
     return;
   }
   try {
-    await interaction.editReply({ content: await enterRoomFor(interaction.client, db, userId, threadId), components: [] });
+    await interaction.editReply({ content: (await enterRoomFor(interaction.client, db, userId, threadId)).reply, components: [] });
   } catch {
     await interaction.editReply({ content: 'Something went wrong entering the room.', components: [] }).catch(() => {});
   }
 }
 
 export async function runRoomDisband(interaction: ChatInputCommandInteraction): Promise<void> {
-  await interaction.editReply(await disbandRoomFor(interaction.client, getDb(interaction.guildId!), interaction.user.id));
+  await interaction.editReply((await disbandRoomFor(interaction.client, getDb(interaction.guildId!), interaction.user.id)).reply);
 }
 
 export async function runRoomKey(interaction: ChatInputCommandInteraction, action: 'grant' | 'revoke'): Promise<void> {
   const target = interaction.options.getUser('user', true).id;
-  await interaction.editReply(await roomKeyFor(interaction.client, getDb(interaction.guildId!), interaction.user.id, target, action));
+  await interaction.editReply((await roomKeyFor(interaction.client, getDb(interaction.guildId!), interaction.user.id, target, action)).reply);
 }

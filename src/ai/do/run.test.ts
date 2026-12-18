@@ -172,12 +172,19 @@ describe('runDo', () => {
     const yes = make();
     await runDo(yes.deps);
     expect(yes.asked).toEqual(['Pay your fine of 100 credits? You have 120. You will no longer be wanted.']);
-    expect(yes.executed).toEqual([{ kind: 'pay_fine' }]);
+    // The live fine travels with the action: execute pays only that (review, 2026-12-18).
+    expect(yes.executed).toEqual([{ kind: 'pay_fine', fine: 100 }]);
     expect(JSON.parse(yes.audit().verdict!).action).toEqual({ kind: 'pay_fine' });
     const no = make();
     no.deps.ask = { choice: async () => 0, yesNo: async () => false };
     expect(await runDo(no.deps)).toMatchObject({ stage: 'declined' });
     expect(no.executed).toEqual([]);
+    // The question quotes the live fine, not the scene's: it changed during the AI call.
+    const changed = make();
+    markWanted(changed.db, { userId: ACTOR, crime: 'theft', finable: 1, fine: 60, victimId: null }, NOW - 500);
+    await runDo(changed.deps);
+    expect(changed.asked).toEqual(['Pay your fine of 60 credits? You have 120. You will no longer be wanted.']);
+    expect(changed.executed).toEqual([{ kind: 'pay_fine', fine: 60 }]);
   });
 
   it('loot and pillage are audited by names, never ids (2026-12-18)', async () => {

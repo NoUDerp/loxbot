@@ -326,18 +326,25 @@ location you currently occupy.
       game's reason, no question.
     - **Pillage:** a ruin here, run straight away like `/pillage` and hunting
       (it can kill); narrated with its loot, or that they were driven off.
-    - **Pay a fine:** only while wanted for a crime a fine settles; asked first
-      with the fine and the credits; private, like `/payfine` (the wanted role
-      comes off and the mod-feed is told).
+    - **Pay a fine:** offered while wanted. When a fine can settle it and they
+      can afford it, they're asked first with the fine as it stands then and
+      their credits, and only that fine is paid: one changed while they were
+      asked pays nothing ("Try again"). Otherwise the game's reason, no
+      question. Private, like `/payfine` (the wanted role comes off and the
+      mod-feed is told).
     - **Charter:** at a starport, owning a ship: a destination `/charter`
       offers; with two ships or more and none named, which ship is asked;
       then the fuel and the flight time are asked about. The movement system's
       own lines, as `/charter`. "Take the shuttle" still books a seat.
-    - **Room:** create (the name must be the player's own typed words; with
-      none, they're asked to name it themselves; asked first, showing the
-      name), enter one they hold a key to, give someone here a key (asked
-      first), take a key back, disband their own (asked first: the thread is
-      deleted). Private replies, as `/room`.
+    - **Room:** create (the name must be the player's own typed words, whole
+      words, up to 100 characters; with none, they're asked to name it
+      themselves; asked first, showing the name), enter one they hold a key to,
+      give someone here a key (asked first; someone who left meanwhile gets
+      none), take a key back, disband their own (asked first: the thread is
+      deleted). Private replies, as `/room`. Other players' room names are
+      their own unchecked words, so the AI is never given them: the room to
+      enter is the one whose name the player typed, else a private list.
+      `/room create` names are capped at 100 characters too.
     - **Profile:** "change my bio" opens the `/profile` menus and form button on
       the `/do` reply (open 10 minutes, less if the `/do` reply is nearly 15
       minutes old). `/do` never changes the sheet itself.

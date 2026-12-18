@@ -27,9 +27,10 @@ function setup(opts: { picks?: (number | null)[]; answer?: 'yes' | 'no' | 'timeo
     schedule: () => {}, cancel: () => {},
   };
   const picks = [...(opts.picks ?? [])];
-  const run = (name: string, args: Record<string, unknown>, rolls: number[] = [], between?: () => void) => {
+  /** `extra`: what runDo adds to the parsed action before execute (a pay_fine's live fine). */
+  const run = (name: string, args: Record<string, unknown>, rolls: number[] = [], between?: () => void, extra: Record<string, unknown> = {}) => {
     const scene = buildDoScene(db, ACTOR, NOW)!;
-    const action = parseDoCall({ name, args, raw: '' }, scene) as RunnableAction;
+    const action = { ...(parseDoCall({ name, args, raw: '' }, scene) as RunnableAction), ...extra } as RunnableAction;
     expect(action.kind).toBe(name);
     between?.();
     return executeDoAction(scene, action, {
@@ -202,7 +203,7 @@ describe('pay_fine (2026-12-18)', () => {
   it("pays as /payfine does, with /payfine's words; the role and the mod feed through the shared hook; nothing narrated", async () => {
     const { db, log, run } = setup();
     markWanted(db, { userId: ACTOR, crime: 'theft', finable: 1, fine: 100, victimId: 'vael' }, NOW - 1000);
-    const out = await run('pay_fine', {});
+    const out = await run('pay_fine', {}, [], undefined, { fine: 100 });
     expect(out).toEqual({ ok: true, privateReply: paidFineText({ paidVictim: 50, paidSink: 50 }) });
     expect(out.privateReply).toBe('Fine paid. 50 in restitution, 50 to the state. You are no longer wanted.');
     expect(isWanted(db, ACTOR, NOW)).toBe(false);
@@ -215,8 +216,20 @@ describe('pay_fine (2026-12-18)', () => {
     markWanted(db, { userId: ACTOR, crime: 'murder', finable: 0, fine: 0, victimId: null }, NOW - 1000);
     expect(await run('pay_fine', {})).toEqual({ ok: false, privateReply: 'Cannot pay fine: This crime cannot be settled with a fine.' });
     markWanted(db, { userId: ACTOR, crime: 'theft', finable: 1, fine: 500, victimId: null }, NOW - 1000);
-    expect(await run('pay_fine', {})).toEqual({ ok: false, privateReply: 'Cannot pay fine: You cannot afford the fine.' });
+    expect(await run('pay_fine', {}, [], undefined, { fine: 500 })).toEqual({ ok: false, privateReply: 'Cannot pay fine: You cannot afford the fine.' });
     expect(log).toEqual([]);
+    expect(isWanted(db, ACTOR, NOW)).toBe(true);
+  });
+
+  it('only the fine the player was asked about is paid: one changed since, or never asked about, pays nothing (review)', async () => {
+    const { db, log, run } = setup();
+    markWanted(db, { userId: ACTOR, crime: 'theft', finable: 1, fine: 50, victimId: null }, NOW - 1000);
+    const raised = () => markWanted(db, { userId: ACTOR, crime: 'theft', finable: 1, fine: 100, victimId: null }, NOW - 500);
+    const refused = { ok: false, privateReply: 'Your fine is now 100 credits, not what you were asked about, so nothing was paid. Try again.' };
+    expect(await run('pay_fine', {}, [], raised, { fine: 50 })).toEqual(refused);
+    expect(await run('pay_fine', {})).toEqual(refused);
+    expect(log).toEqual([]);
+    expect(getBalance(db, ACTOR)).toBe(120);
     expect(isWanted(db, ACTOR, NOW)).toBe(true);
   });
 });

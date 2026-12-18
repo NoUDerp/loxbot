@@ -28,7 +28,7 @@ are never shown. A tool whose list would be empty is left out.
 | `loot` | remains with something in them here | `remains` (enum), `item` (enum, optional), `quantity`, `manner` | no | narrated |
 | `craft` | a recipe can be made here | `recipe` (enum), `manner` | yes: inputs and outputs | narrated |
 | `pillage` | a ruin here | `ruin` (enum), `manner` | no (as hunt) | narrated |
-| `pay_fine` | the player is wanted for a crime a fine settles | none | yes: fine and balance | none (private) |
+| `pay_fine` | the player is wanted | none | yes, when a fine settles it and they can afford it: the live fine and balance | none (private) |
 | `charter` | at a starport, owning a ship | `destination` (enum), `ship` (enum, when more than one) | yes: fuel and time | the movement system's own lines |
 | `room` | always (create), or own/enterable rooms | `action`, `name` (create), `room` (enter), `person` (key, revoke) | create (its name), key, disband | none (private) |
 | `edit_profile` | always (as before) | none | no | none: the reply is the editor |
@@ -99,3 +99,18 @@ classifiers; $0.106 of the $0.10 approved plus a $0.04 extension):
     player's own, so `ownWords` passed. Fixed: creating asks first with the
     name, and the tool says to leave the name out when none was given (a
     missing name gets `TEMPLATES.roomName`). Not re-measured.
+
+**Independent review** (after the paid check) and its fixes:
+- Other players' room names (unscreened, unlimited in `/room create`) reached
+  the interpreter in the scene and the `room` tool's enum, so a room name could
+  carry instructions into a key holder's `/do`. They are no longer given: the
+  room to enter is the one whose name the player typed (`ownWords`), else a
+  private list. `/room create` names are capped at 100 characters.
+- The fine asked about came from the scene, before the AI call: it is now the
+  live fine, and execute pays only that one.
+- A key was given to someone who had left during the question: now refused.
+- A room refusal was audited as done: room functions return `{ok, reply}`.
+- A loot's narration now keeps the dead character's name.
+- `ownWords` matches whole words and cuts from the typed text.
+- Docs: the fine's wording, `wantedOne`, the privacy line.
+

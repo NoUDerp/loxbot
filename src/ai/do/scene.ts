@@ -12,7 +12,7 @@ import { getBalance, getPlayer, listActivePlayersAt } from '../../db/repositorie
 import type { Db } from '../../types.js';
 import { listCorpsesAt } from '../../db/repositories/corpses.js';
 import { listRoomKeys, listRoomsAt, listRoomsOwnedAt } from '../../db/repositories/rooms.js';
-import { canEnterRoom } from '../../world/rooms.js';
+import { canEnterRoom, ROOM_NAME_MAX } from '../../world/rooms.js';
 import { charterableDestinations, ownedShips, type OwnedShip } from '../../world/charter.js';
 import { availableRecipes, recipeParts } from '../../world/crafting.js';
 import { availableEncounters } from '../../world/encounters.js';
@@ -293,8 +293,9 @@ export function sceneText(s: DoScene): string {
     ...(s.recipes.length ? [`- Can be crafted here: ${s.recipes.map((r) => `${r.name} (${r.inputs} → ${r.outputs})`).join('; ')}`] : []),
     ...(s.ruins.length ? [`- Ruins to pillage here: ${list(s.ruins.map((r) => r.name))}`] : []),
     ...(s.charter ? [`- The player's own ship${s.charter.ships.length > 1 ? 's' : ''}: ${s.charter.ships.map((sh) => sh.label).join(', ')} (can fly to ${s.charter.destinations.map((d) => d.name).join(', ')})`] : []),
-    ...(s.rooms.owned ? [`- The player's own room here: ${s.rooms.owned.name} (keys held by: ${list(s.rooms.owned.keyHolders.map((p) => p.label))})`] : []),
-    ...(s.rooms.enterable.some((r) => r.threadId !== s.rooms.owned?.threadId) ? [`- Rooms here the player may enter: ${s.rooms.enterable.map((r) => r.name).join(', ')}`] : []),
+    ...(s.rooms.owned ? [`- The player's own room here: ${Array.from(s.rooms.owned.name).slice(0, ROOM_NAME_MAX).join('')} (keys held by: ${list(s.rooms.owned.keyHolders.map((p) => p.label))})`] : []),
+    // Other players' room names are their unscreened words: never given to the AI (review, 2026-12-18).
+    ...(s.rooms.enterable.some((r) => r.threadId !== s.rooms.owned?.threadId) ? ['- The player holds a key to a private room here that someone else owns (its name is not given; the game asks which)'] : []),
     ...(s.wanted ? [`- The player is wanted for ${s.wanted.crime} (${s.wanted.finable ? `a fine of ${s.wanted.fine} credits settles it` : 'no fine can settle it'})`] : []),
   ].join('\n');
 }

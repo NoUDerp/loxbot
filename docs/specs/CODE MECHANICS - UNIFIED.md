@@ -1145,26 +1145,35 @@ the content-safety layer (§7c) before it is posted.
       `loot {remains, item?, quantity?, manner?}`, `craft {recipe, manner?}`,
       `pillage {ruin, manner?}`, `pay_fine {}` (only when `scene.wanted`),
       `charter {destination, ship?}` (`ship` only with two or more), `room
-      {action, name?, room?, person?}` (`roomActions(scene)`: create with no
+      {action, name?, person?}` (`roomActions(scene)`: create with no
       own room, enter, key with someone here, revoke with key holders,
-      disband). Loot, craft, pillage and charter are in clarify's `ACTIONS`.
+      disband). Other players' room names (unscreened) are never in the tool
+      or `sceneText` (review): `runDo` enters the one room whose name
+      `ownWords` finds in the typed text, else execute's private list.
+      `ownWords` matches whole words (`\p{L}\p{N}` lookarounds, `iu`) and
+      returns the typed spelling. `/room create`'s option has `max_length`
+      100 (`ROOM_NAME_MAX`). A loot's `keep` names the dead character. Loot, craft, pillage and charter are in clarify's `ACTIONS`.
     - **Execute:** `check` → `src/world/playerInfo.ts` (`inventoryText`,
       `balanceText`, `mapParts` — the extra parts in `DoOutcome.more`, sent by
-      `runDoWithRetry` as ephemeral follow-ups —, `weatherSummary`, `wantedOne`
-      / `wantedList`; the commands use the same builders). `loot` → `lootItem`
+      `runDoWithRetry` as ephemeral follow-ups —, `weatherSummary`, `wantedList`;
+      the commands use the same builders, `/wanted` also `wantedOne`). `loot` → `lootItem`
       (no item: `ask.choice('Take what?')`, one of a stack); `craft` →
       `craft()`; `pillage` → `resolveEncounter(…,'ruin',…)` (death as hunt);
       `pay_fine` → `payFine` then `hooks.paidFine` (`afterPayFine`, shared
       with `/payfine`: role off, mod-feed); `charter` → `beginCharter`;
       `room` → `hooks.room` (`roomHooks`, `src/discord/roomFlow.ts`:
       client-level `createRoomFor`, `enterRoomFor`, `disbandRoomFor`,
-      `roomKeyFor`, also behind `/room`). Loot, craft and pillage narrate;
+      `roomKeyFor`, also behind `/room`; each returns `RoomResult {ok,
+      reply}`, so a refusal is logged as not done). A key is given only if
+      the person is still here. Loot, craft and pillage narrate;
       the rest reply privately.
     - **run.ts:** a room `create` keeps `ownWords(typed, name)` (the player's
       own substring, ≤ `ROOM_NAME_MAX` 100), else `no-action` with
       `TEMPLATES.roomName`, as does an invalid `no room name`; charter with
       no ship asks `Which ship?`; craft asks `confirmCraft` (only with no
-      missing input); `confirmRisky` adds pay_fine (finable and affordable),
+      missing input); pay_fine gets `fine` from the live `getWantedStatus`
+      (none if not finable) and execute pays only while the live fine equals
+      it; `confirmRisky` adds pay_fine (`fine` set and affordable),
       charter (fuel and time), room create (its name), key and disband.
       `describe()` has a case for each (names, never ids).
     - **Profile editor:** `/profile`'s menu loop moved to

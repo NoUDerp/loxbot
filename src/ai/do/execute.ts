@@ -19,7 +19,7 @@ import { corpseContents, lootItem } from '../../world/death.js';
 import { applyEncounterDeath, resolveEncounter } from '../../world/encounters.js';
 import { resolveGamble } from '../../world/gambling.js';
 import { dropInstance, dropStack, holderContents, pickUpInstance, pickUpStack } from '../../world/inventory.js';
-import { accuse, apprehend, paidFineText, payFine } from '../../world/law.js';
+import { accuse, apprehend, getWantedStatus, paidFineText, payFine } from '../../world/law.js';
 import { lookAt, noticedYou, noticeLine, shouldPostNotice, type LookSeen } from '../../world/look.js';
 import { buy, sell, shopListing } from '../../world/market.js';
 import { startSession } from '../../world/mining.js';
@@ -64,6 +64,9 @@ export interface DoAsk {
  * What the commands do after the game's law functions, shared with them
  * (src/discord/lawEffects.ts), and the other player's answer to a trade.
  */
+/** What a room action says to the player, and whether it was done (the AI log tells the two apart: review, 2026-12-18). */
+export interface RoomResult { ok: boolean; reply: string }
+
 export interface DoHooks {
   /** A caught theft: the public line, the wanted role and the mod feed, as /steal. */
   caughtStealing(thiefId: string, victimId: string, locationId: string): Promise<void>;
@@ -71,12 +74,12 @@ export interface DoHooks {
   accused(accuserId: string, targetId: string, locationId: string): Promise<void>;
   /** An apprehension: the views, the role, the public line and the mod feed, as /apprehend. */
   apprehended(apprehenderId: string, targetId: string, res: { fromLocationId: string; respawnLocationId: string }): Promise<void>;
-  /** Private rooms (2026-12-18), as /room: each returns the player's reply. */
+  /** Private rooms (2026-12-18), as /room: each returns the player's reply and whether it was done. */
   room: {
-    create(userId: string, name: string): Promise<string>;
-    enter(userId: string, threadId: string): Promise<string>;
-    disband(userId: string): Promise<string>;
-    key(userId: string, targetId: string, action: 'grant' | 'revoke'): Promise<string>;
+    create(userId: string, name: string): Promise<RoomResult>;
+    enter(userId: string, threadId: string): Promise<RoomResult>;
+    disband(userId: string): Promise<RoomResult>;
+    key(userId: string, targetId: string, action: 'grant' | 'revoke'): Promise<RoomResult>;
   };
   /** A fine paid (2026-12-18): the wanted role off and the mod feed, as /payfine. */
   paidFine(userId: string, res: { paidVictim?: number; paidSink?: number }): Promise<void>;
@@ -188,10 +191,18 @@ function checkReply(db: Db, userId: string, what: CheckWhat, now: number): DoOut
 async function roomReply(scene: DoScene, action: Extract<RunnableAction, { kind: 'room' }>, ctx: ExecuteContext): Promise<DoOutcome> {
   const rooms = ctx.hooks.room;
   const { userId } = scene;
+  const as = (r: RoomResult): DoOutcome => ({ ok: r.ok, privateReply: r.reply });
   switch (action.action) {
-    case 'create': return { ok: true, privateReply: await rooms.create(userId, action.name) };
-    case 'disband': return { ok: true, privateReply: await rooms.disband(userId) };
-    case 'key': case 'revoke': return { ok: true, privateReply: await rooms.key(userId, action.person.userId, action.action === 'key' ? 'grant' : 'revoke') };
+    case 'create': return as(await rooms.create(userId, action.name));
+    case 'disband': return as(await rooms.disband(userId));
+    case 'key': case 'revoke': {
+      // A key goes only to someone still here (review, 2026-12-18): they may have left while the owner was asked.
+      const them = getPlayer(ctx.movement.db, action.person.userId);
+      if (action.action === 'key' && (them?.state !== 'active' || them.current_location_id !== scene.locationId)) {
+        return { ok: false, privateReply: `${action.person.name} isn't here any more, so no key was given.` };
+      }
+      return as(await rooms.key(userId, action.person.userId, action.action === 'key' ? 'grant' : 'revoke'));
+    }
     case 'enter': {
       const choices = scene.rooms.enterable;
       let room = action.room;
@@ -201,7 +212,7 @@ async function roomReply(scene: DoScene, action: Extract<RunnableAction, { kind:
         room = picked === null ? null : choices[picked] ?? null;
         if (!room) return { ok: false, privateReply: choices.length ? 'Room entry cancelled (no answer).' : 'There are no rooms here you can enter.' };
       }
-      return { ok: true, privateReply: await rooms.enter(userId, room.threadId) };
+      return as(await rooms.enter(userId, room.threadId));
     }
   }
 }
@@ -427,7 +438,8 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       const whose = action.remains.own ? 'their own remains' : `the remains of ${action.remains.owner}`;
       return {
         ok: true,
-        narration: { facts: [`${actor} takes ${what} from ${whose}.`], keep: [actor] },
+        // The dead character is named in the line, and kept, so their name passes the same checks (review, 2026-12-18).
+        narration: { facts: [`${actor} takes ${what} from ${whose}.`], keep: action.remains.own ? [actor] : [actor, action.remains.owner] },
         fallbackLine: `*${actor} takes ${what} from ${whose}.*`,
         privateReply: `You take ${what} from ${action.remains.own ? 'your own remains' : whose}.`,
       };
@@ -486,6 +498,11 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
     case 'room':
       return roomReply(scene, action, ctx);
     case 'pay_fine': {
+      // Only the fine the player was asked about (review, 2026-12-18): it may change while they're asked.
+      const live = getWantedStatus(db, userId, ctx.now);
+      if (live?.finable && live.fine !== action.fine) {
+        return { ok: false, privateReply: `Your fine is now ${live.fine} credits, not what you were asked about, so nothing was paid. Try again.` };
+      }
       // /payfine's own words; private, never narrated.
       const r = payFine(db, userId, ctx.now);
       if (!r.ok) return { ok: false, privateReply: `Cannot pay fine: ${r.reason ?? 'not possible'}` };

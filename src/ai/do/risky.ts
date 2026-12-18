@@ -50,10 +50,10 @@ export function confirmRisky(db: Db, scene: DoScene, run: RunnableAction): strin
     case 'apprehend':
       return `Apprehend ${who(run.person)}? This kills their character: they wake at the respawn point and their belongings stay here for anyone to take. It's announced in the channel.`;
     // Not a risky kind (nothing can go wrong), but it costs: asked when the game would take it (2026-12-18).
+    // The fine is the live one runDo read (review, 2026-12-18); none means no fine can settle it.
     case 'pay_fine': {
-      const w = scene.wanted;
       const balance = getBalance(db, scene.userId);
-      return w?.finable && balance >= w.fine ? `Pay your fine of ${w.fine} credits? You have ${balance}. You will no longer be wanted.` : null;
+      return run.fine !== undefined && balance >= run.fine ? `Pay your fine of ${run.fine} credits? You have ${balance}. You will no longer be wanted.` : null;
     }
     // Flying their own ship burns fuel (2026-12-18): asked, with the fuel and the time; the ship is known by now.
     case 'charter': {

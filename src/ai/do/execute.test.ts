@@ -188,7 +188,7 @@ describe('executeDoAction', () => {
       const out = await run('loot', { remains: 'remains of Doran', item: 'Data Shard', quantity: 2, manner: 'quietly' });
       expect(out).toEqual({
         ok: true,
-        narration: { facts: ['Kestrel takes 2× Data Shard from the remains of Doran.'], keep: ['Kestrel'] },
+        narration: { facts: ['Kestrel takes 2× Data Shard from the remains of Doran.'], keep: ['Kestrel', 'Doran'] },
         fallbackLine: '*Kestrel takes 2× Data Shard from the remains of Doran.*',
         privateReply: 'You take 2× Data Shard from the remains of Doran.',
       });
@@ -227,6 +227,7 @@ describe('executeDoAction', () => {
       giveItem(db, { type: 'corpse', id: String(own) }, 'hand-lamp', 1, 0);
       const out = await run('loot', { remains: 'your own remains', item: 'Hand Lamp' });
       expect(out.narration?.facts).toEqual(['Kestrel takes Hand Lamp from their own remains.']);
+      expect(out.narration?.keep).toEqual(['Kestrel']); // no one else to name
       expect(out.privateReply).toBe('You take Hand Lamp from your own remains.');
     });
 

@@ -27,6 +27,7 @@ import type { DoAsk, DoOutcome, RunnableAction } from './execute.js';
 import type { LookSeen } from '../../world/look.js';
 import { confirmRisky } from './risky.js';
 import { missingInputs, recipeParts } from '../../world/crafting.js';
+import { getWantedStatus } from '../../world/law.js';
 import { ROOM_NAME_MAX } from '../../world/rooms.js';
 import { clarifyQuestion, confirmCraft, confirmDrop, confirmVehicle, interpreterPrompt, narratorPrompt, optionLabel, TEMPLATES } from './prompts.js';
 import { sceneText, type DoScene } from './scene.js';
@@ -132,8 +133,9 @@ function describe(a: DoAction): unknown {
 export function ownWords(typed: string, name: string): string | null {
   const want = name.trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, '').trim();
   if (!want || Array.from(want).length > ROOM_NAME_MAX) return null;
-  const at = typed.toLowerCase().indexOf(want.toLowerCase());
-  return at < 0 ? null : typed.slice(at, at + want.length);
+  // Whole words only, and cut from what they typed (review, 2026-12-18: lower-casing can change a length).
+  const escaped = want.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'iu').exec(typed)?.[0] ?? null;
 }
 
 export async function runDo(d: RunDoDeps): Promise<DoResult> {
@@ -296,6 +298,17 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     const name = ownWords(input.text, run.name);
     if (!name) return finish('no-action', TEMPLATES.roomName, null, 'private');
     run = { ...run, name };
+  }
+  // Which room to enter (review, 2026-12-18): the model never sees other players' room names, so it's the one
+  // whose name the player typed; else execute asks with a private list.
+  if (run.kind === 'room' && run.action === 'enter' && !run.room) {
+    const named = scene.rooms.enterable.filter((r) => ownWords(input.text, r.name) !== null);
+    if (named.length === 1) run = { ...run, room: { threadId: named[0].threadId, name: named[0].name } };
+  }
+  // The fine asked about is the live one, and execute pays only that (review, 2026-12-18).
+  if (run.kind === 'pay_fine') {
+    const w = getWantedStatus(db, scene.userId, now);
+    run = { kind: 'pay_fine', ...(w?.finable ? { fine: w.fine } : {}) };
   }
   // Several ships and none named (2026-12-18): which one, before the fuel question (as /charter asks).
   if (run.kind === 'charter' && !run.ship) {

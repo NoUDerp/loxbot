@@ -42,10 +42,12 @@ describe('the scene and the tool', () => {
     expect(roomActions(s)).toEqual(['enter', 'key', 'revoke', 'disband']);
     const tool = roomTool(db)!;
     expect(tool.properties.name).toBeUndefined(); // they own one here: nothing to create
-    expect(tool.properties.room.enum!.sort()).toEqual(['Back Office', 'The Den']);
     expect(tool.properties.person.enum!.sort()).toEqual(['Doran', 'Vael']);
     expect(sceneText(s)).toContain("- The player's own room here: The Den (keys held by: Vael)");
-    expect(sceneText(s)).toContain('- Rooms here the player may enter: ');
+    // Another player's room name is their unscreened words: never given to the AI (review, 2026-12-18).
+    expect(tool.properties.room).toBeUndefined();
+    expect(sceneText(s)).toContain('- The player holds a key to a private room here that someone else owns (its name is not given; the game asks which)');
+    expect(JSON.stringify(doTools(s)) + sceneText(s)).not.toContain('Back Office');
   });
 
   it('a key holder elsewhere can still have their key taken back; key needs someone here', () => {
@@ -66,9 +68,9 @@ describe('the scene and the tool', () => {
     expect(parseDoCall(call({ action: 'enter' }), plain)).toEqual({ kind: 'invalid', reason: 'unknown room action' });
     const s = buildDoScene(withRooms(), ACTOR, NOW)!;
     expect(parseDoCall(call({ action: 'create', name: 'Another' }), s)).toEqual({ kind: 'invalid', reason: 'unknown room action' });
-    expect(parseDoCall(call({ action: 'enter', room: 'back office' }), s)).toEqual({ kind: 'room', action: 'enter', room: { threadId: 't-office', name: 'Back Office' } });
+    // Which room is never the model's to say: runDo matches the player's words, else they pick.
     expect(parseDoCall(call({ action: 'enter' }), s)).toEqual({ kind: 'room', action: 'enter', room: null }); // two: the player picks
-    expect(parseDoCall(call({ action: 'enter', room: 'Vault' }), s)).toEqual({ kind: 'invalid', reason: 'unknown room' });
+    expect(parseDoCall(call({ action: 'enter', room: 'Back Office' }), s)).toEqual({ kind: 'room', action: 'enter', room: null });
     expect(parseDoCall(call({ action: 'key', person: 'Doran' }), s)).toMatchObject({ kind: 'room', action: 'key', person: { userId: 'doran' } });
     expect(parseDoCall(call({ action: 'revoke', person: 'Doran' }), s)).toEqual({ kind: 'invalid', reason: 'unknown person' }); // holds no key
     expect(parseDoCall(call({ action: 'disband' }), s)).toEqual({ kind: 'room', action: 'disband' });
@@ -90,6 +92,11 @@ describe('ownWords', () => {
     expect(ownWords('make a cosy room', 'The Cosy Room')).toBeNull(); // the model's words, not theirs
     expect(ownWords('make a room', '  ')).toBeNull();
     expect(ownWords(`call it ${'x'.repeat(101)}`, 'x'.repeat(101))).toBeNull(); // too long for a thread
+    // Whole words only, cut from what they typed (review, 2026-12-18).
+    expect(ownWords('make a room in the garden', 'den')).toBeNull();
+    expect(ownWords('a room called İstanbul Den', 'istanbul den')).toBeNull(); // a dotted I is not an i
+    expect(ownWords('İİ a room called The Den', 'the den')).toBe('The Den');
+    expect(ownWords('call it Den (2)', 'Den (2)')).toBe('Den (2)');
   });
 });
 
@@ -124,7 +131,29 @@ describe('the executor', () => {
     expect((await run(db, { action: 'disband' })).log).toEqual(['kestrel disbanded their room']);
     expect((await run(db, { action: 'key', person: 'Doran' })).log).toEqual(['kestrel grant key doran']);
     expect((await run(db, { action: 'revoke', person: 'Vael' })).log).toEqual(['kestrel revoke key vael']);
-    expect((await run(db, { action: 'enter', room: 'Back Office' })).log).toEqual(['kestrel entered t-office']);
+    const only = buildWorld();
+    createRoom(only, { threadId: 't-office', locationId: 'main-complex', ownerId: 'doran', name: 'Back Office' });
+    addRoomKey(only, 't-office', ACTOR);
+    expect(await run(only, { action: 'enter' })).toEqual({ out: { ok: true, privateReply: 'Entered t-office.' }, log: ['kestrel entered t-office'] });
+  });
+
+  it("what /room says no to is logged as not done (review)", async () => {
+    const db = withRooms();
+    const scene = buildDoScene(db, ACTOR, NOW)!;
+    const hooks = { ...evalHooks(), room: { ...evalHooks().room, disband: async () => ({ ok: false, reply: "You don't own a room here." }) } };
+    const out = await executeDoAction(scene, parseDoCall(call({ action: 'disband' }), scene) as RunnableAction, { movement: movement(db), now: NOW, rng: () => 0.5, ask: { choice: async () => 0, yesNo: async () => true }, hooks });
+    expect(out).toEqual({ ok: false, privateReply: "You don't own a room here." });
+  });
+
+  it('a key goes only to someone still here: one who left while the owner was asked gets none (review)', async () => {
+    const db = withRooms();
+    const scene = buildDoScene(db, ACTOR, NOW)!;
+    const action = parseDoCall(call({ action: 'key', person: 'Doran' }), scene) as RunnableAction;
+    setPlayerLocation(db, 'doran', 'refinery');
+    const log: string[] = [];
+    const out = await executeDoAction(scene, action, { movement: movement(db), now: NOW, rng: () => 0.5, ask: { choice: async () => 0, yesNo: async () => true }, hooks: evalHooks(log) });
+    expect(out).toEqual({ ok: false, privateReply: "Doran isn't here any more, so no key was given." });
+    expect(log).toEqual([]);
   });
 
   it('enter with two rooms and none named: the player picks privately; no answer enters nothing', async () => {
@@ -173,6 +202,14 @@ describe('through runDo', () => {
     const none = await go(buildWorld(), 'open up a private room for us', { action: 'create' });
     expect(none.executed).toEqual([]);
     expect(none.r).toMatchObject({ stage: 'no-action', privateReply: TEMPLATES.roomName, publicPost: null });
+  });
+
+  it("enter: the room the player named, by code, never by the model; otherwise the private list (review)", async () => {
+    const named = await go(withRooms(), 'go into the back office', { action: 'enter' });
+    expect(named.executed).toEqual([{ kind: 'room', action: 'enter', room: { threadId: 't-office', name: 'Back Office' } }]);
+    expect(named.asked).toEqual([]);
+    const unnamed = await go(withRooms(), 'go into a private room', { action: 'enter', room: 'The Den' });
+    expect(unnamed.executed).toEqual([{ kind: 'room', action: 'enter', room: null }]);
   });
 
   it('disband runs only on 👍', async () => {

@@ -253,7 +253,7 @@ sheet. The welcome says when this applies to you.
 
 ### Private rooms
 - **Making a room:** `/room create name:<name>` opens a private thread in your
-  current place. You get one room per place.
+  current place. A name can be up to 100 characters. You get one room per place.
 - **Keys:** `/room key user:@player` lets someone in, and `/room revoke
   user:@player` takes their key back.
 - **Entering:** `/room enter` joins a room here that you own or have a key to.
@@ -479,8 +479,8 @@ and each player can turn it off for themselves.
   post. The mods get a private link to it, and the 🚩 disappears again so your
   report stays discreet.
 - **What is sent to AI providers:** while AI is on, character and place names,
-  profiles, `/do` text, private room names (with a `/do`) and the server's
-  lore go to OpenRouter and the AI
+  profiles, `/do` text, your own private room's name (with a `/do`) and the
+  server's lore go to OpenRouter and the AI
   provider it routes to. The bot uses only providers that don't keep or train
   on what they receive.
 - **The AI log:** every AI exchange is kept for 30 days for the server's GMs,

@@ -942,6 +942,11 @@ On a server with AI narration on. Answer each question 👍 unless it says other
 - [ ] `/do give <someone here> a key to my room` → asked first; `/do take back
   <their> key` → no question; `/do go into <a room you hold a key to>` → you're
   added; `/do disband my room` → asked first, the thread is deleted.
+- [ ] Holding keys to two rooms here: `/do go into <one by its name>` → that one,
+  no list; `/do go into a room` → a private list to pick from.
+- [ ] `/room create` with a name over 100 characters → Discord won't send it.
+- [ ] Wanted with a fine: `/do pay my fine`, and before pressing 👍 have a GM
+  change the fine → 👍 pays nothing and says the fine is now different.
 - [ ] `/do change my bio` → the reply shows the species, origin and demeanor
   menus and the form button; a pick saves at once; they close after 10
   minutes. `/do dye my hair blue` → narrated roleplay.
