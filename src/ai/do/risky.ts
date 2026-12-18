@@ -65,6 +65,13 @@ export function confirmRisky(db: Db, scene: DoScene, run: RunnableAction): strin
       const uses = fuel > 0 ? ` It uses ${fuel} fuel (you have ${held})` : ' It uses no fuel';
       return `Fly your ${run.ship.name} to ${run.destination}?${uses} and takes about ${duration(durationMs)}.`;
     }
+    // A room's thread and all said in it go; a key lets someone in (2026-12-18).
+    case 'room': {
+      const name = scene.rooms.owned?.name ?? 'your room';
+      if (run.action === 'disband') return `Disband your room "${name}"? Its private thread, and everything said in it, is deleted.`;
+      if (run.action === 'key') return `Give ${who(run.person)} a key to your room "${name}"? They can then enter it.`;
+      return null;
+    }
     case 'trade': {
       const offer = `${run.offer.ref.kind === 'instance' ? 1 : run.offerQuantity}× ${run.offer.display}`;
       return `Offer ${who(run.person)} ${offer} for ${run.wantQuantity}× ${run.want}? They are asked in the channel and have ${minutes(TRADE_ANSWER_MS)} to answer.`;

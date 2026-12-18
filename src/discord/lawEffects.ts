@@ -10,6 +10,7 @@ import { getPlayer } from '../db/repositories/players.js';
 import type { Db, MovementDeps } from '../types.js';
 import { feedWhere, feedWho, postModFeed, signAsAI } from './aiIdentity.js';
 import { runReactionPrompt, type PromptMessage } from './reactionPrompt.js';
+import { roomHooks } from './roomFlow.js';
 import { setMemberWantedRole } from './wantedRole.js';
 
 export interface LawSinks {
@@ -75,6 +76,7 @@ export function doHooks(client: Client, guild: Guild | null, db: Db, movement: M
     accused: (accuser, target, loc) => afterAccuse(db, sinks, accuser, target, loc),
     apprehended: (by, target, res) => afterApprehend(db, sinks, movement, by, target, res),
     paidFine: (userId, res) => afterPayFine(db, sinks, userId, res),
+    room: roomHooks(client, db),
     askOther: async (userId, locationId, question, timeoutMs) => {
       const channel = await sendable(client, locationId);
       if (!channel) return 'unavailable';

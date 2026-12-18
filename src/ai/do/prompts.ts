@@ -124,6 +124,7 @@ export const TEMPLATES = {
   declined: 'You think better of it.',
   busy: 'Your last action is still under way.',
   cooldown: (seconds: number) => `Give it a moment — you can act again in ${seconds}s.`,
+  roomName: 'Name the room in your own words, e.g. `/do make a room called The Den`.',
   profile: 'To change your character — species, origin, demeanor, name, pronouns, bio or portrait — use `/profile`.',
 };
 

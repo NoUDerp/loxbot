@@ -71,6 +71,13 @@ export interface DoHooks {
   accused(accuserId: string, targetId: string, locationId: string): Promise<void>;
   /** An apprehension: the views, the role, the public line and the mod feed, as /apprehend. */
   apprehended(apprehenderId: string, targetId: string, res: { fromLocationId: string; respawnLocationId: string }): Promise<void>;
+  /** Private rooms (2026-12-18), as /room: each returns the player's reply. */
+  room: {
+    create(userId: string, name: string): Promise<string>;
+    enter(userId: string, threadId: string): Promise<string>;
+    disband(userId: string): Promise<string>;
+    key(userId: string, targetId: string, action: 'grant' | 'revoke'): Promise<string>;
+  };
   /** A fine paid (2026-12-18): the wanted role off and the mod feed, as /payfine. */
   paidFine(userId: string, res: { paidVictim?: number; paidSink?: number }): Promise<void>;
   /** Ask another player 👍/👎 in a location channel, pinging only them. 'unavailable': the bot couldn't post or react there. */
@@ -173,6 +180,28 @@ function checkReply(db: Db, userId: string, what: CheckWhat, now: number): DoOut
     case 'map': {
       const [first, ...rest] = mapParts(db, userId, now);
       return { ok: true, privateReply: first, ...(rest.length ? { more: rest } : {}) };
+    }
+  }
+}
+
+/** A room, as /room (2026-12-18): private, never narrated. */
+async function roomReply(scene: DoScene, action: Extract<RunnableAction, { kind: 'room' }>, ctx: ExecuteContext): Promise<DoOutcome> {
+  const rooms = ctx.hooks.room;
+  const { userId } = scene;
+  switch (action.action) {
+    case 'create': return { ok: true, privateReply: await rooms.create(userId, action.name) };
+    case 'disband': return { ok: true, privateReply: await rooms.disband(userId) };
+    case 'key': case 'revoke': return { ok: true, privateReply: await rooms.key(userId, action.person.userId, action.action === 'key' ? 'grant' : 'revoke') };
+    case 'enter': {
+      const choices = scene.rooms.enterable;
+      let room = action.room;
+      if (!room) {
+        // Private, as /room enter's picker: the list would show which rooms they can get into.
+        const picked = choices.length ? await ctx.ask.choice('Which room do you want to enter?', choices.map((r) => r.name)) : null;
+        room = picked === null ? null : choices[picked] ?? null;
+        if (!room) return { ok: false, privateReply: choices.length ? 'Room entry cancelled (no answer).' : 'There are no rooms here you can enter.' };
+      }
+      return { ok: true, privateReply: await rooms.enter(userId, room.threadId) };
     }
   }
 }
@@ -454,6 +483,8 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       const eta = r.arriveAt ? Math.round((r.arriveAt - ctx.movement.now()) / 1000) : 0;
       return { ok: true, privateReply: `Chartered to ${action.destination} — ${fuel} fuel, arriving in ~${eta}s.` };
     }
+    case 'room':
+      return roomReply(scene, action, ctx);
     case 'pay_fine': {
       // /payfine's own words; private, never narrated.
       const r = payFine(db, userId, ctx.now);

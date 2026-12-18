@@ -11,6 +11,8 @@ import { listDiscoveries } from '../../db/repositories/playerDiscoveries.js';
 import { getBalance, getPlayer, listActivePlayersAt } from '../../db/repositories/players.js';
 import type { Db } from '../../types.js';
 import { listCorpsesAt } from '../../db/repositories/corpses.js';
+import { listRoomKeys, listRoomsAt, listRoomsOwnedAt } from '../../db/repositories/rooms.js';
+import { canEnterRoom } from '../../world/rooms.js';
 import { charterableDestinations, ownedShips, type OwnedShip } from '../../world/charter.js';
 import { availableRecipes, recipeParts } from '../../world/crafting.js';
 import { availableEncounters } from '../../world/encounters.js';
@@ -93,6 +95,8 @@ export interface DoScene {
   ruins: { name: string; id: string }[];
   /** At a starport, owning a ship (2026-12-18, `/do` charter): where they can fly it, and their ships. */
   charter?: { destinations: { id: string; name: string }[]; ships: SceneShip[] };
+  /** Private rooms here (2026-12-18, `/do` room): the player's own, with who holds a key, and those they may enter. */
+  rooms: { owned: { threadId: string; name: string; keyHolders: ScenePerson[] } | null; enterable: { threadId: string; name: string }[] };
   /** The player's own wanted status, if any (2026-12-18, `/do` pay_fine). */
   wanted: { crime: string; fine: number; finable: boolean } | null;
 }
@@ -158,6 +162,19 @@ function items(db: Db, holder: { type: 'player' | 'location' | 'corpse'; id: str
     ],
     (i) => (i.ref.kind === 'instance' ? `${i.name} (unique)` : i.name),
   );
+}
+
+/** The player's room here (with its key holders, wherever they are) and the rooms here they may enter. */
+function roomsAt(db: Db, userId: string, locationId: string, now: number): DoScene['rooms'] {
+  const own = listRoomsOwnedAt(db, userId, locationId)[0];
+  const holders = own ? listRoomKeys(db, own.thread_id).filter((id) => id !== userId).flatMap((id) => {
+    const p = getPlayer(db, id);
+    return p ? [{ user_id: id, character_name: p.character_name }] : [];
+  }) : [];
+  return {
+    owned: own ? { threadId: own.thread_id, name: own.name, keyHolders: people(db, holders, now) } : null,
+    enterable: uniqueNames(listRoomsAt(db, locationId).filter((r) => canEnterRoom(db, userId, r, locationId).ok).map((r) => ({ name: r.name, threadId: r.thread_id })), (r) => r.name),
+  };
 }
 
 /** Their own ships and the starports they can fly them to, at a starport; else undefined. */
@@ -237,6 +254,7 @@ export function buildDoScene(db: Db, userId: string, now: number): DoScene | nul
     }), (r) => `${r.name} (${r.outputs})`),
     ruins: availableEncounters(db, userId, 'ruin', now).map((e) => ({ name: e.name, id: e.id })),
     ...((charter) => (charter ? { charter } : {}))(charterAt(db, userId)),
+    rooms: roomsAt(db, userId, here.id, now),
     wanted: ((w) => (w ? { crime: w.crime, fine: w.fine, finable: !!w.finable } : null))(getWantedStatus(db, userId, now)),
   };
 }
@@ -275,6 +293,8 @@ export function sceneText(s: DoScene): string {
     ...(s.recipes.length ? [`- Can be crafted here: ${s.recipes.map((r) => `${r.name} (${r.inputs} → ${r.outputs})`).join('; ')}`] : []),
     ...(s.ruins.length ? [`- Ruins to pillage here: ${list(s.ruins.map((r) => r.name))}`] : []),
     ...(s.charter ? [`- The player's own ship${s.charter.ships.length > 1 ? 's' : ''}: ${s.charter.ships.map((sh) => sh.label).join(', ')} (can fly to ${s.charter.destinations.map((d) => d.name).join(', ')})`] : []),
+    ...(s.rooms.owned ? [`- The player's own room here: ${s.rooms.owned.name} (keys held by: ${list(s.rooms.owned.keyHolders.map((p) => p.label))})`] : []),
+    ...(s.rooms.enterable.some((r) => r.threadId !== s.rooms.owned?.threadId) ? [`- Rooms here the player may enter: ${s.rooms.enterable.map((r) => r.name).join(', ')}`] : []),
     ...(s.wanted ? [`- The player is wanted for ${s.wanted.crime} (${s.wanted.finable ? `a fine of ${s.wanted.fine} credits settles it` : 'no fine can settle it'})`] : []),
   ].join('\n');
 }

@@ -27,6 +27,7 @@ import type { DoAsk, DoOutcome, RunnableAction } from './execute.js';
 import type { LookSeen } from '../../world/look.js';
 import { confirmRisky } from './risky.js';
 import { missingInputs, recipeParts } from '../../world/crafting.js';
+import { ROOM_NAME_MAX } from '../../world/rooms.js';
 import { clarifyQuestion, confirmCraft, confirmDrop, confirmVehicle, interpreterPrompt, narratorPrompt, optionLabel, TEMPLATES } from './prompts.js';
 import { sceneText, type DoScene } from './scene.js';
 import { doTools, parseDoCall, type DoAction } from './tools.js';
@@ -109,9 +110,28 @@ function describe(a: DoAction): unknown {
     case 'pillage': return { kind: a.kind, ruin: a.ruin, manner: a.manner };
     case 'pay_fine': return { kind: a.kind };
     case 'charter': return { kind: a.kind, destination: a.destination, ship: a.ship?.label ?? null };
+    case 'room':
+      switch (a.action) {
+        case 'create': return { kind: a.kind, action: a.action, name: a.name };
+        case 'enter': return { kind: a.kind, action: a.action, room: a.room?.name ?? null };
+        case 'key': case 'revoke': return { kind: a.kind, action: a.action, person: a.person.name };
+        default: return { kind: a.kind, action: a.action };
+      }
     case 'trade': return { kind: a.kind, person: a.person.name, offer: a.offer.name, offerQuantity: a.offerQuantity, want: a.want, wantQuantity: a.wantQuantity, manner: a.manner };
     default: return a;
   }
+}
+
+/**
+ * The player's own words for a name the model read from them (2026-12-18, a
+ * room's): found in what they typed (case aside, quotes trimmed), returned as
+ * they wrote it; null when it isn't there or is too long for a room.
+ */
+export function ownWords(typed: string, name: string): string | null {
+  const want = name.trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, '').trim();
+  if (!want || Array.from(want).length > ROOM_NAME_MAX) return null;
+  const at = typed.toLowerCase().indexOf(want.toLowerCase());
+  return at < 0 ? null : typed.slice(at, at + want.length);
 }
 
 export async function runDo(d: RunDoDeps): Promise<DoResult> {
@@ -266,6 +286,12 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
 
   // 5. Costs and risks are confirmed privately. A risky action runs only on 👍.
   if (run.kind === 'gamble' && run.bet === null) return finish('no-action', TEMPLATES.noBet, null, 'private');
+  // A new room's name is the player's own words (2026-12-18): the model's must be in what they typed, and theirs is kept.
+  if (run.kind === 'room' && run.action === 'create') {
+    const name = ownWords(input.text, run.name);
+    if (!name) return finish('no-action', TEMPLATES.roomName, null, 'private');
+    run = { ...run, name };
+  }
   // Several ships and none named (2026-12-18): which one, before the fuel question (as /charter asks).
   if (run.kind === 'charter' && !run.ship) {
     const ships = scene.charter?.ships ?? [];

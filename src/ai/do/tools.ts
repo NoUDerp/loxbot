@@ -44,6 +44,15 @@ export type DoAction =
   | { kind: 'craft'; recipeId: string; recipe: string; manner?: string }
   /** A ruin here raided (2026-12-18, as /pillage). */
   | { kind: 'pillage'; ruinId: string; ruin: string; manner?: string }
+  /**
+   * A private room (2026-12-18, as /room). A new room's name is the player's own
+   * words (run.ts checks the model's against what they typed); enter with room
+   * null: they pick, privately; key: someone here; revoke: a key holder.
+   */
+  | { kind: 'room'; action: 'create'; name: string }
+  | { kind: 'room'; action: 'enter'; room: { threadId: string; name: string } | null }
+  | { kind: 'room'; action: 'key' | 'revoke'; person: ScenePerson }
+  | { kind: 'room'; action: 'disband' }
   /** The player's own fine paid (2026-12-18, as /payfine). */
   | { kind: 'pay_fine' }
   /** Their own ship flown to another starport (2026-12-18, as /charter); ship null: asked when they have several. */
@@ -86,6 +95,18 @@ function namesFor(scene: DoScene, action: ActionName): string[] {
 }
 
 const obj = (properties: Record<string, unknown>, required: string[]) => ({ type: 'object', properties, required });
+
+/** What can be done with rooms here: create without one; key, revoke and disband with one; enter where they may. */
+export function roomActions(scene: DoScene): ('create' | 'enter' | 'key' | 'revoke' | 'disband')[] {
+  const { owned, enterable } = scene.rooms;
+  return [
+    ...(owned ? [] : ['create' as const]),
+    ...(enterable.length ? ['enter' as const] : []),
+    ...(owned && scene.people?.length ? ['key' as const] : []),
+    ...(owned?.keyHolders.length ? ['revoke' as const] : []),
+    ...(owned ? ['disband' as const] : []),
+  ];
+}
 
 /**
  * The interpreter's tools for this scene. They never ask for a language: the
@@ -156,6 +177,23 @@ export function doTools(scene: DoScene): ToolSpec[] {
         destination: choice(scene.shuttle.destinations.map((d) => d.name), 'The starport they want to fly to, if they named one'),
         cancel: { type: 'boolean', description: 'true only if they want to give up or cancel their seat' },
       }, []),
+    });
+  }
+  // Rooms (2026-12-18): only what can be done here, with the names to do it with.
+  const rooms = roomActions(scene);
+  if (rooms.length) {
+    const { owned, enterable } = scene.rooms;
+    const keyed = owned?.keyHolders ?? [];
+    const persons = [...new Set([...(rooms.includes('key') ? (scene.people ?? []).map((p) => p.label) : []), ...keyed.map((p) => p.label)])];
+    tools.push({
+      name: 'room',
+      description: "The character's private room here (a private thread): create one, enter one they have a key to, give someone here a key, take a key back, or disband their own.",
+      parameters: obj({
+        action: { type: 'string', enum: rooms, description: 'What to do' },
+        ...(rooms.includes('create') ? { name: { type: 'string', description: "For create: the new room's name, exactly as the player wrote it" } } : {}),
+        ...(rooms.includes('enter') ? { room: choice(enterable.map((r) => r.name), 'For enter: which room, if they named one') } : {}),
+        ...(persons.length ? { person: choice(persons, 'For key: who here gets one; for revoke: whose key is taken back') } : {}),
+      }, ['action']),
     });
   }
   // Only while the player is wanted (2026-12-18); whether a fine can settle it is the game's to say.
@@ -320,6 +358,30 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
       if (a.ship === undefined || a.ship === null || a.ship === '') return { kind: 'charter', destId: d.id, destination: d.name, ship: null };
       const ship = pick(c.ships.map((sh) => ({ ...sh, name: sh.label })), a.ship);
       return ship ? { kind: 'charter', destId: d.id, destination: d.name, ship: c.ships.find((sh) => sh.instanceId === ship.instanceId)! } : { kind: 'invalid', reason: 'unknown ship' };
+    }
+    case 'room': {
+      const action = a.action;
+      if (typeof action !== 'string' || !(roomActions(scene) as string[]).includes(action)) return { kind: 'invalid', reason: 'unknown room action' };
+      switch (action) {
+        case 'create': {
+          const name = text(a.name);
+          return name ? { kind: 'room', action: 'create', name } : { kind: 'invalid', reason: 'no room name' };
+        }
+        case 'enter': {
+          if (a.room === undefined || a.room === null || a.room === '') {
+            const only = scene.rooms.enterable.length === 1 ? scene.rooms.enterable[0] : null;
+            return { kind: 'room', action: 'enter', room: only ? { threadId: only.threadId, name: only.name } : null };
+          }
+          const r = pick(scene.rooms.enterable, a.room);
+          return r ? { kind: 'room', action: 'enter', room: { threadId: r.threadId, name: r.name } } : { kind: 'invalid', reason: 'unknown room' };
+        }
+        case 'key': case 'revoke': {
+          const p = person(action === 'key' ? scene.people ?? [] : scene.rooms.owned?.keyHolders ?? [], a.person);
+          return p ? { kind: 'room', action, person: p } : { kind: 'invalid', reason: 'unknown person' };
+        }
+        default:
+          return { kind: 'room', action: 'disband' };
+      }
     }
     case 'pay_fine':
       return scene.wanted ? { kind: 'pay_fine' } : { kind: 'invalid', reason: 'not wanted' };
