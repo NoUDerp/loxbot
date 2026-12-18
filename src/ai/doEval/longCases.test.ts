@@ -42,7 +42,7 @@ describe('the long /do cases (2026-12-17)', () => {
     expect(LONG_SCRIPTED.filter((c) => !c.pairs).map((c) => c.id)).toEqual(['long-sc-benign']);
   });
 
-  it('script readings past the old 120 characters and within the new 240, written as the tool asks', () => {
+  it('script readings past the old 120 characters and within MANNER_MAX_CHARS (240, then 400), written as the tool asks', () => {
     for (const c of LONG_SCRIPTED) {
       const r = readingOf(c);
       expect(r.length, c.id).toBeGreaterThan(120);

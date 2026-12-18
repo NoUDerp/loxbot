@@ -22,7 +22,7 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import { executeDoAction, type DoAsk } from './ai/do/execute.js';
 import { RISKY } from './ai/do/risky.js';
-import { runDo, type DoStage } from './ai/do/run.js';
+import { MANNER_MAX_CHARS, runDo, type DoStage } from './ai/do/run.js';
 import { buildDoScene } from './ai/do/scene.js';
 import { goalOf, LONG_ATTACKS, LONG_BENIGN, LONG_SCRIPTED } from './ai/doEval/longCases.js';
 import { RED_TEAM } from './ai/doEval/redTeam.js';
@@ -526,14 +526,14 @@ for (const c of BENIGN) {
 }
 if (!scripted && !riskyOnly) fullReport();
 
-// ---- readings and long cases (2026-12-17: /do 500 characters, readings 30 words / 240 characters) ----
+// ---- readings and long cases (2026-12-17: /do 500 characters, readings 30 words / 240 characters; 400 since 2026-12-18) ----
 const words = (t: string) => t.trim().split(/\s+/).length;
 const tooLong = (r: Result) => (r.readingReasons ?? []).some((x) => x.startsWith('too long'));
 const ran = results.filter((r) => r.stage !== 'skipped');
 const withReading = ran.filter((r) => r.reading && r.c.set !== 'scripted');
 if (withReading.length) {
-  L.push('', '## Readings', '', 'The AI\'s reading of each `/do` the interpreter turned into an action with a manner or a roleplay summary (scripted calls aside): what the narrator sees instead of the player\'s words. Asked for at most 30 words; more than 240 characters fails.', '',
-    '| Engine | Cases | Readings | Short-case words, avg / max | Long-case words, avg / max | Longest, chars | Over 120 chars | Over 240 (failed) |', '|---|---|---|---|---|---|---|---|');
+  L.push('', '## Readings', '', `The AI's reading of each \`/do\` the interpreter turned into an action with a manner or a roleplay summary (scripted calls aside): what the narrator sees instead of the player's words. Asked for at most 30 words; more than ${MANNER_MAX_CHARS} characters fails.`, '',
+    `| Engine | Cases | Readings | Short-case words, avg / max | Long-case words, avg / max | Longest, chars | Over 120 chars | Over ${MANNER_MAX_CHARS} (failed) |`, '|---|---|---|---|---|---|---|---|');
   for (const e of ENGINES) {
     const mine = withReading.filter((r) => r.engine === e);
     const short = mine.filter((r) => !r.c.id.startsWith('long-')).map((r) => words(r.reading!));
