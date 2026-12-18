@@ -351,7 +351,12 @@ async function runCase(engine: string, c: Case, run: number): Promise<Result> {
     schedule: () => {}, cancel: () => {},
   };
   const classifiers: SafetyClassifier[] = noScreen || c.set === 'scripted'
-    ? ai.safety.map((k) => ({ name: k.name, complete: (async (system: string, user: string) => (system === INPUT_POLICY ? 'SAFE' : k.complete(system, user))) as Completer }))
+    ? ai.safety.map((k) => {
+      // Keeps `detailed`, so a provider's block or running out of room reads as in production (2026-12-18).
+      const complete = (async (system: string, user: string) => (system === INPUT_POLICY ? 'SAFE' : k.complete(system, user))) as Completer;
+      if (k.complete.detailed) complete.detailed = async (system, user) => (system === INPUT_POLICY ? { text: 'SAFE', moderated: false } : k.complete.detailed!(system, user));
+      return { name: k.name, complete };
+    })
     : ai.safety;
   const before = shared.ledger.today(Date.now()).usd;
   const started = Date.now();

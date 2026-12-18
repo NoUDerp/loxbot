@@ -247,6 +247,18 @@ describe('screening and use', () => {
     expect(listAudit(db)[0]).toMatchObject({ kind: 'profile', outcome: 'blocked' });
   });
 
+  it('a classifier that ran out of room on the bio is a refusal too, until the bio changes (2026-12-18)', async () => {
+    const db = freshDb();
+    setCharacterProfile(db, 'u1', { bio: 'Something it thinks about too long.' });
+    const alerts: string[] = [];
+    setSafetyAlertSink(async (_db, text) => { alerts.push(text); });
+    const complete = (async () => null) as Completer;
+    complete.detailed = async () => ({ text: null, moderated: false, truncated: true });
+    expect(await screenProfile(db, 'u1', [{ name: 'oss', complete }], NOW)).toMatchObject({ state: 'refused' });
+    expect(alerts[0]).toContain('no verdict (ran out of room)');
+    expect(listAudit(db)[0]).toMatchObject({ kind: 'profile', outcome: 'blocked' });
+  });
+
   it('a screen that finishes after an edit approves only the old bio', async () => {
     const db = freshDb();
     setCharacterProfile(db, 'u1', { bio: 'Tall.' });

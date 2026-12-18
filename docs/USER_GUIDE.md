@@ -439,7 +439,8 @@ and each player can turn it off for themselves.
     separate safety AIs that must both approve the line.
   - If any check fails, the plain game line is posted instead.
   - If a safety AI's provider refuses even to read a text (yours or the AI's),
-    that counts as the check failing it, not as the AI being down.
+    or the safety AI runs out of room before it answers, that counts as the
+    check failing it, not as the AI being down.
 - **Checks on names, pronouns and bios:** blocklisted words are refused.
 - **What others see of you:** players in the same place can `/look` at your
   character: its profile, and, the better they know your character, a phrase

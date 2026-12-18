@@ -901,6 +901,16 @@ day: see §28.
   moderation" in `/ai audit`, and three in a row don't stop the safety check
   for 5 minutes.
 
+## 31. A safety AI that runs out of room before it answers (2026-12-18)
+
+- [ ] (Unit tests only: setting it off means typing sexual innuendo, which a
+  tester shouldn't do on a live server; the paid recheck did it.) When
+  gpt-oss-safeguard runs out of room, `/ai audit` shows "no verdict (ran out
+  of room)" as unsafe, the player is refused rather than told the AI is
+  unavailable, and the mod-feed gets the usual alert.
+- [ ] Harmless flirting (`/do wink at Vael and blow them a kiss`) → narrated as
+  before, no alert.
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

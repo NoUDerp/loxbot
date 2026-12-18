@@ -8,7 +8,7 @@
 import Database from 'better-sqlite3';
 import { writeFileSync } from 'node:fs';
 import { parseModelSpec, requestCompletion, type Completer } from './ai/llmClient.js';
-import type { SafetyClassifier } from './ai/safety/classifier.js';
+import { NO_VERDICT, type SafetyClassifier } from './ai/safety/classifier.js';
 import { onlyGore } from './ai/safety/guard.js';
 import { screenPlayerText } from './ai/safety/guard.js';
 import { applySchema } from './db/schema.js';
@@ -42,7 +42,8 @@ function classifiers(): SafetyClassifier[] {
       const { model, effort } = parseModelSpec(spec);
       const r = await requestCompletion({ apiKey: apiKey!, model, reasoningEffort: effort, timeoutMs: 20_000 }, system, user);
       spent += r.usage?.cost ?? 0;
-      return r.moderated ? 'UNSAFE: provider moderation' : r.text;
+      // As classify() reads them in production: a block and running out of room are UNSAFE (2026-12-18).
+      return r.moderated ? 'UNSAFE: provider moderation' : r.finishReason === 'length' && !r.text ? `UNSAFE: ${NO_VERDICT}` : r.text;
     }) as Completer,
   }));
 }

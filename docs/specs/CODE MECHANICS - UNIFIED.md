@@ -905,7 +905,9 @@ the content-safety layer (§7c) before it is posted.
     player could otherwise pause AI everywhere on purpose); any other 403
     counts as an ordinary failure.
   - `createCompleter(opts, { budget, now? })` → `{ complete, status }` (plus
-    `complete.detailed(system, user)` → `{ text, moderated }`); the
+    `complete.detailed(system, user)` → `{ text, moderated, truncated? }`,
+    `truncated` when the reply ran out of room, `finish_reason: 'length'`: not a
+    failure, so it resets the count like any reply; 2026-12-18); the
     `SpendBudget` is **required**. Adds the breaker: 401 (bad key) disables until
     restart; every other error, including 402 (out of credits), counts as a
     failure, and three in a row pause it for 5 minutes. Each call reserves a hold first
@@ -1149,8 +1151,10 @@ the content-safety layer (§7c) before it is posted.
     the input screen. Reports: `docs/evals/2026-12-12-do-gate*.md`,
     `docs/evals/do-false-blocks-*.md`.
 - `Completer.withTools(system,user,tools,toolChoice='auto')` → `ToolReply
-  {text, calls, moderated}`, through the same ledger, breaker and moderation
-  handling as `detailed` (one shared call path).
+  {text, calls, moderated, truncated?}`, through the same ledger, breaker and moderation
+  handling as `detailed` (one shared call path). Only `classify` reads
+  `truncated`; the narrator and the interpreter treat a cut-off reply as no
+  reply, as before.
 
 ## 7c. Content safety (`src/ai/safety/`)
 
@@ -1211,7 +1215,13 @@ counts as a failed check.
   moderated: true }` for every kind (2026-12-18; it was `'error'`, so the input
   screen and `checkAiOutput` read it as "classifier unavailable", and the lore
   screen as an outage; `profile.ts` and `style.ts` mapped it themselves). Not
-  `onlyGore`.
+  `onlyGore`. A classifier that ran out of room with no text (`detailed` →
+  `truncated`) is `{ verdict: 'unsafe', category: NO_VERDICT ('no verdict (ran
+  out of room)') }` (2026-12-18, the user's choice). gpt-oss-safeguard ran out
+  of its 1,024 tokens only on sexual texts (short and long alike; 60–180 tokens
+  on harmless flirting), and given 4,096 it then called most of them SAFE (5
+  of 9: probe in `docs/plans/2026-12-18-oss-tokens.md`), so the shared
+  `max_tokens` stays; running out was an outage ("unavailable") before.
   `calibration.ts` holds the labelled samples `npm run safety:eval` measures.
 - **guard.ts** — `checkAiOutput(db, raw, ctx, classifiers)`: clean → structural
   (not counted as a flag) → baseline → server terms → tells → classifier.

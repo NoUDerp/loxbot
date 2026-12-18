@@ -13,12 +13,14 @@ export interface ToolReply {
   text: string | null;
   calls: ToolCall[];
   moderated: boolean;
+  /** The reply ran out of room (`finish_reason: length`), so it has no text: not a failure. */
+  truncated?: true;
 }
 
 /** One prompt in, one line of text out — or null when there's nothing usable. */
 export type Completer = ((system: string, user: string) => Promise<string | null>) & {
-  /** The same call, also saying whether the provider's moderation blocked it. */
-  detailed?: (system: string, user: string) => Promise<{ text: string | null; moderated: boolean }>;
+  /** The same call, also saying whether the provider's moderation blocked it, or it ran out of room. */
+  detailed?: (system: string, user: string) => Promise<{ text: string | null; moderated: boolean; truncated?: true }>;
   /**
    * The same call offering the model functions to call (the `/do` interpreter).
    * `calls` holds what it called; never trust their arguments.
@@ -306,7 +308,7 @@ export function createCompleter(
     }
     if (!res.error) {
       failures = 0;
-      return { text: res.text, calls: res.toolCalls ?? [], moderated: false };
+      return { text: res.text, calls: res.toolCalls ?? [], moderated: false, ...(res.finishReason === 'length' ? { truncated: true as const } : {}) };
     }
     const { status: code, message } = res.error;
     if (code === 401) {
@@ -327,7 +329,7 @@ export function createCompleter(
   };
   const detailed = async (system: string, user: string) => {
     const r = await call(system, user);
-    return { text: r.text, moderated: r.moderated };
+    return { text: r.text, moderated: r.moderated, ...(r.truncated ? { truncated: r.truncated } : {}) };
   };
   const complete: Completer = async (system, user) => (await detailed(system, user)).text;
   complete.detailed = detailed;
