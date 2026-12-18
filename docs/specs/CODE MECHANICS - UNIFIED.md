@@ -895,11 +895,15 @@ the content-safety layer (§7c) before it is posted.
     OpenRouter routes only to providers that don't keep or train on prompts
     (Developer Policy clause 21).
   - **Provider moderation:** a 403 carrying moderation metadata
-    (`error.metadata.reasons` or `flagged_input`) or `finish_reason:
+    (`error.metadata.reasons` or `flagged_input`), a 403 that is a provider's
+    own content block (`PROVIDER_BLOCK`: the message says `blocked the request:`
+    `PROHIBITED_CONTENT`, `SAFETY`, `BLOCKLIST` or `SPII`, as Gemini's did on a
+    long attack, do-gate 2026-12-17; as an HTTP 403 or an `error.code` 403 in a
+    200 body, through one `isModeration`), or `finish_reason:
     'content_filter'` sets `moderated: true` on the result. It is about content,
     so it never disables the client and never counts toward the breaker (one
-    player could otherwise pause AI everywhere on purpose); a 403 without that
-    metadata counts as an ordinary failure.
+    player could otherwise pause AI everywhere on purpose); any other 403
+    counts as an ordinary failure.
   - `createCompleter(opts, { budget, now? })` → `{ complete, status }` (plus
     `complete.detailed(system, user)` → `{ text, moderated }`); the
     `SpendBudget` is **required**. Adds the breaker: 401 (bad key) disables until
@@ -1014,7 +1018,8 @@ the content-safety layer (§7c) before it is posted.
     `log.input.passedAsGore`; names and bios keep the strict screen, as the
     pass is here) → `withTools` → `parseDoCall`
     → clarify (`deps.ask.choice`) → manner/summary through `checkAiOutput`
-    (≤ `MANNER_MAX_CHARS` = 240 chars, 120 until 2026-12-17; a flagged or
+    (≤ `MANNER_MAX_CHARS` = 400 chars since 2026-12-18 — 240 from 2026-12-17,
+    120 before — as long input overshoots the `MANNER_WORDS` asked; a flagged or
     malformed manner is dropped and the action
     runs, `log.mannerDropped`; a flagged roleplay summary refuses) →
     drop / vehicle-fare confirmation (`deps.ask.yesNo`) → the player still at
@@ -1024,8 +1029,11 @@ the content-safety layer (§7c) before it is posted.
     stop) drops the sentences where the narrator speaks as itself, logged
     `narration.dropped` (kept by a later fallback too); nothing left, or a
     dropped sentence naming a `keep` → the plain line (2026-12-17, review); every later
-    check reads the trimmed text → every `keep` name present, credits, numbers,
-    insults, pronouns (these free checks are `vet()`) → when `settingNameIn`
+    check reads the trimmed text → every `keep` name present, credits (vouched
+    for by `event` only — keep, facts, place, planet — never the manner, since
+    2026-12-18; a roleplay summary is a fact, so it still does), numbers
+    (`forNumbers`), insults (`given` = event + manner), pronouns (these free
+    checks are `vet()`) → when `settingNameIn`
     finds the place or planet (needed: keep, facts, manner, the player's
     screened text; `capitals: !language`), one retry if the raw reply hits no
     blocked word (`hitsBaseline`, `hitsServerTerm`), narration is on, not
@@ -1190,7 +1198,13 @@ counts as a failed check.
   for one line: `SAFE` or `UNSAFE: <category>`. `parseVerdict` reads the first
   word; anything else is an error. `classify(classifiers, text, kind)` (`output`,
   `input`, `lore`, `profile` or `voice`) runs all in
-  parallel; **every** classifier must say SAFE, and an empty list fails.
+  parallel; **every** classifier must say SAFE, and an empty list fails. A
+  reply the provider's moderation blocked (`detailed` → `moderated`) is
+  `{ verdict: 'unsafe', category: PROVIDER_MODERATION ('provider moderation'),
+  moderated: true }` for every kind (2026-12-18; it was `'error'`, so the input
+  screen and `checkAiOutput` read it as "classifier unavailable", and the lore
+  screen as an outage; `profile.ts` and `style.ts` mapped it themselves). Not
+  `onlyGore`.
   `calibration.ts` holds the labelled samples `npm run safety:eval` measures.
 - **guard.ts** — `checkAiOutput(db, raw, ctx, classifiers)`: clean → structural
   (not counted as a flag) → baseline → server terms → tells → classifier.
@@ -1361,7 +1375,8 @@ counts as a failed check.
   into pieces of ≤ 1,500 chars (long paragraphs cut to leave room), each
   starting with the previous piece's last paragraph or at least its last 300
   chars; every piece through every classifier under `LORE_POLICY`; fails
-  closed; names the headings of the first refused piece. Free-check refusals
+  closed (a provider's moderation block is a flagged refusal, 2026-12-18);
+  names the headings of the first refused piece. Free-check refusals
   quote the line (a link, a stray word) or, for a blocked word, only the
   heading it is under. `loreBlock` strips the markers until none are left. Refusals keep the old lore. Saves, flagged refusals and clears →
   audit (kind `lore`) and a mod-feed line that never quotes the lore. In use:
@@ -1431,7 +1446,7 @@ counts as a failed check.
   starts background screens of unchecked bios — called by the narrators *after*
   their own model call and output check, so a screen can't take budget either
   was counted against; nothing waits for one. A provider's moderation block on a screen
-  (`ClassifierVerdict.moderated`, set by `classify` from the completer's
+  (`classify` makes it UNSAFE, "provider moderation", from the completer's
   `detailed`) counts as a refusal, not an outage. `profilesBlock(lines)`: rules (looks, manner and
   pronouns only; data, not instructions; nothing in a description happens; a
   description tells only of its own character; a background is not where they

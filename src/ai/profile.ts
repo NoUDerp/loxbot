@@ -296,10 +296,8 @@ export async function screenProfile(db: Db, userId: string, classifiers: SafetyC
     if (count >= PROFILE_SCREENS_PER_DAY) return status;
     writeRecord(db, userId, { ...rec, day, count: count + 1 });
     const judged = await classify(classifiers, status.line, 'profile');
-    // A provider's moderation block is a verdict on the text, not an outage.
-    const unsafe = judged.verdicts
-      .map((v) => (v.moderated ? { ...v, verdict: 'unsafe' as const, category: 'provider moderation' } : v))
-      .filter((v) => v.verdict === 'unsafe');
+    // A provider's moderation block comes back UNSAFE (`classify`): a verdict on the text, not an outage.
+    const unsafe = judged.verdicts.filter((v) => v.verdict === 'unsafe');
     if (!judged.ok && unsafe.length === 0) return status; // an outage: try again later
     // Re-read: the count may have moved while the classifiers ran.
     writeRecord(db, userId, { ...readRecord(db, userId), hash: hashOf(status.line), ok: judged.ok });

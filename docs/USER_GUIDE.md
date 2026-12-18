@@ -13,7 +13,7 @@ loxbot runs a Discord server as a living science-fiction world, **Stellarmeshed*
 You play one character. Each place in the world is a channel, and you see only
 the place where your character is standing right now.
 
-> **Last updated:** 2026-12-17. If something here doesn't match what the bot
+> **Last updated:** 2026-12-18. If something here doesn't match what the bot
 > does, the bot wins. Please tell a GM so the guide can be fixed.
 
 **Contents**
@@ -305,7 +305,7 @@ plain English line instead. Russian and Persian aren't supported yet.
 
 **`/do` — act in your own words.** For example: `/do text: drink my water`. You
 can type up to 500 characters, in any language. The narrator works from the
-AI's short reading of what you do and how, at most 30 words, so not every
+AI's short reading of what you do and how, about 30 words, so not every
 detail of a long `/do` makes it into the line.
 - **What it can do:** the AI picks **one** game action and the game runs it
   exactly as the slash command would. The actions are move, pick up, drop, eat
@@ -341,7 +341,10 @@ detail of a long `/do` makes it into the line.
   minute. Talking about one ("I joke that Doran should be arrested") is just
   roleplay.
 - **What others see.** Buying, selling, giving, gambling and trades are
-  narrated in the channel, credits included. `/sell`, `/give` and `/play`
+  narrated in the channel, credits included. Saying *how* you do something
+  can't add money: if the narration of another action mentions credits, even
+  ones your *how* brought up, the plain line is posted instead. Plain roleplay
+  ("I count my credits") may still mention them. `/sell`, `/give` and `/play`
   answer only you (`/buy` shows its list in the channel, but the purchase
   itself stays private). A successful theft is never posted: you pick
   what to take from a private list. Getting caught, an accusation and an
@@ -435,6 +438,8 @@ and each player can turn it off for themselves.
   - The checks are rules for a 13+ audience, code checks, a blocklist, and two
     separate safety AIs that must both approve the line.
   - If any check fails, the plain game line is posted instead.
+  - If a safety AI's provider refuses even to read a text (yours or the AI's),
+    that counts as the check failing it, not as the AI being down.
 - **Checks on names, pronouns and bios:** blocklisted words are refused.
 - **What others see of you:** players in the same place can `/look` at your
   character: its profile, and, the better they know your character, a phrase

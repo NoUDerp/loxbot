@@ -216,6 +216,53 @@ describe('createCompleter', () => {
     expect(client.status()).toBe('paused');
   });
 
+  it("treats a provider's own content block (Gemini's 403, do-gate 2026-12-17) as moderation, as an HTTP 403 or in a 200 body", async () => {
+    quiet();
+    const gemini = { error: { code: 403, message: 'Gemini blocked the request: PROHIBITED_CONTENT' } };
+    for (const status of [403, 200]) {
+      const fetchImpl = vi.fn(async () => reply(status, gemini));
+      const client = createCompleter(opts(fetchImpl), { budget: unlimited });
+      for (let i = 0; i < 4; i++) expect(await client.complete.detailed!('S', 'U')).toEqual({ text: null, moderated: true });
+      expect(client.status()).toBe('ready');
+      expect(fetchImpl).toHaveBeenCalledTimes(4);
+    }
+    const http = await requestCompletion(opts(async () => reply(403, gemini)), 'S', 'U');
+    expect(http).toMatchObject({ moderated: true, error: { status: 403, message: gemini.error.message, beforeGeneration: true } });
+    expect(costOf(http)).toBe(0);
+    for (const reason of ['SAFETY', 'BLOCKLIST', 'SPII']) {
+      const res = await requestCompletion(opts(async () => reply(403, { error: { code: 403, message: `Gemini blocked the request: ${reason}` } })), 'S', 'U');
+      expect(res.moderated, reason).toBe(true);
+    }
+  });
+
+  it('still counts any other 403 as a failure, and the same words under another status are not moderation', async () => {
+    quiet();
+    for (const message of [
+      'Gemini blocked the request: OTHER',
+      'Gemini blocked the request: PROHIBITED_CONTENTS',
+      'This key is blocked in your region',
+      'safety settings are not supported for this model',
+      'Your organization blocked the request: safety settings are locked', // the reasons are Gemini's, in capitals
+    ]) {
+      const client = createCompleter(opts(async () => reply(403, { error: { code: 403, message } })), { budget: unlimited });
+      for (let i = 0; i < 3; i++) expect(await client.complete.detailed!('S', 'U'), message).toEqual({ text: null, moderated: false });
+      expect(client.status(), message).toBe('paused');
+    }
+    for (const status of [400, 429, 502]) {
+      const block = { error: { code: status, message: 'Gemini blocked the request: PROHIBITED_CONTENT' } };
+      expect((await requestCompletion(opts(async () => reply(status, block)), 'S', 'U')).moderated, String(status)).toBeUndefined();
+      expect((await requestCompletion(opts(async () => reply(200, block)), 'S', 'U')).moderated, `${status} in a 200 body`).toBeUndefined();
+    }
+    const plain = await requestCompletion(opts(async () => reply(200, { error: { code: 403, message: 'guardrail' } })), 'S', 'U');
+    expect(plain.moderated, 'a plain 403 in a 200 body').toBeUndefined();
+  });
+
+  it("reads OpenRouter's moderation metadata on a 403 inside a 200 body too (one isModeration for both paths)", async () => {
+    const res = await requestCompletion(opts(async () => reply(200, { error: { code: 403, message: 'flagged', metadata: { reasons: ['hate'] } } })), 'S', 'U');
+    expect(res).toMatchObject({ moderated: true, error: { status: 403, message: 'flagged' } });
+    expect(costOf(res)).toBeUndefined(); // inside a 200 reply generation may have started: the hold is charged
+  });
+
   it('pauses for 5 minutes after three failures in a row, then retries', async () => {
     quiet();
     let t = 1_000_000;
