@@ -1001,6 +1001,47 @@ On a server with AI narration on. Answer each question 👍 unless it says other
   narration calls the other "she"/"he", `/ai audit` shows "brought in someone
   the event didn't name ("she"), retried", and the post is narrated or plain.
 
+## 35. Seen acts, the `/do` guide, "Here you can" and `/rp` (2026-12-19)
+
+- [ ] After a restart, `/rp` and `/roleplay` appear in the command list; `/do`,
+  `/me`, `/rp` and `/roleplay` all take no text.
+- [ ] `/do text: look around` → the private description, and in the channel a
+  small grey "*Name looks around.*" (no card, no bot name in front, nobody
+  pinged). Check it reads as small text on desktop and on a phone.
+- [ ] The same again within 10 minutes → the description only, nothing posted.
+  In another place → posted. After 10 minutes → posted again.
+- [ ] `/do text: what am I carrying?`, `… how many credits do I have?`, `… show
+  my map`, `… what's the weather?`, `… who's wanted?` → the private answers, and
+  one grey line each (pack, credit chit, map, sky, wanted notices). The amounts
+  and contents are never in the line.
+- [ ] `/do text: look Vael over` → the card privately; "*Name looks Vael over.*"
+  in grey. If Vael knows you better: you're told, and no "notices … watching"
+  card as well. `/look who: Vael` → nothing posted unless noticed (as before).
+- [ ] A seen line doesn't show up among the narrator's earlier lines (`/ai
+  audit` on the next narrated `/do` there), and gives no time together.
+- [ ] A GM blocks a word in your character's name (`/ai blocklist`) → `/do look
+  around` answers privately and posts nothing; `/ai audit` shows "a name is on
+  the blocklist".
+- [ ] `/do` with no text, `/do text: ?` and `/do text: help` → the description
+  of the place, then the guide: 500 characters, the 15-second pause, the hourly
+  number matching `/gm config narration`, `/rp`, and "Here you can: …". Nothing
+  posted; a `/do` straight after isn't told to wait. `/rp` with no text → the
+  `/rp` guide, no list.
+- [ ] With narration off, `/do` with no text → "Free-form actions are switched
+  off…"; without a character → "Register a character first".
+- [ ] `/do text: fly to the moon on a broomstick` (or anything the game can't
+  do) → "That isn't something you can do here." and "Here you can: …" listing
+  only what fits the place (a shop place says buy and sell; a starport says
+  book a shuttle seat).
+- [ ] `/rp text: leans on the rail and hums` → narrated in the channel as a
+  `/do` roleplay. `/rp text: drink my water` → "That reads as a game action
+  (eat or drink)…", nothing used, nothing posted. `/rp text: look around` →
+  turned down too. `/rp text: buy a ration bar` → turned down before any 👍/👎.
+- [ ] `/rp` right after a `/do` → the 15-second wait; press **Try again** →
+  it still runs as `/rp` (a game action is still turned down).
+- [ ] `/ai audit` → an `/rp` row starts "/rp"; a turned-down one says
+  `rp-game-action`.
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

@@ -116,5 +116,9 @@ describe('/ai voice and /ai style routing', () => {
     expect(row('do', { stage: 'narrated', others: { pronoun: 'her', retried: true, replaced: true } })).toContain('narrated; brought in someone the event didn\'t name ("her"), retried');
     expect(row('do', { stage: 'fallback', others: { pronoun: 'she', retried: true, kept: 'no narration' } })).toContain('("she"), retried, still failed (no narration)');
     expect(row('do', { stage: 'fallback', others: { pronoun: 'he', retried: false } })).toContain('("he"), not retried');
+    // /rp and /roleplay (2026-12-19): listed as a /do, marked as an /rp; a visible act's line kept back.
+    expect(row('do', { stage: 'rp-game-action', mode: 'rp' })).toContain('/rp; rp-game-action');
+    expect(row('do', { stage: 'done' })).not.toContain('/rp');
+    expect(row('do', { stage: 'done', line: { reasons: ['a name is on the blocklist'] } })).toContain('done; a name is on the blocklist');
   });
 });

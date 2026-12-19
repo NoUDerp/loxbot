@@ -84,7 +84,8 @@ You agree not to:
 
 **`/do`.** While a server has AI narration on (the default), `/do` (or `/me`, its other name) lets you describe what your
 character does in your own words. An AI picks the matching game action and
-narrates the result; the game itself decides every outcome. What you type is
+narrates the result; the game itself decides every outcome. `/rp` and
+`/roleplay` do the same for roleplay only, and turn down a game action. What you type is
 checked for safety, sent to an AI service (see the Privacy Policy), and kept in
 the AI log for 30 days; it is never posted in the channel.
 
@@ -135,7 +136,7 @@ controlled by the Server operator. This includes:
   imprisonment/"wanted" status and related logs such as theft and accusation
   records);
 - if AI narration is on, a **30-day log** of what the AI was asked to write and
-  what it wrote — including what you type into `/do` or `/me` — with the safety checks'
+  what it wrote — including what you type into `/do`, `/me`, `/rp` or `/roleplay` — with the safety checks'
   results, and of 🚩 reports;
 - if AI narration is on, a **one-day record** of the lines the narrator
   posted in each place, shown to the narrator so it carries on the scene (not

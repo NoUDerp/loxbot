@@ -407,7 +407,8 @@ location you currently occupy.
     (anyone could pick it up), and so does a vehicle, showing the fare. Walking is
     the default. Hunting runs straight away, as `/hunt` does — it can kill you.
   - **One public line per action:** moves are narrated by the movement system
-    itself, *look* is a private description with no AI, a death posts the usual
+    itself, *look* is a private description with no AI (others see only the
+    act, below), a death posts the usual
     💀 line, and everything else gets one narration (or a plain line if the
     narration fails a check).
   - **Risky actions ask first (2026-12-16).** Buy, sell, give, gamble, steal,
@@ -435,7 +436,43 @@ location you currently occupy.
       `/buy` asks in the channel but replies privately. Only whole items
       can be bought: a shop restocking shows what is fully back. Two characters with one name
       are told apart as "Vael (1)", "Vael (2)".
-  - **Limits:** one `/do` at a time (a `/me` counts as a `/do`), then a 15-second pause; each `/do` uses one
+  - **Seen acts (2026-12-19).** Looking around, looking someone over and the
+    checks (pack, credits, map, sky, wanted notices) post a short code-written
+    line in small grey text: "*Vael looks around.*", "*Vael looks Kestrel
+    over.*", "*Vael rummages through a pack.*", "*Vael checks a credit chit.*",
+    "*Vael studies a map.*", "*Vael glances at the sky.*", "*Vael scans the
+    wanted notices.*" (no pronouns). No AI; the private answer is unchanged
+    and never posted. At most once per 10 minutes per player, per kind of act,
+    per place (a look at someone: per character); within that, private only.
+    Counted when the act works (in memory: a restart forgets). The line isn't
+    kept for the scene so far and counts for no time together; a blocked name
+    in it posts nothing. A `/do` look's line stands for the noticing card
+    (which it uses up); within its 10 minutes, a noticed look gets the card as
+    `/look` does. `/look` itself is unchanged: the discreet way.
+  - **Nothing that matches (2026-12-19).** "That isn't something you can do
+    here." adds "Here you can: …": the kinds of action the AI is offered here,
+    in the order offered, in player words (move to another place, buy, sell,
+    look someone over, use a private room, check your things, change your
+    profile…), ending "or roleplay anything else". No names, and never the
+    AI's own explanation. The same reply serves off-limits requests.
+  - **The guide (2026-12-19).** `/do` (or `/me`) with no text, only
+    punctuation, or just "help" gives, privately, the look around and a short
+    guide: what the commands do, `/rp`, that words are never posted, 👍/👎 for
+    risky actions, the limits from this server's settings (500 characters,
+    one at a time, the 15-second pause, the hourly share) and "Here you can".
+    Over 2,000 characters, the guide comes as a second message. No AI,
+    nothing posted, no pause started; narration off, no character, or
+    blocked from the AI get the usual reply instead.
+  - **`/rp` and `/roleplay` (2026-12-19).** `/do`, roleplay only. The same AI
+    reading; anything but plain roleplay (a game action, a question between
+    game actions, looking around, the checks, the profile editor, a game
+    action with bad details) is turned down privately before any question or
+    anything runs: "That reads as a game action (eat or drink), so `/rp` won't
+    do it. Use `/do` or `/me` for that." A refusal says "That isn't something
+    you can roleplay here." (no list). Roleplay is narrated as `/do` narrates
+    it. They share `/do`'s gate, pause and hourly share; with no text, the
+    `/rp` guide. `/ai audit` marks them "/rp".
+  - **Limits:** one `/do` at a time (a `/me`, `/rp` or `/roleplay` counts as a `/do`), then a 15-second pause; each `/do` uses one
     of the same narration allowances as above. Stopped only by the pause, or
     by your last `/do` still running, the reply (2026-12-17) quotes your words
     with a **Try again** button: pressed any time in the next 2 minutes, it
@@ -603,7 +640,8 @@ location you currently occupy.
   looker knows them (before this look's gain); two strangers never do. The
   looker is told; a narration card ("*Vael notices Derpy watching.*") is posted
   in the location, at most once an hour per pair and once every 10 minutes per
-  looker (in memory: a restart forgets).
+  looker (in memory: a restart forgets). A `/do` look posts its own seen line
+  instead when it may (see `/do`, 2026-12-19).
 - **Forgetting.** Starting over, or leaving the server, makes the character a
   stranger to everyone and everyone to it (both directions go). Who was active
   where is kept an hour; what counted, two days (pruned hourly).
@@ -1083,6 +1121,7 @@ chosen.
 | `/register name species` | Fallback character creation (no bio/traits/nickname) |
 | `/do text:<…>` | Say what your character does in your own words; the AI picks one game action (risky ones ask you first) and narrates it (when narration is on) |
 | `/me text:<…>` | Another name for `/do` (2026-12-19): the same text, code, limits and per-player wait (a `/me` counts as a `/do`). Discord's own built-in `/me` (italic text, no bot) also shows in the list |
+| `/rp text:<…>`, `/roleplay text:<…>` | `/do` for roleplay only (2026-12-19): a game action is turned down, pointing to `/do`; shares `/do`'s limits and wait. `text` is optional on all four: none gives the guide |
 | `/move` | Travel to a linked location; choose walk (free) or vehicle (fare) where allowed |
 | `/map` | Your fog-of-war map (private reply) |
 | `/weather` | Current weather where you stand |

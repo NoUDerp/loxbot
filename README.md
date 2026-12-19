@@ -130,7 +130,11 @@ characters present, and tracks players moving between them.
   runs it, and The Curious narrates the result in the channel. Your own words are
   never posted; any question (which item? the fare?) comes to you privately. At
   a starport it can also book or cancel a shuttle seat ("book a seat on the
-  shuttle"), privately. "Look Vael over" is `/look`, privately.
+  shuttle"), privately. "Look Vael over" is `/look`: the card is private, and a short grey line shows others
+  the look, as it does for looking around and checking your things (at most once per 10 minutes per act and place).
+  With no text, `/do` shows a short guide; a request it can't match lists what can be done here.
+- `/rp text:<…>` (or `/roleplay`) — `/do` for roleplay only: a reading that is a game action is turned down, pointing
+  to `/do`; anything else is narrated as `/do` narrates roleplay.
 - **Character posts** (Tupperbox-style; on by default — see below): your
   messages in game channels (and rooms there) are reposted under your character's
   name and portrait and your original is deleted. The `/character` sheet's
