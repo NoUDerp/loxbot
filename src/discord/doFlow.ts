@@ -30,8 +30,8 @@ export interface DoFlowDeps {
   ask: DoAsk;
   /** The commands' after-effects (wanted role, public lines, mod feed) and the other player's trade answer. */
   hooks: DoHooks;
-  /** Send an AI-written line to a channel (pings blocked); whether it was sent. */
-  post: (channelId: string, text: string) => Promise<boolean>;
+  /** Send an AI-written line to a channel (pings blocked); whether it was sent. `quiet`: a visible act's short line, in small text (2026-12-19). */
+  post: (channelId: string, text: string, quiet?: boolean) => Promise<boolean>;
   rng?: () => number;
 }
 
@@ -78,8 +78,9 @@ export async function performDoOutcome(d: DoFlowDeps): Promise<DoOutcome> {
       vehicleFare: (placeId) => vehicleFare(db, userId, placeId),
       strikePlayer: DO_STRIKES,
     });
-    const posted = result.publicPost ? await d.post(scene.locationId, result.publicPost) : false;
-    if (posted && !result.card) {
+    const posted = result.publicPost ? await d.post(scene.locationId, result.publicPost, result.quiet) : false;
+    // A visible act's short line is a glance, not time spent together (2026-12-19).
+    if (posted && !result.card && !result.quiet) {
       // A /do others saw is time together, and doing something with those it names (2026-12-17).
       // Not a look's notice: a look counts as /look does, on its own (review).
       const at = d.movement.now();

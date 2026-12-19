@@ -60,13 +60,14 @@ describe('/do looks someone over, as /look (2026-12-17)', () => {
     expect(action.options.map(optionLabel)).toEqual(['Vael (1)', 'Vael (2)']);
   });
 
-  it("runs the game's own look: the card, the gain in knowing them, nothing posted, no narrator; unnoticed, no words beside the card", async () => {
+  it("runs the game's own look: the card, the gain in knowing them, no narrator; unnoticed, no words beside the card", async () => {
     const { db, run } = setup();
     const before = getFamiliarity(db, ACTOR, 'vael');
     const out = await run({ person: 'Vael' });
     expect(out.ok).toBe(true);
     expect(out.narration).toBeUndefined();
-    expect(out.publicLine).toBeUndefined();
+    // Seen (2026-12-19): a short quiet line, at most once per 10 minutes for the same person here.
+    expect(out).toMatchObject({ publicLine: '*Kestrel looks Vael over.*', quiet: true });
     expect(out.privateReply).toBe('');
     expect(out.card).toMatchObject({ ok: true, profile: { name: 'Vael', pronouns: 'she/her', bio: 'A glossy black corvid.' }, lookerName: 'Kestrel', noticed: false });
     expect(out.card!.gained).toBeGreaterThan(0);
@@ -74,16 +75,28 @@ describe('/do looks someone over, as /look (2026-12-17)', () => {
     expect(out.card!.familiarity).toBe(before + out.card!.gained);
   });
 
-  it('noticed: the player is told, and the notice is posted in the place, at most once an hour (as /look)', async () => {
+  it('noticed: the player is told; the seen line stands for the notice, and the notice keeps its hour (as /look)', async () => {
     const { db, run } = setup();
     addFamiliarity(db, 'vael', ACTOR, 60);
     const out = await run({ person: 'Vael' });
     expect(out.privateReply).toBe('**Vael** noticed you looking.');
-    expect(out.publicLine).toBe('*Vael notices Kestrel watching.*');
+    expect(out.publicLine).toBe('*Kestrel looks Vael over.*');
     expect(out.card?.noticed).toBe(true);
+    // Within 10 minutes: no seen line, and the notice was used by the first: nothing posted.
     const again = await run({ person: 'Vael' }, NOW + 60_000);
     expect(again.privateReply).toBe('**Vael** noticed you looking.');
     expect(again.publicLine).toBeUndefined();
+    // After 10 minutes the seen line again; the notice's hour isn't up, and it isn't needed.
+    expect((await run({ person: 'Vael' }, NOW + 11 * 60_000)).publicLine).toBe('*Kestrel looks Vael over.*');
+  });
+
+  it('within the seen line\'s 10 minutes, a noticed look still gets the old notice when its own limits allow', async () => {
+    const { db, run } = setup();
+    expect((await run({ person: 'Vael' })).publicLine).toBe('*Kestrel looks Vael over.*'); // unnoticed: the notice isn't used
+    addFamiliarity(db, 'vael', ACTOR, 60);
+    const again = await run({ person: 'Vael' }, NOW + 60_000);
+    expect(again.publicLine).toBe('*Vael notices Kestrel watching.*');
+    expect(again.quiet).toBeUndefined();
   });
 
   it('someone who left before the look ran is not there to look at', async () => {

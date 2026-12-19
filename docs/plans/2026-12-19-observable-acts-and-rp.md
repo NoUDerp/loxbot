@@ -31,8 +31,7 @@ The user asked for four things:
   - Each line is sent as `-# ` plus the line, as the bot's plain message: no card and no narrator name (the
     signed prefix would break the small text).
   - Nobody is pinged.
-  - The line is not kept as a scene line, so the narrator's five lines aren't filled with glances. Lines
-    wholly in small text never count as narration.
+  - The line is not kept as a scene line, so the narrator's five lines aren't filled with glances.
   - It brings no familiarity gain. A look still counts toward knowing someone, as `/look` does.
   - It isn't posted if a name in it is on the blocklist.
   - The private answer is unchanged.
@@ -41,8 +40,8 @@ The user asked for four things:
     watching") isn't posted as well.
   - Within the limit, the old noticing rule applies, as with `/look`.
   - `/look` itself is unchanged: it stays the discreet way.
-- **The limit:** counted only when the act succeeds and its line can be posted. It is kept in memory, like the
-  notice's limit, so a restart forgets it.
+- **The limit:** counted when the act succeeds, even if the line then can't be posted (a blocked name, a channel
+  the bot can't reach). It is kept in memory, like the notice's limit, so a restart forgets it.
 - **Empty `/do`, `/me`, `/rp` and `/roleplay`:**
   - The text becomes optional. No text, text with no letters or digits ("?", "."), or just "help" gives a
     private guide, with no AI call, no wait and no line.

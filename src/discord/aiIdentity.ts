@@ -102,6 +102,21 @@ export async function sendNarration<C extends { send(options: never): Promise<un
   return signed;
 }
 
+/**
+ * A visible act's line (2026-12-19): "*Vael looks around.*" in small text, sent
+ * as the bot's own plain message: no card, no narrator's name (it would come
+ * before the small-text mark and break it), nobody pinged, and not kept for the
+ * scene so far, so glances don't fill the narrator's earlier lines. The sent
+ * message, or null. Never throws.
+ */
+export async function sendQuietLine<C extends { send(options: never): Promise<unknown> }>(
+  channel: C,
+  text: string,
+): Promise<Awaited<ReturnType<C['send']>> | null> {
+  const content = text.split('\n').map((line) => `-# ${line}`).join('\n');
+  return (channel.send as (o: unknown) => Promise<Awaited<ReturnType<C['send']>>>).call(channel, { content, allowedMentions: NO_PINGS }).catch(() => null);
+}
+
 /** What a posted narration keeps as a scene line: the line itself, without its subtext or italics. */
 export function sceneLineText(text: string): string {
   const cut = text.indexOf(SUBTEXT);

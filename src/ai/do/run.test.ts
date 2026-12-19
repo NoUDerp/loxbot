@@ -657,6 +657,21 @@ describe('runDo', () => {
     expect(await runDo(quiet.deps)).toMatchObject({ stage: 'done', privateReply: '', publicPost: null, card: { noticed: false } });
     expect(quiet.audit()).toMatchObject({ outcome: 'private', output: null });
   });
+
+  it('a visible act (2026-12-19): its short line is posted as written, marked quiet; a blocked name in it posts nothing', async () => {
+    const n = narrator('x');
+    const outcome: DoOutcome = { ok: true, privateReply: '💳 You have 120 credits.', publicLine: '*Kestrel checks a credit chit.*', quiet: true };
+    const seen = setup({ narrator: n.c, interpreter: interpreter('check', { what: 'credits' }).c, text: 'count my money', outcome });
+    expect(await runDo(seen.deps)).toEqual({ stage: 'done', privateReply: '💳 You have 120 credits.', publicPost: '*Kestrel checks a credit chit.*', quiet: true });
+    expect(n.seen).toHaveLength(0);
+    expect(seen.audit()).toMatchObject({ outcome: 'posted', output: '*Kestrel checks a credit chit.*' });
+    // A name on the server's blocklist: the act still works, privately; the AI log says why nothing was posted.
+    const blocked = setup({ narrator: n.c, interpreter: interpreter('check', { what: 'credits' }).c, text: 'count my money', outcome });
+    addServerTerm(blocked.deps.db, 'kestrel');
+    expect(await runDo(blocked.deps)).toEqual({ stage: 'done', privateReply: '💳 You have 120 credits.', publicPost: null });
+    expect(blocked.audit()).toMatchObject({ outcome: 'private', output: null });
+    expect(JSON.parse(blocked.audit().verdict!).line).toEqual({ reasons: ['a name is on the blocklist'] });
+  });
 });
 
 describe('onlyGore', () => {

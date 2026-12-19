@@ -42,7 +42,7 @@ function setup(over: Partial<DoFlowDeps> = {}) {
     movement,
     ask: { choice: async () => 0, yesNo: async () => true },
     hooks: evalHooks(law),
-    post: async (channelId, text) => { posts.push(`${channelId}: ${text}`); return true; },
+    post: async (channelId, text, quiet) => { posts.push(`${channelId}: ${quiet ? '(quiet) ' : ''}${text}`); return true; },
     ...over,
   };
   return { db, deps, posts, law, tick: (ms: number) => { now += ms; } };
@@ -77,10 +77,10 @@ describe('performDo', () => {
     expect(await performDo(deps)).toBe('Dropped 2× Ferrite Ore.');
   });
 
-  it('check (2026-12-18): "what am I carrying" answers privately with /inventory\'s words, posting nothing', async () => {
+  it('check (2026-12-18): "what am I carrying" answers privately with /inventory\'s words; others see only the act (2026-12-19)', async () => {
     const { db, deps, posts } = setup({ text: 'what am I carrying?', ai: clients({ name: 'check', args: { what: 'inventory' }, raw: '' }, null) });
     expect(await performDoOutcome(deps)).toEqual({ reply: inventoryText(db, ACTOR) });
-    expect(posts).toEqual([]);
+    expect(posts).toEqual(['main-complex: (quiet) *Kestrel rummages through a pack.*']);
   });
 
   it('a profile change (2026-12-18): the reply points to /profile and asks the command to open the editor; nothing posted', async () => {
@@ -129,7 +129,23 @@ describe('performDo', () => {
     expect(getBooking(db, ACTOR)?.dest_location_id).toBe('abrogate-tavern');
   });
 
-  it('the live request (2026-12-17): "look vael over" shows the /look card privately; unnoticed, no words and nothing posted', async () => {
+  it('a visible act (2026-12-19): looking around posts its short line quietly, once per 10 minutes, and counts for no time together', async () => {
+    const ai = clients({ name: 'look', args: {}, raw: '' }, 'unused');
+    const { db, deps, posts, tick } = setup({ text: 'look around', ai });
+    addFamiliarity(db, ACTOR, 'vael', 1);
+    const before = getFamiliarity(db, ACTOR, 'vael');
+    expect((await performDoOutcome(deps)).reply).toMatch(/^\*\*Main Complex\*\*/);
+    expect(posts).toEqual(['main-complex: (quiet) *Kestrel looks around.*']);
+    expect(getFamiliarity(db, ACTOR, 'vael')).toBe(before);
+    tick(DO_COOLDOWN_MS);
+    expect((await performDoOutcome(deps)).reply).toMatch(/^\*\*Main Complex\*\*/);
+    expect(posts).toHaveLength(1);
+    // A quiet line that couldn't be posted: the private answer still stands, with no "couldn't be posted".
+    const failed = setup({ text: 'look around', ai, post: async () => false });
+    expect((await performDoOutcome(failed.deps)).reply).toMatch(/^\*\*Main Complex\*\*/);
+  });
+
+  it('the live request (2026-12-17): "look vael over" shows the /look card privately; unnoticed, no words beside it', async () => {
     const ai = clients({ name: 'look_at', args: { person: 'Vael' }, raw: '' }, 'unused');
     const { deps, posts } = setup({ text: 'look vael over', ai, post: async () => false });
     const out = await performDoOutcome(deps);
@@ -142,7 +158,7 @@ describe('performDo', () => {
     expect(posts).toEqual([]);
   });
 
-  it('a noticed look tells the player and posts the notice as written, as /look does', async () => {
+  it('a noticed look tells the player; the seen line, quiet, stands for the notice (2026-12-19)', async () => {
     const ai = clients({ name: 'look_at', args: { person: 'Vael' }, raw: '' }, 'The Curious muses at length.');
     const { db, deps, posts } = setup({ text: 'look vael over', ai });
     addFamiliarity(db, 'vael', ACTOR, 60);
@@ -152,7 +168,7 @@ describe('performDo', () => {
     expect([getFamiliarity(db, ACTOR, 'vael'), getFamiliarity(db, 'vael', ACTOR)]).toEqual([4, 60]);
     expect(out.reply).toBe('**Vael** noticed you looking.');
     expect(out.embeds).toHaveLength(1);
-    expect(posts).toEqual(['main-complex: *Vael notices Kestrel watching.*']);
+    expect(posts).toEqual(['main-complex: (quiet) *Kestrel looks Vael over.*']);
   });
 
   it('other actions carry no card', async () => {

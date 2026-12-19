@@ -84,6 +84,8 @@ export interface DoResult {
   more?: string[];
   /** A change to the sheet itself (2026-12-18): the command opens the `/profile` editor on the reply. */
   profileEditor?: true;
+  /** The post is a visible act's short line (2026-12-19): sent in small text, not kept for the scene, no time together. */
+  quiet?: true;
 }
 
 const reasonsOf = (v: SafetyVerdict) => ({
@@ -361,11 +363,19 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   others = !outcome.ok || run.kind === 'look_at' ? [] : involved([input.text, (run.kind === 'roleplay' ? run.summary : 'manner' in run ? run.manner : undefined) ?? ''])
     .filter((id) => id !== scene.userId && id !== ownHook);
   if (!outcome.narration) {
-    // A code-written line (a look's notice) is posted as written; the narrator isn't asked.
-    const line = outcome.publicLine ?? null;
+    // A code-written line (a look's notice, a visible act) is posted as written; the narrator isn't asked.
+    // It carries names: one on the blocklist posts nothing, and the act stays private (2026-12-19).
+    const written = outcome.publicLine ?? null;
+    const line = written && profileTextProblem(db, written) ? null : written;
+    if (written && !line) log.line = { reasons: ['a name is on the blocklist'] };
     output = line; // so the AI log shows what was posted (review)
     const done = finish('done', outcome.privateReply, line, line ? 'posted' : 'private');
-    return { ...done, ...(outcome.card ? { card: outcome.card } : {}), ...(outcome.more?.length ? { more: outcome.more } : {}) };
+    return {
+      ...done,
+      ...(line && outcome.quiet ? { quiet: true as const } : {}),
+      ...(outcome.card ? { card: outcome.card } : {}),
+      ...(outcome.more?.length ? { more: outcome.more } : {}),
+    };
   }
 
   // 7. Narration from the facts, through the output pass; else the plain line.

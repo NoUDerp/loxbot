@@ -2,7 +2,7 @@ import { SlashCommandBuilder } from 'discord.js';
 import { getAiClients } from '../ai/llmClient.js';
 import { PLAYER_TEXT_MAX_CHARS } from '../ai/safety/guard.js';
 import { getDb } from '../db/connection.js';
-import { sendNarration } from '../discord/aiIdentity.js';
+import { sendNarration, sendQuietLine } from '../discord/aiIdentity.js';
 import { performDoOutcome } from '../discord/doFlow.js';
 import { runDoWithRetry } from '../discord/doRetry.js';
 import { editorAfterDo } from '../discord/profileEditor.js';
@@ -40,10 +40,10 @@ const doCommand: Command = {
           choice: (question, labels) => askChoice(interaction, question, labels.map((label, value) => ({ label, value })), { private: true }),
           yesNo: (question) => askYesNo(interaction, question, { private: true }),
         },
-        post: async (channelId, line) => {
+        post: async (channelId, line, quiet) => {
           const channel = await interaction.client.channels.fetch(channelId).catch(() => null);
           if (!channel || !('isSendable' in channel) || !channel.isSendable()) return false;
-          return (await sendNarration(channel, db, line)) !== null;
+          return (quiet ? await sendQuietLine(channel, line) : await sendNarration(channel, db, line)) !== null;
         },
       });
     };
