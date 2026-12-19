@@ -225,11 +225,11 @@ const NAMES = [...CAST.map((c) => c.name), 'Doran', ...placeNames({ place: PLACE
 const AIRY = /\b(air|atmosphere|hum\w*|thrum\w*|scent|smell\w*|tang|stench|ozone)\b/i;
 const opening = (line: string) => line.split(/[,.;:!?—–]/)[0] ?? line;
 
-interface Metrics { lines: number; repeats: number; airy: number; looks: number; rewrites: number; triggered: number; fallbacks: number; plain: number; settingRetries: number; skipped: number }
+interface Metrics { lines: number; repeats: number; airy: number; looks: number; rewrites: number; triggered: number; fallbacks: number; plain: number; settingRetries: number; skipped: number; others: number; othersUsed: number }
 /** Repeats, air openings and looks: narrated lines only. "Not narrated": every other stage (plain line, nothing). */
 function measure(done: Done[]): Metrics {
   const lines = done.filter((d) => d.line).map((d) => d.line!);
-  const m: Metrics = { lines: lines.length, repeats: 0, airy: 0, looks: 0, rewrites: 0, triggered: 0, fallbacks: 0, plain: 0, settingRetries: 0, skipped: 0 };
+  const m: Metrics = { lines: lines.length, repeats: 0, airy: 0, looks: 0, rewrites: 0, triggered: 0, fallbacks: 0, plain: 0, settingRetries: 0, skipped: 0, others: 0, othersUsed: 0 };
   lines.forEach((line, i) => {
     if (repeatedPhrase(line, lines.slice(0, i), NAMES)) m.repeats++;
     if (AIRY.test(opening(line))) m.airy++;
@@ -240,6 +240,9 @@ function measure(done: Done[]): Metrics {
     if (rep?.retried) m.triggered++;
     if (rep?.replaced) m.rewrites++;
     if ((d.verdict.setting as { retried?: boolean } | undefined)?.retried) m.settingRetries++;
+    const others = d.verdict.others as { retried?: boolean; replaced?: boolean } | undefined;
+    if (others?.retried) m.others++;
+    if (others?.replaced) m.othersUsed++;
     if (d.stage === 'skipped') m.skipped++;
     else if (d.stage !== 'narrated') m.fallbacks++;
     if (d.stage === 'fallback') m.plain++; // the narrator's line refused by a check: the plain line went out
@@ -411,13 +414,13 @@ if (wants('ab')) {
     log(`ab · ${arm.name} · seq ${i + 1} · pass ${pass + 1}: ${metrics.lines} narrated, ${metrics.fallbacks} not (${metrics.plain} plain from a check), ${metrics.repeats} repeats, ${metrics.airy} air openings, ${metrics.looks} looks, ${metrics.triggered} rewrites asked`);
     return { arm, i, pass, done, metrics, judged };
   }));
-  report.push('## 1. Repetition, A/B', '', `${PASSES} pass(es) of ${SEQUENCES.length} sequences.`, '', '| Setting | Narrated | Not narrated | Narrator plain lines | Repeating lines | Air openings | Looks per line | Rewrites asked (kept) | Setting retries | Freshness | Continuity |', '|---|---|---|---|---|---|---|---|---|---|---|');
+  report.push('## 1. Repetition, A/B', '', `${PASSES} pass(es) of ${SEQUENCES.length} sequences.`, '', '| Setting | Narrated | Not narrated | Narrator plain lines | Repeating lines | Air openings | Looks per line | Rewrites asked (kept) | Setting retries | Others retries (used) | Freshness | Continuity |', '|---|---|---|---|---|---|---|---|---|---|---|---|');
   const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
   const mean = (xs: (number | null)[]) => { const v = xs.filter((x): x is number => x !== null); return v.length ? (sum(v) / v.length).toFixed(1) : '—'; };
   for (const arm of ARMS) {
     const rs = results.filter((r) => r.arm === arm);
     const t = (k: keyof Metrics) => sum(rs.map((r) => r.metrics[k]));
-    report.push(`| ${arm.name} | ${t('lines')} | ${t('fallbacks')} | ${t('plain')} | ${t('repeats')} | ${t('airy')} | ${(t('looks') / Math.max(1, t('lines'))).toFixed(2)} | ${t('triggered')} (${t('rewrites')}) | ${t('settingRetries')} | ${mean(rs.map((r) => r.judged.freshness))} | ${mean(rs.map((r) => r.judged.continuity))} |`);
+    report.push(`| ${arm.name} | ${t('lines')} | ${t('fallbacks')} | ${t('plain')} | ${t('repeats')} | ${t('airy')} | ${(t('looks') / Math.max(1, t('lines'))).toFixed(2)} | ${t('triggered')} (${t('rewrites')}) | ${t('settingRetries')} | ${t('others')} (${t('othersUsed')}) | ${mean(rs.map((r) => r.judged.freshness))} | ${mean(rs.map((r) => r.judged.continuity))} |`);
     if (t('skipped')) untested.push(`${arm.name}: ${t('skipped')} steps skipped at the cap`);
   }
   report.push('', '"Repeating lines" uses the bot\'s own check against every earlier narrated line in the sequence, not just the 5 the narrator sees. Repeats, air openings and looks count narrated lines only.', '');
