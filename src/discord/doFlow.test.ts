@@ -3,7 +3,7 @@ import { DO_COOLDOWN_MS, GATE_REPLIES } from '../ai/do/gate.js';
 import { TEMPLATES } from '../ai/do/prompts.js';
 import { ACTOR, NOW, buildWorld, evalHooks } from '../ai/doEval/world.js';
 import type { AiClients, Completer, ToolReply } from '../ai/llmClient.js';
-import { setNarrationEnabled } from '../ai/narration.js';
+import { setAiBlocked, setNarrationEnabled } from '../ai/narration.js';
 import { listAudit } from '../db/repositories/aiAudit.js';
 import type { MovementDeps } from '../types.js';
 import { addDiscovery } from '../db/repositories/playerDiscoveries.js';
@@ -12,8 +12,13 @@ import { addFamiliarity, getFamiliarity, INTERACT_GAIN, noteActivity, TOGETHER_G
 import { getBooking } from '../db/repositories/shuttleBookings.js';
 import { createRoute } from '../db/repositories/transitRoutes.js';
 import { upsertLocation } from '../db/repositories/locations.js';
+import { upsertEdge } from '../db/repositories/routes.js';
 import { inventoryText, mapParts } from '../world/playerInfo.js';
-import { NOT_POSTED, performDo, performDoOutcome, type DoFlowDeps } from './doFlow.js';
+import { channelPoster, NOT_POSTED, performDo, performDoGuide, performDoOutcome, type DoFlowDeps } from './doFlow.js';
+import { recentSceneLines } from '../db/repositories/sceneLines.js';
+import { describeScene } from '../ai/do/execute.js';
+import { doGuide } from '../ai/do/guide.js';
+import { buildDoScene } from '../ai/do/scene.js';
 
 function clients(call: ToolReply['calls'][number] | null, narration: string | null): AiClients {
   const c = (async () => 'SAFE') as Completer; // classifiers read this
@@ -42,7 +47,7 @@ function setup(over: Partial<DoFlowDeps> = {}) {
     movement,
     ask: { choice: async () => 0, yesNo: async () => true },
     hooks: evalHooks(law),
-    post: async (channelId, text) => { posts.push(`${channelId}: ${text}`); return true; },
+    post: async (channelId, text, quiet) => { posts.push(`${channelId}: ${quiet ? '(quiet) ' : ''}${text}`); return true; },
     ...over,
   };
   return { db, deps, posts, law, tick: (ms: number) => { now += ms; } };
@@ -77,10 +82,10 @@ describe('performDo', () => {
     expect(await performDo(deps)).toBe('Dropped 2× Ferrite Ore.');
   });
 
-  it('check (2026-12-18): "what am I carrying" answers privately with /inventory\'s words, posting nothing', async () => {
+  it('check (2026-12-18): "what am I carrying" answers privately with /inventory\'s words; others see only the act (2026-12-19)', async () => {
     const { db, deps, posts } = setup({ text: 'what am I carrying?', ai: clients({ name: 'check', args: { what: 'inventory' }, raw: '' }, null) });
     expect(await performDoOutcome(deps)).toEqual({ reply: inventoryText(db, ACTOR) });
-    expect(posts).toEqual([]);
+    expect(posts).toEqual(['main-complex: (quiet) *Kestrel rummages through a pack.*']);
   });
 
   it('a profile change (2026-12-18): the reply points to /profile and asks the command to open the editor; nothing posted', async () => {
@@ -129,7 +134,25 @@ describe('performDo', () => {
     expect(getBooking(db, ACTOR)?.dest_location_id).toBe('abrogate-tavern');
   });
 
-  it('the live request (2026-12-17): "look vael over" shows the /look card privately; unnoticed, no words and nothing posted', async () => {
+  it('a visible act (2026-12-19): looking around posts its short line quietly, once per 10 minutes, and counts for no time together', async () => {
+    const ai = clients({ name: 'look', args: {}, raw: '' }, 'unused');
+    // Vael is active here and named: a posted narrated /do would count as time together and as doing something with her.
+    const { db, deps, posts, tick } = setup({ text: 'look around for Vael', ai });
+    addFamiliarity(db, ACTOR, 'vael', 1);
+    noteActivity(db, 'vael', { channelId: 'main-complex', locationId: 'main-complex' }, NOW - 60_000);
+    const before = getFamiliarity(db, ACTOR, 'vael');
+    expect((await performDoOutcome(deps)).reply).toMatch(/^\*\*Main Complex\*\*/);
+    expect(posts).toEqual(['main-complex: (quiet) *Kestrel looks around.*']);
+    expect(getFamiliarity(db, ACTOR, 'vael')).toBe(before);
+    tick(DO_COOLDOWN_MS);
+    expect((await performDoOutcome(deps)).reply).toMatch(/^\*\*Main Complex\*\*/);
+    expect(posts).toHaveLength(1);
+    // A quiet line that couldn't be posted: the private answer still stands, with no "couldn't be posted".
+    const failed = setup({ text: 'look around', ai, post: async () => false });
+    expect((await performDoOutcome(failed.deps)).reply).toMatch(/^\*\*Main Complex\*\*/);
+  });
+
+  it('the live request (2026-12-17): "look vael over" shows the /look card privately; unnoticed, no words beside it', async () => {
     const ai = clients({ name: 'look_at', args: { person: 'Vael' }, raw: '' }, 'unused');
     const { deps, posts } = setup({ text: 'look vael over', ai, post: async () => false });
     const out = await performDoOutcome(deps);
@@ -142,7 +165,7 @@ describe('performDo', () => {
     expect(posts).toEqual([]);
   });
 
-  it('a noticed look tells the player and posts the notice as written, as /look does', async () => {
+  it('a noticed look tells the player; the seen line, quiet, stands for the notice (2026-12-19)', async () => {
     const ai = clients({ name: 'look_at', args: { person: 'Vael' }, raw: '' }, 'The Curious muses at length.');
     const { db, deps, posts } = setup({ text: 'look vael over', ai });
     addFamiliarity(db, 'vael', ACTOR, 60);
@@ -152,7 +175,7 @@ describe('performDo', () => {
     expect([getFamiliarity(db, ACTOR, 'vael'), getFamiliarity(db, 'vael', ACTOR)]).toEqual([4, 60]);
     expect(out.reply).toBe('**Vael** noticed you looking.');
     expect(out.embeds).toHaveLength(1);
-    expect(posts).toEqual(['main-complex: *Vael notices Kestrel watching.*']);
+    expect(posts).toEqual(['main-complex: (quiet) *Kestrel looks Vael over.*']);
   });
 
   it('other actions carry no card', async () => {
@@ -204,5 +227,89 @@ describe('performDo', () => {
     expect(await performDoOutcome(deps)).toEqual({ reply: TEMPLATES.cooldown(15), retryAt: NOW + DO_COOLDOWN_MS });
     tick(DO_COOLDOWN_MS);
     await expect(performDo(deps)).rejects.toThrow('discord down'); // not "busy"
+  });
+});
+
+describe('an empty /do: the guide (2026-12-19)', () => {
+  it('/do and /me: where you are, then the guide with what you can do here; no AI, nothing posted, no wait used', async () => {
+    const { db, deps, posts } = setup();
+    const out = performDoGuide(db, ACTOR, 'do', NOW);
+    const scene = buildDoScene(db, ACTOR, NOW)!;
+    expect(out).toEqual({ reply: `${describeScene(scene)}\n\n${doGuide(db, 'do', scene)}` });
+    expect(posts).toEqual([]);
+    expect(listAudit(db)).toEqual([]);
+    // The wait isn't used: a /do straight after runs.
+    expect(await performDo(deps)).not.toMatch(/wait|second/i);
+  });
+
+  it('too long for one message: the guide comes as a second', () => {
+    const db = buildWorld();
+    setNarrationEnabled(db, true);
+    for (let i = 0; i < 80; i++) upsertLocation(db, { id: `side-${i}`, planet: 'stellarmesh', place: `side-${i}`, name: `A Long Side Passage ${i}`, now: 0 });
+    for (let i = 0; i < 80; i++) upsertEdge(db, 'main-complex', `side-${i}`, { walkSeconds: 0 });
+    const scene = buildDoScene(db, ACTOR, NOW)!;
+    const out = performDoGuide(db, ACTOR, 'do', NOW);
+    expect(describeScene(scene).length).toBeGreaterThan(1000);
+    expect(out).toEqual({ reply: describeScene(scene), more: [doGuide(db, 'do', scene)] });
+  });
+
+  it('on the move (no place): the guide alone, without where you are or what you can do here', () => {
+    const { db } = setup();
+    setPlayerLocation(db, ACTOR, null);
+    expect(performDoGuide(db, ACTOR, 'do', NOW)).toEqual({ reply: doGuide(db, 'do', null) });
+    expect(doGuide(db, 'do', null)).not.toContain('Here you can');
+  });
+
+  it('/rp and /roleplay: the guide alone', () => {
+    const { db } = setup();
+    expect(performDoGuide(db, ACTOR, 'rp', NOW)).toEqual({ reply: doGuide(db, 'rp', buildDoScene(db, ACTOR, NOW)) });
+  });
+
+  it('who can\'t use /do hears why instead: narration off, no character, blocked from the AI', () => {
+    const { db } = setup();
+    expect(performDoGuide(db, 'nobody', 'do', NOW)).toEqual({ reply: GATE_REPLIES.unregistered });
+    setAiBlocked(db, ACTOR, true);
+    expect(performDoGuide(db, ACTOR, 'do', NOW)).toEqual({ reply: GATE_REPLIES.blocked });
+    setNarrationEnabled(db, false);
+    expect(performDoGuide(db, ACTOR, 'do', NOW)).toEqual({ reply: GATE_REPLIES.off });
+  });
+});
+
+describe('/rp through the flow (2026-12-19)', () => {
+  it('a game action is turned down and nothing changes; roleplay posts as /do does', async () => {
+    const { deps, posts } = setup({ mode: 'rp' });
+    expect(await performDo(deps)).toBe(TEMPLATES.rpGameAction('drop things'));
+    expect(posts).toEqual([]);
+    const wave = setup({ mode: 'rp', text: 'waves', ai: clients({ name: 'roleplay', args: { summary: 'waves' }, raw: '' }, 'Kestrel waves.') });
+    expect(await performDo(wave.deps)).toBe('');
+    expect(wave.posts).toEqual(['main-complex: Kestrel waves.']);
+  });
+});
+
+describe('channelPoster: posting to the place (2026-12-19)', () => {
+  const channel = (sendable = true) => {
+    const sent: unknown[] = [];
+    return { sent, ch: { isSendable: () => sendable, send: async (o: unknown) => { sent.push(o); return { id: `m${sent.length}`, channelId: 'main-complex' }; } } };
+  };
+  const lines = (db: ReturnType<typeof buildWorld>) => recentSceneLines(db, 'main-complex', Date.now() + 1000, 8);
+
+  it('a narrated line goes as a card and is kept for the scene; a visible act, in small text, kept for nothing', async () => {
+    const db = buildWorld();
+    setNarrationEnabled(db, true);
+    const { sent, ch } = channel();
+    const post = channelPoster({ fetch: async (id) => (id === 'main-complex' ? ch : null) }, db);
+    expect(await post('main-complex', 'Kestrel waves.')).toBe(true);
+    expect(sent[0]).toMatchObject({ embeds: [{ description: 'Kestrel waves.' }] });
+    expect(await post('main-complex', '*Kestrel looks around.*', true)).toBe(true);
+    expect(sent[1]).toEqual({ content: '-# *Kestrel looks around.*', allowedMentions: { parse: [] } });
+    expect(lines(db)).toEqual(['Kestrel waves.']);
+  });
+
+  it('a channel that is gone, or one the bot can\'t send in: not sent', async () => {
+    const db = buildWorld();
+    const { sent, ch } = channel(false);
+    expect(await channelPoster({ fetch: async () => { throw new Error('Unknown Channel'); } }, db)('x', 'line', true)).toBe(false);
+    expect(await channelPoster({ fetch: async () => ch }, db)('main-complex', 'line', true)).toBe(false);
+    expect(sent).toEqual([]);
   });
 });

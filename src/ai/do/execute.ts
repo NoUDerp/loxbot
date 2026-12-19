@@ -29,6 +29,7 @@ import { attemptSteal, executeTrade, giveOne, stealItem } from '../../world/trad
 import { GAME_NAME, TRADE_ANSWER_MS } from './risky.js';
 import type { DoScene, SceneItem } from './scene.js';
 import type { CheckWhat, DoAction } from './tools.js';
+import { mayShowAct, visibleLine, type VisibleAct } from './visible.js';
 
 export interface DoOutcome {
   /** Whether the game carried the action out. */
@@ -41,6 +42,8 @@ export interface DoOutcome {
   subtext?: string;
   /** Posted as written, with no narration (a look's notice): only for an action with no narration. */
   publicLine?: string;
+  /** The public line is a visible act's (2026-12-19): posted in small text, not kept for the scene, no gain. */
+  quiet?: true;
   /** A look at someone: the `/look` card, shown with the private reply. */
   card?: LookSeen;
   /** More private messages after the reply (a map too long for one). */
@@ -221,6 +224,9 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
   // The facts never name where this happens: the line is posted in that place's channel (2026-12-17).
   const { actor, userId } = scene;
   const db = ctx.movement.db;
+  /** A private answer whose act others see (2026-12-19): the short quiet line, at most once per 10 minutes. */
+  const seen = (out: DoOutcome, act: VisibleAct): DoOutcome =>
+    out.ok && mayShowAct(db, userId, scene.locationId, act, ctx.now) ? { ...out, publicLine: visibleLine(act, actor), quiet: true } : out;
   switch (action.kind) {
     case 'book_shuttle':
       return shuttleSeat(scene, action, db, ctx.now);
@@ -411,7 +417,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       };
     }
     case 'look':
-      return { ok: true, privateReply: describeScene(scene) };
+      return seen({ ok: true, privateReply: describeScene(scene) }, { kind: 'look' });
     case 'loot': {
       // As /loot: no item named, the player picks from what the remains hold now, one at a time.
       const corpseId = action.remains.corpseId;
@@ -510,18 +516,24 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       return { ok: true, privateReply: paidFineText(r) };
     }
     case 'check':
-      return checkReply(db, userId, action.what, ctx.now);
+      return seen(checkReply(db, userId, action.what, ctx.now), { kind: 'check', what: action.what });
     case 'look_at': {
       // The game's own /look, once (it counts toward knowing them): the card, and the notice under the same limits.
       const out = lookAt(db, userId, action.person.userId, ctx.now);
       if (!out.ok) return { ok: false, privateReply: out.message };
-      const notice = out.noticed && shouldPostNotice(db, userId, action.person.userId, ctx.now);
+      // Seen (2026-12-19): the short line, which stands for the notice and uses it up. Within its 10 minutes, the
+      // notice as /look gives it. /look itself stays the discreet way.
+      const shown = mayShowAct(db, userId, scene.locationId, { kind: 'look_at', target: action.person.userId }, ctx.now);
+      if (shown && out.noticed) shouldPostNotice(db, userId, action.person.userId, ctx.now);
+      const notice = !shown && out.noticed && shouldPostNotice(db, userId, action.person.userId, ctx.now);
       return {
         ok: true,
         card: out,
         // Unnoticed, the card says it all, as with /look.
         privateReply: out.noticed ? noticedYou(out.profile.name) : '',
-        ...(notice ? { publicLine: noticeLine(out.profile.name, out.lookerName) } : {}),
+        ...(shown
+          ? { publicLine: visibleLine({ kind: 'look_at', target: out.profile.name }, actor), quiet: true as const }
+          : notice ? { publicLine: noticeLine(out.profile.name, out.lookerName) } : {}),
       };
     }
     case 'roleplay':

@@ -41,6 +41,18 @@ const of = <T>(map: WeakMap<Db, T>, db: Db, make: () => T): T => {
   return v;
 };
 
+/**
+ * What an empty `/do`'s guide checks (2026-12-19): it uses no AI, so not the AI's
+ * state, the pause, the wait or the hourly share; who can't use `/do` hears why.
+ */
+export function guideGate(db: Db, userId: string): string | null {
+  if (!isNarrationEnabled(db)) return GATE_REPLIES.off;
+  const player = getPlayer(db, userId);
+  if (!player || player.state !== 'active') return GATE_REPLIES.unregistered;
+  if (isAiBlocked(db, userId)) return GATE_REPLIES.blocked;
+  return null;
+}
+
 export function openDoGate(db: Db, userId: string, ai: AiClients | null, now: number): Gate {
   const no = (reply: string): Gate => ({ ok: false, reply });
   if (!isNarrationEnabled(db)) return no(GATE_REPLIES.off);

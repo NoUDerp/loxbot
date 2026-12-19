@@ -119,6 +119,7 @@ describe('executeDoAction', () => {
     expect(mined.narration?.facts).toEqual(['Kestrel starts mining Ferrite Ore. It will take a while.']);
     const look = await run('look', {});
     expect(look.narration).toBeUndefined();
+    expect(look).toMatchObject({ publicLine: '*Kestrel looks around.*', quiet: true });
     expect(look.privateReply).toContain('**Abrogate Mine**');
     expect(look.privateReply).toContain('Creatures: Rock Mite');
   });
@@ -141,17 +142,20 @@ describe('executeDoAction', () => {
     expect(out.privateReply).toBe(''); // the posted line says it all: no "Done." (2026-12-17)
   });
 
-  it('check (2026-12-18): the commands\' own private text, never narrated', async () => {
+  it('check (2026-12-18): the commands\' own private text, never narrated; the act itself is seen (2026-12-19)', async () => {
     const { db, run } = setup();
+    const seen = (line: string) => ({ publicLine: line, quiet: true });
     const inv = await run('check', { what: 'inventory' });
-    expect(inv).toEqual({ ok: true, privateReply: inventoryText(db, ACTOR) });
+    expect(inv).toEqual({ ok: true, privateReply: inventoryText(db, ACTOR), ...seen('*Kestrel rummages through a pack.*') });
     expect(inv.privateReply).toContain('Water Flask ×2');
-    expect(await run('check', { what: 'credits' })).toEqual({ ok: true, privateReply: '💳 You have 120 credits.' });
-    expect(await run('check', { what: 'weather' })).toEqual({ ok: true, privateReply: weatherSummary(db, ACTOR).message });
-    expect(await run('check', { what: 'wanted' })).toEqual({ ok: true, privateReply: 'No one is currently wanted.' });
+    expect(await run('check', { what: 'credits' })).toEqual({ ok: true, privateReply: '💳 You have 120 credits.', ...seen('*Kestrel checks a credit chit.*') });
+    expect(await run('check', { what: 'weather' })).toEqual({ ok: true, privateReply: weatherSummary(db, ACTOR).message, ...seen('*Kestrel glances at the sky.*') });
+    expect(await run('check', { what: 'wanted' })).toEqual({ ok: true, privateReply: 'No one is currently wanted.', ...seen('*Kestrel scans the wanted notices.*') });
     const map = await run('check', { what: 'map' });
-    expect(map).toEqual({ ok: true, privateReply: mapParts(db, ACTOR, NOW)[0] });
+    expect(map).toEqual({ ok: true, privateReply: mapParts(db, ACTOR, NOW)[0], ...seen('*Kestrel studies a map.*') });
     expect(map.privateReply).toContain('Main Complex');
+    // Within 10 minutes the same check is private only.
+    expect(await run('check', { what: 'credits' })).toEqual({ ok: true, privateReply: '💳 You have 120 credits.' });
   });
 
   it('check: a map too long for one message comes in parts, the rest as more', async () => {
@@ -164,7 +168,7 @@ describe('executeDoAction', () => {
     }
     const parts = mapParts(db, ACTOR, NOW);
     expect(parts.length).toBeGreaterThan(1);
-    expect(await run('check', { what: 'map' })).toEqual({ ok: true, privateReply: parts[0], more: parts.slice(1) });
+    expect(await run('check', { what: 'map' })).toEqual({ ok: true, privateReply: parts[0], more: parts.slice(1), publicLine: '*Kestrel studies a map.*', quiet: true });
   });
 
   describe('the other commands\' actions (2026-12-18)', () => {

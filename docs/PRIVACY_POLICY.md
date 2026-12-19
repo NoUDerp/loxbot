@@ -37,6 +37,13 @@ controlled by the Server operator:
   bio; a bio or pronouns the safety check refused are withheld), and, the
   better they know your character, a phrase about your mood, a rough idea of your wealth
   (never the number) and the names of up to three pieces of gear you carry.
+- **What others see when you look** — when you look around, look someone over
+  or check your things (pack, credits, map, weather, wanted list) through
+  `/do`, a short line in the channel says so ("Vael looks around.", "Vael
+  looks Kestrel over.", "Vael checks a credit chit."), at most once every 10
+  minutes for the same act in the same place. What you saw is never posted.
+  The bot remembers when it last posted such a line only in memory, until it
+  restarts. `/look` itself posts nothing unless the character notices you.
 - **Law-system records** — "wanted" status (crime, fine, expiry) and logs used to
   enforce gameplay rules, specifically theft attempts (thief, victim, location,
   outcome, time) and accusations (accuser, target, time).
@@ -53,7 +60,7 @@ a **role** reflecting in-game status (e.g. a "wanted" role).
   or replaced, the time, the channel, and the user ID of the player whose action
   it described. GMs can read it. It is deleted automatically after **30 days**
   (see Section 6).
-- **What you type into `/do`** (or `/me`, its other name), in the same log and for the same 30 days: your
+- **What you type into `/do`** (or `/me`, its other name, or `/rp` and `/roleplay`, its roleplay-only form), in the same log and for the same 30 days: your
   text, the action the AI took it to mean, any question it asked you and your
   answer's result, what was posted, and the safety checks' results — kept even
   when your text was refused. Your `/do` text is never posted in the channel;
@@ -109,7 +116,7 @@ message's text).
 ## 2. What we do NOT collect
 
 - We do **not** store the **content of your chat messages**. (What you type into
-  the bot as part of the game — a character name or bio, or a `/do` or `/me` action — is
+  the bot as part of the game — a character name or bio, or a `/do`, `/me`, `/rp` or `/roleplay` action — is
   stored as described in Section 1. With character posts on, the bot reads your
   messages in game channels to repost them, but keeps only the record described
   in Section 1, not the text.)
@@ -177,7 +184,7 @@ We do not share your data except:
 - **when AI narration is on:** the game's description of each event — including
   character names, place names and the weather — is sent to **OpenRouter**
   (openrouter.ai) and the AI provider it routes the request to, which write the
-  narration and run the safety checks on it. When you use **`/do`** (or **`/me`**, its other name), what you type
+  narration and run the safety checks on it. When you use **`/do`** (or **`/me`**, **`/rp`** or **`/roleplay`**), what you type
   is sent the same way — first to the safety checks, then, if it passes, to the
   AI that works out what you meant — together with a summary of your character's
   situation (their name, where they are, what they carry and their credits,

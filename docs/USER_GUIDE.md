@@ -66,7 +66,9 @@ disappears.
 `/hunt`, `/buy`, and so on. If the server has AI narration on, you can also
 describe an action in your own words with `/do` (or `/me`, which is the
 same: pick the bot's, not Discord's own `/me`), for example
-`/do text: head over to the refinery`.
+`/do text: head over to the refinery`. `/do` with nothing after it shows a
+short guide and what you can do where you are. `/rp` (or `/roleplay`) is for
+roleplay alone: it never does a game action.
 
 **6. Answer the bot.** When the bot asks you something, answer with a reaction:
 👍/👎, or a number like 1️⃣ 2️⃣ 3️⃣. Questions about your own belongings come
@@ -132,7 +134,7 @@ sheet. The welcome says when this applies to you.
 - `/look who:<character>` shows another character in your place: their
   portrait, species, pronouns, origin, demeanor and bio. Only you see it. A bio
   or pronouns the safety check refused stay hidden. `/do look Vael over` does
-  the same.
+  the same, but others see you do it (see `/do` below).
 - **How well you know them** decides what else you notice. It's separate for
   each character: you start as strangers (0), and it goes up to 100. The look
   card shows it, and `/character` lists the characters you know best.
@@ -161,7 +163,9 @@ sheet. The welcome says when this applies to you.
   know them, they notice. Two strangers never do. A card in the channel says
   "Vael notices Derpy watching", and you're told too. There's at most one card
   an hour for the same two characters, and one every 10 minutes for the same
-  looker.
+  looker. `/look` is the discreet way: a `/do` look is seen (at most once
+  every 10 minutes for the same character; see `/do` below), and its line
+  takes the place of this card.
 - Starting over, or leaving the server, makes your character a stranger to
   everyone, and everyone a stranger to it.
 
@@ -290,7 +294,8 @@ you are. A place you set off for is still named.
 In game channels, narration (arrivals, departures, weather, shuttles and
 `/do` lines) appears as a **card**, so it's easy to tell apart from players'
 messages: a coloured bar down the left and the line inside (no name on top:
-the bot's name is already on the post). Hunt results are private, so they aren't cards. If you've switched off "embeds and link previews" in your Discord
+the bot's name is already on the post). Hunt results are private, so they aren't cards. Seeing someone look
+around or check their things is a short line in small grey text, not a card. If you've switched off "embeds and link previews" in your Discord
 settings, you won't see the cards.
 
 **Each server's narrator.** The GMs may give the narrator its own voice, such
@@ -343,8 +348,7 @@ detail of a long `/do` makes it into the line.
 - **Checking your things:** "what am I carrying?", "how many credits do I
   have?", "show my map", "what's the weather?" or "who's wanted?" gives the
   same answer as `/inventory`, `/balance`, `/map`, `/weather` or `/wanted`.
-  Only you see it, and nothing is narrated. Patting your pockets for others to
-  see is roleplay.
+  Only you see the answer; others see only that you looked (below).
 - **Looting, crafting and pillaging:** "search Doran's body" takes something
   from remains here, as `/loot` does. If you don't name an item, you pick one
   from a private list, one at a time. "Craft a lamp kit" asks 👍/👎 first,
@@ -362,15 +366,32 @@ detail of a long `/do` makes it into the line.
 - **Your profile:** "change my bio" or "set my pronouns" opens the `/profile`
   menus and button on the reply. `/do` never changes your sheet itself.
 - **Looking someone over:** "look Vael over" or "inspect Vael" works like
-  `/look`. Only you see their card, and nothing is narrated. If they notice,
-  you're told and the same notice card is posted. A look meant to be seen,
-  like a glare or a nod, is roleplay and is narrated.
+  `/look`. Only you see their card, and if they notice, you're told. A look
+  meant to be felt, like a glare or a nod, is roleplay and is narrated.
+- **Others see you look.** Looking around, looking someone over
+  and checking your things post a short line in small grey text, written by
+  the game with no AI: "*Derpy looks around.*", "*Derpy looks Vael over.*",
+  "*Derpy rummages through a pack.*", "*Derpy checks a credit chit.*",
+  "*Derpy studies a map.*", "*Derpy glances at the sky.*" or "*Derpy scans
+  the wanted notices.*". What you saw stays private. There's at most one such
+  line every 10 minutes for the same act in the same place (for a look at
+  someone, the same character); within that, it works as before, privately.
+  These lines aren't narration: the narrator doesn't see them, and they don't
+  count as time together.
+- **Nothing that matches:** if `/do` can't match what you asked to anything
+  here, it says "That isn't something you can do here." and lists the kinds
+  of thing you can do here, for example "move to another place, buy, sell, …
+  or roleplay anything else".
+- **A guide:** `/do` or `/me` with no text, only punctuation, or just "help"
+  shows where you are (as looking around does) and a short guide: what the
+  commands do, the limits, and what you can do here. Only you see it. It uses
+  no AI, posts nothing and doesn't start the pause.
 - **Your words stay private.** What you typed is never posted. Questions such
   as "which item?" or "pay the fare?" come to you privately.
 - **One action at a time:** "walk to the market and buy bread" does only the
   walk.
-- **Limits:** one `/do` at a time, then a 15-second pause (a `/me` counts as
-  a `/do`). If you're too
+- **Limits:** one `/do` at a time, then a 15-second pause (a `/me`, `/rp` or
+  `/roleplay` counts as a `/do`). If you're too
   quick, or your last `/do` is still going, the reply has a **Try again**
   button. Press it, even before the pause is over, and your same words are
   sent once the pause ends. If it's still too soon, you get the button
@@ -400,6 +421,16 @@ detail of a long `/do` makes it into the line.
 - **Flirting:** light flirting between adults is fine, such as a compliment, a
   wink, a dance or a quick kiss. Anything sexual is refused, and so is any
   romance involving a character under 18.
+
+**`/rp` — roleplay only.** `/rp` (or `/roleplay`, the same) is `/do` for
+roleplay alone. "`/rp text: leans on the rail and hums`" is narrated in the
+channel like any `/do` roleplay, and nothing changes in the game. If what you
+wrote reads as a game action (moving, buying, looking around, checking your
+things, opening your profile…), nothing happens and you're told privately
+which action it read, so you can use `/do` or `/me` instead. Something that
+can't happen at all says "That isn't something you can roleplay here." `/rp`
+with no text shows a short guide. It has `/do`'s limits, the same pause and
+the same rules on what may be narrated.
 
 **Your profile.** The narrator knows a little about the characters it
 describes: pronouns, species, background, demeanor and the start of the bio
@@ -499,7 +530,7 @@ and each player can turn it off for themselves.
   post. The mods get a private link to it, and the 🚩 disappears again so your
   report stays discreet.
 - **What is sent to AI providers:** while AI is on, character and place names,
-  profiles, `/do` and `/me` text, your own private room's name (with a `/do`),
+  profiles, `/do`, `/me`, `/rp` and `/roleplay` text, your own private room's name (with a `/do`),
   recent narration lines from the same place and the
   server's lore go to OpenRouter and the AI
   provider it routes to. The bot uses only providers that don't keep or train
@@ -524,8 +555,10 @@ Full details: [Privacy Policy](PRIVACY_POLICY.md) and
 | `/character` | Your sheet (with whom you know best); **Edit Character**; while character posts are on, **Posting as <name> ✓** (press to turn it off); `language:` your narration language |
 | `/look who:<…>` | Look another character in your place over; you notice more the better you know them |
 | `/register` | Fallback character creation (no bio or traits) |
-| `/do text:<…>` | Act in your own words (when AI narration is on) |
+| `/do text:<…>` | Act in your own words (when AI narration is on); with no text, a short guide |
 | `/me text:<…>` | The same as `/do` |
+| `/rp text:<…>` | Roleplay only: a game action is turned down (when AI narration is on) |
+| `/roleplay text:<…>` | The same as `/rp` |
 | `/move` | Travel to a linked place |
 | `/map` | Your private map |
 | `/weather` | Weather where you are |
@@ -633,10 +666,11 @@ tools, which are under `/ai`.
   narrator sees (`scene-lines`, 0 to 8, default 5; 0 turns it off), and with
   no options shows the status.
 - `/gm player ai-block` keeps one player's actions away from the AI.
-- `/me` is another name for `/do`, and `/ai audit` lists a `/me` as a `/do`.
-  If you've limited who can use `/do`, or where, in Discord's **Server
-  Settings → Integrations**, set the same for `/me`: Discord keeps those
-  settings for each command separately.
+- `/me` is another name for `/do`, and `/rp` and `/roleplay` are `/do` for
+  roleplay only. `/ai audit` lists all four as a `/do`, and marks an `/rp` or
+  `/roleplay` with "/rp". If you've limited who can use `/do`, or where, in
+  Discord's **Server Settings → Integrations**, set the same for `/me`, `/rp`
+  and `/roleplay`: Discord keeps those settings for each command separately.
 
 ### Character posts
 They're on by default. For them to work:

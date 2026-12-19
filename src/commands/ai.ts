@@ -59,13 +59,13 @@ const othersNote = (o: OthersLog | undefined) => {
 
 function reasons(row: AuditRow): string {
   try {
-    const v = JSON.parse(row.verdict ?? '{}') as Checked & { aiWritten?: boolean; stage?: string; input?: Checked; manner?: Checked; narration?: Checked; language?: string; setting?: SettingLog; repeat?: RepeatLog; others?: OthersLog };
+    const v = JSON.parse(row.verdict ?? '{}') as Checked & { aiWritten?: boolean; stage?: string; mode?: string; line?: Checked; input?: Checked; manner?: Checked; narration?: Checked; language?: string; setting?: SettingLog; repeat?: RepeatLog; others?: OthersLog };
     if (row.kind === 'report') return v.aiWritten ? 'AI-written message' : 'bot message';
     // A /do or a narrated line in a language other than English says which.
     const language = typeof v.language === 'string' ? `in ${v.language}` : '';
     // A /do keeps each check separately; show where it ended and why.
     if (row.kind === 'do') {
-      return [v.stage, language, ...checkedReasons(v.input), ...checkedReasons(v.manner), ...checkedReasons(v.narration), othersNote(v.others), settingNote(v.setting), repeatNote(v.repeat)].filter(Boolean).join('; ');
+      return [v.mode === 'rp' ? '/rp' : '', v.stage, language, ...checkedReasons(v.input), ...checkedReasons(v.line), ...checkedReasons(v.manner), ...checkedReasons(v.narration), othersNote(v.others), settingNote(v.setting), repeatNote(v.repeat)].filter(Boolean).join('; ');
     }
     return [language, ...checkedReasons(v), settingNote(v.setting), repeatNote(v.repeat)].filter(Boolean).join('; ');
   } catch {

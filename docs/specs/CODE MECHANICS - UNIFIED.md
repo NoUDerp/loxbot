@@ -842,7 +842,9 @@ the content-safety layer (§7c) before it is posted.
   else the plain line with the first's reasons. It takes the place of the setting
   retry and the repeat rewrite (never a third call). Logged as `others: {pronoun,
   retried, replaced? | kept?}`; `/ai audit` shows "brought in someone the event
-  didn't name ("x"), retried | not retried | retried, still failed (…)".
+  didn't name ("x"), retried | not retried | retried, still failed (…)". A `/do`
+  row (2026-12-19) also starts "/rp" when `mode` is `rp`, and shows
+  `line.reasons` (a seen line kept back for a blocked name).
 - **narration.ts** (pure) — config (`isNarrationEnabled`, `get/setNarrationDailyCap`,
   `getNarrationUsage`, `get/setNarrationPlayerHourly`, `getAiBlockedPlayers` /
   `isAiBlocked` / `setAiBlocked`), `consumeNarrationBudget(db, now, actorId?)`
@@ -1090,6 +1092,15 @@ the content-safety layer (§7c) before it is posted.
     is its `LookSeen`; noticed, `privateReply` is `noticedYou` and, when
     `shouldPostNotice` allows, `publicLine` is `noticeLine`; unnoticed,
     `privateReply` is empty; a target gone gives `NO_ONE_HERE`.
+    **Seen acts (2026-12-19, `src/ai/do/visible.ts`):** `look`, `check` and
+    `look_at` pass through `seen(out, act)`: when `out.ok` and
+    `mayShowAct(db, userId, locationId, act, now)` (a per-db WeakMap,
+    `VISIBLE_EVERY_MS` = 10 min per `userId|locationId|kind`, kind `look`,
+    `check:<what>` or `look_at:<targetId>`; counted on success, pruned on each
+    call), `publicLine` = `visibleLine(act, actor)` and `quiet: true`. For
+    `look_at` the seen line replaces the notice: when it shows and the look was
+    noticed, `shouldPostNotice` is called once to use the notice up; when it
+    doesn't, the notice as before.
     `book_shuttle` → `shuttleSeat` (private only: `cancelSeat`, or `bookSeat`
     unless a named starport isn't the live next destination); a `move` that
     can't be walked, from a starport to another starport, goes there too; a
@@ -1099,6 +1110,14 @@ the content-safety layer (§7c) before it is posted.
     (`shuttleTarget`) takes only another planet's starport. `starportName`
     (departures.ts) adds the planet when two starports share a name; the
     scene's destinations use it, made unique (review, 2026-12-17).
+  - **run.ts** (2026-12-19 additions) — `deps.mode` `rp` sets `log.mode` and,
+    right after `parseDoCall`, lets only `roleplay` through (an allow-list):
+    `refuse` → `TEMPLATES.rpRefused`; no call, or an invalid `roleplay` →
+    `TEMPLATES.failed`; anything else → stage `rp-game-action`,
+    `TEMPLATES.rpGameAction(ABILITY_WORDS[name])` (`name` from `clarify`'s
+    `args.action`). A `/do` refusal replies `refusedReply(scene)`. The
+    code-written line path checks `profileTextProblem` on the whole line (a hit:
+    no post, `log.line.reasons`) and returns `quiet: true` with a quiet line.
   - **run.ts** — `runDo(deps)`: `screenPlayerText` (a gore-only flag goes on,
     `log.input.passedAsGore`; names and bios keep the strict screen, as the
     pass is here) → `withTools` → `parseDoCall`
@@ -1141,7 +1160,18 @@ the content-safety layer (§7c) before it is posted.
     (`guard.ts`) means no mod alert, no strike and no server flag at any stage
     (the narration still falls back to the plain line). Any other or missing
     category alerts.
-  - **gate.ts** — `openDoGate(db,userId,ai,now)`: narration on → clients and
+  - **guide.ts** (2026-12-19) — `ABILITY_WORDS` (every tool name → player
+    words, or null for `roleplay`, `clarify`, `cannot_do`; a test reads
+    tools.ts so a new tool can't be missed); `abilitiesHere(scene)` = "Here you
+    can: …" from `doTools(scene)` in order, deduped, ending "or roleplay
+    anything else"; `refusedReply(scene)` = `TEMPLATES.refused` + newline +
+    that; `asksForGuide(text)` (no letter or digit, or just "help");
+    `doGuide(db, mode, scene)` with `PLAYER_TEXT_MAX_CHARS`, `DO_COOLDOWN_MS`
+    and `getNarrationPlayerHourly(db)`; `rp` mode has no list. `DoMode` =
+    `'do' | 'rp'`.
+  - **gate.ts** — `guideGate(db,userId)` (2026-12-19, for the guide only):
+    narration on → active player → not AI-blocked, else the matching
+    `GATE_REPLIES`. `openDoGate(db,userId,ai,now)`: narration on → clients and
     classifiers ready → not safety-paused → active placed player → not
     AI-blocked → 15 s cooldown → one in flight; then one unit of the narration
     counters (daily cap, daily share, the hourly quota now exported from
@@ -1159,9 +1189,19 @@ the content-safety layer (§7c) before it is posted.
     attempt (fresh `getAiClients`, movement deps, hooks) wiring
     `askChoice`/`askYesNo` with `private: true`, `sendNarration` (a card), and the
     hooks from `doHooks` (`src/discord/lawEffects.ts`), and runs it through
-    `runDoWithRetry`. **`/me`** (2026-12-19, `src/commands/me.ts`) is
+    `runDoWithRetry`. **2026-12-19:** `deps.post(channelId, text, quiet)`: a
+    `result.quiet` line goes through `sendQuietLine` (`aiIdentity.ts`: `-# `
+    on each line, unsigned, `NO_PINGS`, no scene line, never throws) and gives
+    no `noteActivity`/`noteInteraction`. `performDoGuide(db, userId, mode,
+    now)`: `guideGate`, then `doGuide`; for `do` with a scene, `describeScene`
+    then the guide in one message, or two (`more`) past 2,000 characters.
+    `modeFor(commandName)` (`do.ts`): `rp` and `roleplay` → `rp`, else `do`;
+    the command reads it once, so every attempt (and a **Try again**) has it.
+    The `text` option is optional (none → the guide, before the gate, with
+    `editReply` + `followUp`s). `src/commands/rp.ts` and `roleplay.ts` are
+    `{ ...doCommand, data: doCommandData(name, …) }`. **`/me`** (2026-12-19, `src/commands/me.ts`) is
     `{ ...doCommand, data: doCommandData('me', …) }`: `doCommandData(name,
-    description)` builds the shared shape (the `text` option, required, up to
+    description)` builds the shared shape (the `text` option, optional since the guide, up to
     `PLAYER_TEXT_MAX_CHARS`), so the two share `execute`, the per-player gate and
     the AI log (a `/me` is logged as kind `do`); nothing else in the bot checks
     for the name `do`. Discord's per-command permission overrides are kept
@@ -2079,7 +2119,7 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
 
 ## 9. Commands & events
 
-- **Commands (`src/commands/`, 38):** `accuse`, `ai`, `apprehend`, `balance`,
+- **Commands (`src/commands/`, 40):** `accuse`, `ai`, `apprehend`, `balance`,
   `buy`, `character`, `charter`, `craft`, `do`, `drink`, `drop`, `eat`, `edit`
   (2026-12-17: `defer: false`; `latestCharacterPosts` for this channel, up to 3,
   dropping records of gone messages; then `editWithForm`), `gather`,
@@ -2094,7 +2134,7 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `editTraits` inside `keepScreenThrough` and always redraws (a refused one
   then says why in a private follow-up); the button runs `editDetails`, not
   awaited; 10 minutes, then `CLOSED` and no components, and a form sent later
-  redraws without them), `register`, `room`, `sell`,
+  redraws without them), `register`, `roleplay` (2026-12-19: `/rp` under another name), `room`, `rp` (2026-12-19: `/do`, roleplay only), `sell`,
   `steal`, `trade`, `wanted`, `weather`
   (no `/board` — shuttle boarding is the departures board's button). `register` still exists as a
   fallback but its `registerCharacter(db,{...,profile?},rng)` now also stores the

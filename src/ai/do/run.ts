@@ -29,6 +29,7 @@ import { confirmRisky } from './risky.js';
 import { missingInputs, recipeParts } from '../../world/crafting.js';
 import { getWantedStatus } from '../../world/law.js';
 import { ROOM_NAME_MAX } from '../../world/rooms.js';
+import { ABILITY_WORDS, refusedReply, type DoMode } from './guide.js';
 import { clarifyQuestion, confirmCraft, confirmDrop, confirmVehicle, interpreterPrompt, narratorPrompt, optionLabel, TEMPLATES } from './prompts.js';
 import { sceneText, type DoScene } from './scene.js';
 import { doTools, parseDoCall, type DoAction } from './tools.js';
@@ -63,13 +64,17 @@ export interface RunDoDeps {
   strikePlayer?: boolean;
   /** With earlier lines here, ask for detail only where they haven't given it (default FRESH_DETAIL_DEFAULT; the paid check sets it). */
   freshDetail?: boolean;
+  /** `rp`: `/rp` or `/roleplay` (2026-12-19), roleplay only. */
+  mode?: DoMode;
 }
 
 export type DoStage =
   | 'input-blocked' | 'unavailable' | 'interpreter-moderated' | 'no-action' | 'ask' | 'refused'
   | 'manner-blocked' | 'timed-out' | 'declined' | 'moved' | 'done' | 'narrated' | 'fallback' | 'silent'
   /** Romance involving a character whose profile says they are under 18, refused before any model (src/ai/young.ts). */
-  | 'young-refused';
+  | 'young-refused'
+  /** `/rp` or `/roleplay` read as a game action (2026-12-19): turned down, nothing run. */
+  | 'rp-game-action';
 
 export interface DoResult {
   stage: DoStage;
@@ -84,6 +89,8 @@ export interface DoResult {
   more?: string[];
   /** A change to the sheet itself (2026-12-18): the command opens the `/profile` editor on the reply. */
   profileEditor?: true;
+  /** The post is a visible act's short line (2026-12-19): sent in small text, not kept for the scene, no time together. */
+  quiet?: true;
 }
 
 const reasonsOf = (v: SafetyVerdict) => ({
@@ -147,6 +154,7 @@ export function ownWords(typed: string, name: string): string | null {
 export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const { db, scene, now } = d;
   const log: Record<string, unknown> = {};
+  if (d.mode === 'rp') log.mode = 'rp';
   let output: string | null = null;
   let others: string[] = [];
   const finish = (stage: DoStage, privateReply: string, publicPost: string | null, outcome: AuditOutcome): DoResult => {
@@ -232,13 +240,22 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   // 3. Checked against the scene; the model's own words are never shown.
   let action = parseDoCall(call, scene);
   log.action = describe(action);
+  // /rp and /roleplay (2026-12-19): roleplay only. An allow-list, so every other reading (a game action, a
+  // question between game actions, the sheet, one added later) is turned down here, before any 👍/👎 or anything runs.
+  if (d.mode === 'rp' && action.kind !== 'roleplay') {
+    if (action.kind === 'refuse') return finish('refused', TEMPLATES.rpRefused, null, 'private');
+    if (!call || call.name === 'roleplay') return finish('no-action', TEMPLATES.failed, null, 'private');
+    const name = call.name === 'clarify' ? String((call.args as { action?: unknown } | null)?.action ?? '') : call.name;
+    // The name may be the model's own (a clarify's action): only an own key of the table is read.
+    return finish('rp-game-action', TEMPLATES.rpGameAction(Object.hasOwn(ABILITY_WORDS, name) ? ABILITY_WORDS[name] : null), null, 'private');
+  }
   // A room with no name given (2026-12-18, paid check): they're asked to name it themselves.
   if (action.kind === 'invalid' && action.reason === 'no room name') return finish('no-action', TEMPLATES.roomName, null, 'private');
   if (action.kind === 'invalid') {
     const clarify = call?.name === 'clarify';
     return finish(clarify ? 'ask' : 'no-action', clarify ? TEMPLATES.ask : TEMPLATES.failed, null, 'private');
   }
-  if (action.kind === 'refuse') return finish('refused', TEMPLATES.refused, null, 'private');
+  if (action.kind === 'refuse') return finish('refused', refusedReply(scene), null, 'private');
   // The sheet itself, not the story (2026-12-17): never changed from what was typed. The command opens the
   // /profile editor on the reply (2026-12-18), once the gate's lock is released; TEMPLATES.profile if it can't.
   if (action.kind === 'edit_profile') return { ...finish('done', TEMPLATES.profile, null, 'private'), profileEditor: true };
@@ -361,11 +378,19 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   others = !outcome.ok || run.kind === 'look_at' ? [] : involved([input.text, (run.kind === 'roleplay' ? run.summary : 'manner' in run ? run.manner : undefined) ?? ''])
     .filter((id) => id !== scene.userId && id !== ownHook);
   if (!outcome.narration) {
-    // A code-written line (a look's notice) is posted as written; the narrator isn't asked.
-    const line = outcome.publicLine ?? null;
+    // A code-written line (a look's notice, a visible act) is posted as written; the narrator isn't asked.
+    // It carries names: one on the blocklist posts nothing, and the act stays private (2026-12-19).
+    const written = outcome.publicLine ?? null;
+    const line = written && profileTextProblem(db, written) ? null : written;
+    if (written && !line) log.line = { reasons: ['a name is on the blocklist'] };
     output = line; // so the AI log shows what was posted (review)
     const done = finish('done', outcome.privateReply, line, line ? 'posted' : 'private');
-    return { ...done, ...(outcome.card ? { card: outcome.card } : {}), ...(outcome.more?.length ? { more: outcome.more } : {}) };
+    return {
+      ...done,
+      ...(line && outcome.quiet ? { quiet: true as const } : {}),
+      ...(outcome.card ? { card: outcome.card } : {}),
+      ...(outcome.more?.length ? { more: outcome.more } : {}),
+    };
   }
 
   // 7. Narration from the facts, through the output pass; else the plain line.
