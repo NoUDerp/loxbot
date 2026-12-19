@@ -112,5 +112,9 @@ describe('/ai voice and /ai style routing', () => {
     expect(row('do', { stage: 'narrated', repeat: { phrase: 'the damp salt air', retried: true, replaced: 'x' } })).toContain('narrated; repeated an earlier line ("the damp salt air"), rewritten');
     expect(row('narration', { repeat: { phrase: 'salt air of the bay', retried: false } })).toContain('repeated an earlier line ("salt air of the bay"), not rewritten');
     expect(row('do', { stage: 'narrated', repeat: { phrase: 'p', retried: true, kept: 'first (no narration)' } })).toContain('rewritten, kept the first (no narration)');
+    // The re-check (2026-12-19): a /do line that gave someone the event didn't name a pronoun, retried once.
+    expect(row('do', { stage: 'narrated', others: { pronoun: 'her', retried: true, replaced: true } })).toContain('narrated; brought in someone the event didn\'t name ("her"), retried');
+    expect(row('do', { stage: 'fallback', others: { pronoun: 'she', retried: true, kept: 'no narration' } })).toContain('("she"), retried, still failed (no narration)');
+    expect(row('do', { stage: 'fallback', others: { pronoun: 'he', retried: false } })).toContain('("he"), not retried');
   });
 });

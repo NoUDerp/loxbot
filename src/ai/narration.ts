@@ -108,6 +108,15 @@ export function sceneBlock(lines: readonly string[], language?: string | null): 
     `They may be in another language: write yours in ${language ?? 'English'}.`,
   ].join('\n');
 }
+/**
+ * The one retry asked of a `/do` line that called someone he or she whom the event's characters' profiles don't
+ * (the pronoun check), when earlier lines were shown: the narrator knew who else was there and had them react.
+ */
+export function othersNote(keep: string[], language?: string | null): string {
+  const strings = keep.map((k) => JSON.stringify(k)).join(', ') || '(none)';
+  const inLanguage = language ? ` Write it in ${language}, keeping the required strings exactly as written.` : '';
+  return `Your last line brought in someone the event doesn't name. Write it again about only the characters the event names: nobody else acts, speaks or reacts. Include every required string exactly as written: ${strings}.${inLanguage}`;
+}
 /** The one rewrite asked of a line that repeats an earlier one here (`repeatedPhrase`). */
 export function repeatNote(phrase: string, language?: string | null): string {
   return `Your last line repeats ${JSON.stringify(phrase)} from an earlier line here. Write it again without that phrase or image, keeping everything else the rules ask for.${language ? ` Write it in ${language}.` : ''}`;

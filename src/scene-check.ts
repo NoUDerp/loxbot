@@ -27,7 +27,7 @@ import { createSharedClient, parseModelSpec, requestCompletion, type AiClients }
 import { setSceneLineCount, type NarrationRequest } from './ai/narration.js';
 import { narrate } from './ai/narrator.js';
 import { profileStatus, screenProfile } from './ai/profile.js';
-import { FRESH_DETAIL_DEFAULT, placeNames, recentLinesFor, repeatedPhrase } from './ai/recentLines.js';
+import { FRESH_DETAIL_DEFAULT, hideNumbers, placeNames, recentLinesFor, repeatedPhrase } from './ai/recentLines.js';
 import { OUTPUT_POLICY, parseVerdict } from './ai/safety/classifier.js';
 import { openDb } from './db/connection.js';
 import { listAudit } from './db/repositories/aiAudit.js';
@@ -163,7 +163,7 @@ async function sequence(steps: Step[], setting: number, freshDetail: boolean, se
   const db = await world(setting);
   if (language) setPlayerNarrationLanguage(db, language.who, language.lang);
   seed.forEach((text, i) => recordSceneLine(db, { channelId: PLACE, messageId: `seed${i}`, text, at: NOW - 600_000 + i }));
-  if (seed.length && JSON.stringify(recentLinesFor(db, PLACE, NOW)) !== JSON.stringify(seed.slice(-setting))) {
+  if (seed.length && JSON.stringify(recentLinesFor(db, PLACE, NOW)) !== JSON.stringify(seed.slice(-setting).map(hideNumbers))) {
     problems.add(`planted lines didn't all reach the narrator: ${JSON.stringify(seed)}`);
   }
   const done: Done[] = [];

@@ -28,6 +28,12 @@ describe('recentLinesFor', () => {
     expect(recentLinesFor(db, 'port', NOW)).toEqual([]);
   });
 
+  it('hides numbers, so the number check never stops a line for one carried from an earlier line (paid check, 2026-12-19)', () => {
+    const db = fresh();
+    add(db, ['Vael points at pad 3 and laughs.', 'A pouch of 1,500 credits changes hands.', "Landing Port 36's lamps hum.", '３番の発着場に雨が降る。', 'The ½ moon rises.']);
+    expect(recentLinesFor(db, 'port', NOW)).toEqual(['Vael points at pad and laughs.', 'A pouch of credits changes hands.', "Landing Port's lamps hum.", '番の発着場に雨が降る。', 'The moon rises.']);
+  });
+
   it("drops a line that now hits a blocked word, or names the character of a player who is now AI-blocked", () => {
     const db = fresh();
     createPlayer(db, { userId: 'u1', characterName: 'Kael Voss', species: 'human', locationId: 'port', now: 0 });

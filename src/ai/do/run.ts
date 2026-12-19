@@ -13,7 +13,7 @@ import type { Db } from '../../types.js';
 import { loreForPrompt } from '../lore.js';
 import { givenPronouns, isYoung, namedPeople, profileForPrompt, screenLater } from '../profile.js';
 import { looksEnglish, narratorFirstPerson, pronounNotGiven, withoutFirstPersonSentences } from '../pronouns.js';
-import { consumeNarrationBudget, isAiBlocked, isNarrationEnabled, numberNotIn, repeatNote, settingNameIn, settingNote } from '../narration.js';
+import { consumeNarrationBudget, isAiBlocked, isNarrationEnabled, numberNotIn, othersNote, repeatNote, settingNameIn, settingNote } from '../narration.js';
 import { styleFor } from '../style.js';
 import type { Completer } from '../llmClient.js';
 import { alertMods } from '../safety/alerts.js';
@@ -449,6 +449,30 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     return { text, dropped };
   };
   let checked = vet(res.text);
+  // With earlier lines, the narrator knows who else is here and may have them react ("she gives a slow nod") in a
+  // /do that doesn't name them; the pronoun check then made 10 lines in 180 plain (the re-check, 2026-12-19). Such a
+  // line gets one retry asking for only the event's characters; the retry must pass every check, or the plain
+  // line, as before. A call like any other for the cap and the daily share; it takes the place of the other retries.
+  const slip = 'reasons' in checked && earlier.length > 0 ? /^pronoun \("(.+)"\) nobody gave$/.exec(checked.reasons[0] ?? '')?.[1] : undefined;
+  let othersRetried = false;
+  if (slip) {
+    const again = !hitsBaseline(res.text) && !hitsServerTerm(db, res.text)
+      && isNarrationEnabled(db) && !isAiPaused(db, now) && !isAiBlocked(db, scene.userId)
+      && classifiersReady(d.classifiers) && (!d.narrator.ready || d.narrator.ready()) && consumeNarrationBudget(db, now, scene.userId);
+    const others: Record<string, unknown> = { pronoun: slip, retried: again };
+    log.others = others;
+    othersRetried = again;
+    if (again) {
+      const second = await ask(`${np.user}\n\n${othersNote(facts.keep, style.language)}`);
+      if (second.moderated) await narrationFlag("had its retry blocked by the model provider's moderation", undefined, 'The plain line was posted instead.');
+      const next = second.text && !second.moderated ? vet(second.text) : null;
+      if (next && !('reasons' in next)) {
+        others.replaced = true;
+        checked = next;
+        output = second.text;
+      } else others.kept = second.moderated ? 'provider moderation' : next ? next.reasons.join('; ') : 'no narration';
+    }
+  }
   if ('reasons' in checked) {
     if (checked.dropped.length) log.narration = { dropped: checked.dropped }; // a later fallback keeps it (review, 2026-12-17)
     return fallback(checked.reasons);
@@ -463,7 +487,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const named = settingNameIn(checked.text, scene, needed, capitals);
   let settingRetried = false;
   if (named) {
-    const again = !hitsBaseline(res.text) && !hitsServerTerm(db, res.text)
+    const again = !othersRetried && !hitsBaseline(res.text) && !hitsServerTerm(db, res.text)
       && isNarrationEnabled(db) && !isAiPaused(db, now) && !isAiBlocked(db, scene.userId)
       && classifiersReady(d.classifiers) && (!d.narrator.ready || d.narrator.ready()) && consumeNarrationBudget(db, now, scene.userId);
     const setting: Record<string, unknown> = { named, retried: again };
@@ -503,7 +527,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const ignore = [...names, ...placeNames(scene), ...characterNames(db)];
   const repeated = repeatedPhrase(v.text, earlier, ignore, given);
   if (repeated) {
-    const again = !settingRetried && !hitsBaseline(output ?? '') && !hitsServerTerm(db, output ?? '')
+    const again = !settingRetried && !othersRetried && !hitsBaseline(output ?? '') && !hitsServerTerm(db, output ?? '')
       && isNarrationEnabled(db) && !isAiPaused(db, now) && !isAiBlocked(db, scene.userId)
       && classifiersReady(d.classifiers) && (!d.narrator.ready || d.narrator.ready()) && consumeNarrationBudget(db, now, scene.userId);
     const repeat: Record<string, unknown> = { phrase: repeated, retried: again };

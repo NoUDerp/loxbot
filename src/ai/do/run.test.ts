@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { listAudit } from '../../db/repositories/aiAudit.js';
 import { setConfig } from '../../db/repositories/config.js';
-import { getNarrationUsage, repeatNote, SCENE_RULE, sceneBlock, setAiBlocked, setNarrationDailyCap, setSceneLineCount } from '../narration.js';
+import { getNarrationUsage, othersNote, repeatNote, SCENE_RULE, sceneBlock, setAiBlocked, setNarrationDailyCap, setSceneLineCount } from '../narration.js';
 import { defineItem } from '../../db/repositories/itemDefs.js';
 import { setConsumableEffect } from '../../db/repositories/mood.js';
 import { addDiscovery } from '../../db/repositories/playerDiscoveries.js';
@@ -1177,6 +1177,61 @@ describe('runDo — the scene so far (2026-12-19)', () => {
     expect((await runDo(deps)).publicPost).toBe(repeating);
     expect(n.seen).toHaveLength(2);
     expect(JSON.parse(audit().verdict!).repeat).toEqual({ phrase: 'the damp salt air of the docking bay', retried: false });
+  });
+
+  // The re-check (2026-12-19): with earlier lines, the narrator knew who else was there and had them react ("she
+  // gives a slow nod") in a /do that didn't name them; the pronoun check made 10 lines in 180 plain. One retry.
+  const others = 'Kestrel drinks a Water Flask while Vael watches, and she nods.';
+  it('retries once, with a note, a narration that gives a pronoun nobody gave when earlier lines were shown; posts the retry', async () => {
+    const n = narrations(others, fresh);
+    const { db, deps, audit } = setup({ narrator: n.c });
+    seed(db, deps.scene.locationId, ['Vael leans on the rail.']);
+    const before = getNarrationUsage(db, NOW).count;
+    expect((await runDo(deps)).publicPost).toBe(fresh);
+    expect(n.seen).toHaveLength(2);
+    expect(n.seen[1]!.user).toBe(`${n.seen[0]!.user}\n\n${othersNote(['Kestrel', 'Water Flask'])}`);
+    expect(getNarrationUsage(db, NOW).count).toBe(before + 1);
+    expect(JSON.parse(audit().verdict!).others).toEqual({ pronoun: 'she', retried: true, replaced: true });
+  });
+
+  it('no retry without earlier lines, or for another reason; a retry that fails gives the plain line', async () => {
+    const plain = narrations(others, fresh);
+    const none = setup({ narrator: plain.c });
+    expect((await runDo(none.deps)).stage).toBe('fallback');
+    expect(plain.seen).toHaveLength(1);
+
+    const left = narrations('Kestrel drinks something.', fresh);
+    const other = setup({ narrator: left.c });
+    seed(other.db, other.deps.scene.locationId, ['Vael leans on the rail.']);
+    expect((await runDo(other.deps)).stage).toBe('fallback');
+    expect(left.seen).toHaveLength(1);
+
+    for (const second of [others, '']) {
+      const n = narrations(others, second);
+      const { db, deps, audit } = setup({ narrator: n.c });
+      seed(db, deps.scene.locationId, ['Vael leans on the rail.']);
+      const r = await runDo(deps);
+      expect(r.stage).toBe('fallback');
+      expect(n.seen).toHaveLength(2);
+      const v = JSON.parse(audit().verdict!);
+      expect(v.narration.reasons).toEqual(['pronoun ("she") nobody gave']);
+      expect(v.others).toMatchObject({ pronoun: 'she', retried: true, kept: second ? 'pronoun ("she") nobody gave' : 'no narration' });
+    }
+  });
+
+  it('never a third call: after the pronoun retry, no setting retry and no repeat rewrite', async () => {
+    const n = narrations(others, repeating, fresh);
+    const { db, deps, audit } = setup({ narrator: n.c });
+    seed(db, deps.scene.locationId, [DAMP]);
+    expect((await runDo(deps)).publicPost).toBe(repeating);
+    expect(n.seen).toHaveLength(2);
+    expect(JSON.parse(audit().verdict!).repeat).toEqual({ phrase: 'the damp salt air of the docking bay', retried: false });
+    const named = narrations(others, 'Kestrel drinks a Water Flask in the Main Complex.', fresh);
+    const s = setup({ narrator: named.c });
+    seed(s.db, s.deps.scene.locationId, ['Vael leans on the rail.']);
+    expect((await runDo(s.deps)).publicPost).toBe('Kestrel drinks a Water Flask in the Main Complex.');
+    expect(named.seen).toHaveLength(2);
+    expect(JSON.parse(s.audit().verdict!).setting).toMatchObject({ retried: false });
   });
 
   // The review (2026-12-19): the safety pass runs on the first narration before any rewrite, and a rewrite must pass it too.

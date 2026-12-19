@@ -56,8 +56,8 @@ const READ_AHEAD = 50;
  * server's); one that names the character of a player who is now AI-blocked
  * (the whole name, or any word of it); and one with romance in it that names a
  * character whose profile now says they are under 18. The filters run before
- * the count, so older clean lines fill the places of dropped ones. Each is
- * clipped to 400 characters.
+ * the count, so older clean lines fill the places of dropped ones. Numbers
+ * are hidden (`hideNumbers`), and each is clipped to 400 characters.
  */
 export function recentLinesFor(db: Db, channelId: string, now: number): string[] {
   const n = getSceneLineCount(db);
@@ -70,7 +70,17 @@ export function recentLinesFor(db: Db, channelId: string, now: number): string[]
   return recentSceneLines(db, channelId, now, Math.max(n, READ_AHEAD))
     .filter((line) => !profileTextProblem(db, line) && !blocked.some((name) => namedIn(line, name)) && !youngIn(line))
     .slice(-n)
-    .map(clip);
+    .map((line) => clip(hideNumbers(line)));
+}
+
+/**
+ * A line with its numbers taken out, with the space before each ("pad 3 and" → "pad and", "1,500 credits" →
+ * "credits"). The narration's number check allows only the event's numbers, and a narrator shown "pad 3" carried
+ * it on: 9 lines in 180 came out plain in the paid check (2026-12-19). Hidden, not allowed: a number in an earlier
+ * line may be an amount someone planted. Any script's digits, and ½ or ² (the check reads them as numbers too).
+ */
+export function hideNumbers(line: string): string {
+  return line.replace(/\s?[\p{Nd}\p{No}]+(?:[,.\u066C\u00A0\u202F][\p{Nd}\p{No}]+)*/gu, '').trim();
 }
 
 /** A place's own names, to leave out of the repeat check: its slug, the slug as words, and the planet. */
