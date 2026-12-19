@@ -32,6 +32,9 @@ describe('/do looks someone over, as /look (2026-12-17)', () => {
     expect([...props.person.enum!].sort()).toEqual(['Doran', 'Vael']);
     expect(Object.keys(props)).toEqual(['person']);
     expect(tool.description).toMatch(/profile/);
+    // Others see the look (2026-12-19): the AI isn't told it's private.
+    expect(tool.description).toContain('Only the player learns what they see; others see the look.');
+    expect(tool.description).not.toContain('Only the player sees it');
     setPlayerLocation(db, ACTOR, 'refinery'); // alone there
     expect(doTools(buildDoScene(db, ACTOR, NOW)!).map((t) => t.name)).not.toContain('look_at');
   });

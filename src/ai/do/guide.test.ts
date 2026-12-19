@@ -9,6 +9,16 @@ import { buildDoScene } from './scene.js';
 import { doTools } from './tools.js';
 import { PLAYER_TEXT_MAX_CHARS } from '../safety/guard.js';
 
+describe('the AI is told looks and checks are seen (2026-12-19)', () => {
+  it("check says only the answer is private; no tool says it's unseen", () => {
+    const tools = doTools(buildDoScene(buildWorld(), ACTOR, NOW)!);
+    expect(tools.find((t) => t.name === 'check')!.description).toBe(
+      'Look up what the character carries, their credits, their map of the places they know, the weather here, or who is wanted. Only the player sees the answer; others see the character check.',
+    );
+    for (const t of tools) expect(t.description, t.name).not.toContain('Only the player sees it');
+  });
+});
+
 describe('the /do guide (2026-12-19)', () => {
   it('is asked for by no text, text with no letters or digits, or just "help"', () => {
     for (const t of ['', '   ', '?', '...', ' !? ', 'help', 'Help!', ' HELP ? ']) expect(asksForGuide(t), t).toBe(true);
