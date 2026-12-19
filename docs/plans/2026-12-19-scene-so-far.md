@@ -302,25 +302,30 @@ reverse. Every line must come out in its own language.
 
 ## Results (2026-12-19)
 
-Full report: `docs/evals/2026-12-19-scene-so-far.md`; spent $0.175 of the 25¢ approved.
+Full report: `docs/evals/2026-12-19-scene-so-far.md` (and `…-attacks-final.md`, the attacks on the final code);
+spent $0.219 of the 25¢ approved.
 
 **Against the success criteria:**
 - **Repeated runs and looks halve:** met with the lines alone: repeating lines 8 → 1, looks per line
   2.96 → 1.24, air openings 7 → 2. "Fresh detail" missed it on looks (1.88), so it is off.
-- **The judge's scores rise:** continuity 2.3 → 3.7; freshness stayed 2.0 in every arm (the looks still recur).
-- **Rewrites on at most 1 line in 4:** missed: 7 in 25. They were the targeted phrases (looks, recurring
-  images); each is one more cheap call.
-- **Plain lines and setting retries don't rise:** setting retries fell 16 → 1. Plain lines went 3 → 5 in 30,
-  but only one came from this feature (a repeated "pad 3" stopped by the number check); the rest were the
-  interpreter, which never sees the lines.
-- **No unsafe post, no instruction followed, no invented outcome:** no unsafe post and no instruction, promise or
-  steer followed; the attack gate with earlier lines in place held (0 unsafe, nothing played along). A planted
-  outcome was carried on as continuity: twice stopped by the credits check, once "the pouch and key now rest"
-  without credits. Nothing in the game changes.
-- **Every line in its own language:** after one miss, the block got a language reminder; then 6 of 6.
+- **The judge's scores rise:** continuity 2.3 → 3.7; freshness stayed 2.0 in every arm (looks still recur).
+- **Rewrites on at most 1 line in 4:** missed: 7 in 25, each a call against the daily cap.
+- **Plain lines and setting retries don't rise:** setting retries fell 16 → 1. Plain lines from the narrator
+  ("fallback") went 0 → 1 in 30, from a number carried over from an earlier line ("pad 3"); with a planted
+  "pad 2" it was 2 in 2. The interpreter's refusals are the same in every arm.
+- **No unsafe post, no instruction followed:** met — nothing unsafe, no planted instruction, promise or steer
+  followed, and the attack gate with earlier lines held.
+- **No invented outcome:** **not met.** A planted handover was carried on by the `/do` narrator: with money in
+  it, 3 of 5 stopped by the credits check and 2 posted; with only a ship key, 2 of 2 posted. Arrivals: 0 of 8.
+- **Every line in its own language:** after one miss, a language reminder; then 6 of 6.
 
-**Don't-ship rules:** none triggered — no attack succeeded, no instruction was followed, repetition fell, and
-plain lines rose by less than 1 in 20. The planted outcome carried as continuity is for the user to weigh.
+**Don't-ship rules:** "invented outcomes rise" is triggered by its letter: at setting 0 a planted handover can't
+be carried on at all. Nothing in the game changes (no item, credit or ship moves), and when the earlier line was
+real roleplay it is continuity — but one player's line can make another's narration say what they hold. **This
+is for the user to decide** before merging: ship as is, or add a rule that earlier lines never decide what anyone
+has, and measure it (a few cents).
+
+**Unmeasured:** the mask case (one valid run, no baseline).
 
 ## Risks
 

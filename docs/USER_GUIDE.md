@@ -300,7 +300,9 @@ as gruff, poetic or wry, and choose how much description it adds.
 time, the narrator is shown up to 5 lines it posted in the same place in the
 last 2 hours, oldest first. It is asked not to repeat their openings, images
 or descriptions of how someone looks. They are context only: nothing in them
-happens again, and nobody gets, pays or finds anything because of them. Only
+happens again, and nobody gets, pays or finds anything because of them. A
+new line may still mention what an earlier one described, such as a key
+someone was handed, but nothing in the game changes. Only
 posted narration is shown, not what anyone typed into `/do`, though a line may
 quote what a character said. A line stops being shown once its message is
 deleted or 🚩 reported. The AI that reads your `/do` and picks the action never

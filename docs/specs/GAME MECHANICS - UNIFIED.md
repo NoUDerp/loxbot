@@ -171,7 +171,9 @@ location you currently occupy.
   a row, 3 times), repeating lines fell from 8 to 1, air openings from 7 to 2 and
   mentions of looks from about 3 a line to 1.2; about 1 line in 4 got a rewrite.
   A number repeated from an earlier line ("pad 3") turns a line plain, since the
-  number check is kept strict.
+  number check is kept strict. A `/do` narration can carry on what an earlier
+  line described (a key handed over: 2 of 2 in the check); nothing in the game
+  changes.
 - **Content safety.** Everything the AI writes is checked before anyone sees it:
   rules for a teen (13+) audience in the AI's instructions, code checks (no links,
   pings, formatting tricks or hidden characters), a blocklist of slurs and hate
