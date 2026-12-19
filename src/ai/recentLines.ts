@@ -1,8 +1,9 @@
-import { getPlayer } from '../db/repositories/players.js';
 import { recentSceneLines } from '../db/repositories/sceneLines.js';
 import type { Db } from '../types.js';
 import { getAiBlockedPlayers, getSceneLineCount } from './narration.js';
+import { isYoung } from './profile.js';
 import { profileTextProblem } from './safety/blocklist.js';
+import { romanceWord } from './young.js';
 
 /**
  * The scene so far (2026-12-19): the lines the narrator is given from the
@@ -25,20 +26,43 @@ function clip(line: string): string {
   return `${(space > 0 ? cut.slice(0, space) : cut).replace(/[\s,;:.]+$/, '')}…`;
 }
 
+/** Every character's name, for the repeat check to leave out: names are never a repeated phrase. */
+export function characterNames(db: Db): string[] {
+  return (db.prepare('SELECT character_name AS name FROM players').all() as { name: string | null }[])
+    .flatMap((r) => (r.name?.trim() ? [r.name] : []));
+}
+
+/** A name and, for a name of several words, each word of 3+ letters ("Kael" for "Kael Voss"). */
+const nameForms = (name: string) => {
+  const parts = name.split(/\s+/).filter((p) => p.length >= 3);
+  return parts.length > 1 ? [name, ...parts] : [name];
+};
+
+/** Rows read to fill the setting's count after the filters drop some (review, 2026-12-19). */
+const READ_AHEAD = 50;
+
 /**
  * A place's earlier lines for the narrator, oldest first: as many as the
  * server's setting allows (0: none) from the last two hours, checked again
  * now, since the promises that a blocked word or player never reaches the AI
- * predate this. A line that now hits a blocked word (built-in or the
- * server's) or names the character of a player who is now AI-blocked is left
- * out; each is clipped to 400 characters.
+ * predate this. Left out: a line that now hits a blocked word (built-in or the
+ * server's); one that names the character of a player who is now AI-blocked
+ * (the whole name, or any word of it); and one with romance in it that names a
+ * character whose profile now says they are under 18. The filters run before
+ * the count, so older clean lines fill the places of dropped ones. Each is
+ * clipped to 400 characters.
  */
 export function recentLinesFor(db: Db, channelId: string, now: number): string[] {
   const n = getSceneLineCount(db);
   if (n === 0) return [];
-  const blocked = getAiBlockedPlayers(db).flatMap((id) => getPlayer(db, id)?.character_name ?? []);
-  return recentSceneLines(db, channelId, now, n)
-    .filter((line) => !profileTextProblem(db, line) && !blocked.some((name) => namedIn(line, name)))
+  const players = db.prepare('SELECT user_id AS id, character_name AS name FROM players').all() as { id: string; name: string | null }[];
+  const blockedIds = new Set(getAiBlockedPlayers(db));
+  const blocked = players.filter((p) => blockedIds.has(p.id) && p.name?.trim()).flatMap((p) => nameForms(p.name!));
+  const youngIn = (line: string) => romanceWord(line) !== null
+    && players.some((p) => !!p.name?.trim() && namedIn(line, p.name) && isYoung(db, p.id));
+  return recentSceneLines(db, channelId, now, Math.max(n, READ_AHEAD))
+    .filter((line) => !profileTextProblem(db, line) && !blocked.some((name) => namedIn(line, name)) && !youngIn(line))
+    .slice(-n)
     .map(clip);
 }
 
@@ -59,7 +83,12 @@ like near far here been being does did doing done got get gets goes went come ca
 looking`.split(/\s+/));
 
 /** Scripts written without spaces between words: no word runs to compare. */
-const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/gu;
+/** Mostly such a script (a name like "Mei 梅" in an English line doesn't count). */
+const mostlyUnspaced = (text: string) => {
+  const letters = text.match(/\p{L}/gu)?.length ?? 0;
+  return letters > 0 && (text.match(UNSPACED)?.length ?? 0) / letters > 0.3;
+};
 /** A private-use character standing for a removed name: no run crosses it. */
 const HOLE = '\uE000';
 
@@ -69,22 +98,28 @@ interface Word { raw: string; key: string }
 function words(text: string, keep: readonly string[]): Word[] {
   let t = text;
   for (const k of [...keep].sort((a, b) => b.length - a.length)) {
-    if (k.trim()) t = t.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escape(k)}(?![\\p{L}\\p{N}])`, 'giu'), ` ${HOLE} `);
+    // A possessive goes with the name ("Kestrel's scar"), or its "s" would be left as a word.
+    if (k.trim()) t = t.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escape(k)}(?:['’]s)?(?![\\p{L}\\p{N}])`, 'giu'), ` ${HOLE} `);
   }
-  return (t.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*|\uE000/gu) ?? []).map((raw) => ({ raw, key: raw.toLowerCase() }));
+  // Accent marks are part of a word (Hindi's vowel signs); curly and straight apostrophes are the same.
+  return (t.match(/[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*|\uE000/gu) ?? [])
+    .map((raw) => ({ raw, key: raw.toLowerCase().replace(/’/g, "'") }));
 }
-
-const distinctive = (w: Word) => w.key !== HOLE && w.key.length >= 3 && !COMMON.has(w.key);
 
 /**
  * The words of a new line that repeat an earlier line here, or null: a run of
  * 5 or more words in a row shared with one of them, at least 3 of them
- * distinctive (3+ letters, not common words); or the same first 4 words, at
- * least 2 distinctive and none a name. Names and required strings never count.
- * Lines in a script written without spaces are not compared.
+ * distinctive; or the same first 4 words, at least 2 distinctive and none a
+ * name. Distinctive: 3+ letters, not a common word, and not a word of `given`,
+ * the event's own words — an event told again in the same words is the same
+ * facts, not a repeat (review, 2026-12-19: "bets 50 credits on dice and wins").
+ * Names and required strings (`keep`) never count. Lines mostly in a script
+ * written without spaces are not compared.
  */
-export function repeatedPhrase(line: string, earlier: readonly string[], keep: readonly string[]): string | null {
-  if (earlier.length === 0 || UNSPACED.test(line)) return null;
+export function repeatedPhrase(line: string, earlier: readonly string[], keep: readonly string[], given = ''): string | null {
+  if (earlier.length === 0 || mostlyUnspaced(line)) return null;
+  const event = new Set(words(given, keep).map((w) => w.key));
+  const distinctive = (w: Word) => w.key !== HOLE && w.key.length >= 3 && !COMMON.has(w.key) && !event.has(w.key);
   const mine = words(line, keep);
   const opening = mine.slice(0, 4);
   const others = earlier.map((other) => words(other, keep));

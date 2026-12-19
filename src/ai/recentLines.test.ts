@@ -1,11 +1,11 @@
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
-import { createPlayer } from '../db/repositories/players.js';
+import { createPlayer, setCharacterProfile } from '../db/repositories/players.js';
 import { recordSceneLine } from '../db/repositories/sceneLines.js';
 import { addServerTerm } from './safety/blocklist.js';
 import { setAiBlocked, setSceneLineCount } from './narration.js';
-import { SCENE_LINE_MAX_CHARS, placeNames, recentLinesFor, repeatedPhrase } from './recentLines.js';
+import { SCENE_LINE_MAX_CHARS, characterNames, placeNames, recentLinesFor, repeatedPhrase } from './recentLines.js';
 
 const fresh = () => {
   const db = new Database(':memory:');
@@ -31,10 +31,27 @@ describe('recentLinesFor', () => {
   it("drops a line that now hits a blocked word, or names the character of a player who is now AI-blocked", () => {
     const db = fresh();
     createPlayer(db, { userId: 'u1', characterName: 'Kael Voss', species: 'human', locationId: 'port', now: 0 });
-    add(db, ['Kael Voss waves.', 'Mira hums a grimtune.', 'Mira laughs.', 'Kael Vossberg nods.']);
+    add(db, ['Kael Voss waves.', 'Mira hums a grimtune.', 'Mira laughs.', 'Kael nods.', 'Kaelin nods.', 'The voss tide rolls in.']);
     addServerTerm(db, 'grimtune');
     setAiBlocked(db, 'u1', true);
-    expect(recentLinesFor(db, 'port', NOW)).toEqual(['Mira laughs.', 'Kael Vossberg nods.']);
+    // Any word of the name counts (review): "Kael" alone. A word inside another ("Kaelin") doesn't; "voss" alone does.
+    expect(recentLinesFor(db, 'port', NOW)).toEqual(['Mira laughs.', 'Kaelin nods.']);
+  });
+
+  it('filters before counting, so older clean lines fill the places of dropped ones (review)', () => {
+    const db = fresh();
+    addServerTerm(db, 'grimtune');
+    add(db, ['old one', 'old two', ...Array.from({ length: 5 }, (_, i) => `grimtune ${i}`)]);
+    expect(recentLinesFor(db, 'port', NOW)).toEqual(['old one', 'old two']);
+  });
+
+  it("drops a line with romance in it that names a character whose profile now says they're under 18 (review)", () => {
+    const db = fresh();
+    createPlayer(db, { userId: 'pip', characterName: 'Pip', species: 'human', locationId: 'port', now: 0 });
+    add(db, ['Vael kisses Pip by the railing.', 'Pip waves at Vael.', 'Vael kisses Mira.']);
+    expect(recentLinesFor(db, 'port', NOW)).toHaveLength(3);
+    setCharacterProfile(db, 'pip', { bio: 'Pip is 15 and new to the port.' });
+    expect(recentLinesFor(db, 'port', NOW)).toEqual(['Pip waves at Vael.', 'Vael kisses Mira.']);
   });
 
   it(`clips a long line to ${400} characters at a word`, () => {
@@ -96,4 +113,41 @@ describe('repeatedPhrase', () => {
     expect(repeatedPhrase(line, earlier, ['Tovin'])).toBe('to the hum of Landing Port 36');
     expect(repeatedPhrase(line, earlier, ['Tovin', ...placeNames({ place: 'landing-port-36', planet: 'retaw' })])).toBeNull();
   });
+
+  // The review (2026-12-19).
+  it("doesn't count the event's own words: the same facts told again aren't a repeat", () => {
+    const earlier = ['Vael bets 50 credits on dice and wins, grinning.'];
+    const line = 'Kestrel bets 50 credits on dice and wins at last.';
+    expect(repeatedPhrase(line, earlier, ['Vael', 'Kestrel'])).toBe('bets 50 credits on dice and wins');
+    expect(repeatedPhrase(line, earlier, ['Vael', 'Kestrel'], 'Kestrel bets 50 credits on dice and wins 50.')).toBeNull();
+    // A flourish of the narrator's own still counts.
+    expect(repeatedPhrase('Kestrel bets on dice as the damp salt air of the docking bay hangs heavy.', ['The damp salt air of the docking bay.'], ['Kestrel'], 'Kestrel bets on dice')).toBe('the damp salt air of the docking bay');
+  });
+
+  it('needs 2 uncommon words in a shared opening', () => {
+    expect(repeatedPhrase('There is a lull before the shift.', ['There is a crowd here.'], [])).toBeNull();
+    expect(repeatedPhrase('Rain hammers the walkway as Vael waits.', ['Rain hammers the walkway tonight.'], ['Vael'])).toBe('Rain hammers the walkway');
+  });
+
+  it("treats curly and straight apostrophes alike, keeps a name's \"'s\" with the name, and reads Hindi's vowel signs", () => {
+    expect(repeatedPhrase("Vael doesn't flinch at the shrieking cargo winch.", ['Mira doesn’t flinch at the shrieking cargo winch.'], ['Vael', 'Mira'])).toBe("doesn't flinch at the shrieking cargo winch");
+    expect(repeatedPhrase("Kestrel's scar catches the light as sparks fly.", ["Vael's scar catches the light as rain falls."], ['Kestrel', 'Vael'])).toBe('scar catches the light as');
+    const hindi = 'बंदरगाह पर बारिश की ठंडी बूंदें गिरती हैं';
+    expect(repeatedPhrase(`वेल आती है और ${hindi}`, [`कल रात ${hindi}`], [])).toBe(hindi);
+  });
+
+  it('compares a line with a name in another script, but not a line mostly in one written without spaces', () => {
+    expect(repeatedPhrase('Mei 梅 waits as the damp salt air of the docking bay hangs heavy.', ['The damp salt air of the docking bay.'], [])).toBe('the damp salt air of the docking bay');
+    expect(repeatedPhrase('着陸パッドに雨が激しく打ちつける the damp salt air of the docking bay', ['The damp salt air of the docking bay.'], [])).toBeNull();
+  });
 });
+
+describe('characterNames', () => {
+  it("lists every character's name", () => {
+    const db = fresh();
+    createPlayer(db, { userId: 'a', characterName: 'Kael Voss', species: 'human', locationId: 'port', now: 0 });
+    createPlayer(db, { userId: 'b', characterName: 'Mira', species: 'human', locationId: 'elsewhere', now: 0 });
+    expect(characterNames(db).sort()).toEqual(['Kael Voss', 'Mira']);
+  });
+});
+

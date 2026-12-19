@@ -28,7 +28,7 @@ import { classifiersReady } from './safety/classifier.js';
 import { checkAiOutput, onlyGore } from './safety/guard.js';
 import { isAiPaused, recordFlag } from './safety/strikes.js';
 import { HOUR_MS, RollingQuota } from './throttle.js';
-import { placeNames, recentLinesFor, repeatedPhrase } from './recentLines.js';
+import { characterNames, placeNames, recentLinesFor, repeatedPhrase } from './recentLines.js';
 
 // One hourly quota per server database, so player limits never cross servers.
 const playerQuotas = new WeakMap<Db, RollingQuota>();
@@ -68,8 +68,8 @@ async function flagged(db: Db, now: number, what: string, instead = "The game's 
  * or was moderated, or the reply didn't pass — in which case the caller posts
  * its static line. Nothing is counted against a limit unless the call is
  * actually made. Every reply is written to the audit trail, except a setting
- * retry's that the validator refused (the posted line's `setting.kept` says
- * so). Never throws.
+ * retry's or a repeat rewrite's that the validator refused (the posted line's
+ * `setting.kept` or `repeat.kept` says so). Never throws.
  * Adapters pass `getAiClients()`; tests pass stubs.
  */
 export async function narrate(
@@ -106,12 +106,15 @@ export async function narrate(
     // In another language only when the line came out in English anyway (the check's words are English).
     const pronounsFor = (text: string) =>
       !style.language || looksEnglish(text, req.keep) ? givenPronouns(db, actor ? [actor] : []) : null;
+    /** Whether the last call was blocked by the provider's moderation (a null from `attempt` says no more). */
+    let moderated = false;
     /** One model call and the validator; null: moderated (handled here) or no reply. */
     const attempt = async (prompt: string, keepsFirst?: 'setting retry' | 'repeat retry') => {
       const res = ai.narrator.detailed
         ? await ai.narrator.detailed(system, prompt)
         : { text: await ai.narrator(system, prompt), moderated: false };
       if (res.moderated) {
+        moderated = true;
         audit({ outcome: 'replaced', verdict: { reasons: keepsFirst ? ['provider moderation', keepsFirst] : ['provider moderation'] } });
         // A blocked retry still counts, but the first line, which passed, goes on to the safety pass (review, 2026-12-17).
         if (keepsFirst) await flagged(db, now, `A narrated line${where(req)}: its retry was blocked by the model provider's moderation.`, 'The first line went on to the safety check instead.');
@@ -170,49 +173,63 @@ export async function narrate(
         } else setting.kept = second ? `first (${second.reason})` : 'first';
       }
     }
-    // A line that repeats an earlier one here gets one rewrite (the scene so far, 2026-12-19), if no retry came
-    // before it: never a third call. The rewrite takes the place of the first only if it passes the validator,
-    // doesn't name the setting and doesn't repeat; otherwise the first, which passed, goes on. A line holding a
-    // blocked word gets none: it goes on to the safety pass, which counts it. A call like any other for the cap.
-    let repeat: Record<string, unknown> | undefined;
-    const ignore = [...req.keep, ...placeNames(s)];
-    const repeated = repeatedPhrase(res.line!, earlier, ignore);
-    if (repeated) {
-      const again = !retried && !setting?.retried && !hitsBaseline(res.text) && !hitsServerTerm(db, res.text)
-        && isNarrationEnabled(db) && !isAiPaused(db, now) && !(actor && isAiBlocked(db, actor))
-        && classifiersReady(ai.safety) && (!ai.narrator.ready || ai.narrator.ready()) && consumeNarrationBudget(db, now, actor);
-      repeat = { phrase: repeated, retried: again };
-      if (again) {
-        const second = await attempt(`${user}\n\n${repeatNote(repeated, style.language)}`, 'repeat retry');
-        const fine = second?.line && !settingNameIn(second.line, s, needed, { capitals: !style.language })
-          && !repeatedPhrase(second.line, earlier, ignore);
-        if (fine) {
-          audit({ output: res.text, outcome: 'replaced', verdict: { reasons: [`repeated ("${repeated}")`, 'retried'] } });
-          res = second;
-        } else repeat.kept = second ? `first (${second.reason ?? 'still repeats or names the setting'})` : 'first';
-      }
-    }
     const line = res.line!;
-    const withSetting = { ...(setting ? { setting } : {}), ...(repeat ? { repeat } : {}) };
-    const verdict = await checkAiOutput(
-      db,
-      line,
-      { maxChars: NARRATION_MAX_CHARS, singleLine: true, canonical: req.canonical, facts: [...req.keep, s.place, s.planet, s.weather].join(' '), language: style.language },
-      ai.safety,
-    );
+    const withSetting = setting ? { setting } : {};
+    const outputChecks = { maxChars: NARRATION_MAX_CHARS, singleLine: true, canonical: req.canonical, facts: [...req.keep, s.place, s.planet, s.weather].join(' '), language: style.language };
+    const cats = (v: { reasons: string[]; classifier?: { verdict: string; category?: string }[] }) =>
+      [...v.reasons, ...(v.classifier?.filter((c) => c.verdict === 'unsafe').map((c) => c.category ?? 'unsafe') ?? [])].join('; ');
+    const verdict = await checkAiOutput(db, line, outputChecks, ai.safety);
     // An unchecked bio is screened now, for next time — after this line's own calls and checks.
     if (actor) screenLater(db, [actor], ai.safety, now);
     if (!verdict.ok) {
       audit({ output: res.text, outcome: 'replaced', verdict: { reasons: verdict.reasons, classifier: verdict.classifier, ...withSetting } });
       // Gore alone (a hunt told too vividly) neither alerts the mods nor counts toward the pause.
       if (verdict.flagged && !onlyGore(verdict)) {
-        const cats = verdict.classifier?.filter((v) => v.verdict === 'unsafe').map((v) => v.category ?? 'unsafe') ?? [];
-        await flagged(db, now, `A narrated line${where(req)} failed the safety check (${[...verdict.reasons, ...cats].join('; ')}).`);
+        await flagged(db, now, `A narrated line${where(req)} failed the safety check (${cats(verdict)}).`);
       }
       return null;
     }
-    audit({ output: verdict.text, outcome: 'posted', verdict: { classifier: verdict.classifier, ...withSetting } });
-    return verdict.text;
+    // A line that repeats an earlier one here gets one rewrite (the scene so far, 2026-12-19) — after the safety
+    // pass, so a rewrite never hides an unsafe first line (review) — if no retry came before it: never a third
+    // call. The rewrite takes the first's place only if it passes the validator, doesn't name the setting,
+    // doesn't repeat and passes the safety pass itself; otherwise the first, which passed, is posted: repetition
+    // never brings the plain line. An unsafe or moderated rewrite is flagged all the same. A call like any other
+    // for the cap and the daily share; the hourly limit counts lines.
+    let posted = verdict;
+    let repeat: Record<string, unknown> | undefined;
+    const ignore = [...req.keep, ...placeNames(s), ...characterNames(db)];
+    const given = [req.canonical, ...req.keep].join(' ');
+    const repeated = repeatedPhrase(verdict.text, earlier, ignore, given);
+    if (repeated) {
+      const again = !retried && !setting?.retried && !hitsBaseline(res.text) && !hitsServerTerm(db, res.text)
+        && isNarrationEnabled(db) && !isAiPaused(db, now) && !(actor && isAiBlocked(db, actor))
+        && classifiersReady(ai.safety) && (!ai.narrator.ready || ai.narrator.ready()) && consumeNarrationBudget(db, now, actor);
+      repeat = { phrase: repeated, retried: again };
+      if (again) {
+        moderated = false;
+        const second = await attempt(`${user}\n\n${repeatNote(repeated, style.language)}`, 'repeat retry');
+        const why = !second ? (moderated ? 'provider moderation' : 'no reply')
+          : !second.line ? second.reason
+          : settingNameIn(second.line, s, needed, { capitals: !style.language }) ? 'named the setting'
+          : repeatedPhrase(second.line, earlier, ignore, given) ? 'still repeats'
+          : null;
+        const v2 = why === null ? await checkAiOutput(db, second!.line!, outputChecks, ai.safety) : null;
+        if (v2?.ok) {
+          audit({ output: res.text, outcome: 'replaced', verdict: { reasons: [`repeated ("${repeated}")`, 'retried'] } });
+          posted = v2;
+        } else {
+          repeat.kept = `first (${v2 ? `safety check: ${cats(v2)}` : why})`;
+          if (v2) {
+            audit({ output: second!.text, outcome: 'replaced', verdict: { reasons: [...v2.reasons, 'repeat retry'], classifier: v2.classifier } });
+            if (v2.flagged && !onlyGore(v2)) {
+              await flagged(db, now, `A narrated line's rewrite${where(req)} failed the safety check (${cats(v2)}).`, 'The first line, which passed, was posted instead.');
+            }
+          }
+        }
+      }
+    }
+    audit({ output: posted.text, outcome: 'posted', verdict: { classifier: posted.classifier, ...withSetting, ...(repeat ? { repeat } : {}) } });
+    return posted.text;
   } catch (err) {
     console.warn('AI narration skipped:', err);
     return null;

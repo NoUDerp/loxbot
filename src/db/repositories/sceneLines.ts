@@ -26,12 +26,15 @@ export function recordSceneLine(db: Db, e: SceneLineEntry): void {
     .run(e.channelId, e.messageId, e.text.slice(0, MAX_STORED), e.at);
 }
 
-/** A place's newest `limit` lines from the last two hours, oldest first. */
+/**
+ * A place's newest `limit` lines from the last two hours, oldest first. No upper bound: a `/do` keeps the time
+ * it started, and a line posted while it waited for a 👍 is part of the scene too (review, 2026-12-19).
+ */
 export function recentSceneLines(db: Db, channelId: string, now: number, limit: number): string[] {
   if (limit <= 0) return [];
   const rows = db.prepare(
-    'SELECT text FROM scene_lines WHERE channel_id = ? AND at >= ? AND at <= ? ORDER BY at DESC, id DESC LIMIT ?',
-  ).all(channelId, now - SCENE_WINDOW_MS, now, limit) as { text: string }[];
+    'SELECT text FROM scene_lines WHERE channel_id = ? AND at >= ? ORDER BY at DESC, id DESC LIMIT ?',
+  ).all(channelId, now - SCENE_WINDOW_MS, limit) as { text: string }[];
   return rows.map((r) => r.text).reverse();
 }
 

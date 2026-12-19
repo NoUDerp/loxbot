@@ -32,7 +32,7 @@ import { ROOM_NAME_MAX } from '../../world/rooms.js';
 import { clarifyQuestion, confirmCraft, confirmDrop, confirmVehicle, interpreterPrompt, narratorPrompt, optionLabel, TEMPLATES } from './prompts.js';
 import { sceneText, type DoScene } from './scene.js';
 import { doTools, parseDoCall, type DoAction } from './tools.js';
-import { FRESH_DETAIL_DEFAULT, placeNames, recentLinesFor, repeatedPhrase } from '../recentLines.js';
+import { characterNames, FRESH_DETAIL_DEFAULT, placeNames, recentLinesFor, repeatedPhrase } from '../recentLines.js';
 
 /**
  * A screened "how or why" (or roleplay summary) can be at most this long. The interpreter is asked for
@@ -482,39 +482,9 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
       } else setting.kept = `first (${second.moderated ? 'provider moderation' : next ? next.reasons.join('; ') : 'no narration'})`;
     }
   }
-  // A narration that repeats an earlier line here gets one rewrite (the scene so far, 2026-12-19), unless the
-  // setting retry already made a second call: never a third. The rewrite replaces the first only if it passes the
-  // free checks, doesn't name the setting and doesn't repeat; otherwise the first, which passed, goes on. A
-  // narration holding a blocked word gets none: the safety pass counts it. A call like any other for the cap.
-  const ignore = [...names, ...placeNames(scene)];
-  const repeated = repeatedPhrase(checked.text, earlier, ignore);
-  if (repeated) {
-    const again = !settingRetried && !hitsBaseline(output ?? '') && !hitsServerTerm(db, output ?? '')
-      && isNarrationEnabled(db) && !isAiPaused(db, now) && !isAiBlocked(db, scene.userId)
-      && classifiersReady(d.classifiers) && (!d.narrator.ready || d.narrator.ready()) && consumeNarrationBudget(db, now, scene.userId);
-    const repeat: Record<string, unknown> = { phrase: repeated, retried: again };
-    log.repeat = repeat;
-    if (again) {
-      const second = await ask(`${np.user}\n\n${repeatNote(repeated, style.language)}`);
-      if (second.moderated) await narrationFlag("had its rewrite blocked by the model provider's moderation", undefined, 'Its first line went on to the safety check instead.');
-      const next = second.text && !second.moderated ? vet(second.text) : null;
-      const fine = next && !('reasons' in next) && !settingNameIn(next.text, scene, needed, capitals) && !repeatedPhrase(next.text, earlier, ignore);
-      if (next && fine && !('reasons' in next)) {
-        repeat.replaced = checked.text; // the operator's: withheld text isn't shown to GMs
-        checked = next;
-        output = second.text;
-      } else {
-        repeat.kept = `first (${second.moderated ? 'provider moderation' : !next ? 'no narration' : 'reasons' in next ? next.reasons.join('; ') : 'still repeats or names the setting'})`;
-      }
-    }
-  }
   const { text, dropped } = checked;
-  const v = await checkAiOutput(
-    db,
-    text,
-    { maxChars: DO_NARRATION_MAX_CHARS, singleLine: true, facts: [...facts.keep, ...facts.facts, scene.place, scene.planet].join(' '), young, language: style.language },
-    d.classifiers,
-  );
+  const outputChecks = { maxChars: DO_NARRATION_MAX_CHARS, singleLine: true, facts: [...facts.keep, ...facts.facts, scene.place, scene.planet].join(' '), young, language: style.language };
+  const v = await checkAiOutput(db, text, outputChecks, d.classifiers);
   // Unchecked bios are screened now, for next time — after this narration's own calls and checks.
   screenLater(db, ids, d.classifiers, now);
   const droppedNote = dropped.length ? { dropped } : {};
@@ -523,7 +493,42 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     if (v.flagged) await narrationFlag(`failed the safety check (${categories(v)})`, v);
     return fallback(v.reasons);
   }
-  output = v.text;
-  log.narration = { ...reasonsOf(v), ...droppedNote };
-  return finish('narrated', outcome.privateReply, withSubtext(v.text), 'posted');
+  // A narration that repeats an earlier line here gets one rewrite (the scene so far, 2026-12-19) — after the
+  // safety pass, so a rewrite never hides an unsafe first line (review) — unless the setting retry already made a
+  // second call: never a third. The rewrite replaces the first only if it passes the free checks, doesn't name
+  // the setting, doesn't repeat and passes the safety pass itself; otherwise the first, which passed, is posted:
+  // repetition never brings the plain line. An unsafe or moderated rewrite is flagged all the same. A call like
+  // any other for the cap and the daily share.
+  let posted = v;
+  const ignore = [...names, ...placeNames(scene), ...characterNames(db)];
+  const repeated = repeatedPhrase(v.text, earlier, ignore, given);
+  if (repeated) {
+    const again = !settingRetried && !hitsBaseline(output ?? '') && !hitsServerTerm(db, output ?? '')
+      && isNarrationEnabled(db) && !isAiPaused(db, now) && !isAiBlocked(db, scene.userId)
+      && classifiersReady(d.classifiers) && (!d.narrator.ready || d.narrator.ready()) && consumeNarrationBudget(db, now, scene.userId);
+    const repeat: Record<string, unknown> = { phrase: repeated, retried: again };
+    log.repeat = repeat;
+    if (again) {
+      const second = await ask(`${np.user}\n\n${repeatNote(repeated, style.language)}`);
+      if (second.moderated) await narrationFlag("had its rewrite blocked by the model provider's moderation", undefined, 'Its first line, which passed, was posted instead.');
+      const next = second.text && !second.moderated ? vet(second.text) : null;
+      const why = second.moderated ? 'provider moderation' : !next ? 'no narration'
+        : 'reasons' in next ? next.reasons.join('; ')
+        : settingNameIn(next.text, scene, needed, capitals) ? 'named the setting'
+        : repeatedPhrase(next.text, earlier, ignore, given) ? 'still repeats'
+        : null;
+      const v2 = why === null && next && !('reasons' in next) ? await checkAiOutput(db, next.text, outputChecks, d.classifiers) : null;
+      if (v2?.ok) {
+        repeat.replaced = v.text; // the operator's: withheld text isn't shown to GMs
+        posted = v2;
+        output = second.text;
+      } else {
+        repeat.kept = `first (${v2 ? `safety check: ${categories(v2)}` : why})`;
+        if (v2?.flagged) await narrationFlag(`had its rewrite fail the safety check (${categories(v2)})`, v2, 'Its first line, which passed, was posted instead.');
+      }
+    }
+  }
+  output = posted.text;
+  log.narration = { ...reasonsOf(posted), ...droppedNote };
+  return finish('narrated', outcome.privateReply, withSubtext(posted.text), 'posted');
 }

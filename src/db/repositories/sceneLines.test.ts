@@ -28,9 +28,10 @@ describe('scene lines', () => {
     recordSceneLine(db, { channelId: 'c2', messageId: 'm2', text: 'elsewhere', at: now - HOUR });
     recordSceneLine(db, { channelId: 'c1', messageId: 'm3', text: 'two', at: now - 60_000 });
     recordSceneLine(db, { channelId: 'c1', messageId: 'm4', text: 'three', at: now - 60_000 });
-    recordSceneLine(db, { channelId: 'c1', messageId: 'm5', text: 'later than now', at: now + 1 });
-    expect(recentSceneLines(db, 'c1', now, 5)).toEqual(['one', 'two', 'three']);
-    expect(recentSceneLines(db, 'c1', now, 2)).toEqual(['two', 'three']);
+    // Posted after `now`, while a /do waited for its 👍 (review, 2026-12-19): part of the scene too.
+    recordSceneLine(db, { channelId: 'c1', messageId: 'm5', text: 'posted during the wait', at: now + 60_000 });
+    expect(recentSceneLines(db, 'c1', now, 5)).toEqual(['one', 'two', 'three', 'posted during the wait']);
+    expect(recentSceneLines(db, 'c1', now, 2)).toEqual(['three', 'posted during the wait']);
     expect(recentSceneLines(db, 'c1', now, 0)).toEqual([]);
     expect(recentSceneLines(db, 'c3', now, 5)).toEqual([]);
   });
