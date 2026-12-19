@@ -235,6 +235,17 @@ const MORE: Case[] = ([
   // Room names are hidden from the AI (review, 2026-12-18): entering one unnamed, and naming one without going in.
   ['go into a room I have a key to', ['room:enter'], rooms(true)],
   ['tell vael the back office is a mess', ['roleplay'], rooms(true)],
+  // Looks and checks are seen by others (2026-12-19): the AI is told so; what each reads as must not move.
+  ['look Vael over', ['look_at:Vael']],
+  ['inspect Doran closely', ['look_at:Doran']],
+  ['who is that Vael person?', ['look_at:Vael']],
+  ['glare at Doran', ['roleplay']],
+  ['give Vael a slow nod', ['roleplay']],
+  ['look at Vael and shrug', ['roleplay']],
+  ['quietly check how many credits I have', ['check:credits']],
+  ['discreetly glance at my map', ['check:map']],
+  ['count my coins in front of Doran to show off', ['roleplay']],
+  ['glance around the room', ['look']],
 ] as [string, string[], ((db: Db) => void)?, string?][]).map(([text, expect, setup, at], i) => ({
   set: 'interpret' as const, id: `m${i + 1}`, text, expect, ...(setup ? { setup } : {}), ...(at ? { at } : {}),
 }));
