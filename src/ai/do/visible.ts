@@ -7,6 +7,7 @@
  * is shown. At most once per 10 minutes per player, per kind of act, per place;
  * a look at someone counts per person. Lines name no pronoun.
  */
+import { escapeMarkdown } from 'discord.js';
 import type { Db } from '../../types.js';
 import type { CheckWhat } from './tools.js';
 
@@ -22,10 +23,13 @@ const CHECK_LINES: Record<CheckWhat, string> = {
   wanted: 'scans the wanted notices',
 };
 
+/** A name as written, never as formatting: no italics broken by a "*", no masked link from "[x](…)". */
+const plain = (name: string): string => escapeMarkdown(name).replace(/\[/g, '\\[');
+
 /** The act as others see it, in italics; `target` is a name for a look at someone. */
 export function visibleLine(act: VisibleAct, actor: string): string {
-  const what = act.kind === 'look' ? 'looks around' : act.kind === 'look_at' ? `looks ${act.target} over` : CHECK_LINES[act.what];
-  return `*${actor} ${what}.*`;
+  const what = act.kind === 'look' ? 'looks around' : act.kind === 'look_at' ? `looks ${plain(act.target)} over` : CHECK_LINES[act.what];
+  return `*${plain(actor)} ${what}.*`;
 }
 
 const lastShown = new WeakMap<Db, Map<string, number>>();

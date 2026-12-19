@@ -61,7 +61,8 @@ export function abilitiesHere(scene: DoScene): string {
 /** The refusal, with what can be done here. It suits an off-limits request too: it says nothing about why. */
 export const refusedReply = (scene: DoScene): string => `${TEMPLATES.refused}\n${abilitiesHere(scene)}`;
 
-const WORDS = /[\p{L}\p{N}]/u;
+/** Letters, digits or a pictograph: something to read. An emoji alone ("🫡") is roleplay, not a request for the guide. */
+const WORDS = /[\p{L}\p{N}\p{Extended_Pictographic}]/u;
 /** No text, nothing but punctuation, or just "help": the guide, not the interpreter. */
 export function asksForGuide(text: string): boolean {
   return !WORDS.test(text) || /^\s*help\s*[.!?]*\s*$/i.test(text);

@@ -246,7 +246,8 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     if (action.kind === 'refuse') return finish('refused', TEMPLATES.rpRefused, null, 'private');
     if (!call || call.name === 'roleplay') return finish('no-action', TEMPLATES.failed, null, 'private');
     const name = call.name === 'clarify' ? String((call.args as { action?: unknown } | null)?.action ?? '') : call.name;
-    return finish('rp-game-action', TEMPLATES.rpGameAction(ABILITY_WORDS[name] ?? null), null, 'private');
+    // The name may be the model's own (a clarify's action): only an own key of the table is read.
+    return finish('rp-game-action', TEMPLATES.rpGameAction(Object.hasOwn(ABILITY_WORDS, name) ? ABILITY_WORDS[name] : null), null, 'private');
   }
   // A room with no name given (2026-12-18, paid check): they're asked to name it themselves.
   if (action.kind === 'invalid' && action.reason === 'no room name') return finish('no-action', TEMPLATES.roomName, null, 'private');

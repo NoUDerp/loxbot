@@ -14,6 +14,7 @@ import { getWorldAiName } from '../db/repositories/config.js';
 import type { Db, MovementDeps } from '../types.js';
 import { vehicleFare } from '../world/depart.js';
 import { noteActivity, noteInteraction } from '../world/familiarity.js';
+import { sendNarration, sendQuietLine } from './aiIdentity.js';
 import { lookEmbed } from './lookCard.js';
 
 /**
@@ -55,6 +56,19 @@ export interface DoOutcome {
 
 /** A `/do` whose only answer was its public line, when that line couldn't be posted. */
 export const NOT_POSTED = "That couldn't be posted in the channel.";
+
+/**
+ * `deps.post` for a real client: the location's channel, if the bot can send
+ * there. A narrated line goes as a card (kept for the scene so far); a visible
+ * act's line, quietly in small text (2026-12-19). Whether it was sent.
+ */
+export function channelPoster(channels: { fetch(id: string): Promise<unknown> }, db: Db): DoFlowDeps['post'] {
+  return async (channelId, line, quiet) => {
+    const channel = (await channels.fetch(channelId).catch(() => null)) as { isSendable?: () => boolean; send(options: never): Promise<unknown> } | null;
+    if (!channel || typeof channel.isSendable !== 'function' || !channel.isSendable()) return false;
+    return (quiet ? await sendQuietLine(channel, line) : await sendNarration(channel, db, line)) !== null;
+  };
+}
 
 /** Discord's limit on one message. */
 const MESSAGE_MAX = 2000;

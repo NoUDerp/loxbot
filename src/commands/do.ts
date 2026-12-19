@@ -1,10 +1,9 @@
-import { MessageFlags, SlashCommandBuilder } from 'discord.js';
+import { SlashCommandBuilder } from 'discord.js';
 import { asksForGuide, type DoMode } from '../ai/do/guide.js';
 import { getAiClients } from '../ai/llmClient.js';
 import { PLAYER_TEXT_MAX_CHARS } from '../ai/safety/guard.js';
 import { getDb } from '../db/connection.js';
-import { sendNarration, sendQuietLine } from '../discord/aiIdentity.js';
-import { performDoGuide, performDoOutcome } from '../discord/doFlow.js';
+import { channelPoster, performDoGuide, performDoOutcome } from '../discord/doFlow.js';
 import { runDoWithRetry } from '../discord/doRetry.js';
 import { editorAfterDo } from '../discord/profileEditor.js';
 import { doHooks } from '../discord/lawEffects.js';
@@ -36,15 +35,6 @@ const doCommand: Command = {
     const db = getDb(interaction.guildId!);
     const text = interaction.options.getString('text') ?? '';
     const mode = modeFor(interaction.commandName);
-    // No text, only punctuation, or "help" (2026-12-19): the guide, privately. No AI, nothing posted, no wait used.
-    if (asksForGuide(text)) {
-      const guide = performDoGuide(db, interaction.user.id, mode, Date.now());
-      await interaction.editReply({ content: guide.reply, allowedMentions: { parse: [] } });
-      for (const part of guide.more ?? []) {
-        await interaction.followUp({ content: part, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } }).catch(() => {});
-      }
-      return;
-    }
     // Each attempt (the first, and any Try again after the wait) goes through the whole gate afresh.
     const attempt = async () => {
       const movement = buildMovementDeps(interaction.client, db);
@@ -61,14 +51,13 @@ const doCommand: Command = {
           choice: (question, labels) => askChoice(interaction, question, labels.map((label, value) => ({ label, value })), { private: true }),
           yesNo: (question) => askYesNo(interaction, question, { private: true }),
         },
-        post: async (channelId, line, quiet) => {
-          const channel = await interaction.client.channels.fetch(channelId).catch(() => null);
-          if (!channel || !('isSendable' in channel) || !channel.isSendable()) return false;
-          return (quiet ? await sendQuietLine(channel, line) : await sendNarration(channel, db, line)) !== null;
-        },
+        post: channelPoster(interaction.client.channels, db),
       });
     };
-    const shown = await runDoWithRetry(interaction, text, attempt);
+    // No text, only punctuation, or "help" (2026-12-19): the guide, privately, shown as any reply is.
+    // No AI, nothing posted, no wait used, so it never needs Try again.
+    const guide = async () => performDoGuide(db, interaction.user.id, mode, Date.now());
+    const shown = await runDoWithRetry(interaction, text, asksForGuide(text) ? guide : attempt);
     // "Change my bio" (2026-12-18): the /profile editor, on the reply, after the /do's own lock is released.
     await editorAfterDo(interaction, db, shown);
   },

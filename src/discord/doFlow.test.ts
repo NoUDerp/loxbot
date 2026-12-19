@@ -14,7 +14,8 @@ import { createRoute } from '../db/repositories/transitRoutes.js';
 import { upsertLocation } from '../db/repositories/locations.js';
 import { upsertEdge } from '../db/repositories/routes.js';
 import { inventoryText, mapParts } from '../world/playerInfo.js';
-import { NOT_POSTED, performDo, performDoGuide, performDoOutcome, type DoFlowDeps } from './doFlow.js';
+import { channelPoster, NOT_POSTED, performDo, performDoGuide, performDoOutcome, type DoFlowDeps } from './doFlow.js';
+import { recentSceneLines } from '../db/repositories/sceneLines.js';
 import { describeScene } from '../ai/do/execute.js';
 import { doGuide } from '../ai/do/guide.js';
 import { buildDoScene } from '../ai/do/scene.js';
@@ -252,6 +253,13 @@ describe('an empty /do: the guide (2026-12-19)', () => {
     expect(out).toEqual({ reply: describeScene(scene), more: [doGuide(db, 'do', scene)] });
   });
 
+  it('on the move (no place): the guide alone, without where you are or what you can do here', () => {
+    const { db } = setup();
+    setPlayerLocation(db, ACTOR, null);
+    expect(performDoGuide(db, ACTOR, 'do', NOW)).toEqual({ reply: doGuide(db, 'do', null) });
+    expect(doGuide(db, 'do', null)).not.toContain('Here you can');
+  });
+
   it('/rp and /roleplay: the guide alone', () => {
     const { db } = setup();
     expect(performDoGuide(db, ACTOR, 'rp', NOW)).toEqual({ reply: doGuide(db, 'rp', buildDoScene(db, ACTOR, NOW)) });
@@ -275,5 +283,33 @@ describe('/rp through the flow (2026-12-19)', () => {
     const wave = setup({ mode: 'rp', text: 'waves', ai: clients({ name: 'roleplay', args: { summary: 'waves' }, raw: '' }, 'Kestrel waves.') });
     expect(await performDo(wave.deps)).toBe('');
     expect(wave.posts).toEqual(['main-complex: Kestrel waves.']);
+  });
+});
+
+describe('channelPoster: posting to the place (2026-12-19)', () => {
+  const channel = (sendable = true) => {
+    const sent: unknown[] = [];
+    return { sent, ch: { isSendable: () => sendable, send: async (o: unknown) => { sent.push(o); return { id: `m${sent.length}`, channelId: 'main-complex' }; } } };
+  };
+  const lines = (db: ReturnType<typeof buildWorld>) => recentSceneLines(db, 'main-complex', Date.now() + 1000, 8);
+
+  it('a narrated line goes as a card and is kept for the scene; a visible act, in small text, kept for nothing', async () => {
+    const db = buildWorld();
+    setNarrationEnabled(db, true);
+    const { sent, ch } = channel();
+    const post = channelPoster({ fetch: async (id) => (id === 'main-complex' ? ch : null) }, db);
+    expect(await post('main-complex', 'Kestrel waves.')).toBe(true);
+    expect(sent[0]).toMatchObject({ embeds: [{ description: 'Kestrel waves.' }] });
+    expect(await post('main-complex', '*Kestrel looks around.*', true)).toBe(true);
+    expect(sent[1]).toEqual({ content: '-# *Kestrel looks around.*', allowedMentions: { parse: [] } });
+    expect(lines(db)).toEqual(['Kestrel waves.']);
+  });
+
+  it('a channel that is gone, or one the bot can\'t send in: not sent', async () => {
+    const db = buildWorld();
+    const { sent, ch } = channel(false);
+    expect(await channelPoster({ fetch: async () => { throw new Error('Unknown Channel'); } }, db)('x', 'line', true)).toBe(false);
+    expect(await channelPoster({ fetch: async () => ch }, db)('main-complex', 'line', true)).toBe(false);
+    expect(sent).toEqual([]);
   });
 });

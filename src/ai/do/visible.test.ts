@@ -13,6 +13,11 @@ describe('visible acts (2026-12-19)', () => {
     expect(visibleLine({ kind: 'check', what: 'wanted' }, 'Vael')).toBe('*Vael scans the wanted notices.*');
   });
 
+  it('writes names as written, never as formatting or a link', () => {
+    expect(visibleLine({ kind: 'look' }, 'Star*Child')).toBe('*Star\\*Child looks around.*');
+    expect(visibleLine({ kind: 'look_at', target: '[x](https://e.com)' }, 'Vael')).toBe('*Vael looks \\[x](https://e.com) over.*');
+  });
+
   it('at most once per 10 minutes per player, per kind of act, per place; a look at someone counts per person', () => {
     const db = new Database(':memory:');
     const t = 1_000_000;

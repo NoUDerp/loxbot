@@ -345,9 +345,9 @@ location you currently occupy.
     of a long message does nothing.
   - **Looking someone over (2026-12-17).** "Look Vael over", "inspect Vael" or
     "who is Vael?" is `/look`: the same private card, gain in knowing them and
-    noticing, by the game's own code. Nothing is narrated. Noticed, the player is
-    told and the same notice card is posted, under the same limits; unnoticed, the
-    reply is the card alone. Offered only when someone else is here; two of the
+    noticing, by the game's own code. Nothing is narrated; since 2026-12-19 others
+    see the short seen line (below), which stands for the notice card. Noticed, the
+    player is told; unnoticed, the reply is the card alone. Offered only when someone else is here; two of the
     same name are asked about, the question naming whose character each is (no
     confirmation follows a look). A look meant to be seen (a glare, a nod), or
     one with speech or another gesture ("look at Vael and shrug"), stays
@@ -358,8 +358,9 @@ location you currently occupy.
     - **Check:** "what am I carrying?", credits, "my map", the weather here,
       "who is wanted?" → the `/inventory`, `/balance`, `/map`, `/weather` or
       `/wanted` text, private, nothing narrated (a long map comes in several
-      private messages). A gesture meant to be seen (patting one's pockets)
-      stays roleplay.
+      private messages); since 2026-12-19 others see the short seen line
+      (below). A gesture meant to be felt (patting one's pockets) stays
+      roleplay.
     - **Loot:** remains here that hold something, labelled "remains of Doran"
       ("your own remains"; two of one name numbered). No item named: a private
       list, one item (one of a stack) per `/do`, as `/loot`. Narrated: "Kestrel

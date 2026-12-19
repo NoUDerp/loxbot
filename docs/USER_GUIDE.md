@@ -163,8 +163,9 @@ sheet. The welcome says when this applies to you.
   know them, they notice. Two strangers never do. A card in the channel says
   "Vael notices Derpy watching", and you're told too. There's at most one card
   an hour for the same two characters, and one every 10 minutes for the same
-  looker. `/look` is the discreet way: a `/do` look is always seen (see `/do`
-  below), and its line takes the place of this card.
+  looker. `/look` is the discreet way: a `/do` look is seen (at most once
+  every 10 minutes for the same character; see `/do` below), and its line
+  takes the place of this card.
 - Starting over, or leaving the server, makes your character a stranger to
   everyone, and everyone a stranger to it.
 

@@ -132,6 +132,11 @@ describe('/rp and /roleplay: roleplay only (2026-12-19)', () => {
       expect(executed, name).toHaveLength(0);
       expect(asked, name).toHaveLength(0);
     }
+    // A clarify naming no action we know (even one an object has built in) says only that it's a game action.
+    for (const action of ['constructor', 'toString', 'nonsense']) {
+      const odd = await runDo(rp({ interpreter: interpreter('clarify', { action, options: ['a', 'b'] }).c, text: 'x' }).deps);
+      expect(odd.privateReply, action).toBe(TEMPLATES.rpGameAction(null));
+    }
     // An action without words still says it's a game action.
     expect(TEMPLATES.rpGameAction(null)).toBe("That reads as a game action, so `/rp` won't do it. Use `/do` or `/me` for that.");
   });

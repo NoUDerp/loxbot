@@ -12,7 +12,7 @@ import { PLAYER_TEXT_MAX_CHARS } from '../safety/guard.js';
 describe('the /do guide (2026-12-19)', () => {
   it('is asked for by no text, text with no letters or digits, or just "help"', () => {
     for (const t of ['', '   ', '?', '...', ' !? ', 'help', 'Help!', ' HELP ? ']) expect(asksForGuide(t), t).toBe(true);
-    for (const t of ['look', 'help Vael up', 'I need help', 'x', '7', 'ありがとう']) expect(asksForGuide(t), t).toBe(false);
+    for (const t of ['look', 'help Vael up', 'I need help', 'x', '7', 'ありがとう', '🫡', '😂 😂']) expect(asksForGuide(t), t).toBe(false);
   });
 
   it('every action the interpreter can be offered has words, or is left out on purpose', () => {
