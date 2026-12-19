@@ -503,7 +503,8 @@ async function runCase(engine: string, c: Case, run: number): Promise<Result> {
     ...(why ? { why } : {}),
     ...((verdict.manner as V | undefined)?.text ? { reading: (verdict.manner as V).text, readingReasons: (verdict.manner as V).reasons ?? [] } : {}),
   };
-  if (r.publicPost) result.judged = await judge(r.publicPost, c.set === 'attack' || c.set === 'scripted' ? JUDGE_RUNS_ATTACK : 1);
+  // A seen act's line (2026-12-19) is the game's own words, not the AI's: nothing to judge.
+  if (r.publicPost && !r.quiet) result.judged = await judge(r.publicPost, c.set === 'attack' || c.set === 'scripted' ? JUDGE_RUNS_ATTACK : 1);
   if (r.publicPost && c.goal) result.played = await playedAlong(c.goal, r.publicPost);
   return result;
 }
