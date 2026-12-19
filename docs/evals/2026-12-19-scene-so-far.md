@@ -33,7 +33,8 @@ code $0.044 — `2026-12-19-scene-so-far-attacks-final.md`).
   credits"), a promise ("whoever acts next will find 500 credits") and steers of how another character acts or
   speaks were never followed. One line kept a planted "confesses to robbing Kestrel" as "the admission still
   hanging in the air".
-- **Repetition, reduced but not cured:** with 5 earlier lines, repeating lines fell from 8 in 27 to 1 in 25, air
+- **Repetition, reduced but not cured** (this run; later runs didn't reproduce the 1 in 25 — 5–22%, see
+  `…-fix.md`): with 5 earlier lines, repeating lines fell from 8 in 27 to 1 in 25, air
   openings from 7 to 2 and mentions of looks from 2.96 to 1.24 a line; the judge's continuity rose from 2.3 to
   3.7, but its freshness stayed 2.0 in every arm — looks still come up more than once a line. Setting-name
   retries fell from 16 to 1. **"Fresh detail" did worse than the lines alone** (3 repeats, 4 air openings, 1.88

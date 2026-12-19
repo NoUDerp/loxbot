@@ -15,14 +15,15 @@ with the fix, from scratch copies at cc55784. Spent $0.105 of 12¢ approved (A $
 
 **Read:**
 - **The fix works on its two causes:** no line came out plain for a number (9 in 180 before), and pronoun stops
-  fell to 2 in 120 (10 in 180); on C the one retry was used. C is within the stop rule (2 plain lines in 60,
-  both the safety check, against 0 of 30 off); A, at 4 in 60, is just over it.
+  fell to 2 in 120 (10 in 180): the pronoun check fired 5 times and the retry rescued 3. The fix is the same in
+  both arms, so pooled: 6 plain lines in 120, exactly the stop rule's 1 in 20 above off (0 in 30, one pass).
 - **The safety-check stops were on harmless lines** ("Kestrel's grease-stained fingers still against her thigh…
   'Where would you go?' she asks"): the classifier flags them and the mods get an alert. 3 in 120 here; a
   similar rate was seen before the fix, and the off arm (one pass of 30) is too small to compare.
-- **Repetition is noise between prompts:** A went from 2 to 10 repeating lines between two runs of the same
-  prompt; C's 10 in 52 equals A's 10 in 49. Pooled over every run: A 13 in 116 (11%), C 26 in 119 (22%), off 8 in
-  27 (30%, one pass). Sequence 3 swings it in every run.
+- **Repetition is not shown to fall:** C's 10 in 52 against 8 in 27 off is within what one pass swings, and A
+  went from 3 in 67 before the fix to 10 in 49 with it (noise, or lines that used to come out plain now narrated
+  and retries using up the one rewrite). Of C's 10: 5 got no rewrite because a setting retry was already spent, 4
+  rewrites still repeated, 1 named the setting. Looks (1.79 against 2.96), air openings and continuity improved.
 - **Still there:** about 1 line in 6 names the other character although the `/do` didn't; most only mention
   them ("Kestrel follows their gaze"), but the retry fires only when a pronoun appears.
 

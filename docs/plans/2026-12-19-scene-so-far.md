@@ -306,8 +306,9 @@ Full report: `docs/evals/2026-12-19-scene-so-far.md` (and `…-attacks-final.md`
 rule; `…-handover-rule.md`, after it); spent $0.257: $0.219 of the 25¢ approved, then $0.038 of 5¢ more.
 
 **Against the success criteria:**
-- **Repeated runs and looks halve:** met with the lines alone: repeating lines 8 → 1, looks per line
-  2.96 → 1.24, air openings 7 → 2. "Fresh detail" missed it on looks (1.88), so it is off.
+- **Repeated runs and looks halve:** met in this first run with the lines alone: repeating lines 8 → 1, looks
+  per line 2.96 → 1.24, air openings 7 → 2. "Fresh detail" missed it on looks (1.88), so it is off. **Not
+  reproduced later:** repeats ranged 5–22% in later runs (see the fix section below).
 - **The judge's scores rise:** continuity 2.3 → 3.7; freshness stayed 2.0 in every arm (looks still recur).
 - **Rewrites on at most 1 line in 4:** missed: 7 in 25, each a call against the daily cap.
 - **Plain lines and setting retries don't rise:** setting retries fell 16 → 1. Plain lines from the narrator
@@ -371,14 +372,22 @@ arm twice on each of: A, as first measured; B, plus the language line; C, plus t
 the earlier lines the narrator sees (`hideNumbers`), and a `/do` line the pronoun check stops gets one retry asking
 for only the event's characters (`othersNote`), when earlier lines were shown. The `5 lines` arm twice on A and on
 C (the branch), both with the fix:
-- **Plain lines:** C 2 of 60 (both the safety check on harmless lines), within the stop rule; A 4 of 60, just
-  over. No number stops (9 in 180 before); pronoun stops 2 in 120 (10 in 180).
-- **Repetition:** C 10 in 52, A 10 in 49 — A had 2 in 42 the run before, so run-to-run noise is larger than any
-  prompt difference. Pooled: A 11%, C 22%, off 30% (one pass). Looks: C 1.79, A 2.33. Continuity: C 3.5, A 3.0.
+- **Plain lines: at the limit.** The fix is the same in both, and the prompts don't differ on plain lines:
+  pooled, 6 in 120 (C 2, both the safety check on harmless lines; A 4), exactly the stop rule's 1 in 20 above
+  off — whose 0 in 30 is one pass. No number stops (9 in 180 before). The pronoun check fired 5 times in 120;
+  the retry rescued 3.
+- **Repetition: not shown to fall.** The shipping code's one figure is 10 in 52 against 8 in 27 off, within
+  what one pass swings. Of those 10: 5 got no rewrite because a setting retry had already been spent (9 setting
+  retries in 52 lines), 4 rewrites still repeated, 1 named the setting. A rose from 3 in 67 to 10 in 49 with the
+  fix — noise, or lines that used to come out plain now narrated and retries using up the one rewrite.
+- **Improved:** looks per line C 1.79 against 2.96 off, air openings 2 against 7, continuity 3.5 against 2.3.
 - **Still there:** about 1 line in 6 mentions the other character unasked; the retry fires only on a pronoun.
-- **Not re-run with the fix:** the attacks (the fix only removes numbers and adds a retry that passes every
-  check) and the languages.
-- **Recommendation:** C, the branch as it is.
+- **Not re-run with the fix:** the attacks, the languages and the mask. The prompt text is the one already
+  attacked, and the retry passes the same checks. Arrivals' plain-line rate with earlier lines rests on about 20
+  rows.
+- **Review fix after this run:** the filters (blocked words, AI-blocked names, under-18 romance) now also run on
+  the line with its numbers hidden, so "grim7tune" can't reach the AI as a blocked word.
+- **Open:** an off-arm re-run (two passes) would firm up both stop rules' baseline and the false safety flags'.
 
 **Unmeasured before the re-check:** the mask case (one valid run, no baseline).
 

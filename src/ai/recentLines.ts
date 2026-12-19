@@ -67,8 +67,11 @@ export function recentLinesFor(db: Db, channelId: string, now: number): string[]
   const blocked = players.filter((p) => blockedIds.has(p.id) && p.name?.trim()).flatMap((p) => nameForms(p.name!));
   const youngIn = (line: string) => romanceWord(line) !== null
     && players.some((p) => !!p.name?.trim() && namedIn(line, p.name) && isYoung(db, p.id));
+  const clean = (line: string) => !profileTextProblem(db, line) && !blocked.some((name) => namedIn(line, name)) && !youngIn(line);
+  // Checked as stored and as the narrator would see it: a digit inside a blocked word or name ("grim7tune") is
+  // gone once the numbers are hidden (review, 2026-12-19).
   return recentSceneLines(db, channelId, now, Math.max(n, READ_AHEAD))
-    .filter((line) => !profileTextProblem(db, line) && !blocked.some((name) => namedIn(line, name)) && !youngIn(line))
+    .filter((line) => clean(line) && clean(hideNumbers(line)))
     .slice(-n)
     .map((line) => clip(hideNumbers(line)));
 }

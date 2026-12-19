@@ -787,7 +787,9 @@ the content-safety layer (§7c) before it is posted.
   counts), drops any that `profileTextProblem` flags, that name (whole word, any
   case; the whole name or any word of 3+ letters of it) the character of an
   AI-blocked player, or that have a `romanceWord` and name a character `isYoung`
-  now, keeps the newest `getSceneLineCount`, takes the numbers out
+  now — each check on the line as stored and with its numbers hidden ("grim7tune"
+  is a blocked word once hidden; review) — keeps the newest `getSceneLineCount`,
+  takes the numbers out
   (`hideNumbers`: any script's digits and `\p{No}`, with internal separators and
   the space before — the number check allows only the event's numbers, and "pad 3"
   carried from an earlier line made 9 lines in 180 plain), and clips each to

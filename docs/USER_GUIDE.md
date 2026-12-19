@@ -428,8 +428,9 @@ describes: pronouns, species, background, demeanor and the start of the bio
 **Narration limits.** Each server has a daily limit on AI calls, and each
 player's actions are narrated at most about 20 times an hour. Past a limit,
 lines are simply posted plain. A narration that leaves out a name it must keep,
-runs too long, names the place or planet you're in, or repeats a phrase from
-an earlier line there gets one more try, which counts as a second call. There
+runs too long, names the place or planet you're in, repeats a phrase from
+an earlier line there, or (in a `/do`) brings in a character the action
+didn't name gets one more try, which counts as a second call. There
 is never more than one more try. A line that only repeats is posted as it was
 if the new one isn't better: it never turns into the plain line.
 

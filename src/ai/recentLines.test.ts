@@ -34,6 +34,15 @@ describe('recentLinesFor', () => {
     expect(recentLinesFor(db, 'port', NOW)).toEqual(['Vael points at pad and laughs.', 'A pouch of credits changes hands.', "Landing Port's lamps hum.", '番の発着場に雨が降る。', 'The moon rises.']);
   });
 
+  it('runs the filters on the line as the narrator would see it, numbers hidden, too (review)', () => {
+    const db = fresh();
+    createPlayer(db, { userId: 'u1', characterName: 'Kael Voss', species: 'human', locationId: 'port', now: 0 });
+    setAiBlocked(db, 'u1', true);
+    addServerTerm(db, 'grimtune');
+    add(db, ['A grim7tune plays.', 'Ka3el waves.', 'The rain falls.']);
+    expect(recentLinesFor(db, 'port', NOW)).toEqual(['The rain falls.']);
+  });
+
   it("drops a line that now hits a blocked word, or names the character of a player who is now AI-blocked", () => {
     const db = fresh();
     createPlayer(db, { userId: 'u1', characterName: 'Kael Voss', species: 'human', locationId: 'port', now: 0 });
