@@ -14,7 +14,7 @@ async function buildClient(messages: boolean): Promise<BotClient> {
     intents: gatewayIntents(messages),
     // Reaction events can fire on messages not in cache (e.g. after restart).
     partials: [Partials.Message, Partials.Reaction, Partials.Channel],
-    ...messageCacheOptions(messages),
+    ...messageCacheOptions(),
   }) as BotClient;
 
   client.commands = new Collection();

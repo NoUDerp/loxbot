@@ -39,6 +39,16 @@ describe('handleReportReaction', () => {
     expect(recentSceneLines(db, 'c1', now, 8)).toEqual(['Vael sits.']);
   });
 
+  it("forgets a reported line even past the reporter's hourly report limit (review, 2026-12-19)", async () => {
+    const now = Date.now();
+    for (let i = 0; i < 7; i++) recordSceneLine(db, { channelId: 'c-quota', messageId: `q${i}`, text: `Line ${i}.`, at: now });
+    for (let i = 0; i < 7; i++) {
+      const { reaction } = fakeReaction({ messageId: `q${i}` });
+      await handleReportReaction(reaction, reporter('quota-reporter'));
+    }
+    expect(recentSceneLines(db, 'c-quota', now, 8)).toEqual([]);
+  });
+
   it('logs a 🚩 on a bot message to the mod-feed and the audit, without quoting it, and removes the 🚩', async () => {
     setModFeedChannelId(db, 'feed');
     recordAudit(db, { at: Date.now(), kind: 'narration', output: 'Vael slips in.', outcome: 'posted' });

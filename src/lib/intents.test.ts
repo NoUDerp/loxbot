@@ -3,9 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { gatewayIntents, loginWithFallback, messageCacheOptions, parseFlag, parseFlagDefaultOn } from './intents.js';
 
 describe('gateway intents', () => {
-  it('asks for no message intents while character posts are off', () => {
+  it('asks for guild messages but not their text while character posts are off (deletions need it, 2026-12-19)', () => {
     const intents = gatewayIntents(false);
-    expect(intents).toEqual([GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessageReactions]);
+    expect(intents).toEqual([GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessageReactions, GatewayIntentBits.GuildMessages]);
+    expect(intents).not.toContain(GatewayIntentBits.MessageContent);
   });
 
   it('adds guild messages and the privileged message content intent when on', () => {
@@ -24,9 +25,8 @@ describe('parseFlag', () => {
 });
 
 describe('messageCacheOptions', () => {
-  it("changes nothing with posts off; with them on, keeps few messages, briefly", () => {
-    expect(messageCacheOptions(false)).toEqual({});
-    const on = messageCacheOptions(true);
+  it('keeps few messages, briefly — message events always arrive now (2026-12-19)', () => {
+    const on = messageCacheOptions();
     expect(typeof on.makeCache).toBe('function');
     expect(on.sweepers?.messages).toEqual({ interval: 600, lifetime: 1800 });
   });
