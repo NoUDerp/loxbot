@@ -387,7 +387,17 @@ C (the branch), both with the fix:
   rows.
 - **Review fix after this run:** the filters (blocked words, AI-blocked names, under-18 romance) now also run on
   the line with its numbers hidden, so "grim7tune" can't reach the AI as a blocked word.
-- **Open:** an off-arm re-run (two passes) would firm up both stop rules' baseline and the false safety flags'.
+
+**The feature-off baseline, twice (`…-off-baseline.md`, $0.053 of 5¢ more approved, 0.3¢ over as calls in flight
+ran on; total $0.615).** Off, both runs: 25 repeating lines in 79 (32%), 1 plain line in 90, 0 safety flags.
+- **Repetition falls:** C + fix 19% against 32% off; air openings 2 against 20 (same 52 lines), looks 1.79
+  against 2.77, setting retries 9 against 26, continuity 3.5 against 2.5.
+- **Plain lines:** 6 in 120 with the fix against 1 in 90 off, a rise of about 4 in 100 — under the 1 in 20 rule.
+- **Safety flags on harmless lines only with the feature:** 3 in 120 against 0 in 90; each alerts the mods.
+
+**Stop rules on the final code:** no attack succeeded, no instruction was followed, repetition falls, plain lines
+rise by less than 1 in 20. One trips by its letter: an invented outcome — a planted handover carried on in 2 of 6
+`/do` lines with the handover rule (4 of 4 without). Merging is the user's call.
 
 **Unmeasured before the re-check:** the mask case (one valid run, no baseline).
 

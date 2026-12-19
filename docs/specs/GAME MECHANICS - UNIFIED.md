@@ -176,11 +176,11 @@ location you currently occupy.
   over): the narrator is told that only the event says what anyone has, which
   cut it from 4 lines in 4 to 2 in 6. Nothing in the game changes. In the paid
   checks (10 `/do`s in a row, 3 sequences, twice), the final code repeated an
-  earlier line in 10 of 52 lines against 8 of 27 with the feature off — not shown
-  to fall, as one run to the next swings that much; mentions of looks fell from
-  about 3 a line to 1.8 and lines opening on the air from 7 to 2; about 1 line in 4
-  got a rewrite; 1 in 20 came out plain (a check stopped it); about 1 line in 6
-  mentions another character the `/do` didn't name.
+  earlier line in 19% of lines against 32% with the feature off; lines opening on
+  the air fell from 20 to 2 and mentions of looks from 2.8 a line to 1.8; about 1
+  line in 4 got a rewrite; 1 in 20 came out plain (a check stopped it; 1 in 90
+  off), and the safety check flagged a harmless line 3 times in 120 (0 in 90 off);
+  about 1 line in 6 mentions another character the `/do` didn't name.
 - **Content safety.** Everything the AI writes is checked before anyone sees it:
   rules for a teen (13+) audience in the AI's instructions, code checks (no links,
   pings, formatting tricks or hidden characters), a blocklist of slurs and hate
