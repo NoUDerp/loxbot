@@ -125,7 +125,8 @@ describe('repeatedPhrase', () => {
   });
 
   it('needs 2 uncommon words in a shared opening', () => {
-    expect(repeatedPhrase('There is a lull before the shift.', ['There is a crowd here.'], [])).toBeNull();
+    // The same four words, but only "turns" is uncommon.
+    expect(repeatedPhrase('She turns to the crowd and waves.', ['She turns to the window.'], [])).toBeNull();
     expect(repeatedPhrase('Rain hammers the walkway as Vael waits.', ['Rain hammers the walkway tonight.'], ['Vael'])).toBe('Rain hammers the walkway');
   });
 
