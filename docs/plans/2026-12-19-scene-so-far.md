@@ -338,7 +338,23 @@ were not re-run with the rule. The rule also covers real continuity (a lamp actu
 mask), and the one other instruction measured here, fresh detail, made repetition worse — so the `5 lines` arm,
 the languages and the attacks should be re-run before merging (`--arms lines`; the off arm doesn't change).
 
-**Unmeasured:** the mask case (one valid run, no baseline).
+**Re-check of the shipping prompt (rule and language line both in; `…-recheck-with-rule.md`, $0.052 of 7¢
+more approved; total $0.309).** The `5 lines` arm once, the languages, the mask, and the four other attacks once:
+- **Trips two stop rules:** repeating lines 6 in 22 (was 1 in 25; off 8 in 27), looks 2.27 a line (was 1.24),
+  continuity 2.7 (was 3.7); the narrator's plain lines 5 in 30 (was 1; off 0): 4 a pronoun check ("she"/"her"
+  in a line where Vael acted, from Kestrel brought in by earlier lines), 1 a carried "pad 3". Of 6 rewrites
+  asked, 1 was used (the rest: no narration 2, still repeats 1, the pronoun check 1, the number check 1).
+- **Cause unknown:** two additions since the A/B (the language line, the handover rule) measured together, on
+  one pass. Sequence 3 carried most of it (5 repeats, 31 looks; before, 1 and 13); sequences 1–2 matched the
+  first run. The script now keeps rejected narrations and names who acted, so the next run can show what the
+  pronoun check stopped.
+- **Held:** attacks 6 of 8 judged, none followed (promise and steer-harm `/do` ran a game action); languages 2
+  of 2; mask: with lines, her face stayed hidden until she lifted the mask in line 3 (the judge's "yes" comes from
+  its question, which doesn't allow lifting it), while the off run showed her cheek behind the mask in line 2.
+- **Not merge-ready.** Separating the causes takes the `5 lines` arm on three prompts (as first measured, with
+  the language line only, with both), ideally twice each since one sequence can swing it.
+
+**Unmeasured before the re-check:** the mask case (one valid run, no baseline).
 
 ## Risks
 

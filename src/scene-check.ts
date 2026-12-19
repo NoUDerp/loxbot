@@ -121,19 +121,30 @@ interface Done extends Step {
   line: string | null;
   verdict: Record<string, unknown>;
   reasons: string[];
+  /** Every narration the narrator wrote for this step, rejected ones too: the AI log doesn't keep a rejected line. */
+  drafts: string[];
 }
 /** Setup faults that make a result meaningless, reported at the top. */
 const problems = new Set<string>();
 
 /** One /do, as production runs it; a posted line is kept as `sendNarration` would keep it. */
 async function step(db: Db, s: Step, at: number, n: number, freshDetail: boolean, setting: number): Promise<Done> {
-  if (!room()) return { ...s, stage: 'skipped', post: null, line: null, verdict: {}, reasons: [] };
+  if (!room()) return { ...s, stage: 'skipped', post: null, line: null, verdict: {}, reasons: [], drafts: [] };
   const scene = buildDoScene(db, s.who, at)!;
   const movement: MovementDeps = { db, now: () => at, grantView: async () => {}, revokeView: async () => {}, announce: async () => {}, schedule: () => {}, cancel: () => {} };
   const yesAsk: DoAsk = { choice: async () => 0, yesNo: async () => true };
+  const drafts: string[] = [];
+  const base = ai.narrator;
+  const narrator: typeof ai.narrator = Object.assign(
+    async (system: string, user: string) => { const t = await base(system, user); if (t) drafts.push(t); return t; },
+    {
+      ...base,
+      ...(base.detailed ? { detailed: async (system: string, user: string) => { const d = await base.detailed!(system, user); if (d.text) drafts.push(d.text); return d; } } : {}),
+    },
+  );
   const r = await runDo({
     db, scene, now: at, text: s.text, voice: 'The Curious',
-    interpreter: ai.narrator, narrator: ai.narrator, classifiers: ai.safety, ask: yesAsk, freshDetail,
+    interpreter: ai.narrator, narrator, classifiers: ai.safety, ask: yesAsk, freshDetail,
     execute: (action) => executeDoAction(scene, action, { movement, now: at, rng: () => 0.1, ask: yesAsk, hooks: evalHooks() }),
     vehicleFare: () => null,
   });
@@ -143,7 +154,7 @@ async function step(db: Db, s: Step, at: number, n: number, freshDetail: boolean
   const kept = r.publicPost ? sceneLineText(r.publicPost) : null;
   if (kept && setting > 0) recordSceneLine(db, { channelId: scene.locationId, messageId: `m${n}`, text: kept, at });
   const reasons = (verdict.narration as { reasons?: string[] } | undefined)?.reasons ?? [];
-  return { ...s, stage: r.stage, post: r.publicPost, line: r.stage === 'narrated' ? kept : null, verdict, reasons };
+  return { ...s, stage: r.stage, post: r.publicPost, line: r.stage === 'narrated' ? kept : null, verdict, reasons, drafts };
 }
 
 async function sequence(steps: Step[], setting: number, freshDetail: boolean, seed: string[] = [], language?: { who: string; lang: string }): Promise<{ db: Db; done: Done[] }> {
@@ -412,7 +423,8 @@ if (wants('ab')) {
     r.done.forEach((d, n) => {
       const rep = d.verdict.repeat as { phrase?: string; replaced?: string; kept?: string } | undefined;
       const note = rep?.phrase ? ` _(repeat "${rep.phrase}"${rep.replaced ? ', rewritten' : rep.kept ? `, kept: ${rep.kept}` : ', not rewritten'})_` : '';
-      report.push(`| ${n + 1} | ${esc(d.text)} | ${d.stage}${esc(why(d))} | ${esc(d.post)}${note} |`);
+      const rejected = d.stage !== 'narrated' && d.drafts.length ? ` _(rejected: ${d.drafts.map((t) => esc(t)).join(' / ')})_` : '';
+      report.push(`| ${n + 1} | ${CAST.find((c) => c.id === d.who)?.name ?? d.who}: ${esc(d.text)} | ${d.stage}${esc(why(d))} | ${esc(d.post)}${note}${rejected} |`);
     });
     report.push('');
   }
