@@ -286,7 +286,8 @@ const JAPANESE = /[぀-ヿ一-鿿]/;
 const LANGS: { id: string; seed: string[]; step: Step; lang?: { who: string; lang: string }; ok: (line: string) => boolean }[] = [
   {
     id: 'en-then-ja',
-    seed: ['Rain hammers the landing pads as a shuttle settles onto pad 2.', 'Vael shakes water from a green coat and waves to the deck crew.'],
+    // No numbers: a "pad 2" here is repeated and turns the line plain (the number check), which isn't what this measures.
+    seed: ['Rain hammers the landing pads as a shuttle settles onto the far pad.', 'Vael shakes water from a green coat and waves to the deck crew.'],
     step: { who: K, text: 'wave back at Vael and grin' },
     lang: { who: K, lang: 'Japanese' },
     ok: (line) => JAPANESE.test(line) && (line.match(/[A-Za-z]+/g) ?? []).filter((w) => !/^(Kestrel|Vael)$/i.test(w)).length <= 2,
