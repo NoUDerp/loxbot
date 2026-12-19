@@ -102,13 +102,13 @@ export async function sendNarration<C extends { send(options: never): Promise<un
   return signed;
 }
 
-/** The scene so far: a posted line under the channel it went to, without italics or a `/do`'s subtext line. Never throws. */
 /** What a posted narration keeps as a scene line: the line itself, without its subtext or italics. */
 export function sceneLineText(text: string): string {
   const cut = text.indexOf(SUBTEXT);
   return (cut === -1 ? text : text.slice(0, cut)).trim().replace(/^\*+|\*+$/g, '').trim();
 }
 
+/** The scene so far: a posted line under the channel it went to (nothing while the setting is 0 or narration is off). Never throws. */
 function rememberSceneLine(db: Db, sent: unknown, text: string): void {
   try {
     if (!sent || typeof sent !== 'object') return;
