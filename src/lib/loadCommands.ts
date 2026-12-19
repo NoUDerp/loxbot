@@ -2,15 +2,14 @@ import { readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { Command } from '../types.js';
+import { isModuleFile } from './moduleFiles.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const commandsDir = join(here, '..', 'commands');
 
 /** Discover and import every command module in src/commands. */
 export async function loadCommands(): Promise<Command[]> {
-  const files = readdirSync(commandsDir).filter(
-    (f) => f.endsWith('.js') || f.endsWith('.ts'),
-  );
+  const files = readdirSync(commandsDir).filter(isModuleFile);
 
   const commands: Command[] = [];
   for (const file of files) {
