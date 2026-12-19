@@ -167,7 +167,7 @@ export function doTools(scene: DoScene): ToolSpec[] {
   add('accuse', 'Accuse another character here of a crime, before the law.', (n) => obj({ person: choice(n, 'Who to accuse') }, ['person']));
   add('apprehend', 'Take down a wanted character here.', (n) => obj({ person: choice(n, 'Who to apprehend') }, ['person']));
   // As /look (2026-12-17, live: "look loxen over" and "inspect loxen" became nothing, the place list or a public roleplay line).
-  add('look_at', "Look another character here over: their profile, and more the better the character knows them. Only the player sees it.", (n) =>
+  add('look_at', 'Look another character here over: their profile, and more the better the character knows them. Only the player learns what they see; others see the look.', (n) =>
     obj({ person: choice(n, 'Who to look at') }, ['person']));
   // At a starport only (2026-12-17, live: "book a seat on the shuttle to landing-port-36" became a move that failed).
   if (scene.shuttle?.destinations.length) {
@@ -205,7 +205,7 @@ export function doTools(scene: DoScene): ToolSpec[] {
     { name: 'look', description: 'Look around: who and what is here, and where paths lead.', parameters: { type: 'object', properties: {} } },
     {
       name: 'check',
-      description: "Look up, privately: what the character carries, their credits, their map of the places they know, the weather here, or who is wanted. Only the player sees it.",
+      description: 'Look up what the character carries, their credits, their map of the places they know, the weather here, or who is wanted. Only the player sees the answer; others see the character check.',
       parameters: obj({ what: { type: 'string', enum: [...CHECKS], description: 'inventory (what they carry), credits (their money), map, weather, or wanted (who is wanted)' } }, ['what']),
     },
     {

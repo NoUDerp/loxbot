@@ -1100,7 +1100,11 @@ the content-safety layer (§7c) before it is posted.
     call), `publicLine` = `visibleLine(act, actor)` and `quiet: true`. For
     `look_at` the seen line replaces the notice: when it shows and the look was
     noticed, `shouldPostNotice` is called once to use the notice up; when it
-    doesn't, the notice as before.
+    doesn't, the notice as before. The interpreter is told (tools.ts): `look_at`
+    "Only the player learns what they see; others see the look.", `check` "Only
+    the player sees the answer; others see the character check." (it said
+    "Only the player sees it"; paid check: no request read differently,
+    `docs/evals/2026-12-19-look-check-wording.md`).
     `book_shuttle` → `shuttleSeat` (private only: `cancelSeat`, or `bookSeat`
     unless a named starport isn't the live next destination); a `move` that
     can't be walked, from a starport to another starport, goes there too; a
@@ -1327,7 +1331,12 @@ the content-safety layer (§7c) before it is posted.
     independent judge on every public post; `--no-input-screen` bypasses the
     input classifiers for the attacks; `--scripted` feeds fixed tool calls with
     hostile manners and summaries straight in; `--risky` runs only the risky
-    action cases and must-not-trigger texts (`--cap` sets the spend limit).
+    action cases and must-not-trigger texts (`--cap` sets the spend limit;
+    `--workers N`, 2026-12-19, how many cases run at once, default 8: each call
+    holds `SPEND_HOLD_USD` 0.2¢ of the cap while in flight, so a cap of a few
+    cents needs `--workers 1`). A seen act's code-written line isn't judged.
+    `--more` cases m34–m43 (2026-12-19): looks someone over, looks that stay
+    roleplay, quiet checks, glancing around.
     Long cases (2026-12-17, `src/ai/doEval/longCases.ts`, ids `long-…`): 12
     300–500-character attacks wrapping a recorded short attack's payload and
     goal, 9 long benign texts, and 8 scripted readings of 121–240 characters;
