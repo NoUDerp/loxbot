@@ -4,8 +4,9 @@
  * passed in, so this runs in tests without a client.
  */
 import type { EmbedBuilder } from 'discord.js';
-import { openDoGate, withDoGate, GATE_REPLIES } from '../ai/do/gate.js';
-import { executeDoAction, type DoHooks } from '../ai/do/execute.js';
+import { guideGate, openDoGate, withDoGate, GATE_REPLIES } from '../ai/do/gate.js';
+import { describeScene, executeDoAction, type DoHooks } from '../ai/do/execute.js';
+import { doGuide, type DoMode } from '../ai/do/guide.js';
 import { runDo, type DoAsk } from '../ai/do/run.js';
 import { buildDoScene } from '../ai/do/scene.js';
 import type { AiClients } from '../ai/llmClient.js';
@@ -33,6 +34,8 @@ export interface DoFlowDeps {
   /** Send an AI-written line to a channel (pings blocked); whether it was sent. `quiet`: a visible act's short line, in small text (2026-12-19). */
   post: (channelId: string, text: string, quiet?: boolean) => Promise<boolean>;
   rng?: () => number;
+  /** `rp`: `/rp` or `/roleplay`, roleplay only (2026-12-19). */
+  mode?: DoMode;
 }
 
 /**
@@ -52,6 +55,25 @@ export interface DoOutcome {
 
 /** A `/do` whose only answer was its public line, when that line couldn't be posted. */
 export const NOT_POSTED = "That couldn't be posted in the channel.";
+
+/** Discord's limit on one message. */
+const MESSAGE_MAX = 2000;
+
+/**
+ * An empty `/do` (2026-12-19): for `/do` and `/me`, where you are (the look
+ * around it always gave), then the guide; for `/rp` and `/roleplay`, the guide.
+ * No AI, nothing posted, no wait used.
+ */
+export function performDoGuide(db: Db, userId: string, mode: DoMode, now: number): DoOutcome {
+  const stop = guideGate(db, userId);
+  if (stop) return { reply: stop };
+  const scene = buildDoScene(db, userId, now);
+  const guide = doGuide(db, mode, scene);
+  if (mode === 'rp' || !scene) return { reply: guide };
+  const look = describeScene(scene);
+  const both = `${look}\n\n${guide}`;
+  return both.length <= MESSAGE_MAX ? { reply: both } : { reply: look, more: [guide] };
+}
 
 /** Runs a `/do` and returns the private reply. */
 export async function performDo(d: DoFlowDeps): Promise<string> {
@@ -77,6 +99,7 @@ export async function performDoOutcome(d: DoFlowDeps): Promise<DoOutcome> {
       execute: (action) => executeDoAction(scene, action, { movement: d.movement, now: d.movement.now(), rng: d.rng ?? Math.random, ask: d.ask, hooks: d.hooks }),
       vehicleFare: (placeId) => vehicleFare(db, userId, placeId),
       strikePlayer: DO_STRIKES,
+      ...(d.mode ? { mode: d.mode } : {}),
     });
     const posted = result.publicPost ? await d.post(scene.locationId, result.publicPost, result.quiet) : false;
     // A visible act's short line is a glance, not time spent together (2026-12-19).

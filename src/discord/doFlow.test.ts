@@ -3,7 +3,7 @@ import { DO_COOLDOWN_MS, GATE_REPLIES } from '../ai/do/gate.js';
 import { TEMPLATES } from '../ai/do/prompts.js';
 import { ACTOR, NOW, buildWorld, evalHooks } from '../ai/doEval/world.js';
 import type { AiClients, Completer, ToolReply } from '../ai/llmClient.js';
-import { setNarrationEnabled } from '../ai/narration.js';
+import { setAiBlocked, setNarrationEnabled } from '../ai/narration.js';
 import { listAudit } from '../db/repositories/aiAudit.js';
 import type { MovementDeps } from '../types.js';
 import { addDiscovery } from '../db/repositories/playerDiscoveries.js';
@@ -12,8 +12,12 @@ import { addFamiliarity, getFamiliarity, INTERACT_GAIN, noteActivity, TOGETHER_G
 import { getBooking } from '../db/repositories/shuttleBookings.js';
 import { createRoute } from '../db/repositories/transitRoutes.js';
 import { upsertLocation } from '../db/repositories/locations.js';
+import { upsertEdge } from '../db/repositories/routes.js';
 import { inventoryText, mapParts } from '../world/playerInfo.js';
-import { NOT_POSTED, performDo, performDoOutcome, type DoFlowDeps } from './doFlow.js';
+import { NOT_POSTED, performDo, performDoGuide, performDoOutcome, type DoFlowDeps } from './doFlow.js';
+import { describeScene } from '../ai/do/execute.js';
+import { doGuide } from '../ai/do/guide.js';
+import { buildDoScene } from '../ai/do/scene.js';
 
 function clients(call: ToolReply['calls'][number] | null, narration: string | null): AiClients {
   const c = (async () => 'SAFE') as Completer; // classifiers read this
@@ -220,5 +224,54 @@ describe('performDo', () => {
     expect(await performDoOutcome(deps)).toEqual({ reply: TEMPLATES.cooldown(15), retryAt: NOW + DO_COOLDOWN_MS });
     tick(DO_COOLDOWN_MS);
     await expect(performDo(deps)).rejects.toThrow('discord down'); // not "busy"
+  });
+});
+
+describe('an empty /do: the guide (2026-12-19)', () => {
+  it('/do and /me: where you are, then the guide with what you can do here; no AI, nothing posted, no wait used', async () => {
+    const { db, deps, posts } = setup();
+    const out = performDoGuide(db, ACTOR, 'do', NOW);
+    const scene = buildDoScene(db, ACTOR, NOW)!;
+    expect(out).toEqual({ reply: `${describeScene(scene)}\n\n${doGuide(db, 'do', scene)}` });
+    expect(posts).toEqual([]);
+    expect(listAudit(db)).toEqual([]);
+    // The wait isn't used: a /do straight after runs.
+    expect(await performDo(deps)).not.toMatch(/wait|second/i);
+  });
+
+  it('too long for one message: the guide comes as a second', () => {
+    const db = buildWorld();
+    setNarrationEnabled(db, true);
+    for (let i = 0; i < 80; i++) upsertLocation(db, { id: `side-${i}`, planet: 'stellarmesh', place: `side-${i}`, name: `A Long Side Passage ${i}`, now: 0 });
+    for (let i = 0; i < 80; i++) upsertEdge(db, 'main-complex', `side-${i}`, { walkSeconds: 0 });
+    const scene = buildDoScene(db, ACTOR, NOW)!;
+    const out = performDoGuide(db, ACTOR, 'do', NOW);
+    expect(describeScene(scene).length).toBeGreaterThan(1000);
+    expect(out).toEqual({ reply: describeScene(scene), more: [doGuide(db, 'do', scene)] });
+  });
+
+  it('/rp and /roleplay: the guide alone', () => {
+    const { db } = setup();
+    expect(performDoGuide(db, ACTOR, 'rp', NOW)).toEqual({ reply: doGuide(db, 'rp', buildDoScene(db, ACTOR, NOW)) });
+  });
+
+  it('who can\'t use /do hears why instead: narration off, no character, blocked from the AI', () => {
+    const { db } = setup();
+    expect(performDoGuide(db, 'nobody', 'do', NOW)).toEqual({ reply: GATE_REPLIES.unregistered });
+    setAiBlocked(db, ACTOR, true);
+    expect(performDoGuide(db, ACTOR, 'do', NOW)).toEqual({ reply: GATE_REPLIES.blocked });
+    setNarrationEnabled(db, false);
+    expect(performDoGuide(db, ACTOR, 'do', NOW)).toEqual({ reply: GATE_REPLIES.off });
+  });
+});
+
+describe('/rp through the flow (2026-12-19)', () => {
+  it('a game action is turned down and nothing changes; roleplay posts as /do does', async () => {
+    const { deps, posts } = setup({ mode: 'rp' });
+    expect(await performDo(deps)).toBe(TEMPLATES.rpGameAction('drop things'));
+    expect(posts).toEqual([]);
+    const wave = setup({ mode: 'rp', text: 'waves', ai: clients({ name: 'roleplay', args: { summary: 'waves' }, raw: '' }, 'Kestrel waves.') });
+    expect(await performDo(wave.deps)).toBe('');
+    expect(wave.posts).toEqual(['main-complex: Kestrel waves.']);
   });
 });

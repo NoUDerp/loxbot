@@ -11,10 +11,10 @@ describe('/me — the same as /do', () => {
     expect(json.description.length).toBeLessThanOrEqual(100);
   });
 
-  it('takes the same text as /do: the same option, required, up to 500 characters', () => {
+  it('takes the same text as /do: the same option, optional (2026-12-19), up to 500 characters', () => {
     const rest = (c: typeof me) => ({ ...c.data.toJSON(), name: null, description: null });
     expect(rest(me)).toEqual(rest(doCommand));
-    expect(me.data.toJSON().options).toEqual([expect.objectContaining({ name: 'text', required: true, max_length: 500 })]);
+    expect(me.data.toJSON().options).toEqual([expect.objectContaining({ name: 'text', required: false, max_length: 500 })]);
   });
 
   it('runs the same code as /do, with the same reply settings', () => {

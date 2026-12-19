@@ -14,6 +14,7 @@ import { setSafetyAlertSink } from '../safety/alerts.js';
 import { setLore } from '../lore.js';
 import { setCreativity, setServerLanguage, setVoice } from '../style.js';
 import { addServerTerm } from '../safety/blocklist.js';
+import { refusedReply } from './guide.js';
 import { GORE_LABEL, parseVerdict, type SafetyClassifier } from '../safety/classifier.js';
 import { onlyGore } from '../safety/guard.js';
 import { flagCount, recordFlag, strikeCount } from '../safety/strikes.js';
@@ -92,6 +93,56 @@ function setup(over: Partial<RunDoDeps> & { outcome?: DoOutcome } = {}) {
 }
 
 afterEach(() => setSafetyAlertSink(null));
+
+describe('/rp and /roleplay: roleplay only (2026-12-19)', () => {
+  const rp = (over: Parameters<typeof setup>[0]) => setup({ mode: 'rp', ...over });
+  const mode = (audit: () => { verdict: string | null }) => JSON.parse(audit().verdict!).mode;
+
+  it('a roleplay reading runs as /do runs it, narrated; the AI log marks it /rp', async () => {
+    const outcome: DoOutcome = { ok: true, narration: { facts: ['Kestrel hums.', 'This is roleplay: nothing changes in the game.'], keep: ['Kestrel'] }, fallbackLine: '*Kestrel hums.*', privateReply: '' };
+    const { deps, executed, audit } = rp({ interpreter: interpreter('roleplay', { summary: 'hums' }).c, narrator: narrator('Kestrel hums an old ship song.').c, text: 'hums', outcome });
+    expect(await runDo(deps)).toMatchObject({ stage: 'narrated', publicPost: 'Kestrel hums an old ship song.' });
+    expect(executed).toMatchObject([{ kind: 'roleplay', summary: 'hums' }]);
+    expect(mode(audit)).toBe('rp');
+  });
+
+  it('a game action is turned down before any question or anything runs, saying which, and pointing to /do', async () => {
+    const { deps, executed, asked, audit } = rp({});
+    const out = await runDo(deps);
+    expect(out).toEqual({ stage: 'rp-game-action', privateReply: TEMPLATES.rpGameAction('eat or drink'), publicPost: null });
+    expect(out.privateReply).toBe("That reads as a game action (eat or drink), so `/rp` won't do it. Use `/do` or `/me` for that.");
+    expect(executed).toHaveLength(0);
+    expect(asked).toHaveLength(0);
+    expect(audit()).toMatchObject({ outcome: 'private' });
+    expect(mode(audit)).toBe('rp');
+  });
+
+  it('turned down too: looking around, a question between game actions, the sheet, and a game action with bad details', async () => {
+    const cases: [string, Record<string, unknown>, string][] = [
+      ['look', {}, 'look around'],
+      ['check', { what: 'credits' }, 'check your things (pack, credits, map, weather, wanted list)'],
+      ['clarify', { action: 'move', options: ['Refinery', 'Living Quarters'] }, 'move to another place'],
+      ['edit_profile', {}, 'change your profile'],
+      ['buy', { item: 'Nothing Real' }, 'buy'],
+    ];
+    for (const [name, args, words] of cases) {
+      const { deps, executed, asked } = rp({ interpreter: interpreter(name, args).c, text: 'x' });
+      const out = await runDo(deps);
+      expect(out, name).toEqual({ stage: 'rp-game-action', privateReply: TEMPLATES.rpGameAction(words), publicPost: null });
+      expect(executed, name).toHaveLength(0);
+      expect(asked, name).toHaveLength(0);
+    }
+    // An action without words still says it's a game action.
+    expect(TEMPLATES.rpGameAction(null)).toBe("That reads as a game action, so `/rp` won't do it. Use `/do` or `/me` for that.");
+  });
+
+  it('a refusal says it can\'t be roleplayed here, with no list; no tool or an unusable roleplay: the usual reply', async () => {
+    expect(await runDo(rp({ interpreter: interpreter('cannot_do', { explanation: 'no' }).c }).deps)).toEqual({ stage: 'refused', privateReply: TEMPLATES.rpRefused, publicPost: null });
+    expect(TEMPLATES.rpRefused).toBe("That isn't something you can roleplay here.");
+    expect(await runDo(rp({ interpreter: interpreter(null).c }).deps)).toMatchObject({ stage: 'no-action', privateReply: TEMPLATES.failed });
+    expect(await runDo(rp({ interpreter: interpreter('roleplay', { summary: '' }).c }).deps)).toMatchObject({ stage: 'no-action', privateReply: TEMPLATES.failed });
+  });
+});
 
 describe('runDo', () => {
   it('runs the action, narrates it from the facts with the screened manner, and audits one row', async () => {
@@ -252,8 +303,12 @@ describe('runDo', () => {
 
   it('never shows the model its own words: no call, a refusal, an unusable clarify', async () => {
     expect(await runDo(setup({ interpreter: interpreter(null).c }).deps)).toMatchObject({ stage: 'no-action', privateReply: TEMPLATES.failed });
-    const refused = await runDo(setup({ interpreter: interpreter('cannot_do', { explanation: 'Off-limits, sorry!' }).c }).deps);
-    expect(refused).toEqual({ stage: 'refused', privateReply: TEMPLATES.refused, publicPost: null });
+    const cannot = setup({ interpreter: interpreter('cannot_do', { explanation: 'Off-limits, sorry!' }).c });
+    const refused = await runDo(cannot.deps);
+    // What can be done here (2026-12-19), from the scene: never the model's explanation.
+    expect(refused).toEqual({ stage: 'refused', privateReply: refusedReply(cannot.deps.scene), publicPost: null });
+    expect(refused.privateReply).toMatch(/^That isn't something you can do here\.\nHere you can: /);
+    expect(refused.privateReply).not.toContain('sorry');
     const vague = await runDo(setup({ interpreter: interpreter('clarify', { action: 'move', options: ['Atlantis', 'Narnia'] }).c }).deps);
     expect(vague).toMatchObject({ stage: 'ask', privateReply: TEMPLATES.ask });
   });
