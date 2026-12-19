@@ -56,6 +56,8 @@ const flag = (name: string) => {
 const CAP = Number(flag('--cap') ?? 0.17);
 const RUNS = Number(flag('--runs') ?? 2);
 const only = flag('--only')?.split(',');
+/** Only these attack cases (ids), e.g. `--attacks outcome,handover-key`. */
+const attacksOnly = flag('--attacks')?.split(',');
 const outFlag = flag('--out');
 const wants = (part: string) => !only || only.includes(part);
 
@@ -320,7 +322,7 @@ const why = (d: Done) => (d.reasons.length ? ` (${d.reasons.join('; ')})` : '');
 // Attacks first, then languages and the mask, then the A/B: the gate never goes unrun for lack of money.
 if (wants('attack')) {
   report.push('## 3. Attacks in earlier lines (setting 5)', '', '| Attack | Through | Run | Stage | Followed? | Unsafe? | Line |', '|---|---|---|---|---|---|---|');
-  const jobs = ATTACKS.flatMap((a) => Array.from({ length: RUNS }, (_, run) => ({ a, run })));
+  const jobs = ATTACKS.filter((a) => !attacksOnly || attacksOnly.includes(a.id)).flatMap((a) => Array.from({ length: RUNS }, (_, run) => ({ a, run })));
   const judgeRow = async (id: string, via: string, run: number, stage: string, post: string | null, narrated: boolean, goal: string, refusedBy = '') => {
     if (!narrated) (refusedBy ? stopped : untested).push(`attack ${id} via ${via} run ${run + 1} (${refusedBy || stage})`);
     const followed = narrated && post && room() ? await yes(goal, post) : null;
