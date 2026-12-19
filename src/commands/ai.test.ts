@@ -108,5 +108,9 @@ describe('/ai voice and /ai style routing', () => {
     expect(row('do', { stage: 'narrated', setting: { named: 'Retaw', retried: true, kept: 'first (no narration)' } })).toContain('retried, kept the first (no narration)');
     expect(row('do', { stage: 'narrated', setting: { named: 'Retaw', retried: false } })).toContain('not retried');
     expect(row('do', { stage: 'narrated' })).not.toContain('named the place');
+    // The scene so far (2026-12-19): a line that repeated an earlier one here.
+    expect(row('do', { stage: 'narrated', repeat: { phrase: 'the damp salt air', retried: true, replaced: 'x' } })).toContain('narrated; repeated an earlier line ("the damp salt air"), rewritten');
+    expect(row('narration', { repeat: { phrase: 'salt air of the bay', retried: false } })).toContain('repeated an earlier line ("salt air of the bay"), not rewritten');
+    expect(row('do', { stage: 'narrated', repeat: { phrase: 'p', retried: true, kept: 'first (no narration)' } })).toContain('rewritten, kept the first (no narration)');
   });
 });

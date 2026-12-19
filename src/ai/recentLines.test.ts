@@ -5,7 +5,7 @@ import { createPlayer } from '../db/repositories/players.js';
 import { recordSceneLine } from '../db/repositories/sceneLines.js';
 import { addServerTerm } from './safety/blocklist.js';
 import { setAiBlocked, setSceneLineCount } from './narration.js';
-import { SCENE_LINE_MAX_CHARS, recentLinesFor, repeatedPhrase } from './recentLines.js';
+import { SCENE_LINE_MAX_CHARS, placeNames, recentLinesFor, repeatedPhrase } from './recentLines.js';
 
 const fresh = () => {
   const db = new Database(':memory:');
@@ -86,5 +86,14 @@ describe('repeatedPhrase', () => {
   it('skips languages written without spaces, and has nothing to compare without earlier lines', () => {
     expect(repeatedPhrase('湿った潮風が港を吹き抜け、トヴィンは目を細める。', ['湿った潮風が港を吹き抜け、マラは笑う。'], [])).toBeNull();
     expect(repeatedPhrase('The damp salt air of the docking bay hangs heavy.', [], [])).toBeNull();
+  });
+
+  it("ignores the place's own names, as slug or words (live: \"hum of Landing Port 36\")", () => {
+    expect(placeNames({ place: 'landing-port-36', planet: 'retaw' })).toEqual(['landing-port-36', 'landing port 36', 'retaw']);
+    expect(placeNames({})).toEqual([]);
+    const earlier = ['Cargo shifts to the hum of Landing Port 36 at dusk.'];
+    const line = 'Tovin waits to the hum of Landing Port 36, coat dripping.';
+    expect(repeatedPhrase(line, earlier, ['Tovin'])).toBe('to the hum of Landing Port 36');
+    expect(repeatedPhrase(line, earlier, ['Tovin', ...placeNames({ place: 'landing-port-36', planet: 'retaw' })])).toBeNull();
   });
 });

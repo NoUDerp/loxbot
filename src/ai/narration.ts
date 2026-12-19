@@ -139,6 +139,13 @@ export function getSceneLineCount(db: Db): number {
   const n = Number(getConfig(db, 'narration_scene_lines') ?? NaN);
   return Number.isInteger(n) && n >= 0 && n <= SCENE_LINES_MAX ? n : SCENE_LINES_DEFAULT;
 }
+/** What `/gm config narration` and `/ai status` say about the scene so far. */
+export function sceneLinesStatus(db: Db): string {
+  const n = getSceneLineCount(db);
+  return n === 0
+    ? 'The narrator sees no earlier lines (scene-lines is 0).'
+    : `The narrator sees up to ${n} earlier line${n === 1 ? '' : 's'} from the same place (the last 2 hours).`;
+}
 export function setSceneLineCount(db: Db, n: number): void {
   if (!Number.isInteger(n) || n < 0 || n > SCENE_LINES_MAX) throw new Error(`scene lines must be 0 to ${SCENE_LINES_MAX}`);
   setConfig(db, 'narration_scene_lines', String(n));

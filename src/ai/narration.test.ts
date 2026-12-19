@@ -376,3 +376,18 @@ describe('buildNarrationPrompt with the scene so far (2026-12-19)', () => {
     expect(repeatNote('x', 'Spanish')).toMatch(/ Write it in Spanish\.$/);
   });
 });
+
+describe('sceneLinesStatus (2026-12-19)', () => {
+  it('says how many earlier lines the narrator sees, or that it is off', async () => {
+    const { sceneLinesStatus, setSceneLineCount } = await import('./narration.js');
+    const Database = (await import('better-sqlite3')).default;
+    const { applySchema } = await import('../db/schema.js');
+    const db = new Database(':memory:');
+    applySchema(db);
+    expect(sceneLinesStatus(db)).toBe('The narrator sees up to 5 earlier lines from the same place (the last 2 hours).');
+    setSceneLineCount(db, 1);
+    expect(sceneLinesStatus(db)).toBe('The narrator sees up to 1 earlier line from the same place (the last 2 hours).');
+    setSceneLineCount(db, 0);
+    expect(sceneLinesStatus(db)).toBe("The narrator sees no earlier lines (scene-lines is 0).");
+  });
+});

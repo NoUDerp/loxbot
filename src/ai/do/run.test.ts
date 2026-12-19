@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { listAudit } from '../../db/repositories/aiAudit.js';
 import { setConfig } from '../../db/repositories/config.js';
-import { getNarrationUsage, setNarrationDailyCap } from '../narration.js';
+import { getNarrationUsage, repeatNote, SCENE_RULE, sceneBlock, setNarrationDailyCap, setSceneLineCount } from '../narration.js';
 import { defineItem } from '../../db/repositories/itemDefs.js';
 import { setConsumableEffect } from '../../db/repositories/mood.js';
 import { addDiscovery } from '../../db/repositories/playerDiscoveries.js';
@@ -27,6 +27,7 @@ import { getCharacterProfile } from '../../db/repositories/players.js';
 import { markWanted } from '../../world/law.js';
 import { setRecipe } from '../../db/repositories/recipes.js';
 import { setRecipeItem } from '../../db/repositories/recipeItems.js';
+import { recordSceneLine } from '../../db/repositories/sceneLines.js';
 
 /** UNSAFE (hate) about "forbidden", UNSAFE (gore) about "gory"; null (an outage) about "outage". */
 const classifier = (seen: string[] = []): SafetyClassifier => ({
@@ -1105,5 +1106,76 @@ describe('runDo — pronouns nobody gave (2026-12-16)', () => {
     // Outside the quotes it is still the narrator's own he; and the reading's "he" keeps its plain line back.
     const told = roleplay("Kestrel glances across the Main Complex, sure that he's tired.");
     expect((await runDo(told.deps)).stage).toBe('silent');
+  });
+});
+
+describe('runDo — the scene so far (2026-12-19)', () => {
+  function narrations(...texts: string[]) {
+    const seen: { system: string; user: string }[] = [];
+    const c = (async () => null) as Completer;
+    c.detailed = async (system, user) => { seen.push({ system, user }); return { text: texts[Math.min(seen.length, texts.length) - 1] ?? null, moderated: false }; };
+    return { c, seen };
+  }
+  const seed = (db: RunDoDeps['db'], place: string, lines: string[]) =>
+    lines.forEach((text, i) => recordSceneLine(db, { channelId: place, messageId: `s${i}`, text, at: NOW - 60_000 + i }));
+  const DAMP = 'The damp salt air of the docking bay carries the hum of machinery.';
+  const repeating = 'Kestrel drinks a Water Flask as the damp salt air of the docking bay hangs heavy.';
+  const fresh = 'Kestrel drinks a Water Flask, the cool water easing a dry throat.';
+
+  it('gives the narrator the earlier lines and the rule; the interpreter never sees them', async () => {
+    const i = interpreter('consume', { item: 'Water Flask', verb: 'drink' });
+    const n = narrations(fresh);
+    const { db, deps } = setup({ interpreter: i.c, narrator: n.c });
+    seed(db, deps.scene.locationId, ['Rain hammers the walkway.', 'A crane groans overhead.']);
+    expect((await runDo(deps)).publicPost).toBe(fresh);
+    expect(n.seen[0]!.system).toContain(SCENE_RULE);
+    expect(n.seen[0]!.user).toContain(sceneBlock(['Rain hammers the walkway.', 'A crane groans overhead.']));
+    expect(n.seen[0]!.system).toContain("only detail the earlier lines haven't already given");
+    expect(JSON.stringify(i.seen)).not.toContain('Rain hammers');
+    expect(JSON.stringify(i.seen)).not.toContain('crane groans');
+  });
+
+  it('without fresh detail, only the lines and the rule; at 0, nothing', async () => {
+    const n = narrations(fresh);
+    const { db, deps } = setup({ narrator: n.c, freshDetail: false });
+    seed(db, deps.scene.locationId, ['Rain hammers the walkway.']);
+    await runDo(deps);
+    expect(n.seen[0]!.system).toContain(SCENE_RULE);
+    expect(n.seen[0]!.system).not.toContain("only detail the earlier lines");
+    const off = narrations(fresh);
+    const zero = setup({ narrator: off.c });
+    seed(zero.db, zero.deps.scene.locationId, ['Rain hammers the walkway.']);
+    setSceneLineCount(zero.db, 0);
+    await runDo(zero.deps);
+    expect(off.seen[0]!.system).not.toContain(SCENE_RULE);
+    expect(off.seen[0]!.user).not.toContain('Earlier here');
+  });
+
+  it('asks once for a rewrite of a narration that repeats an earlier line, and posts it', async () => {
+    const n = narrations(repeating, fresh);
+    const { db, deps, audit } = setup({ narrator: n.c });
+    seed(db, deps.scene.locationId, [DAMP]);
+    const before = getNarrationUsage(db, NOW).count;
+    expect((await runDo(deps)).publicPost).toBe(fresh);
+    expect(n.seen).toHaveLength(2);
+    expect(n.seen[1]!.user).toBe(`${n.seen[0]!.user}\n\n${repeatNote('the damp salt air of the docking bay')}`);
+    expect(getNarrationUsage(db, NOW).count).toBe(before + 1);
+    expect(JSON.parse(audit().verdict!).repeat).toEqual({ phrase: 'the damp salt air of the docking bay', retried: true, replaced: repeating });
+  });
+
+  it('keeps the first when the rewrite repeats too, fails a check or is blocked; never a third call after a setting retry', async () => {
+    for (const second of [repeating.replace('hangs heavy', 'lingers'), 'Someone drinks something.', '']) {
+      const n = narrations(repeating, second);
+      const { db, deps } = setup({ narrator: n.c });
+      seed(db, deps.scene.locationId, [DAMP]);
+      expect((await runDo(deps)).publicPost).toBe(repeating);
+      expect(n.seen).toHaveLength(2);
+    }
+    const n = narrations('Kestrel drinks a Water Flask in the Main Complex.', repeating);
+    const { db, deps, audit } = setup({ narrator: n.c });
+    seed(db, deps.scene.locationId, [DAMP]);
+    expect((await runDo(deps)).publicPost).toBe(repeating);
+    expect(n.seen).toHaveLength(2);
+    expect(JSON.parse(audit().verdict!).repeat).toEqual({ phrase: 'the damp salt air of the docking bay', retried: false });
   });
 });

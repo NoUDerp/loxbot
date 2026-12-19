@@ -98,7 +98,8 @@ import { aiSpendToday, narrationClientStatus } from '../ai/llmClient.js';
 import { isAiPaused } from '../ai/safety/strikes.js';
 import {
   getAiBlockedPlayers, getNarrationDailyCap, getNarrationPlayerHourly, getNarrationUsage, isNarrationEnabled,
-  playerDailyShare, setAiBlocked, setNarrationDailyCap, setNarrationEnabled, setNarrationPlayerHourly,
+  playerDailyShare, SCENE_LINES_MAX, sceneLinesStatus, setAiBlocked, setNarrationDailyCap, setNarrationEnabled,
+  setNarrationPlayerHourly, setSceneLineCount,
 } from '../ai/narration.js';
 import { formatUsd } from '../ai/spend.js';
 import { readsMessages } from '../lib/intents.js';
@@ -199,7 +200,8 @@ const gm: Command = {
         .addSubcommand((s) => s.setName('narration').setDescription('AI narration: turn on/off, set the daily cap, or show status')
           .addBooleanOption((o) => o.setName('enabled').setDescription('Narrate arrivals, departures, weather and hunt results'))
           .addIntegerOption((o) => o.setName('daily-cap').setDescription('Max AI calls per day for this server').setMinValue(0))
-          .addIntegerOption((o) => o.setName('player-hourly').setDescription("Max narrated lines per hour from one player's actions").setMinValue(0)))
+          .addIntegerOption((o) => o.setName('player-hourly').setDescription("Max narrated lines per hour from one player's actions").setMinValue(0))
+          .addIntegerOption((o) => o.setName('scene-lines').setDescription('Earlier lines from the same place the narrator sees (0 = none)').setMinValue(0).setMaxValue(SCENE_LINES_MAX)))
         .addSubcommand((s) => s.setName('character-posts').setDescription("Repost players' messages as their characters: on/off, or show status")
           .addBooleanOption((o) => o.setName('enabled').setDescription('Players post as their characters in game channels (on by default; each can turn it off)'))),
     )
@@ -612,9 +614,11 @@ const gm: Command = {
         const enabled = interaction.options.getBoolean('enabled');
         const cap = interaction.options.getInteger('daily-cap');
         const perPlayer = interaction.options.getInteger('player-hourly');
+        const sceneLines = interaction.options.getInteger('scene-lines');
         if (enabled !== null) setNarrationEnabled(db, enabled);
         if (cap !== null) setNarrationDailyCap(db, cap);
         if (perPlayer !== null) setNarrationPlayerHourly(db, perPlayer);
+        if (sceneLines !== null) setSceneLineCount(db, sceneLines);
         const client = await narrationClientStatus();
         const usage = getNarrationUsage(db, Date.now());
         const blocked = getAiBlockedPlayers(db).length;
@@ -623,6 +627,7 @@ const gm: Command = {
           `Each player: up to ${getNarrationPlayerHourly(db)} narrated lines an hour and ` +
             `${playerDailyShare(getNarrationDailyCap(db))} a day` +
             (blocked ? ` · ${blocked} player${blocked === 1 ? '' : 's'} blocked from the AI.` : '.'),
+          sceneLinesStatus(db),
         ];
         const spend = await aiSpendToday();
         if (spend) lines.push(`Bot-wide AI spend today: $${spend.usd.toFixed(4)} of ${formatUsd(spend.budget)} (all servers).`);

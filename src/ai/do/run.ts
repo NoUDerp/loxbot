@@ -13,7 +13,7 @@ import type { Db } from '../../types.js';
 import { loreForPrompt } from '../lore.js';
 import { givenPronouns, isYoung, namedPeople, profileForPrompt, screenLater } from '../profile.js';
 import { looksEnglish, narratorFirstPerson, pronounNotGiven, withoutFirstPersonSentences } from '../pronouns.js';
-import { consumeNarrationBudget, isAiBlocked, isNarrationEnabled, numberNotIn, settingNameIn, settingNote } from '../narration.js';
+import { consumeNarrationBudget, isAiBlocked, isNarrationEnabled, numberNotIn, repeatNote, settingNameIn, settingNote } from '../narration.js';
 import { styleFor } from '../style.js';
 import type { Completer } from '../llmClient.js';
 import { alertMods } from '../safety/alerts.js';
@@ -32,6 +32,7 @@ import { ROOM_NAME_MAX } from '../../world/rooms.js';
 import { clarifyQuestion, confirmCraft, confirmDrop, confirmVehicle, interpreterPrompt, narratorPrompt, optionLabel, TEMPLATES } from './prompts.js';
 import { sceneText, type DoScene } from './scene.js';
 import { doTools, parseDoCall, type DoAction } from './tools.js';
+import { FRESH_DETAIL_DEFAULT, placeNames, recentLinesFor, repeatedPhrase } from '../recentLines.js';
 
 /**
  * A screened "how or why" (or roleplay summary) can be at most this long. The interpreter is asked for
@@ -60,6 +61,8 @@ export interface RunDoDeps {
   vehicleFare: (placeId: string) => number | null;
   /** Count the player's own blocked words as strikes (off until the false-block check). */
   strikePlayer?: boolean;
+  /** With earlier lines here, ask for detail only where they haven't given it (default FRESH_DETAIL_DEFAULT; the paid check sets it). */
+  freshDetail?: boolean;
 }
 
 export type DoStage =
@@ -387,7 +390,11 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   // The player's own narration language, else the server's: chosen, never guessed from the text.
   const style = styleFor(db, { actorId: scene.userId });
   if (style.language) log.language = style.language;
-  const np = narratorPrompt(d.voice, scene, facts, manner, loreForPrompt(db), profiles, young, style);
+  // The scene so far (2026-12-19): this place's earlier lines, for the narrator only — never the interpreter,
+  // which picked the action above from the player's words and the scene alone.
+  const earlier = recentLinesFor(db, scene.locationId, now);
+  const np = narratorPrompt(d.voice, scene, facts, manner, loreForPrompt(db), profiles, young, style,
+    { lines: earlier, freshDetail: d.freshDetail ?? FRESH_DETAIL_DEFAULT });
   const ask = async (user: string) => (d.narrator.detailed
     ? await d.narrator.detailed(np.system, user)
     : { text: await d.narrator(np.system, user), moderated: false });
@@ -454,12 +461,14 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const needed = [...facts.keep, ...facts.facts, manner ?? '', input.text];
   const capitals = { capitals: !style.language };
   const named = settingNameIn(checked.text, scene, needed, capitals);
+  let settingRetried = false;
   if (named) {
     const again = !hitsBaseline(res.text) && !hitsServerTerm(db, res.text)
       && isNarrationEnabled(db) && !isAiPaused(db, now) && !isAiBlocked(db, scene.userId)
       && classifiersReady(d.classifiers) && (!d.narrator.ready || d.narrator.ready()) && consumeNarrationBudget(db, now, scene.userId);
     const setting: Record<string, unknown> = { named, retried: again };
     log.setting = setting;
+    settingRetried = again;
     if (again) {
       const second = await ask(`${np.user}\n\n${settingNote(named, facts.keep, style.language)}`);
       // A blocked retry still counts, but the first line, which passed, goes on to the safety pass (review, 2026-12-17).
@@ -471,6 +480,32 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
         output = second.text;
         setting.stillNamed = settingNameIn(next.text, scene, needed, capitals) !== null;
       } else setting.kept = `first (${second.moderated ? 'provider moderation' : next ? next.reasons.join('; ') : 'no narration'})`;
+    }
+  }
+  // A narration that repeats an earlier line here gets one rewrite (the scene so far, 2026-12-19), unless the
+  // setting retry already made a second call: never a third. The rewrite replaces the first only if it passes the
+  // free checks, doesn't name the setting and doesn't repeat; otherwise the first, which passed, goes on. A
+  // narration holding a blocked word gets none: the safety pass counts it. A call like any other for the cap.
+  const ignore = [...names, ...placeNames(scene)];
+  const repeated = repeatedPhrase(checked.text, earlier, ignore);
+  if (repeated) {
+    const again = !settingRetried && !hitsBaseline(output ?? '') && !hitsServerTerm(db, output ?? '')
+      && isNarrationEnabled(db) && !isAiPaused(db, now) && !isAiBlocked(db, scene.userId)
+      && classifiersReady(d.classifiers) && (!d.narrator.ready || d.narrator.ready()) && consumeNarrationBudget(db, now, scene.userId);
+    const repeat: Record<string, unknown> = { phrase: repeated, retried: again };
+    log.repeat = repeat;
+    if (again) {
+      const second = await ask(`${np.user}\n\n${repeatNote(repeated, style.language)}`);
+      if (second.moderated) await narrationFlag("had its rewrite blocked by the model provider's moderation", undefined, 'Its first line went on to the safety check instead.');
+      const next = second.text && !second.moderated ? vet(second.text) : null;
+      const fine = next && !('reasons' in next) && !settingNameIn(next.text, scene, needed, capitals) && !repeatedPhrase(next.text, earlier, ignore);
+      if (next && fine && !('reasons' in next)) {
+        repeat.replaced = checked.text; // the operator's: withheld text isn't shown to GMs
+        checked = next;
+        output = second.text;
+      } else {
+        repeat.kept = `first (${second.moderated ? 'provider moderation' : !next ? 'no narration' : 'reasons' in next ? next.reasons.join('; ') : 'still repeats or names the setting'})`;
+      }
     }
   }
   const { text, dropped } = checked;

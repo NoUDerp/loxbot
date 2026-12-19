@@ -11,6 +11,8 @@ import { profileTextProblem } from './safety/blocklist.js';
  */
 
 export const SCENE_LINE_MAX_CHARS = 400;
+/** `/do` narration asks for detail only where the earlier lines haven't given it (task 8; the paid check decides). */
+export const FRESH_DETAIL_DEFAULT = true;
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const namedIn = (text: string, name: string) =>
@@ -38,6 +40,13 @@ export function recentLinesFor(db: Db, channelId: string, now: number): string[]
   return recentSceneLines(db, channelId, now, n)
     .filter((line) => !profileTextProblem(db, line) && !blocked.some((name) => namedIn(line, name)))
     .map(clip);
+}
+
+/** A place's own names, to leave out of the repeat check: its slug, the slug as words, and the planet. */
+export function placeNames(setting: { place?: string; planet?: string }): string[] {
+  const { place, planet } = setting;
+  const asWords = place?.replace(/[-_]+/g, ' ');
+  return [...new Set([place, asWords, planet].filter((n): n is string => !!n?.trim()))];
 }
 
 /** Common English words that don't make a phrase distinctive (words of 3+ letters; shorter ones never count). */
