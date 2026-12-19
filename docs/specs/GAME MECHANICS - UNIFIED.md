@@ -449,7 +449,9 @@ location you currently occupy.
     kept for the scene so far and counts for no time together; a blocked name
     in it posts nothing. A `/do` look's line stands for the noticing card
     (which it uses up); within its 10 minutes, a noticed look gets the card as
-    `/look` does. `/look` itself is unchanged: the discreet way.
+    `/look` does. `/look` itself is unchanged: the discreet way. The AI that
+    reads a `/do` is told others see a look or a check, only the answer being
+    private ("quietly check my credits" is still a check, and its line posts).
   - **Nothing that matches (2026-12-19).** "That isn't something you can do
     here." adds "Here you can: …": the kinds of action the AI is offered here,
     in the order offered, in player words (move to another place, buy, sell,

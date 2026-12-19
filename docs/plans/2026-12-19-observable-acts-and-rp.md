@@ -70,7 +70,9 @@ The user asked for four things:
     that never happened.
 - **Nothing the AI reads changes.** The interpreter's and narrator's prompts and tools are as before, so no paid
   check is needed.
-  - Not changed: the `look_at` tool's description says "Only the player sees it", which is now only half true.
+  - Not changed here: the `look_at` and `check` tool descriptions said "Only the player sees it". Fixed afterwards
+    (`fix/look-check-wording`): they now say only what was learned is private and others see the act. Paid check,
+    4.0¢: 16 requests read the same with the old and the new wording (`docs/evals/2026-12-19-look-check-wording.md`).
     Changing it would need a paid re-check.
 
 ## Tasks
