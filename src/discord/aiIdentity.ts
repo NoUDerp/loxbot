@@ -103,14 +103,19 @@ export async function sendNarration<C extends { send(options: never): Promise<un
 }
 
 /** The scene so far: a posted line under the channel it went to, without italics or a `/do`'s subtext line. Never throws. */
+/** What a posted narration keeps as a scene line: the line itself, without its subtext or italics. */
+export function sceneLineText(text: string): string {
+  const cut = text.indexOf(SUBTEXT);
+  return (cut === -1 ? text : text.slice(0, cut)).trim().replace(/^\*+|\*+$/g, '').trim();
+}
+
 function rememberSceneLine(db: Db, sent: unknown, text: string): void {
   try {
     if (!sent || typeof sent !== 'object') return;
     const m = sent as { id?: unknown; channelId?: unknown };
     if (typeof m.id !== 'string' || typeof m.channelId !== 'string') return;
     if (getSceneLineCount(db) === 0 || !isNarrationEnabled(db)) return;
-    const cut = text.indexOf(SUBTEXT);
-    const line = (cut === -1 ? text : text.slice(0, cut)).trim().replace(/^\*+|\*+$/g, '').trim();
+    const line = sceneLineText(text);
     if (line) recordSceneLine(db, { channelId: m.channelId, messageId: m.id, text: line, at: Date.now() });
   } catch (err) {
     console.warn('Scene line not recorded:', err);
