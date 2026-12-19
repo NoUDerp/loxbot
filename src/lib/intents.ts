@@ -1,14 +1,17 @@
 import { GatewayIntentBits, Options, type ClientOptions } from 'discord.js';
 
 /**
- * What the bot asks Discord for. Character posts (CHARACTER_POSTS) need the
- * messages players type in game channels: Guild Messages, and the privileged
- * Message Content intent, which must be switched on in the Developer Portal
- * first — asking for it otherwise makes Discord refuse the login.
+ * What the bot asks Discord for. Guild Messages always (2026-12-19): message
+ * deletions and purges arrive only with it, and a deleted narration line must
+ * leave the scene so far. It isn't privileged, and without Message Content its
+ * messages carry no text. Character posts (CHARACTER_POSTS) also need the text
+ * players type in game channels: the privileged Message Content intent, which
+ * must be switched on in the Developer Portal first — asking for it otherwise
+ * makes Discord refuse the login.
  */
 export function gatewayIntents(characterPosts: boolean): GatewayIntentBits[] {
-  const base = [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessageReactions];
-  return characterPosts ? [...base, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent] : base;
+  const base = [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessageReactions, GatewayIntentBits.GuildMessages];
+  return characterPosts ? [...base, GatewayIntentBits.MessageContent] : base;
 }
 
 /** Whether this client gets the text of members' messages: what character posts need. */
@@ -17,13 +20,12 @@ export function readsMessages(client: { options: { intents: { has(bit: GatewayIn
 }
 
 /**
- * With message events on, discord.js would keep up to 200 messages (with
- * their text) per channel the bot can see, with no sweeping: keep fewer, and
- * not for long. Only the reply line looks messages up, and it fetches what
- * isn't cached.
+ * With message events on — always, since 2026-12-19 — discord.js would keep up
+ * to 200 messages (with their text, when it gets it) per channel the bot can
+ * see, with no sweeping: keep fewer, and not for long. Only the reply line looks
+ * messages up, and it fetches what isn't cached.
  */
-export function messageCacheOptions(characterPosts: boolean): Pick<ClientOptions, 'makeCache' | 'sweepers'> {
-  if (!characterPosts) return {};
+export function messageCacheOptions(): Pick<ClientOptions, 'makeCache' | 'sweepers'> {
   return {
     makeCache: Options.cacheWithLimits({ ...Options.DefaultMakeCacheSettings, MessageManager: 50 }),
     sweepers: { ...Options.DefaultSweeperSettings, messages: { interval: 600, lifetime: 1800 } },

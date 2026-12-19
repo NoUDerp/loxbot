@@ -296,6 +296,18 @@ settings, you won't see the cards.
 **Each server's narrator.** The GMs may give the narrator its own voice, such
 as gruff, poetic or wry, and choose how much description it adds.
 
+**The scene so far.** So that it carries on instead of starting fresh each
+time, the narrator is shown up to 5 lines it posted in the same place in the
+last 2 hours, oldest first. It is asked not to repeat their openings, images
+or descriptions of how someone looks. They are context only: nothing in them
+happens again, and nobody gets, pays or finds anything because of them. A
+new line may still mention what an earlier one described, such as a key
+someone was handed, but nothing in the game changes. Only
+posted narration is shown, not what anyone typed into `/do`, though a line may
+quote what a character said. A line stops being shown once its message is
+deleted or 🚩 reported. The AI that reads your `/do` and picks the action never
+sees them.
+
 **Narration language.** Narration is in the server's language: English unless
 the GMs chose another. You can pick your own with `/character language`; it
 applies to narration about you (your arrivals, departures, hunts and `/do`s).
@@ -416,8 +428,11 @@ describes: pronouns, species, background, demeanor and the start of the bio
 **Narration limits.** Each server has a daily limit on AI calls, and each
 player's actions are narrated at most about 20 times an hour. Past a limit,
 lines are simply posted plain. A narration that leaves out a name it must keep,
-runs too long, or names the place or planet you're in gets one more try, which
-counts as a second call.
+runs too long, names the place or planet you're in, repeats a phrase from
+an earlier line there, or (in a `/do`) brings in a character the action
+didn't name gets one more try, which counts as a second call. There
+is never more than one more try. A line that only repeats is posted as it was
+if the new one isn't better: it never turns into the plain line.
 
 ---
 
@@ -484,12 +499,17 @@ and each player can turn it off for themselves.
   post. The mods get a private link to it, and the 🚩 disappears again so your
   report stays discreet.
 - **What is sent to AI providers:** while AI is on, character and place names,
-  profiles, `/do` and `/me` text, your own private room's name (with a `/do`) and the
+  profiles, `/do` and `/me` text, your own private room's name (with a `/do`),
+  recent narration lines from the same place and the
   server's lore go to OpenRouter and the AI
   provider it routes to. The bot uses only providers that don't keep or train
   on what they receive.
 - **The AI log:** every AI exchange is kept for 30 days for the server's GMs,
   as a record if something is reported.
+- **Recent narration:** each narrated line is kept for a day, so the
+  narrator can see the scene so far. A line whose message is deleted or 🚩
+  reported is forgotten at once. Starting over doesn't remove lines that name
+  your old character; they expire within the day.
 
 Full details: [Privacy Policy](PRIVACY_POLICY.md) and
 [Terms of Service](TERMS_OF_SERVICE.md).
@@ -609,7 +629,9 @@ tools, which are under `/ai`.
   (`/character language`) wins for narration about them, and players can make
   it on any server. With no options, `/ai style` shows the current settings.
 - `/gm config narration` turns narration on or off, sets the daily and
-  per-player limits, and with no options shows the status.
+  per-player limits and how many earlier lines from the same place the
+  narrator sees (`scene-lines`, 0 to 8, default 5; 0 turns it off), and with
+  no options shows the status.
 - `/gm player ai-block` keeps one player's actions away from the AI.
 - `/me` is another name for `/do`, and `/ai audit` lists a `/me` as a `/do`.
   If you've limited who can use `/do`, or where, in Discord's **Server

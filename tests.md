@@ -969,6 +969,38 @@ On a server with AI narration on. Answer each question 👍 unless it says other
 - [ ] `npm run dev` starts the bot (it used to stop while loading commands,
   on their test files).
 
+## 34. The scene so far (2026-12-19)
+
+- [ ] In one place, three `/do`s in a row by two players → the later lines
+  follow on from the earlier ones and don't open the same way each time.
+- [ ] `/ai audit` after a line that repeated an earlier one → "repeated an
+  earlier line ("…"), rewritten" (or "not rewritten" / "kept the first").
+- [ ] Delete a narration message, or react 🚩 to it → the next line there
+  doesn't carry on from it.
+- [ ] A line in another place → not carried into this one.
+- [ ] `/gm config narration scene-lines:0` → lines are no longer kept or
+  shown; `/gm config narration` says "The narrator sees no earlier lines";
+  `scene-lines:3` → "up to 3 earlier lines". `/ai status` shows the same.
+- [ ] `/gm player ai-block` on a player → lines naming their character are no
+  longer shown to the narrator.
+- [ ] Narration off → no lines are kept.
+- [ ] With `CHARACTER_POSTS=false` (or Message Content refused at login),
+  delete a narration message → the next line there doesn't carry on from it;
+  typed messages are still left alone (no reposts).
+- [ ] React 🚩 to six narration lines within an hour → the sixth is also no
+  longer carried on (the mod-feed stops at five).
+- [ ] A line where a character kisses another, then that one's bio says 15 →
+  the line is no longer shown to the narrator.
+- [ ] `/do` "hand Kestrel the key to my ship" as roleplay, then Kestrel's
+  `/do` "pat my pockets" → her line usually doesn't say she has the key (the
+  paid check: 2 times in 6 it still did); her inventory is unchanged.
+- [ ] A narration line with "pad 3" in it, then another `/do` there → the new
+  line doesn't say "pad 3" (numbers are hidden from the narrator) and isn't a
+  plain line because of it.
+- [ ] Two characters talking in one place, then one `/do`s alone → if the
+  narration calls the other "she"/"he", `/ai audit` shows "brought in someone
+  the event didn't name ("she"), retried", and the post is narrated or plain.
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

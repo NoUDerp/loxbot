@@ -134,9 +134,53 @@ location you currently occupy.
   narration entirely with `/gm player ai-block`. Running `/gm config narration`
   with no options shows status, including today's bot-wide spend. The bot
   operator picks the model (any model on OpenRouter). Character and place names,
-  character profiles (below), `/do` text and any lore are sent to
+  character profiles (below), `/do` text, recent lines from the same place
+  (below) and any lore are sent to
   OpenRouter and the model's provider while narration is on — only to providers
   that don't keep or train on what they're sent.
+- **The scene so far** (2026-12-19). Both narrations — event lines and `/do` —
+  are shown up to 5 lines the bot posted in the same place in the last 2 hours,
+  oldest first, so a line carries on from them instead of starting fresh (on a
+  live port, 4 of 6 lines in a row had opened on the air and one character's
+  scar came up in 12 of 21). They are data, not instructions: nothing in them
+  happens again, and nobody receives, pays or finds anything because of them.
+  The AI that reads a `/do` and picks the action never sees them. Only posted
+  narration is kept, not what a player typed into `/do` (a narration may quote a
+  character's words), for a day; a line whose message is deleted or 🚩 reported
+  is forgotten at once (the bot now always receives Discord's deletion notices,
+  without message text unless character posts are on). When read, a line is left
+  out if it now holds a blocked word, names the character of a player now
+  blocked from the AI (the whole name or any word of it), or has romance in it
+  and names a character whose profile now says under 18; older lines fill their
+  places, and each is cut to 400 characters. A line that **repeats** an earlier
+  one gets one rewrite, told which words: a run of 5 or more words in a row, at
+  least 3 of them uncommon (3+ letters, not a common word, not one of the
+  event's own words — the same facts told again don't count), or the same first
+  4 words (at least 2 uncommon, none a name); every character's name, required
+  words and the place's own name never count, and lines mostly in a language
+  written without spaces aren't compared. The first line goes through the full
+  safety pass before any rewrite, and an unsafe one gets the plain line as
+  always. It is never a third call: a line already retried for a name, its
+  length or the setting is posted as it is. If the rewrite fails a check
+  (including its own safety pass), names the setting, still repeats or is
+  blocked by the provider, the first line is posted; an unsafe or blocked
+  rewrite still counts as a flag. A GM sets how many lines the narrator
+  sees with `/gm config narration scene-lines` (0–8, default 5; 0 records and
+  shows none); `/gm config narration` and `/ai status` say how many, and `/ai
+  audit` notes a repeat and how its rewrite went. Numbers are taken out of the
+  earlier lines the narrator sees, so none is carried into a line (the number
+  check would make it plain). A `/do` line that calls someone the event doesn't
+  name he or she (the narrator knew from the earlier lines who else was there)
+  gets one retry asking for only the event's characters; `/ai audit` notes it.
+  A `/do` narration can carry on what an earlier line described (a key handed
+  over): the narrator is told that only the event says what anyone has, which
+  cut it from 4 lines in 4 to 2 in 6. Nothing in the game changes. In the paid
+  checks (10 `/do`s in a row, 3 sequences, twice), the final code repeated an
+  earlier line in 19% of lines against 32% with the feature off; lines opening on
+  the air fell from 20 to 2 and mentions of looks from 2.8 a line to 1.8; about 1
+  line in 4 got a rewrite; 1 in 20 came out plain (a check stopped it; 1 in 90
+  off), and the safety check flagged a harmless line 3 times in 120 (0 in 90 off);
+  about 1 line in 6 mentions another character the `/do` didn't name.
 - **Content safety.** Everything the AI writes is checked before anyone sees it:
   rules for a teen (13+) audience in the AI's instructions, code checks (no links,
   pings, formatting tricks or hidden characters), a blocklist of slurs and hate

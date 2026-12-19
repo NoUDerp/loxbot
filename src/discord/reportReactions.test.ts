@@ -2,6 +2,7 @@ import Database from 'better-sqlite3';
 import { describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { listAudit, recordAudit } from '../db/repositories/aiAudit.js';
+import { recentSceneLines, recordSceneLine } from '../db/repositories/sceneLines.js';
 import { setModFeedChannelId } from '../db/repositories/config.js';
 
 const db = new Database(':memory:');
@@ -29,6 +30,25 @@ function fakeReaction(opts: { emoji?: string; authorId?: string; content?: strin
 const reporter = (id = 'u1') => ({ id, bot: false }) as never;
 
 describe('handleReportReaction', () => {
+  it('takes a reported narration line out of the scene so far (2026-12-19)', async () => {
+    const now = Date.now();
+    recordSceneLine(db, { channelId: 'c1', messageId: 'scene-r1', text: 'Vael slips in.', at: now });
+    recordSceneLine(db, { channelId: 'c1', messageId: 'scene-r2', text: 'Vael sits.', at: now });
+    const { reaction } = fakeReaction({ messageId: 'scene-r1' });
+    await handleReportReaction(reaction, reporter('scene-reporter'));
+    expect(recentSceneLines(db, 'c1', now, 8)).toEqual(['Vael sits.']);
+  });
+
+  it("forgets a reported line even past the reporter's hourly report limit (review, 2026-12-19)", async () => {
+    const now = Date.now();
+    for (let i = 0; i < 7; i++) recordSceneLine(db, { channelId: 'c-quota', messageId: `q${i}`, text: `Line ${i}.`, at: now });
+    for (let i = 0; i < 7; i++) {
+      const { reaction } = fakeReaction({ messageId: `q${i}` });
+      await handleReportReaction(reaction, reporter('quota-reporter'));
+    }
+    expect(recentSceneLines(db, 'c-quota', now, 8)).toEqual([]);
+  });
+
   it('logs a 🚩 on a bot message to the mod-feed and the audit, without quoting it, and removes the 🚩', async () => {
     setModFeedChannelId(db, 'feed');
     recordAudit(db, { at: Date.now(), kind: 'narration', output: 'Vael slips in.', outcome: 'posted' });

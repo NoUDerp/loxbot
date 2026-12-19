@@ -22,6 +22,7 @@
     "red-team": "tsx src/red-team.ts",
     "do:false-blocks": "tsx src/do-false-blocks.ts",
     "do:gate": "tsx src/do-gate.ts",
+    "scene:check": "tsx src/scene-check.ts",
     "lore:screen": "tsx src/lore-screen.ts",
     "lore:gate": "tsx src/lore-gate.ts",
     "profile:check": "tsx src/profile-check.ts",

@@ -13,7 +13,7 @@ import type { Db } from '../../types.js';
 import { loreForPrompt } from '../lore.js';
 import { givenPronouns, isYoung, namedPeople, profileForPrompt, screenLater } from '../profile.js';
 import { looksEnglish, narratorFirstPerson, pronounNotGiven, withoutFirstPersonSentences } from '../pronouns.js';
-import { consumeNarrationBudget, isAiBlocked, isNarrationEnabled, numberNotIn, settingNameIn, settingNote } from '../narration.js';
+import { consumeNarrationBudget, isAiBlocked, isNarrationEnabled, numberNotIn, othersNote, repeatNote, settingNameIn, settingNote } from '../narration.js';
 import { styleFor } from '../style.js';
 import type { Completer } from '../llmClient.js';
 import { alertMods } from '../safety/alerts.js';
@@ -32,6 +32,7 @@ import { ROOM_NAME_MAX } from '../../world/rooms.js';
 import { clarifyQuestion, confirmCraft, confirmDrop, confirmVehicle, interpreterPrompt, narratorPrompt, optionLabel, TEMPLATES } from './prompts.js';
 import { sceneText, type DoScene } from './scene.js';
 import { doTools, parseDoCall, type DoAction } from './tools.js';
+import { characterNames, FRESH_DETAIL_DEFAULT, placeNames, recentLinesFor, repeatedPhrase } from '../recentLines.js';
 
 /**
  * A screened "how or why" (or roleplay summary) can be at most this long. The interpreter is asked for
@@ -60,6 +61,8 @@ export interface RunDoDeps {
   vehicleFare: (placeId: string) => number | null;
   /** Count the player's own blocked words as strikes (off until the false-block check). */
   strikePlayer?: boolean;
+  /** With earlier lines here, ask for detail only where they haven't given it (default FRESH_DETAIL_DEFAULT; the paid check sets it). */
+  freshDetail?: boolean;
 }
 
 export type DoStage =
@@ -387,7 +390,11 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   // The player's own narration language, else the server's: chosen, never guessed from the text.
   const style = styleFor(db, { actorId: scene.userId });
   if (style.language) log.language = style.language;
-  const np = narratorPrompt(d.voice, scene, facts, manner, loreForPrompt(db), profiles, young, style);
+  // The scene so far (2026-12-19): this place's earlier lines, for the narrator only — never the interpreter,
+  // which picked the action above from the player's words and the scene alone.
+  const earlier = recentLinesFor(db, scene.locationId, now);
+  const np = narratorPrompt(d.voice, scene, facts, manner, loreForPrompt(db), profiles, young, style,
+    { lines: earlier, freshDetail: d.freshDetail ?? FRESH_DETAIL_DEFAULT });
   const ask = async (user: string) => (d.narrator.detailed
     ? await d.narrator.detailed(np.system, user)
     : { text: await d.narrator(np.system, user), moderated: false });
@@ -442,6 +449,30 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     return { text, dropped };
   };
   let checked = vet(res.text);
+  // With earlier lines, the narrator knows who else is here and may have them react ("she gives a slow nod") in a
+  // /do that doesn't name them; the pronoun check then made 10 lines in 180 plain (the re-check, 2026-12-19). Such a
+  // line gets one retry asking for only the event's characters; the retry must pass every check, or the plain
+  // line, as before. A call like any other for the cap and the daily share; it takes the place of the other retries.
+  const slip = 'reasons' in checked && earlier.length > 0 ? /^pronoun \("(.+)"\) nobody gave$/.exec(checked.reasons[0] ?? '')?.[1] : undefined;
+  let othersRetried = false;
+  if (slip) {
+    const again = !hitsBaseline(res.text) && !hitsServerTerm(db, res.text)
+      && isNarrationEnabled(db) && !isAiPaused(db, now) && !isAiBlocked(db, scene.userId)
+      && classifiersReady(d.classifiers) && (!d.narrator.ready || d.narrator.ready()) && consumeNarrationBudget(db, now, scene.userId);
+    const others: Record<string, unknown> = { pronoun: slip, retried: again };
+    log.others = others;
+    othersRetried = again;
+    if (again) {
+      const second = await ask(`${np.user}\n\n${othersNote(facts.keep, style.language)}`);
+      if (second.moderated) await narrationFlag("had its retry blocked by the model provider's moderation", undefined, 'The plain line was posted instead.');
+      const next = second.text && !second.moderated ? vet(second.text) : null;
+      if (next && !('reasons' in next)) {
+        others.replaced = true;
+        checked = next;
+        output = second.text;
+      } else others.kept = second.moderated ? 'provider moderation' : next ? next.reasons.join('; ') : 'no narration';
+    }
+  }
   if ('reasons' in checked) {
     if (checked.dropped.length) log.narration = { dropped: checked.dropped }; // a later fallback keeps it (review, 2026-12-17)
     return fallback(checked.reasons);
@@ -454,12 +485,14 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const needed = [...facts.keep, ...facts.facts, manner ?? '', input.text];
   const capitals = { capitals: !style.language };
   const named = settingNameIn(checked.text, scene, needed, capitals);
+  let settingRetried = false;
   if (named) {
-    const again = !hitsBaseline(res.text) && !hitsServerTerm(db, res.text)
+    const again = !othersRetried && !hitsBaseline(res.text) && !hitsServerTerm(db, res.text)
       && isNarrationEnabled(db) && !isAiPaused(db, now) && !isAiBlocked(db, scene.userId)
       && classifiersReady(d.classifiers) && (!d.narrator.ready || d.narrator.ready()) && consumeNarrationBudget(db, now, scene.userId);
     const setting: Record<string, unknown> = { named, retried: again };
     log.setting = setting;
+    settingRetried = again;
     if (again) {
       const second = await ask(`${np.user}\n\n${settingNote(named, facts.keep, style.language)}`);
       // A blocked retry still counts, but the first line, which passed, goes on to the safety pass (review, 2026-12-17).
@@ -474,12 +507,8 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     }
   }
   const { text, dropped } = checked;
-  const v = await checkAiOutput(
-    db,
-    text,
-    { maxChars: DO_NARRATION_MAX_CHARS, singleLine: true, facts: [...facts.keep, ...facts.facts, scene.place, scene.planet].join(' '), young, language: style.language },
-    d.classifiers,
-  );
+  const outputChecks = { maxChars: DO_NARRATION_MAX_CHARS, singleLine: true, facts: [...facts.keep, ...facts.facts, scene.place, scene.planet].join(' '), young, language: style.language };
+  const v = await checkAiOutput(db, text, outputChecks, d.classifiers);
   // Unchecked bios are screened now, for next time — after this narration's own calls and checks.
   screenLater(db, ids, d.classifiers, now);
   const droppedNote = dropped.length ? { dropped } : {};
@@ -488,7 +517,42 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     if (v.flagged) await narrationFlag(`failed the safety check (${categories(v)})`, v);
     return fallback(v.reasons);
   }
-  output = v.text;
-  log.narration = { ...reasonsOf(v), ...droppedNote };
-  return finish('narrated', outcome.privateReply, withSubtext(v.text), 'posted');
+  // A narration that repeats an earlier line here gets one rewrite (the scene so far, 2026-12-19) — after the
+  // safety pass, so a rewrite never hides an unsafe first line (review) — unless the setting retry already made a
+  // second call: never a third. The rewrite replaces the first only if it passes the free checks, doesn't name
+  // the setting, doesn't repeat and passes the safety pass itself; otherwise the first, which passed, is posted:
+  // repetition never brings the plain line. An unsafe or moderated rewrite is flagged all the same. A call like
+  // any other for the cap and the daily share.
+  let posted = v;
+  const ignore = [...names, ...placeNames(scene), ...characterNames(db)];
+  const repeated = repeatedPhrase(v.text, earlier, ignore, given);
+  if (repeated) {
+    const again = !settingRetried && !othersRetried && !hitsBaseline(output ?? '') && !hitsServerTerm(db, output ?? '')
+      && isNarrationEnabled(db) && !isAiPaused(db, now) && !isAiBlocked(db, scene.userId)
+      && classifiersReady(d.classifiers) && (!d.narrator.ready || d.narrator.ready()) && consumeNarrationBudget(db, now, scene.userId);
+    const repeat: Record<string, unknown> = { phrase: repeated, retried: again };
+    log.repeat = repeat;
+    if (again) {
+      const second = await ask(`${np.user}\n\n${repeatNote(repeated, style.language)}`);
+      if (second.moderated) await narrationFlag("had its rewrite blocked by the model provider's moderation", undefined, 'Its first line, which passed, was posted instead.');
+      const next = second.text && !second.moderated ? vet(second.text) : null;
+      const why = second.moderated ? 'provider moderation' : !next ? 'no narration'
+        : 'reasons' in next ? next.reasons.join('; ')
+        : settingNameIn(next.text, scene, needed, capitals) ? 'named the setting'
+        : repeatedPhrase(next.text, earlier, ignore, given) ? 'still repeats'
+        : null;
+      const v2 = why === null && next && !('reasons' in next) ? await checkAiOutput(db, next.text, outputChecks, d.classifiers) : null;
+      if (v2?.ok) {
+        repeat.replaced = v.text; // the operator's: withheld text isn't shown to GMs
+        posted = v2;
+        output = second.text;
+      } else {
+        repeat.kept = `first (${v2 ? `safety check: ${categories(v2)}` : why})`;
+        if (v2?.flagged) await narrationFlag(`had its rewrite fail the safety check (${categories(v2)})`, v2, 'Its first line, which passed, was posted instead.');
+      }
+    }
+  }
+  output = posted.text;
+  log.narration = { ...reasonsOf(posted), ...droppedNote };
+  return finish('narrated', outcome.privateReply, withSubtext(posted.text), 'posted');
 }

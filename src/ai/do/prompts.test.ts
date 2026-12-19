@@ -64,3 +64,32 @@ describe('/do prompts', () => {
     expect(TEMPLATES.cooldown(9)).toContain('9s');
   });
 });
+
+describe('narratorPrompt with the scene so far (2026-12-19)', () => {
+  const facts = { facts: ['Kestrel eats a Ration Bar.'], keep: ['Kestrel', 'Ration Bar'] };
+  const where = { place: 'Main Complex', planet: 'Retaw' };
+  const lines = ['Rain hammers the walkway.'];
+
+  it('is unchanged without earlier lines', async () => {
+    const { narratorPrompt: np } = await import('./prompts.js');
+    expect(np('X', where, facts, 'hungrily', null, [], [], undefined, { lines: [] })).toEqual(np('X', where, facts, 'hungrily'));
+  });
+
+  it('adds only the rule and the earlier lines, before what happened', async () => {
+    const { narratorPrompt: np } = await import('./prompts.js');
+    const { SCENE_RULE, sceneBlock } = await import('../narration.js');
+    const plain = np('X', where, facts, 'hungrily');
+    const withScene = np('X', where, facts, 'hungrily', null, [], [], undefined, { lines });
+    expect(withScene.system.replace(`\n${SCENE_RULE}`, '')).toBe(plain.system);
+    expect(withScene.user.replace(`${sceneBlock(lines)}\n`, '')).toBe(plain.user);
+    expect(withScene.user.indexOf('Earlier here')).toBeLessThan(withScene.user.indexOf('What happened:'));
+  });
+
+  it('with fresh detail, asks for detail only where it is new (optional, measured on its own)', async () => {
+    const { narratorPrompt: np } = await import('./prompts.js');
+    const fresh = np('X', where, facts, undefined, null, [], [], undefined, { lines, freshDetail: true });
+    expect(fresh.system).toContain("shown in what you notice; only detail the earlier lines haven't already given. No game words");
+    const noLines = np('X', where, facts, undefined, null, [], [], undefined, { lines: [], freshDetail: true });
+    expect(noLines).toEqual(np('X', where, facts));
+  });
+});

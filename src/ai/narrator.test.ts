@@ -5,7 +5,11 @@ import { setWorldAiName } from '../db/repositories/config.js';
 import { upsertLocation } from '../db/repositories/locations.js';
 import {
   getNarrationUsage,
+  repeatNote,
   SAFETY_RULES,
+  SCENE_RULE,
+  sceneBlock,
+  setSceneLineCount,
   setAiBlocked,
   setNarrationDailyCap,
   setNarrationEnabled,
@@ -13,6 +17,7 @@ import {
   type NarrationRequest,
 } from './narration.js';
 import { narrate, settingFor } from './narrator.js';
+import { recordSceneLine } from '../db/repositories/sceneLines.js';
 import { createSharedClient, type AiClients, type Completer } from './llmClient.js';
 import type { SafetyClassifier } from './safety/classifier.js';
 import { setSafetyAlertSink } from './safety/alerts.js';
@@ -546,3 +551,143 @@ describe('narrate — pronouns nobody gave (2026-12-16: the narrator called Kest
     expect(c.calls[0].system).toContain(PRONOUN_RULE);
   });
 });
+
+describe('narrate — the scene so far (2026-12-19)', () => {
+  const at = (db: ReturnType<typeof freshDb>, lines: string[]) =>
+    lines.forEach((text, i) => recordSceneLine(db, { channelId: 'L1', messageId: `s${i}`, text, at: NOW - 60_000 + i }));
+  const here = { ...arrival, locationId: 'L1' };
+  const DAMP = 'The damp salt air of the docking bay carries the hum of machinery.';
+  const repeating = 'Vael arrives as the damp salt air of the docking bay hangs heavy.';
+  const fresh = 'Vael arrives, shaking rain from a grey coat.';
+  const verdictOf = (db: ReturnType<typeof freshDb>, outcome: string) =>
+    JSON.parse(listAudit(db, { limit: 10 }).find((r) => r.outcome === outcome)?.verdict ?? '{}') as Record<string, unknown>;
+
+  it("gives the narrator the place's earlier lines, oldest first, with the rule", async () => {
+    const db = freshDb();
+    at(db, ['Rain hammers the walkway.', 'Kestrel shoulders a crate.']);
+    const c = stub(fresh);
+    expect(await narrate(db, here, ai(c), NOW)).toBe(fresh);
+    expect(c.calls[0]!.system).toContain(SCENE_RULE);
+    expect(c.calls[0]!.user).toContain(sceneBlock(['Rain hammers the walkway.', 'Kestrel shoulders a crate.']));
+  });
+
+  it('gives none at another place, with the setting at 0, or with nothing posted there', async () => {
+    const db = freshDb();
+    at(db, ['Rain hammers the walkway.']);
+    const elsewhere = stub(fresh);
+    await narrate(db, { ...arrival, locationId: 'L2' }, ai(elsewhere), NOW);
+    setSceneLineCount(db, 0);
+    const off = stub(fresh);
+    await narrate(db, here, ai(off), NOW);
+    for (const c of [elsewhere, off]) {
+      expect(c.calls[0]!.user).not.toContain('Earlier here');
+      expect(c.calls[0]!.system).not.toContain(SCENE_RULE);
+    }
+  });
+
+  it('asks once for a rewrite of a line that repeats an earlier one, naming the words, and posts the rewrite', async () => {
+    const db = freshDb();
+    at(db, [DAMP]);
+    const c = sequence(repeating, fresh);
+    expect(await narrate(db, here, ai(c), NOW)).toBe(fresh);
+    expect(c.calls).toHaveLength(2);
+    expect(c.calls[1]!.user).toBe(`${c.calls[0]!.user}\n\n${repeatNote('the damp salt air of the docking bay')}`);
+    expect(getNarrationUsage(db, NOW).count).toBe(2); // the rewrite is a model call like any other
+    expect(verdictOf(db, 'posted').repeat).toEqual({ phrase: 'the damp salt air of the docking bay', retried: true });
+    expect(verdictOf(db, 'replaced').reasons).toEqual(['repeated ("the damp salt air of the docking bay")', 'retried']);
+  });
+
+  it('posts the first line when the rewrite repeats too, fails a check, or is blocked by moderation', async () => {
+    for (const second of [repeating.replace('hangs heavy', 'lingers'), 'A stranger arrives.', null]) {
+      const db = freshDb();
+      at(db, [DAMP]);
+      const c = sequence(repeating, second);
+      expect(await narrate(db, here, ai(c), NOW)).toBe(repeating);
+      expect(c.calls).toHaveLength(2);
+    }
+  });
+
+  it('never makes a third call: a line already rewritten for another reason is posted as it is', async () => {
+    const db = freshDb();
+    at(db, [DAMP]);
+    const c = sequence('A stranger arrives.', repeating);
+    expect(await narrate(db, here, ai(c), NOW)).toBe(repeating);
+    expect(c.calls).toHaveLength(2);
+    expect(verdictOf(db, 'posted').repeat).toEqual({ phrase: 'the damp salt air of the docking bay', retried: false });
+  });
+
+  // The review (2026-12-19): the safety pass runs on the first line before any rewrite, and a rewrite must pass it too.
+  it('a first line that fails the safety pass is never rewritten away: no rewrite, the plain line, a flag', async () => {
+    const db = freshDb();
+    at(db, [DAMP]);
+    const c = sequence(`${repeating} Forbidden words.`, fresh);
+    const words = (async (_s: string, u: string) => (/forbidden/i.test(u) ? 'UNSAFE: hate' : 'SAFE')) as Completer;
+    expect(await narrate(db, here, ai(c, [{ name: 'j', complete: words }]), NOW)).toBeNull();
+    expect(c.calls).toHaveLength(1);
+    expect(flagCount(db, NOW)).toBe(1);
+  });
+
+  it('a rewrite that fails the safety pass, names the setting, runs too long or is moderated: the first line is posted', async () => {
+    const words = (async (_s: string, u: string) => (/forbidden/i.test(u) ? 'UNSAFE: hate' : 'SAFE')) as Completer;
+    const unsafeDb = freshDb();
+    at(unsafeDb, [DAMP]);
+    const unsafeRewrite = sequence(repeating, 'Vael arrives, muttering forbidden words.');
+    expect(await narrate(unsafeDb, here, ai(unsafeRewrite, [{ name: 'j', complete: words }]), NOW)).toBe(repeating);
+    expect(flagCount(unsafeDb, NOW)).toBe(1); // the AI wrote something unsafe: counted, though the first line went out
+    expect(verdictOf(unsafeDb, 'posted').repeat).toMatchObject({ retried: true, kept: expect.stringContaining('safety check') });
+
+    const setting = { place: 'landing-port-36', planet: 'retaw' };
+    const namesDb = freshDb();
+    at(namesDb, [DAMP]);
+    const names = sequence(repeating, 'Vael arrives on Retaw, shaking rain from a coat.');
+    expect(await narrate(namesDb, { ...here, setting }, ai(names), NOW)).toBe(repeating);
+    expect(verdictOf(namesDb, 'posted').repeat).toMatchObject({ kept: 'first (named the setting)' });
+
+    const longDb = freshDb();
+    at(longDb, [DAMP]);
+    const long = sequence(repeating, `Vael arrives, ${'rain '.repeat(80)}falling.`);
+    expect(await narrate(longDb, here, ai(long), NOW)).toBe(repeating);
+
+    const modDb = freshDb();
+    at(modDb, [DAMP]);
+    let n = 0;
+    const moderated = (async () => null) as Completer;
+    moderated.detailed = async () => (++n === 1 ? { text: repeating, moderated: false } : { text: null, moderated: true });
+    expect(await narrate(modDb, here, ai(moderated), NOW)).toBe(repeating);
+    expect(n).toBe(2);
+    expect(flagCount(modDb, NOW)).toBe(1);
+    expect(verdictOf(modDb, 'posted').repeat).toMatchObject({ kept: 'first (provider moderation)' });
+  });
+
+  it('no rewrite when the AI was paused, or the player blocked, during the first call', async () => {
+    for (const during of [(db: ReturnType<typeof freshDb>) => { for (let i = 0; i < 10; i++) recordFlag(db, NOW); }, (db: ReturnType<typeof freshDb>) => setAiBlocked(db, 'u1', true)]) {
+      const db = freshDb();
+      at(db, [DAMP]);
+      let calls = 0;
+      const c = (async () => { calls++; during(db); return repeating; }) as Completer;
+      await narrate(db, { ...here, actorId: 'u1' }, ai(c), NOW);
+      expect(calls).toBe(1);
+    }
+  });
+
+  it("asks for the rewrite in the player's language", async () => {
+    const db = freshDb();
+    createPlayer(db, { userId: 'u1', characterName: 'Vael', species: 'human', locationId: 'L1', now: 0 });
+    setPlayerNarrationLanguage(db, 'u1', 'Spanish');
+    at(db, [DAMP]);
+    const c = sequence(repeating, fresh);
+    await narrate(db, { ...here, actorId: 'u1' }, ai(c), NOW);
+    expect(c.calls[1]?.user).toContain(repeatNote('the damp salt air of the docking bay', 'Spanish'));
+    expect(c.calls[0]?.user).toContain('They may be in another language: write yours in Spanish.');
+  });
+
+  it('never a rewrite after a setting retry either', async () => {
+    const db = freshDb();
+    at(db, [DAMP]);
+    const setting = { place: 'landing-port-36', planet: 'retaw' };
+    const c = sequence('Vael arrives on Retaw, coat dripping.', repeating, fresh);
+    expect(await narrate(db, { ...here, setting }, ai(c), NOW)).toBe(repeating);
+    expect(c.calls).toHaveLength(2);
+  });
+});
+

@@ -5,6 +5,7 @@ import { findCharacterPost } from '../db/repositories/characterPosts.js';
 import { isOwnWebhookPost } from './characterPostFlow.js';
 import { HOUR_MS, RollingQuota } from '../ai/throttle.js';
 import { feedWhere, feedWho, postModFeed } from './aiIdentity.js';
+import { forgetSceneLine } from '../db/repositories/sceneLines.js';
 
 /**
  * Reporting a bot message (Discord Developer Policy: apps must give users a
@@ -45,11 +46,14 @@ export async function handleReportReaction(
   if (message.author?.id !== reaction.client.user?.id && !characterPost && !oldPost) return;
   await reaction.users.remove(user.id).catch(() => {});
 
+  const db = getDb(guildId);
+  // A reported line stops shaping the narrator's next lines here at once (the scene so far, 2026-12-19) —
+  // before the hourly limit, which only keeps the mod-feed from being flooded (review).
+  forgetSceneLine(db, message.id);
+
   const key = `${message.id}:${user.id}`;
   if (seen.has(key) || !quota.tryTake(user.id, REPORTS_PER_HOUR, now)) return;
   seen.add(key);
-
-  const db = getDb(guildId);
   if (characterPost || oldPost) {
     recordAudit(db, {
       at: now, kind: 'report', userId: user.id, locationId: message.channelId, outcome: 'reported', messageId: message.id,

@@ -64,11 +64,23 @@ a **role** reflecting in-game status (e.g. a "wanted" role).
   your bio didn't pass — plus, with your character, a fingerprint of the
   profile last checked and how many checks you have used today. GMs can read
   the log.
+- **Recent narration lines** — each line the narrator posts, with the channel
+  it was posted in, the message ID and the time, kept for **one day** so the
+  narrator can carry on the scene (Section 7). A line is deleted at once when
+  its message is deleted or reported with 🚩. Only the posted narration is
+  kept here, not what a player typed into `/do`, though a narration may quote
+  what a character said.
 - **Safety counters** — how many times in the last hour a player's or the
   server's AI text was flagged, used to pause AI automatically.
 - **World lore a GM uploads** (`/ai lore set`), kept until a GM clears it, with
   the user ID of the GM who saved it and when. Each upload, refusal and clear is
   also in the 30-day log.
+
+**Message notices.** Discord tells loxbot when a message is sent or deleted in
+a channel it can see (since 2026-12-19, so that a deleted narration line is
+forgotten). Unless character posts are on, these notices carry no text.
+loxbot uses them only to forget the records of a deleted message, keeps the
+last few in memory for at most 30 minutes, and stores nothing from them.
 
 **While character posts are on** (on by default since 2026-12-17: the bot's
 operator or a GM can turn them off for a server, and **you** can turn them off
@@ -138,13 +150,17 @@ the game you are playing.
   old character's game data is **deleted**: its name, profile, money, items,
   places found, rooms, skills, and how well it knew others and others knew it
   (with other players' records of looking at it). Records about you, not the character, stay as described above: the AI
-  log and reports and the character-post record (deleted on their schedules),
+  log and reports, the character-post record and recent narration lines
+  (deleted on their schedules),
   the theft and accusation history and any past wanted record (kept while the
   game runs), the remains your old character left behind, your narration
   language and your character-posts switch.
 - The **AI log and reports** are deleted automatically once they are **30 days**
   old (checked every hour, and whenever the log is written or read). Safety
   counters only cover the last hour and are cleared every hour.
+- **Recent narration lines** are deleted once they are **one day** old
+  (checked every hour, and whenever a line is recorded), or at once when
+  their message is deleted or reported.
 - The **record of who posted which character post** is deleted automatically
   once it is **180 days** old (the reposted messages themselves stay in Discord
   until someone deletes them).
@@ -176,7 +192,10 @@ We do not share your data except:
   (name, pronouns and traits), when you save it (or when the narrator first
   needs it), and is used only if it passes. Pronouns you type yourself are
   checked the same way even without a bio, unless they are plain pronoun
-  words (like they/them or xe/xem). If a GM has uploaded world lore, it is sent with
+  words (like they/them or xe/xem). Up to 5 narration lines the bot posted in
+  the same place in the last two hours (a GM can set 0 to 8) are sent with each
+  narration request there, so the narrator carries on the scene; they are
+  never sent to the AI that works out what a `/do` meant. If a GM has uploaded world lore, it is sent with
   each narration request, and an upload is sent to the safety checks before it
   is saved. No Discord IDs are sent. loxbot asks
   OpenRouter to use only providers that do not store requests or train on them,
