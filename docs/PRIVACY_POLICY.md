@@ -64,6 +64,11 @@ a **role** reflecting in-game status (e.g. a "wanted" role).
   your bio didn't pass — plus, with your character, a fingerprint of the
   profile last checked and how many checks you have used today. GMs can read
   the log.
+- **Recent narration lines** — each line the narrator posts, with the channel
+  it was posted in, the message ID and the time, kept for **one day** so the
+  narrator can carry on the scene (Section 7). A line is deleted at once when
+  its message is deleted or reported with 🚩. Nothing a player typed is kept
+  here, only the posted narration.
 - **Safety counters** — how many times in the last hour a player's or the
   server's AI text was flagged, used to pause AI automatically.
 - **World lore a GM uploads** (`/ai lore set`), kept until a GM clears it, with
@@ -145,6 +150,9 @@ the game you are playing.
 - The **AI log and reports** are deleted automatically once they are **30 days**
   old (checked every hour, and whenever the log is written or read). Safety
   counters only cover the last hour and are cleared every hour.
+- **Recent narration lines** are deleted once they are **one day** old
+  (checked every hour, and whenever a line is recorded), or at once when
+  their message is deleted or reported.
 - The **record of who posted which character post** is deleted automatically
   once it is **180 days** old (the reposted messages themselves stay in Discord
   until someone deletes them).
@@ -176,7 +184,10 @@ We do not share your data except:
   (name, pronouns and traits), when you save it (or when the narrator first
   needs it), and is used only if it passes. Pronouns you type yourself are
   checked the same way even without a bio, unless they are plain pronoun
-  words (like they/them or xe/xem). If a GM has uploaded world lore, it is sent with
+  words (like they/them or xe/xem). Up to 5 narration lines the bot posted in
+  the same place in the last two hours (a GM can set 0 to 8) are sent with each
+  narration request there, so the narrator carries on the scene; they are
+  never sent to the AI that works out what a `/do` meant. If a GM has uploaded world lore, it is sent with
   each narration request, and an upload is sent to the safety checks before it
   is saved. No Discord IDs are sent. loxbot asks
   OpenRouter to use only providers that do not store requests or train on them,

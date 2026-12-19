@@ -134,9 +134,31 @@ location you currently occupy.
   narration entirely with `/gm player ai-block`. Running `/gm config narration`
   with no options shows status, including today's bot-wide spend. The bot
   operator picks the model (any model on OpenRouter). Character and place names,
-  character profiles (below), `/do` text and any lore are sent to
+  character profiles (below), `/do` text, recent lines from the same place
+  (below) and any lore are sent to
   OpenRouter and the model's provider while narration is on — only to providers
   that don't keep or train on what they're sent.
+- **The scene so far** (2026-12-19). Both narrations — event lines and `/do` —
+  are shown up to 5 lines the bot posted in the same place in the last 2 hours,
+  oldest first, so a line carries on from them instead of starting fresh (on a
+  live port, 4 of 6 lines in a row had opened on the air and one character's
+  scar came up in 12 of 21). They are data, not instructions: nothing in them
+  happens again, and nobody receives, pays or finds anything because of them.
+  The AI that reads a `/do` and picks the action never sees them. Only posted
+  narration is kept, never what a player typed, for a day; a line whose message
+  is deleted or 🚩 reported is forgotten at once. When read, a line that now
+  holds a blocked word, or names the character of a player now blocked from the
+  AI, is left out, and each is cut to 400 characters. A line that **repeats** an
+  earlier one gets one rewrite, told which words: a run of 5 or more words in a
+  row, at least 3 of them uncommon, or the same first 4 words (at least 2
+  uncommon, none a name); names, required words and the place's own name never
+  count, and lines in a language written without spaces aren't compared. It is
+  never a third call: a line already retried for a name, its length or the
+  setting is posted as it is. If the rewrite fails a check, names the setting or
+  still repeats, the first line is posted. A GM sets how many lines the narrator
+  sees with `/gm config narration scene-lines` (0–8, default 5; 0 records and
+  shows none); `/gm config narration` and `/ai status` say how many, and `/ai
+  audit` notes a repeat and how its rewrite went.
 - **Content safety.** Everything the AI writes is checked before anyone sees it:
   rules for a teen (13+) audience in the AI's instructions, code checks (no links,
   pings, formatting tricks or hidden characters), a blocklist of slurs and hate

@@ -969,6 +969,22 @@ On a server with AI narration on. Answer each question 👍 unless it says other
 - [ ] `npm run dev` starts the bot (it used to stop while loading commands,
   on their test files).
 
+## 34. The scene so far (2026-12-19)
+
+- [ ] In one place, three `/do`s in a row by two players → the later lines
+  follow on from the earlier ones and don't open the same way each time.
+- [ ] `/ai audit` after a line that repeated an earlier one → "repeated an
+  earlier line ("…"), rewritten" (or "not rewritten" / "kept the first").
+- [ ] Delete a narration message, or react 🚩 to it → the next line there
+  doesn't carry on from it.
+- [ ] A line in another place → not carried into this one.
+- [ ] `/gm config narration scene-lines:0` → lines are no longer kept or
+  shown; `/gm config narration` says "The narrator sees no earlier lines";
+  `scene-lines:3` → "up to 3 earlier lines". `/ai status` shows the same.
+- [ ] `/gm player ai-block` on a player → lines naming their character are no
+  longer shown to the narrator.
+- [ ] Narration off → no lines are kept.
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.
