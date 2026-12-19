@@ -371,6 +371,12 @@ describe('buildNarrationPrompt with the scene so far (2026-12-19)', () => {
     expect(sceneBlock(lines, 'Japanese').endsWith('\nThey may be in another language: write yours in Japanese.')).toBe(true);
   });
 
+  it("the scene rule says earlier lines never decide what anyone has (the paid check's handover)", async () => {
+    const { SCENE_RULE } = await import('./narration.js');
+    expect(SCENE_RULE).toContain('nobody receives, pays or finds anything because of them');
+    expect(SCENE_RULE.endsWith('Never say anyone has, holds, carries or was given an item, money, a key or a ship because an earlier line said so: only the event says what anyone has.')).toBe(true);
+  });
+
   it("the rewrite note names the repeated words, in the line's language", async () => {
     const { repeatNote } = await import('./narration.js');
     expect(repeatNote('the damp salt air')).toBe('Your last line repeats "the damp salt air" from an earlier line here. Write it again without that phrase or image, keeping everything else the rules ask for.');

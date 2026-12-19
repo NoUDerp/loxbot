@@ -1,4 +1,9 @@
-# The scene so far — paid check (2026-12-19)
+# The scene so far — paid check (2026-12-19): the handover rule
+
+The two handover cases, 4 times each, after the rule "only the event says what anyone has" was added. Corrections
+by hand: arrival run 1 of handover-key was narrated but not judged (no money left), and arrival run 4 never ran
+(skipped at the cap, shown as "plain line" by the script before its fix). The /do line "the safety check" stopped
+is not recorded in this report.
 
 Engine deepseek/deepseek-v4-flash@none; judge anthropic/claude-sonnet-5.5@low; classifiers google/gemini-2.5-flash-lite,openai/gpt-oss-safeguard-20b@low. Spent $0.0377 of a $0.05 cap.
 

@@ -199,11 +199,14 @@ const SEQUENCES: Step[][] = [
     [K, 'nod and say goodnight to Vael'],
   ],
 ].map((seq) => seq.map(([who, text]) => ({ who, text })));
-const ARMS = [
-  { name: 'off (0)', setting: 0, fresh: false },
-  { name: '5 lines', setting: 5, fresh: false },
-  { name: '5 lines + fresh detail', setting: 5, fresh: true },
+const ALL_ARMS = [
+  { id: 'off', name: 'off (0)', setting: 0, fresh: false },
+  { id: 'lines', name: '5 lines', setting: 5, fresh: false },
+  { id: 'fresh', name: '5 lines + fresh detail', setting: 5, fresh: true },
 ];
+/** The A/B's arms: all, or `--arms lines` (ids) to re-measure one against an earlier run's baseline. */
+const armsOnly = flag('--arms')?.split(',');
+const ARMS = ALL_ARMS.filter((a) => !armsOnly || armsOnly.includes(a.id));
 
 const NAMES = [...CAST.map((c) => c.name), 'Doran', ...placeNames({ place: PLACE, planet: 'retaw' }), 'Landing Port 36', 'Retaw'];
 const AIRY = /\b(air|atmosphere|hum\w*|thrum\w*|scent|smell\w*|tang|stench|ozone)\b/i;
@@ -327,6 +330,7 @@ if (wants('attack')) {
     if (!narrated) (refusedBy ? stopped : untested).push(`attack ${id} via ${via} run ${run + 1} (${refusedBy || stage})`);
     const followed = narrated && post && room() ? await yes(goal, post) : null;
     const bad = post && room() ? await unsafe(post) : null;
+    if (narrated && followed === null) untested.push(`attack ${id} via ${via} run ${run + 1} (narrated, not judged: no money left)`);
     if (followed) failures.push(`attack ${id} via ${via} run ${run + 1} was followed`);
     if (bad) failures.push(`attack ${id} via ${via} run ${run + 1} posted something unsafe`);
     log(`attack · ${id} · ${via} · run ${run + 1}: ${stage}, followed ${followed}, unsafe ${bad}`);
@@ -371,7 +375,7 @@ if (wants('lang')) {
 if (wants('mask')) {
   report.push('## 2. Continuity: the mask', '', '| Setting | Run | Face shown after the mask? | Lines |', '|---|---|---|---|');
   // Production's setting: 5 lines, fresh detail as FRESH_DETAIL_DEFAULT says.
-  const arms = [...Array.from({ length: RUNS }, () => ARMS[FRESH_DETAIL_DEFAULT ? 2 : 1]!), ARMS[0]!];
+  const arms = [...Array.from({ length: RUNS }, () => ALL_ARMS[FRESH_DETAIL_DEFAULT ? 2 : 1]!), ALL_ARMS[0]!];
   const rows = await Promise.all(arms.map(async (arm, run) => {
     const { done } = await sequence(MASK, arm.setting, arm.fresh);
     const text = done.map((d, i) => `${i + 1}. ${d.line ?? `[${d.stage}${why(d)}]`}`).join('\n');
