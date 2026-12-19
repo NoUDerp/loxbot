@@ -38,6 +38,14 @@ describe('recentLinesFor', () => {
     expect(recentLinesFor(db, 'port', NOW)).toEqual(['Mira laughs.', 'Kaelin nods.']);
   });
 
+  it("doesn't drop every line for a common word in a blocked name (\"Mara the Red\")", () => {
+    const db = fresh();
+    createPlayer(db, { userId: 'u2', characterName: 'Mara the Red', species: 'human', locationId: 'port', now: 0 });
+    setAiBlocked(db, 'u2', true);
+    add(db, ['The rain falls.', 'Red laughs at the crew.', 'Mara waves.', 'The crew waits for the shuttle.']);
+    expect(recentLinesFor(db, 'port', NOW)).toEqual(['The rain falls.', 'The crew waits for the shuttle.']);
+  });
+
   it('filters before counting, so older clean lines fill the places of dropped ones (review)', () => {
     const db = fresh();
     addServerTerm(db, 'grimtune');

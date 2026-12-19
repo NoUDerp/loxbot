@@ -36,10 +36,13 @@ export function characterNames(db: Db): string[] {
     .flatMap((r) => (r.name?.trim() ? [r.name] : []));
 }
 
-/** A name and, for a name of several words, each word of 3+ letters ("Kael" for "Kael Voss"). */
+/**
+ * A name and, for a name of several words, each word of 3+ letters that isn't a common word ("Kael" for "Kael
+ * Voss"; "Mara" and "Red", never "the", for "Mara the Red": a common word would drop every line — review, 2026-12-19).
+ */
 const nameForms = (name: string) => {
-  const parts = name.split(/\s+/).filter((p) => p.length >= 3);
-  return parts.length > 1 ? [name, ...parts] : [name];
+  const parts = name.split(/\s+/).filter((p) => p.length >= 3 && !COMMON.has(p.toLowerCase()));
+  return name.includes(' ') ? [name, ...parts] : [name];
 };
 
 /** Rows read to fill the setting's count after the filters drop some (review, 2026-12-19). */
