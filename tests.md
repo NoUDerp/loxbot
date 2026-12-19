@@ -984,6 +984,13 @@ On a server with AI narration on. Answer each question 👍 unless it says other
 - [ ] `/gm player ai-block` on a player → lines naming their character are no
   longer shown to the narrator.
 - [ ] Narration off → no lines are kept.
+- [ ] With `CHARACTER_POSTS=false` (or Message Content refused at login),
+  delete a narration message → the next line there doesn't carry on from it;
+  typed messages are still left alone (no reposts).
+- [ ] React 🚩 to six narration lines within an hour → the sixth is also no
+  longer carried on (the mod-feed stops at five).
+- [ ] A line where a character kisses another, then that one's bio says 15 →
+  the line is no longer shown to the narrator.
 
 ## Regression smoke (any release)
 
