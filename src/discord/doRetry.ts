@@ -71,7 +71,7 @@ export async function runDoWithRetry(
       time: DO_RETRY_WINDOW_MS,
     }).catch(() => null);
     if (!press) {
-      await interaction.editReply({ content: `Not sent. Use \`/do\` again when you're ready.\n${quoted}`, components: [] }).catch(() => {});
+      await interaction.editReply({ content: `Not sent. Use \`/${interaction.commandName}\` again when you're ready.\n${quoted}`, components: [] }).catch(() => {});
       return null;
     }
     const left = outcome.retryAt - clock.now();

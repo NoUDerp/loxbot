@@ -1038,6 +1038,7 @@ chosen.
 | `/profile` | Change species, origin and demeanor (picked from the server's lists; each saves at once) and, through the Edit Character form, name, pronouns, bio and portrait (2026-12-17) |
 | `/register name species` | Fallback character creation (no bio/traits/nickname) |
 | `/do text:<…>` | Say what your character does in your own words; the AI picks one game action (risky ones ask you first) and narrates it (when narration is on) |
+| `/me text:<…>` | Another name for `/do` (2026-12-19): the same text, code, limits and per-player wait (a `/me` counts as a `/do`). Discord's own built-in `/me` (italic text, no bot) also shows in the list |
 | `/move` | Travel to a linked location; choose walk (free) or vehicle (fare) where allowed |
 | `/map` | Your fog-of-war map (private reply) |
 | `/weather` | Current weather where you stand |

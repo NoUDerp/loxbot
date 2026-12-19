@@ -13,7 +13,7 @@ loxbot runs a Discord server as a living science-fiction world, **Stellarmeshed*
 You play one character. Each place in the world is a channel, and you see only
 the place where your character is standing right now.
 
-> **Last updated:** 2026-12-18. If something here doesn't match what the bot
+> **Last updated:** 2026-12-19. If something here doesn't match what the bot
 > does, the bot wins. Please tell a GM so the guide can be fixed.
 
 **Contents**
@@ -64,8 +64,8 @@ disappears.
 
 **5. Do things.** Every action has a slash command: `/inventory`, `/mine`,
 `/hunt`, `/buy`, and so on. If the server has AI narration on, you can also
-describe an action in your own words with `/do`, for example
-`/do text: head over to the refinery`.
+describe an action in your own words with `/do` (or `/me`, which is the
+same), for example `/do text: head over to the refinery`.
 
 **6. Answer the bot.** When the bot asks you something, answer with a reaction:
 👍/👎, or a number like 1️⃣ 2️⃣ 3️⃣. Questions about your own belongings come
@@ -305,7 +305,10 @@ own lines and messages stay English. In a language with another alphabet you may
 plain English line instead. Russian and Persian aren't supported yet.
 
 **`/do` — act in your own words.** For example: `/do text: drink my water`. You
-can type up to 500 characters, in any language. The narrator works from the
+can type up to 500 characters, in any language. `/me` is another name for
+`/do`: it does exactly the same, with the same limits. Discord also has its
+own built-in `/me`, which only posts your text in italics as an ordinary
+message; pick the one with the bot's icon. The narrator works from the
 AI's short reading of what you do and how, about 30 words, so not every
 detail of a long `/do` makes it into the line.
 - **What it can do:** the AI picks **one** game action and the game runs it
@@ -353,7 +356,8 @@ detail of a long `/do` makes it into the line.
   as "which item?" or "pay the fare?" come to you privately.
 - **One action at a time:** "walk to the market and buy bread" does only the
   walk.
-- **Limits:** one `/do` at a time, then a 15-second pause. If you're too
+- **Limits:** one `/do` at a time, then a 15-second pause (a `/me` counts as
+  a `/do`). If you're too
   quick, or your last `/do` is still going, the reply has a **Try again**
   button. Press it, even before the pause is over, and your same words are
   sent once the pause ends. If it's still too soon, you get the button
@@ -500,6 +504,7 @@ Full details: [Privacy Policy](PRIVACY_POLICY.md) and
 | `/look who:<…>` | Look another character in your place over; you notice more the better you know them |
 | `/register` | Fallback character creation (no bio or traits) |
 | `/do text:<…>` | Act in your own words (when AI narration is on) |
+| `/me text:<…>` | The same as `/do` |
 | `/move` | Travel to a linked place |
 | `/map` | Your private map |
 | `/weather` | Weather where you are |

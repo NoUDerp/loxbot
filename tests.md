@@ -953,6 +953,17 @@ On a server with AI narration on. Answer each question 👍 unless it says other
   minutes. `/do dye my hair blue` → narrated roleplay.
 - [ ] `/payfine` and `/room` still work as before (they share the new code).
 
+## 33. `/me`, another name for `/do` (2026-12-19)
+
+- [ ] After a restart, typing `/me` lists the bot's `/me` (with the bot's
+  icon) beside Discord's built-in one. `/help` lists `/me`.
+- [ ] `/me text: drink my water` → the same as `/do text: drink my water`:
+  narrated, the item used.
+- [ ] `/me` right after a `/do` → the 15-second wait applies (and the other
+  way round); let the **Try again** button lapse on a `/me` → "Not sent. Use
+  `/me` again when you're ready."
+- [ ] `/me` with over 500 characters → Discord won't send it.
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

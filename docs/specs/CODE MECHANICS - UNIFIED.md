@@ -1076,12 +1076,17 @@ the content-safety layer (§7c) before it is posted.
     attempt (fresh `getAiClients`, movement deps, hooks) wiring
     `askChoice`/`askYesNo` with `private: true`, `sendNarration` (a card), and the
     hooks from `doHooks` (`src/discord/lawEffects.ts`), and runs it through
-    `runDoWithRetry`.
+    `runDoWithRetry`. **`/me`** (2026-12-19, `src/commands/me.ts`) is
+    `{ ...doCommand, data: doCommandData('me', …) }`: `doCommandData(name,
+    description)` builds the shared shape (the `text` option, required, up to
+    `PLAYER_TEXT_MAX_CHARS`), so the two share `execute`, the per-player gate and
+    the AI log; nothing else in the bot checks for the name `do`.
   - **`src/discord/doRetry.ts`** (2026-12-17) — `runDoWithRetry(interaction,
     text, attempt, clock)`: shows the reply with its `embeds` (none clears
     any); an empty reply with no embeds is deleted; with `retryAt`, adds the quoted
     text and a **Try again** button (`do:retry`), awaits the player's press
-    on the reply for `DO_RETRY_WINDOW_MS` (2 min; no press → "Not sent…"),
+    on the reply for `DO_RETRY_WINDOW_MS` (2 min; no press → "Not sent. Use
+    `/<the command used>` again…"),
     `update`s the press (clearing the button; if that fails, `editReply`s the
     same) before anything else, sleeps until `retryAt` + 250 ms, and runs the
     whole attempt again. Offered at most `DO_RETRY_ROUNDS` (3) times; then the

@@ -1,6 +1,6 @@
 # Privacy Policy — loxbot
 
-**Last updated: 2026-12-18**
+**Last updated: 2026-12-19**
 
 > **Fill in the placeholders** in `[BRACKETS]` before publishing. This is a
 > plain-language template describing how loxbot actually handles data — it is
@@ -53,7 +53,7 @@ a **role** reflecting in-game status (e.g. a "wanted" role).
   or replaced, the time, the channel, and the user ID of the player whose action
   it described. GMs can read it. It is deleted automatically after **30 days**
   (see Section 6).
-- **What you type into `/do`**, in the same log and for the same 30 days: your
+- **What you type into `/do`** (or `/me`, its other name), in the same log and for the same 30 days: your
   text, the action the AI took it to mean, any question it asked you and your
   answer's result, what was posted, and the safety checks' results — kept even
   when your text was refused. Your `/do` text is never posted in the channel;
