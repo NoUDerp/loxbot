@@ -45,9 +45,12 @@ this is the map a new engineer reads before touching the code.
   per-guild DB directory) → create `Client` (intents **Guilds**, **GuildMembers**,
   **GuildMessageReactions**; partials **Message/Reaction/Channel** for 🚩 reports)
   cast to `BotClient` (adds a `commands` Collection) → load commands + events →
-  `installGlobalHandlers(client)` → `client.login`. With `CHARACTER_POSTS` (on by
-  default) the client also asks for **GuildMessages** and the privileged
-  **MessageContent**: `loginWithFallback` (src/lib/intents.ts, 2026-12-17) logs
+  `installGlobalHandlers(client)` → `client.login`. **GuildMessages** is always
+  asked for (2026-12-19: message deletions and purges arrive only with it, and a
+  deleted narration line must leave the scene so far; `messageCacheOptions()`
+  keeps 50 messages per channel for 30 minutes; `messageCreate` hands a message
+  to character posts only when `readsMessages(client)`). With `CHARACTER_POSTS`
+  (on by default) the client also asks for the privileged **MessageContent**: `loginWithFallback` (src/lib/intents.ts, 2026-12-17) logs
   in through `buildClient(messages)`; if that login fails for any reason, it
   destroys that client, warns once (how to switch the intent on, or set
   `CHARACTER_POSTS=false`, only when the error is "disallowed intents"; any other
@@ -779,15 +782,20 @@ the content-safety layer (§7c) before it is posted.
   never throws and skips when `getSceneLineCount` is 0 or narration is off;
   `sceneLineText` strips the `-#` subtext and the italics. `messageDelete`,
   `messageDeleteBulk` and `handleReportReaction` forget the message's line.
-  `src/ai/recentLines.ts`: `recentLinesFor(db, channelId, now)` reads
-  `getSceneLineCount` lines, drops any that `profileTextProblem` flags or that name
-  (whole word, any case) the character of an AI-blocked player, and clips each to
-  `SCENE_LINE_MAX_CHARS` (400) at a word; `repeatedPhrase(line, earlier, keep)` —
-  a shared run of ≥ 5 words with ≥ 3 distinctive (≥ 3 letters, not in `COMMON`),
-  else the same first 4 words with ≥ 2 distinctive and no hole; `keep` strings
-  (longest first, whole word) become holes that never match; `UNSPACED` scripts
-  → null; `placeNames(setting)` = slug, slug as words, planet;
-  `FRESH_DETAIL_DEFAULT` (true). `narration.ts`: `getSceneLineCount` /
+  `src/ai/recentLines.ts`: `recentLinesFor(db, channelId, now)` reads up to
+  `max(count, 50)` rows (no upper time bound: a line posted while a `/do` waited
+  counts), drops any that `profileTextProblem` flags, that name (whole word, any
+  case; the whole name or any word of 3+ letters of it) the character of an
+  AI-blocked player, or that have a `romanceWord` and name a character `isYoung`
+  now, keeps the newest `getSceneLineCount`, and clips each to
+  `SCENE_LINE_MAX_CHARS` (400) at a word; `repeatedPhrase(line, earlier, keep,
+  given = '')` — a shared run of ≥ 5 words with ≥ 3 distinctive (≥ 3 letters, not
+  in `COMMON`, not a word of `given`), else the same first 4 words with ≥ 2
+  distinctive and no hole; `keep` strings (longest first, whole word, with a
+  following 's) become holes that never match; words take `\p{M}`; ’ reads as ';
+  a line over 30% `UNSPACED` letters → null; `characterNames(db)`;
+  `placeNames(setting)` = slug, slug as words, planet; `FRESH_DETAIL_DEFAULT`
+  (true). `narration.ts`: `getSceneLineCount` /
   `setSceneLineCount` (config `narration_scene_lines`, 0–`SCENE_LINES_MAX` 8,
   default 5, a bad value reads as 5), `sceneLinesStatus`, `SCENE_RULE` (system,
   both prompts, only with lines), `sceneBlock(lines)` ("Earlier here, oldest
@@ -797,16 +805,22 @@ the content-safety layer (§7c) before it is posted.
   style, {lines, freshDetail})` are byte-for-byte unchanged with no lines;
   `freshDetail` adds "; only detail the earlier lines haven't already given" to the
   `/do` detail rule. The interpreter's prompt never gets them. **Repeat rewrite**,
-  after the setting retry and before `checkAiOutput`, in both `narrate()` and
-  `runDo`: when `repeatedPhrase` finds a phrase (keep = required strings, names and
-  `placeNames`), one more call if no retry was made before (`retried` /
+  after the first line's `checkAiOutput` passes (review, 2026-12-19: so a rewrite
+  never hides an unsafe first line), in both `narrate()` and `runDo`: when
+  `repeatedPhrase` finds a phrase (keep = required strings, names present,
+  `characterNames` and `placeNames`; given = canonical + keep in `narrate()`, event
+  + manner in `runDo`), one more call if no retry was made before (`retried` /
   `setting.retried`), the raw reply hits no blocked word, and the same entry checks
   and `consumeNarrationBudget` pass; the prompt plus `repeatNote`; the rewrite
   replaces the first only if it passes the validator (`vet()` for `/do`), doesn't
-  name the setting and doesn't repeat; else the first goes on. Logged as `repeat:
-  {phrase, retried, kept? | replaced?}` (a replaced line is audited `[repeated
-  ("…"), 'retried']` in `narrate()`; a moderated rewrite is audited `[provider
-  moderation, repeat retry]` and flagged, the first going on). `/gm config
+  name the setting, doesn't repeat and passes its own `checkAiOutput`; else the
+  first, already checked, is posted. Logged as `repeat: {phrase, retried, kept? |
+  replaced?}`, `kept` saying why (`provider moderation`, `no reply`, the validator's
+  reason, `named the setting`, `still repeats`, `safety check: …`). A replaced line
+  is audited `[repeated ("…"), 'retried']` in `narrate()`; a rewrite that fails the
+  safety pass is audited `[…, 'repeat retry']` there; a moderated or unsafe
+  (not gore-only) rewrite is flagged (`flagged` / `narrationFlag`, "the first line,
+  which passed, was posted instead"). `/gm config
   narration scene-lines` (0–8) sets the count; `/ai audit` shows "repeated an
   earlier line ("…"), rewritten | not rewritten | rewritten, kept the first (…)".
 - **narration.ts** (pure) — config (`isNarrationEnabled`, `get/setNarrationDailyCap`,

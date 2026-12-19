@@ -145,17 +145,26 @@ location you currently occupy.
   scar came up in 12 of 21). They are data, not instructions: nothing in them
   happens again, and nobody receives, pays or finds anything because of them.
   The AI that reads a `/do` and picks the action never sees them. Only posted
-  narration is kept, never what a player typed, for a day; a line whose message
-  is deleted or 🚩 reported is forgotten at once. When read, a line that now
-  holds a blocked word, or names the character of a player now blocked from the
-  AI, is left out, and each is cut to 400 characters. A line that **repeats** an
-  earlier one gets one rewrite, told which words: a run of 5 or more words in a
-  row, at least 3 of them uncommon, or the same first 4 words (at least 2
-  uncommon, none a name); names, required words and the place's own name never
-  count, and lines in a language written without spaces aren't compared. It is
-  never a third call: a line already retried for a name, its length or the
-  setting is posted as it is. If the rewrite fails a check, names the setting or
-  still repeats, the first line is posted. A GM sets how many lines the narrator
+  narration is kept, not what a player typed into `/do` (a narration may quote a
+  character's words), for a day; a line whose message is deleted or 🚩 reported
+  is forgotten at once (the bot now always receives Discord's deletion notices,
+  without message text unless character posts are on). When read, a line is left
+  out if it now holds a blocked word, names the character of a player now
+  blocked from the AI (the whole name or any word of it), or has romance in it
+  and names a character whose profile now says under 18; older lines fill their
+  places, and each is cut to 400 characters. A line that **repeats** an earlier
+  one gets one rewrite, told which words: a run of 5 or more words in a row, at
+  least 3 of them uncommon (3+ letters, not a common word, not one of the
+  event's own words — the same facts told again don't count), or the same first
+  4 words (at least 2 uncommon, none a name); every character's name, required
+  words and the place's own name never count, and lines mostly in a language
+  written without spaces aren't compared. The first line goes through the full
+  safety pass before any rewrite, and an unsafe one gets the plain line as
+  always. It is never a third call: a line already retried for a name, its
+  length or the setting is posted as it is. If the rewrite fails a check
+  (including its own safety pass), names the setting, still repeats or is
+  blocked by the provider, the first line is posted; an unsafe or blocked
+  rewrite still counts as a flag. A GM sets how many lines the narrator
   sees with `/gm config narration scene-lines` (0–8, default 5; 0 records and
   shows none); `/gm config narration` and `/ai status` say how many, and `/ai
   audit` notes a repeat and how its rewrite went.

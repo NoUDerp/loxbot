@@ -301,9 +301,10 @@ time, the narrator is shown up to 5 lines it posted in the same place in the
 last 2 hours, oldest first. It is asked not to repeat their openings, images
 or descriptions of how someone looks. They are context only: nothing in them
 happens again, and nobody gets, pays or finds anything because of them. Only
-posted narration is shown, never what anyone typed. A line stops being shown
-once its message is deleted or 🚩 reported. The AI that reads your `/do` and
-picks the action never sees them.
+posted narration is shown, not what anyone typed into `/do`, though a line may
+quote what a character said. A line stops being shown once its message is
+deleted or 🚩 reported. The AI that reads your `/do` and picks the action never
+sees them.
 
 **Narration language.** Narration is in the server's language: English unless
 the GMs chose another. You can pick your own with `/character language`; it
@@ -427,7 +428,8 @@ player's actions are narrated at most about 20 times an hour. Past a limit,
 lines are simply posted plain. A narration that leaves out a name it must keep,
 runs too long, names the place or planet you're in, or repeats a phrase from
 an earlier line there gets one more try, which counts as a second call. There
-is never more than one more try; if it doesn't help, the first line is used.
+is never more than one more try. A line that only repeats is posted as it was
+if the new one isn't better: it never turns into the plain line.
 
 ---
 
@@ -503,7 +505,8 @@ and each player can turn it off for themselves.
   as a record if something is reported.
 - **Recent narration:** each narrated line is kept for a day, so the
   narrator can see the scene so far. A line whose message is deleted or 🚩
-  reported is forgotten at once.
+  reported is forgotten at once. Starting over doesn't remove lines that name
+  your old character; they expire within the day.
 
 Full details: [Privacy Policy](PRIVACY_POLICY.md) and
 [Terms of Service](TERMS_OF_SERVICE.md).

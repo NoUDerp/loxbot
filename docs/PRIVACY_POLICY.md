@@ -67,13 +67,20 @@ a **role** reflecting in-game status (e.g. a "wanted" role).
 - **Recent narration lines** — each line the narrator posts, with the channel
   it was posted in, the message ID and the time, kept for **one day** so the
   narrator can carry on the scene (Section 7). A line is deleted at once when
-  its message is deleted or reported with 🚩. Nothing a player typed is kept
-  here, only the posted narration.
+  its message is deleted or reported with 🚩. Only the posted narration is
+  kept here, not what a player typed into `/do`, though a narration may quote
+  what a character said.
 - **Safety counters** — how many times in the last hour a player's or the
   server's AI text was flagged, used to pause AI automatically.
 - **World lore a GM uploads** (`/ai lore set`), kept until a GM clears it, with
   the user ID of the GM who saved it and when. Each upload, refusal and clear is
   also in the 30-day log.
+
+**Message notices.** Discord tells loxbot when a message is sent or deleted in
+a channel it can see (since 2026-12-19, so that a deleted narration line is
+forgotten). Unless character posts are on, these notices carry no text.
+loxbot uses them only to forget the records of a deleted message, keeps the
+last few in memory for at most 30 minutes, and stores nothing from them.
 
 **While character posts are on** (on by default since 2026-12-17: the bot's
 operator or a GM can turn them off for a server, and **you** can turn them off
@@ -143,7 +150,8 @@ the game you are playing.
   old character's game data is **deleted**: its name, profile, money, items,
   places found, rooms, skills, and how well it knew others and others knew it
   (with other players' records of looking at it). Records about you, not the character, stay as described above: the AI
-  log and reports and the character-post record (deleted on their schedules),
+  log and reports, the character-post record and recent narration lines
+  (deleted on their schedules),
   the theft and accusation history and any past wanted record (kept while the
   game runs), the remains your old character left behind, your narration
   language and your character-posts switch.
