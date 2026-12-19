@@ -994,6 +994,12 @@ On a server with AI narration on. Answer each question 👍 unless it says other
 - [ ] `/do` "hand Kestrel the key to my ship" as roleplay, then Kestrel's
   `/do` "pat my pockets" → her line usually doesn't say she has the key (the
   paid check: 2 times in 6 it still did); her inventory is unchanged.
+- [ ] A narration line with "pad 3" in it, then another `/do` there → the new
+  line doesn't say "pad 3" (numbers are hidden from the narrator) and isn't a
+  plain line because of it.
+- [ ] Two characters talking in one place, then one `/do`s alone → if the
+  narration calls the other "she"/"he", `/ai audit` shows "brought in someone
+  the event didn't name ("she"), retried", and the post is narrated or plain.
 
 ## Regression smoke (any release)
 

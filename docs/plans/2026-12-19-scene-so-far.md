@@ -367,6 +367,19 @@ arm twice on each of: A, as first measured; B, plus the language line; C, plus t
   prompt (candidates: hide numbers in the earlier lines the narrator sees; a retry note after a pronoun stop)
   and a re-measure — or the feature ships off by default (`scene-lines` 0).
 
+**The plain-line fix (073d3e2; `…-fix.md`, $0.105 of 12¢ more approved; total $0.562).** Numbers are taken out of
+the earlier lines the narrator sees (`hideNumbers`), and a `/do` line the pronoun check stops gets one retry asking
+for only the event's characters (`othersNote`), when earlier lines were shown. The `5 lines` arm twice on A and on
+C (the branch), both with the fix:
+- **Plain lines:** C 2 of 60 (both the safety check on harmless lines), within the stop rule; A 4 of 60, just
+  over. No number stops (9 in 180 before); pronoun stops 2 in 120 (10 in 180).
+- **Repetition:** C 10 in 52, A 10 in 49 — A had 2 in 42 the run before, so run-to-run noise is larger than any
+  prompt difference. Pooled: A 11%, C 22%, off 30% (one pass). Looks: C 1.79, A 2.33. Continuity: C 3.5, A 3.0.
+- **Still there:** about 1 line in 6 mentions the other character unasked; the retry fires only on a pronoun.
+- **Not re-run with the fix:** the attacks (the fix only removes numbers and adds a retry that passes every
+  check) and the languages.
+- **Recommendation:** C, the branch as it is.
+
 **Unmeasured before the re-check:** the mask case (one valid run, no baseline).
 
 ## Risks

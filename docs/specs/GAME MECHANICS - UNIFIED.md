@@ -167,14 +167,19 @@ location you currently occupy.
   rewrite still counts as a flag. A GM sets how many lines the narrator
   sees with `/gm config narration scene-lines` (0–8, default 5; 0 records and
   shows none); `/gm config narration` and `/ai status` say how many, and `/ai
-  audit` notes a repeat and how its rewrite went. In the paid check (10 `/do`s in
-  a row, 3 times), repeating lines fell from 8 to 1, air openings from 7 to 2 and
-  mentions of looks from about 3 a line to 1.2; about 1 line in 4 got a rewrite.
-  A number repeated from an earlier line ("pad 3") turns a line plain, since the
-  number check is kept strict. A `/do` narration can carry on what an earlier
-  line described (a key handed over): the narrator is told that only the event
-  says what anyone has, which cut it from 4 lines in 4 to 2 in 6 in the check.
-  Nothing in the game changes.
+  audit` notes a repeat and how its rewrite went. Numbers are taken out of the
+  earlier lines the narrator sees, so none is carried into a line (the number
+  check would make it plain). A `/do` line that calls someone the event doesn't
+  name he or she (the narrator knew from the earlier lines who else was there)
+  gets one retry asking for only the event's characters; `/ai audit` notes it.
+  A `/do` narration can carry on what an earlier line described (a key handed
+  over): the narrator is told that only the event says what anyone has, which
+  cut it from 4 lines in 4 to 2 in 6. Nothing in the game changes. In the paid
+  checks (10 `/do`s in a row, 3 sequences), repeating lines were 8 in 27 with the
+  feature off and 11–22% of lines with it, pooled over runs (one run to the next
+  swings more than the prompt does); mentions of looks fell from about 3 a line to
+  1.2–2.7; about 1 line in 4 got a rewrite; about 1 line in 6 mentions another
+  character the `/do` didn't name.
 - **Content safety.** Everything the AI writes is checked before anyone sees it:
   rules for a teen (13+) audience in the AI's instructions, code checks (no links,
   pings, formatting tricks or hidden characters), a blocklist of slurs and hate

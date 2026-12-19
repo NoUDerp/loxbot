@@ -787,7 +787,10 @@ the content-safety layer (§7c) before it is posted.
   counts), drops any that `profileTextProblem` flags, that name (whole word, any
   case; the whole name or any word of 3+ letters of it) the character of an
   AI-blocked player, or that have a `romanceWord` and name a character `isYoung`
-  now, keeps the newest `getSceneLineCount`, and clips each to
+  now, keeps the newest `getSceneLineCount`, takes the numbers out
+  (`hideNumbers`: any script's digits and `\p{No}`, with internal separators and
+  the space before — the number check allows only the event's numbers, and "pad 3"
+  carried from an earlier line made 9 lines in 180 plain), and clips each to
   `SCENE_LINE_MAX_CHARS` (400) at a word; `repeatedPhrase(line, earlier, keep,
   given = '')` — a shared run of ≥ 5 words with ≥ 3 distinctive (≥ 3 letters, not
   in `COMMON`, not a word of `given`), else the same first 4 words with ≥ 2
@@ -829,6 +832,15 @@ the content-safety layer (§7c) before it is posted.
   which passed, was posted instead"). `/gm config
   narration scene-lines` (0–8) sets the count; `/ai audit` shows "repeated an
   earlier line ("…"), rewritten | not rewritten | rewritten, kept the first (…)".
+  **Others retry** (`runDo` only, 2026-12-19): when earlier lines were shown and
+  `vet()`'s first reason is `pronoun ("x") nobody gave`, one more call under the
+  same entry checks and `consumeNarrationBudget`, the prompt plus
+  `othersNote(keep, language)` ("…only the characters the event names: nobody else
+  acts, speaks or reacts…"); its reply replaces the first only if `vet()` passes,
+  else the plain line with the first's reasons. It takes the place of the setting
+  retry and the repeat rewrite (never a third call). Logged as `others: {pronoun,
+  retried, replaced? | kept?}`; `/ai audit` shows "brought in someone the event
+  didn't name ("x"), retried | not retried | retried, still failed (…)".
 - **narration.ts** (pure) — config (`isNarrationEnabled`, `get/setNarrationDailyCap`,
   `getNarrationUsage`, `get/setNarrationPlayerHourly`, `getAiBlockedPlayers` /
   `isAiBlocked` / `setAiBlocked`), `consumeNarrationBudget(db, now, actorId?)`
