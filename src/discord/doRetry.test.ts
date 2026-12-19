@@ -7,7 +7,7 @@ const WAIT = 'Give it a moment — you can act again in 9s.';
 const TEMPLATES_PROFILE = 'To change your character, use `/profile`.';
 
 /** A fake /do reply: each press is answered from `presses` (null = no press before the window ends). */
-function fake(presses: (null | 'press' | 'press, update fails')[], deleteFails = false) {
+function fake(presses: (null | 'press' | 'press, update fails')[], deleteFails = false, commandName = 'do') {
   let deleted = 0;
   const shown: { content: string; button: { label: string; custom_id: string; disabled?: boolean } | null }[] = [];
   const updates: string[] = [];
@@ -28,6 +28,7 @@ function fake(presses: (null | 'press' | 'press, update fails')[], deleteFails =
     }),
   };
   const interaction = {
+    commandName,
     user: { id: 'u1' },
     editReply: vi.fn(async (r: { content: string; components: { toJSON(): { components: { label: string; custom_id: string; disabled?: boolean }[] } }[] }) => {
       shown.push({ content: r.content, button: r.components[0]?.toJSON().components[0] ?? null });
@@ -158,6 +159,13 @@ describe('runDoWithRetry — Try again after the per-player wait (2026-12-17)', 
     await runDoWithRetry(interaction, 'drop two ore', attempt, clock(0));
     expect(attempt).toHaveBeenCalledTimes(1);
     expect(shown.at(-1)).toEqual({ content: "Not sent. Use `/do` again when you're ready.\n> drop two ore", button: null });
+  });
+
+  it('a /me with no press says to use /me again (2026-12-19)', async () => {
+    const { interaction, shown } = fake([null], false, 'me');
+    const attempt = vi.fn(async (): Promise<DoOutcome> => ({ reply: WAIT, retryAt: 10_000 }));
+    await runDoWithRetry(interaction, 'drop two ore', attempt, clock(0));
+    expect(shown.at(-1)).toEqual({ content: "Not sent. Use `/me` again when you're ready.\n> drop two ore", button: null });
   });
 
   it('a second wait offers the button again, up to a limit; then the wait is shown with the words and no button', async () => {

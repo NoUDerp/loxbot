@@ -11,13 +11,18 @@ import { buildMovementDeps } from '../discord/movementDeps.js';
 import { askChoice, askYesNo } from '../discord/reactionPrompt.js';
 import type { Command } from '../types.js';
 
-const doCommand: Command = {
-  data: new SlashCommandBuilder()
-    .setName('do')
-    .setDescription('Say what your character does, in your own words.')
+/** `/do`'s shape under a name: `/me` (src/commands/me.ts, 2026-12-19) takes the same text. */
+export function doCommandData(name: string, description: string) {
+  return new SlashCommandBuilder()
+    .setName(name)
+    .setDescription(description)
     .addStringOption((o) =>
       o.setName('text').setDescription('What your character does, e.g. "head over to the refinery"').setRequired(true).setMaxLength(PLAYER_TEXT_MAX_CHARS),
-    ),
+    );
+}
+
+const doCommand: Command = {
+  data: doCommandData('do', 'Say what your character does, in your own words.'),
   async execute(interaction) {
     const db = getDb(interaction.guildId!);
     const text = interaction.options.getString('text', true);
