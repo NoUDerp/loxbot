@@ -135,8 +135,10 @@ describe('performDo', () => {
 
   it('a visible act (2026-12-19): looking around posts its short line quietly, once per 10 minutes, and counts for no time together', async () => {
     const ai = clients({ name: 'look', args: {}, raw: '' }, 'unused');
-    const { db, deps, posts, tick } = setup({ text: 'look around', ai });
+    // Vael is active here and named: a posted narrated /do would count as time together and as doing something with her.
+    const { db, deps, posts, tick } = setup({ text: 'look around for Vael', ai });
     addFamiliarity(db, ACTOR, 'vael', 1);
+    noteActivity(db, 'vael', { channelId: 'main-complex', locationId: 'main-complex' }, NOW - 60_000);
     const before = getFamiliarity(db, ACTOR, 'vael');
     expect((await performDoOutcome(deps)).reply).toMatch(/^\*\*Main Complex\*\*/);
     expect(posts).toEqual(['main-complex: (quiet) *Kestrel looks around.*']);
