@@ -33,6 +33,11 @@ this is the map a new engineer reads before touching the code.
   `src/events/` must `export default` a `BotEvent` (`{ name, once?, execute }`).
   The loaders (`src/lib/loadCommands.ts`, `loadEvents.ts`) register them; a module
   of the wrong shape is logged and skipped. Adding a feature means adding a file.
+  All three loaders (with `loadMenus.ts`) take only `isModuleFile` names
+  (`src/lib/moduleFiles.ts`, 2026-12-19): `.ts`/`.js`, never `*.test.*` or
+  `.d.ts`. Before, `npm run dev` imported the test files beside the commands and
+  stopped (a test file throws outside Vitest). `src/lib/loaders.test.ts` loads
+  the real commands and events and checks that no two commands share a name.
 - **Command routing:** `src/events/interactionCreate.ts` looks the incoming
   command up in `client.commands` and calls `execute`, with centralized error
   handling.
@@ -1080,7 +1085,9 @@ the content-safety layer (§7c) before it is posted.
     `{ ...doCommand, data: doCommandData('me', …) }`: `doCommandData(name,
     description)` builds the shared shape (the `text` option, required, up to
     `PLAYER_TEXT_MAX_CHARS`), so the two share `execute`, the per-player gate and
-    the AI log; nothing else in the bot checks for the name `do`.
+    the AI log (a `/me` is logged as kind `do`); nothing else in the bot checks
+    for the name `do`. Discord's per-command permission overrides are kept
+    per command, so `/me` doesn't inherit `/do`'s.
   - **`src/discord/doRetry.ts`** (2026-12-17) — `runDoWithRetry(interaction,
     text, attempt, clock)`: shows the reply with its `embeds` (none clears
     any); an empty reply with no embeds is deleted; with `retryAt`, adds the quoted
@@ -1993,14 +2000,14 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
 
 ## 9. Commands & events
 
-- **Commands (`src/commands/`, 37):** `accuse`, `ai`, `apprehend`, `balance`,
+- **Commands (`src/commands/`, 38):** `accuse`, `ai`, `apprehend`, `balance`,
   `buy`, `character`, `charter`, `craft`, `do`, `drink`, `drop`, `eat`, `edit`
   (2026-12-17: `defer: false`; `latestCharacterPosts` for this channel, up to 3,
   dropping records of gone messages; then `editWithForm`), `gather`,
   `give`, `gm`, `help`, `hunt`, `inventory`, `look` (2026-12-17: `runLook` —
   private `lookEmbed` (`src/discord/lookCard.ts`, shared with `/do`), `noticedYou`,
   and when noticed a `sendNarration` card in the place;
-  autocomplete in `interactionCreate` via `charactersHere`), `loot`, `map`, `mine`, `move`,
+  autocomplete in `interactionCreate` via `charactersHere`), `loot`, `map`, `me` (2026-12-19: `/do` under another name), `mine`, `move`,
   `payfine`, `pickup`, `pillage`, `ping`, `play`, `profile` (2026-12-17:
   `profileComponents` — a menu each for species, origin and demeanor from the
   server's lists, deduped, ≤100 characters, ≤25, left out when empty, current

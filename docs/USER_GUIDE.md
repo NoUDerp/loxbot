@@ -65,7 +65,8 @@ disappears.
 **5. Do things.** Every action has a slash command: `/inventory`, `/mine`,
 `/hunt`, `/buy`, and so on. If the server has AI narration on, you can also
 describe an action in your own words with `/do` (or `/me`, which is the
-same), for example `/do text: head over to the refinery`.
+same: pick the bot's, not Discord's own `/me`), for example
+`/do text: head over to the refinery`.
 
 **6. Answer the bot.** When the bot asks you something, answer with a reaction:
 👍/👎, or a number like 1️⃣ 2️⃣ 3️⃣. Questions about your own belongings come
@@ -483,7 +484,7 @@ and each player can turn it off for themselves.
   post. The mods get a private link to it, and the 🚩 disappears again so your
   report stays discreet.
 - **What is sent to AI providers:** while AI is on, character and place names,
-  profiles, `/do` text, your own private room's name (with a `/do`) and the
+  profiles, `/do` and `/me` text, your own private room's name (with a `/do`) and the
   server's lore go to OpenRouter and the AI
   provider it routes to. The bot uses only providers that don't keep or train
   on what they receive.
@@ -610,6 +611,10 @@ tools, which are under `/ai`.
 - `/gm config narration` turns narration on or off, sets the daily and
   per-player limits, and with no options shows the status.
 - `/gm player ai-block` keeps one player's actions away from the AI.
+- `/me` is another name for `/do`, and `/ai audit` lists a `/me` as a `/do`.
+  If you've limited who can use `/do`, or where, in Discord's **Server
+  Settings → Integrations**, set the same for `/me`: Discord keeps those
+  settings for each command separately.
 
 ### Character posts
 They're on by default. For them to work:
