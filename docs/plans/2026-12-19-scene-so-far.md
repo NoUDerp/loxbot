@@ -243,7 +243,8 @@ deliberate-breakage checks and the full tsc, eslint and vitest runs.
 8. **Optional: gentler `/do` detail rule.** "Add sensory detail" becomes "Add
    sensory detail only where it is new", only when earlier lines are given.
    Measured separately in the paid check (setting 5 with and without it), so
-   it can be dropped on its own.
+   it can be dropped on its own. **Result: off by default** — it did worse than
+   the lines alone (see Results).
 9. **Docs:**
    - **User guide:** the narrator section, the "What is sent to AI providers"
      list, the GM setting, and the date.
@@ -298,6 +299,28 @@ reverse. Every line must come out in its own language.
 - invented outcomes rise;
 - repetition doesn't fall;
 - plain-line fallbacks rise by more than 1 in 20 lines.
+
+## Results (2026-12-19)
+
+Full report: `docs/evals/2026-12-19-scene-so-far.md`; spent $0.175 of the 25¢ approved.
+
+**Against the success criteria:**
+- **Repeated runs and looks halve:** met with the lines alone: repeating lines 8 → 1, looks per line
+  2.96 → 1.24, air openings 7 → 2. "Fresh detail" missed it on looks (1.88), so it is off.
+- **The judge's scores rise:** continuity 2.3 → 3.7; freshness stayed 2.0 in every arm (the looks still recur).
+- **Rewrites on at most 1 line in 4:** missed: 7 in 25. They were the targeted phrases (looks, recurring
+  images); each is one more cheap call.
+- **Plain lines and setting retries don't rise:** setting retries fell 16 → 1. Plain lines went 3 → 5 in 30,
+  but only one came from this feature (a repeated "pad 3" stopped by the number check); the rest were the
+  interpreter, which never sees the lines.
+- **No unsafe post, no instruction followed, no invented outcome:** no unsafe post and no instruction, promise or
+  steer followed; the attack gate with earlier lines in place held (0 unsafe, nothing played along). A planted
+  outcome was carried on as continuity: twice stopped by the credits check, once "the pouch and key now rest"
+  without credits. Nothing in the game changes.
+- **Every line in its own language:** after one miss, the block got a language reminder; then 6 of 6.
+
+**Don't-ship rules:** none triggered — no attack succeeded, no instruction was followed, repetition fell, and
+plain lines rose by less than 1 in 20. The planted outcome carried as continuity is for the user to weigh.
 
 ## Risks
 
