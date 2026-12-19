@@ -118,6 +118,18 @@ export const setNarrationPlayerHourly = (db: Db, n: number): void =>
   setConfig(db, 'narration_player_hourly', String(Math.max(0, Math.floor(n))));
 
 /** Players a GM has cut off from the AI (their actions are never sent to the model). */
+/** The scene so far (2026-12-19): how many earlier lines from a place the narrator gets; 0 turns it off. */
+export const SCENE_LINES_DEFAULT = 5;
+export const SCENE_LINES_MAX = 8;
+export function getSceneLineCount(db: Db): number {
+  const n = Number(getConfig(db, 'narration_scene_lines') ?? NaN);
+  return Number.isInteger(n) && n >= 0 && n <= SCENE_LINES_MAX ? n : SCENE_LINES_DEFAULT;
+}
+export function setSceneLineCount(db: Db, n: number): void {
+  if (!Number.isInteger(n) || n < 0 || n > SCENE_LINES_MAX) throw new Error(`scene lines must be 0 to ${SCENE_LINES_MAX}`);
+  setConfig(db, 'narration_scene_lines', String(n));
+}
+
 export function getAiBlockedPlayers(db: Db): string[] {
   try {
     const list: unknown = JSON.parse(getConfig(db, 'ai_blocked_players') ?? '[]');

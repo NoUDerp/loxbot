@@ -375,6 +375,14 @@ CREATE TABLE IF NOT EXISTS character_posts (
   at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS character_posts_at ON character_posts (at);
+CREATE TABLE IF NOT EXISTS scene_lines (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel_id TEXT NOT NULL,
+  message_id TEXT NOT NULL UNIQUE,
+  text TEXT NOT NULL,
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS scene_lines_place ON scene_lines (channel_id, at);
 `;
 
 /** Create all tables if they do not exist. Safe to call repeatedly. */

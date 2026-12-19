@@ -5,6 +5,7 @@ import { findCharacterPost } from '../db/repositories/characterPosts.js';
 import { isOwnWebhookPost } from './characterPostFlow.js';
 import { HOUR_MS, RollingQuota } from '../ai/throttle.js';
 import { feedWhere, feedWho, postModFeed } from './aiIdentity.js';
+import { forgetSceneLine } from '../db/repositories/sceneLines.js';
 
 /**
  * Reporting a bot message (Discord Developer Policy: apps must give users a
@@ -50,6 +51,8 @@ export async function handleReportReaction(
   seen.add(key);
 
   const db = getDb(guildId);
+  // A reported line stops shaping the narrator's next lines here at once (the scene so far, 2026-12-19).
+  forgetSceneLine(db, message.id);
   if (characterPost || oldPost) {
     recordAudit(db, {
       at: now, kind: 'report', userId: user.id, locationId: message.channelId, outcome: 'reported', messageId: message.id,

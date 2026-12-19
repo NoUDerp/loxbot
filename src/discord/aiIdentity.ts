@@ -1,5 +1,7 @@
 import { ChannelType, PermissionFlagsBits, type Client, type Guild } from 'discord.js';
+import { getSceneLineCount, isNarrationEnabled } from '../ai/narration.js';
 import { getBotName, getModFeedChannelId, getSafetyAiName, getWorldAiName } from '../db/repositories/config.js';
+import { recordSceneLine } from '../db/repositories/sceneLines.js';
 import { getPlayer } from '../db/repositories/players.js';
 import type { Db } from '../types.js';
 
@@ -76,7 +78,8 @@ export function narrationMessage(db: Db, text: string, embed = true):
  * Send a narrated line: a card where the bot may embed links, else the signed
  * line; and if Discord turns the card down, the signed line after all, so a
  * line is never lost to its look (review, 2026-12-17). The sent message, or
- * null if nothing could be sent. Never throws.
+ * null if nothing could be sent. A sent line is recorded for the scene so far
+ * (2026-12-19). Never throws.
  */
 export async function sendNarration<C extends { send(options: never): Promise<unknown> }>(
   channel: C,
@@ -87,12 +90,31 @@ export async function sendNarration<C extends { send(options: never): Promise<un
   const send = (options: unknown) => (channel.send as (o: unknown) => Promise<Sent>).call(channel, options);
   if (canEmbed(channel)) {
     try {
-      return await send(narrationMessage(db, text));
+      const card = await send(narrationMessage(db, text));
+      rememberSceneLine(db, card, text);
+      return card;
     } catch (err) {
       console.warn('Narration card refused; sending the plain line:', err);
     }
   }
-  return send(aiWrittenMessage(db, text)).catch(() => null);
+  const signed = await send(aiWrittenMessage(db, text)).catch(() => null);
+  if (signed) rememberSceneLine(db, signed, text);
+  return signed;
+}
+
+/** The scene so far: a posted line under the channel it went to, without italics or a `/do`'s subtext line. Never throws. */
+function rememberSceneLine(db: Db, sent: unknown, text: string): void {
+  try {
+    if (!sent || typeof sent !== 'object') return;
+    const m = sent as { id?: unknown; channelId?: unknown };
+    if (typeof m.id !== 'string' || typeof m.channelId !== 'string') return;
+    if (getSceneLineCount(db) === 0 || !isNarrationEnabled(db)) return;
+    const cut = text.indexOf(SUBTEXT);
+    const line = (cut === -1 ? text : text.slice(0, cut)).trim().replace(/^\*+|\*+$/g, '').trim();
+    if (line) recordSceneLine(db, { channelId: m.channelId, messageId: m.id, text: line, at: Date.now() });
+  } catch (err) {
+    console.warn('Scene line not recorded:', err);
+  }
 }
 
 /**

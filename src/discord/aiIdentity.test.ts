@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { getBotName, setBotName, setModFeedChannelId, setSafetyAiName, setWorldAiName } from '../db/repositories/config.js';
 import { createPlayer } from '../db/repositories/players.js';
+import { setNarrationEnabled, setSceneLineCount } from '../ai/narration.js';
+import { recentSceneLines } from '../db/repositories/sceneLines.js';
 import { aiWrittenMessage, botName, canEmbed, feedWhere, feedWho, formatModFeed, NARRATION_COLOR, narrationMessage, postModFeed, sendNarration, signAsAI, syncBotNickname } from './aiIdentity.js';
 
 function freshDb() {
@@ -47,6 +49,39 @@ describe('narrationMessage — narration as a card (2026-12-17)', () => {
   it('falls back to the signed line where the bot may not embed links', () => {
     const db = freshDb();
     expect(narrationMessage(db, '*Vael arrives.*', false)).toEqual(aiWrittenMessage(db, '*Vael arrives.*'));
+  });
+});
+
+describe('sendNarration records the scene so far (2026-12-19)', () => {
+  const lines = (db: ReturnType<typeof freshDb>, channel = 'c1') => recentSceneLines(db, channel, Date.now() + 1000, 8);
+
+  it('records a sent line under the channel it went to, without italics or the subtext line', async () => {
+    const db = freshDb();
+    const ch = { send: vi.fn(async () => ({ id: 'm1', channelId: 'c1' })) };
+    await sendNarration(ch, db, '*Vael bests the Gravewolf.*\n-# Victory · 2 hide');
+    await sendNarration({ send: vi.fn(async () => ({ id: 'm2', channelId: 'c1' })) }, db, 'Vael arrives.');
+    expect(lines(db)).toEqual(['Vael bests the Gravewolf.', 'Vael arrives.']);
+    expect(lines(db, 'c2')).toEqual([]);
+  });
+
+  it('records the signed line when the card was refused, and nothing when nothing was sent', async () => {
+    const db = freshDb();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const refuses = { send: vi.fn(async (o: { embeds?: unknown }) => { if (o.embeds) throw new Error('Invalid Form Body'); return { id: 'm2', channelId: 'c1' }; }) };
+    await sendNarration(refuses, db, '*Vael arrives.*');
+    await sendNarration({ send: vi.fn(async () => { throw new Error('Missing Access'); }) }, db, '*Vael leaves.*');
+    expect(lines(db)).toEqual(['Vael arrives.']);
+  });
+
+  it('records nothing with the setting at 0 or narration off', async () => {
+    const db = freshDb();
+    const ch = () => ({ send: vi.fn(async () => ({ id: `m${Math.random()}`, channelId: 'c1' })) });
+    setSceneLineCount(db, 0);
+    await sendNarration(ch(), db, 'one');
+    setSceneLineCount(db, 5);
+    setNarrationEnabled(db, false);
+    await sendNarration(ch(), db, 'two');
+    expect(lines(db)).toEqual([]);
   });
 });
 
