@@ -678,6 +678,7 @@ describe('narrate — the scene so far (2026-12-19)', () => {
     const c = sequence(repeating, fresh);
     await narrate(db, { ...here, actorId: 'u1' }, ai(c), NOW);
     expect(c.calls[1]?.user).toContain(repeatNote('the damp salt air of the docking bay', 'Spanish'));
+    expect(c.calls[0]?.user).toContain('They may be in another language: write yours in Spanish.');
   });
 
   it('never a rewrite after a setting retry either', async () => {

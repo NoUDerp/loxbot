@@ -1125,7 +1125,7 @@ describe('runDo — the scene so far (2026-12-19)', () => {
   it('gives the narrator the earlier lines and the rule; the interpreter never sees them', async () => {
     const i = interpreter('consume', { item: 'Water Flask', verb: 'drink' });
     const n = narrations(fresh);
-    const { db, deps } = setup({ interpreter: i.c, narrator: n.c });
+    const { db, deps } = setup({ interpreter: i.c, narrator: n.c, freshDetail: true });
     seed(db, deps.scene.locationId, ['Rain hammers the walkway.', 'A crane groans overhead.']);
     expect((await runDo(deps)).publicPost).toBe(fresh);
     expect(n.seen[0]!.system).toContain(SCENE_RULE);
@@ -1135,9 +1135,9 @@ describe('runDo — the scene so far (2026-12-19)', () => {
     expect(JSON.stringify(i.seen)).not.toContain('crane groans');
   });
 
-  it('without fresh detail, only the lines and the rule; at 0, nothing', async () => {
+  it('without fresh detail (the default since the paid check), only the lines and the rule; at 0, nothing', async () => {
     const n = narrations(fresh);
-    const { db, deps } = setup({ narrator: n.c, freshDetail: false });
+    const { db, deps } = setup({ narrator: n.c });
     seed(db, deps.scene.locationId, ['Rain hammers the walkway.']);
     await runDo(deps);
     expect(n.seen[0]!.system).toContain(SCENE_RULE);
@@ -1238,6 +1238,7 @@ describe('runDo — the scene so far (2026-12-19)', () => {
     seed(db, deps.scene.locationId, [DAMP]);
     await runDo(deps);
     expect(n.seen[1]?.user).toContain(repeatNote('the damp salt air of the docking bay', 'Spanish'));
+    expect(n.seen[0]?.user).toContain('They may be in another language: write yours in Spanish.');
     // Doran is elsewhere; a run made distinctive only by his name is no repeated phrase.
     const m = narrations('Kestrel drinks a Water Flask as Doran Hale nods at the crew.', fresh);
     const again = setup({ narrator: m.c });

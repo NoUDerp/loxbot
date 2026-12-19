@@ -12,8 +12,12 @@ import { romanceWord } from './young.js';
  */
 
 export const SCENE_LINE_MAX_CHARS = 400;
-/** `/do` narration asks for detail only where the earlier lines haven't given it (task 8; the paid check decides). */
-export const FRESH_DETAIL_DEFAULT = true;
+/**
+ * `/do` narration asks for detail only where the earlier lines haven't given it (task 8): off. In the paid check
+ * (2026-12-19, docs/evals/2026-12-19-scene-so-far.md) it did worse than the earlier lines alone: 3 repeating lines
+ * in 26 against 1 in 25, 4 air openings against 2, 1.88 mentions of looks a line against 1.24.
+ */
+export const FRESH_DETAIL_DEFAULT = false;
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const namedIn = (text: string, name: string) =>
