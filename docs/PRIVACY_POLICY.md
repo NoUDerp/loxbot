@@ -97,7 +97,7 @@ message's text).
 ## 2. What we do NOT collect
 
 - We do **not** store the **content of your chat messages**. (What you type into
-  the bot as part of the game — a character name or bio, or a `/do` action — is
+  the bot as part of the game — a character name or bio, or a `/do` or `/me` action — is
   stored as described in Section 1. With character posts on, the bot reads your
   messages in game channels to repost them, but keeps only the record described
   in Section 1, not the text.)
@@ -161,7 +161,7 @@ We do not share your data except:
 - **when AI narration is on:** the game's description of each event — including
   character names, place names and the weather — is sent to **OpenRouter**
   (openrouter.ai) and the AI provider it routes the request to, which write the
-  narration and run the safety checks on it. When you use **`/do`**, what you type
+  narration and run the safety checks on it. When you use **`/do`** (or **`/me`**, its other name), what you type
   is sent the same way — first to the safety checks, then, if it passes, to the
   AI that works out what you meant — together with a summary of your character's
   situation (their name, where they are, what they carry and their credits,

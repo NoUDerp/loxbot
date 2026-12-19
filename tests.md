@@ -963,6 +963,11 @@ On a server with AI narration on. Answer each question 👍 unless it says other
   way round); let the **Try again** button lapse on a `/me` → "Not sent. Use
   `/me` again when you're ready."
 - [ ] `/me` with over 500 characters → Discord won't send it.
+- [ ] With `/do` turned off for a role or channel in Server Settings →
+  Integrations, `/me` still works there until you turn it off too (the guide
+  tells GMs so).
+- [ ] `npm run dev` starts the bot (it used to stop while loading commands,
+  on their test files).
 
 ## Regression smoke (any release)
 

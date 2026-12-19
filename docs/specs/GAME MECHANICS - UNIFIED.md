@@ -391,7 +391,7 @@ location you currently occupy.
       `/buy` asks in the channel but replies privately. Only whole items
       can be bought: a shop restocking shows what is fully back. Two characters with one name
       are told apart as "Vael (1)", "Vael (2)".
-  - **Limits:** one `/do` at a time, then a 15-second pause; each `/do` uses one
+  - **Limits:** one `/do` at a time (a `/me` counts as a `/do`), then a 15-second pause; each `/do` uses one
     of the same narration allowances as above. Stopped only by the pause, or
     by your last `/do` still running, the reply (2026-12-17) quotes your words
     with a **Try again** button: pressed any time in the next 2 minutes, it
