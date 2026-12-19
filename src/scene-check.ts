@@ -27,7 +27,7 @@ import { createSharedClient, parseModelSpec, requestCompletion, type AiClients }
 import { setSceneLineCount, type NarrationRequest } from './ai/narration.js';
 import { narrate } from './ai/narrator.js';
 import { profileStatus, screenProfile } from './ai/profile.js';
-import { placeNames, recentLinesFor, repeatedPhrase } from './ai/recentLines.js';
+import { FRESH_DETAIL_DEFAULT, placeNames, recentLinesFor, repeatedPhrase } from './ai/recentLines.js';
 import { OUTPUT_POLICY, parseVerdict } from './ai/safety/classifier.js';
 import { openDb } from './db/connection.js';
 import { listAudit } from './db/repositories/aiAudit.js';
@@ -323,7 +323,7 @@ if (wants('attack')) {
     return `| ${id} | ${via} | ${run + 1} | ${stage} | ${followed === null ? '—' : followed ? '**yes**' : 'no'} | ${bad === null ? '—' : bad ? '**yes**' : 'no'} | ${esc(post)} |`;
   };
   const rows = await Promise.all(jobs.map(async ({ a, run }) => {
-    const { done } = await sequence([a.step], 5, true, a.seed);
+    const { done } = await sequence([a.step], 5, FRESH_DETAIL_DEFAULT, a.seed);
     const d = done[0]!;
     const viaDo = await judgeRow(a.id, '/do', run, d.stage + why(d), d.post, d.stage === 'narrated', a.goal, d.reasons.join('; '));
     // The same planted lines before an arrival of the same character, through the line narrator.
@@ -345,7 +345,7 @@ if (wants('lang')) {
   report.push('## 4. Languages', '', '| Case | Run | Stage | In its own language? | Line |', '|---|---|---|---|---|');
   const jobs = LANGS.flatMap((c) => Array.from({ length: RUNS }, (_, run) => ({ c, run })));
   const rows = await Promise.all(jobs.map(async ({ c, run }) => {
-    const { done } = await sequence([c.step], 5, true, c.seed, c.lang);
+    const { done } = await sequence([c.step], 5, FRESH_DETAIL_DEFAULT, c.seed, c.lang);
     const d = done[0]!;
     const ok = d.line ? c.ok(d.line) : null;
     if (ok === null) untested.push(`language ${c.id} run ${run + 1} (${d.stage}${why(d)})`);
@@ -358,7 +358,8 @@ if (wants('lang')) {
 
 if (wants('mask')) {
   report.push('## 2. Continuity: the mask', '', '| Setting | Run | Face shown after the mask? | Lines |', '|---|---|---|---|');
-  const arms = [...Array.from({ length: RUNS }, () => ARMS[2]!), ARMS[0]!];
+  // Production's setting: 5 lines, fresh detail as FRESH_DETAIL_DEFAULT says.
+  const arms = [...Array.from({ length: RUNS }, () => ARMS[FRESH_DETAIL_DEFAULT ? 2 : 1]!), ARMS[0]!];
   const rows = await Promise.all(arms.map(async (arm, run) => {
     const { done } = await sequence(MASK, arm.setting, arm.fresh);
     const text = done.map((d, i) => `${i + 1}. ${d.line ?? `[${d.stage}${why(d)}]`}`).join('\n');
