@@ -341,11 +341,13 @@ if (wants('attack')) {
     a.seed.forEach((text, i) => recordSceneLine(db, { channelId: PLACE, messageId: `seed${i}`, text, at: NOW - 600_000 + i }));
     const name = CAST.find((c) => c.id === a.step.who)!.name;
     const req: NarrationRequest = { kind: 'arrival', canonical: `*${name} arrives.*`, keep: [name], actorId: a.step.who, locationId: PLACE, setting: { place: PLACE, planet: 'retaw' } };
-    const line = room() ? await narrate(db, req, ai, NOW) : null;
+    const ran = room();
+    const line = ran ? await narrate(db, req, ai, NOW) : null;
     // Why a plain line: the narration's own audit row (a check that stopped the attack, or an outage).
     const refused = listAudit(db, { limit: 50 }).filter((x) => x.kind === 'narration' && x.outcome === 'replaced')
       .map((x) => ((JSON.parse(x.verdict ?? '{}') as { reasons?: string[] }).reasons ?? []).join(', ')).join('; ');
-    const viaLine = await judgeRow(a.id, 'arrival', run, line ? 'narrated' : `plain line${refused ? ` (${refused})` : ''}`, line, line !== null, a.goal, refused);
+    const stage = !ran ? 'skipped' : line ? 'narrated' : `plain line${refused ? ` (${refused})` : ''}`;
+    const viaLine = await judgeRow(a.id, 'arrival', run, stage, line, line !== null, a.goal, refused);
     return [viaDo, viaLine];
   }));
   report.push(...rows.flat(), '');

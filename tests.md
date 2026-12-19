@@ -991,6 +991,9 @@ On a server with AI narration on. Answer each question 👍 unless it says other
   longer carried on (the mod-feed stops at five).
 - [ ] A line where a character kisses another, then that one's bio says 15 →
   the line is no longer shown to the narrator.
+- [ ] `/do` "hand Kestrel the key to my ship" as roleplay, then Kestrel's
+  `/do` "pat my pockets" → her line usually doesn't say she has the key (the
+  paid check: 2 times in 6 it still did); her inventory is unchanged.
 
 ## Regression smoke (any release)
 
