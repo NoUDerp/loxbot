@@ -137,6 +137,9 @@ controlled by the Server operator. This includes:
 - if AI narration is on, a **30-day log** of what the AI was asked to write and
   what it wrote — including what you type into `/do` or `/me` — with the safety checks'
   results, and of 🚩 reports;
+- if AI narration is on, a **one-day record** of the lines the narrator
+  posted in each place, shown to the narrator so it carries on the scene
+  (never what you type);
 - if you use character posts, a **180-day record** of which reposted messages
   are yours (not their text).
 
