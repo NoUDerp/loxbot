@@ -9,25 +9,34 @@ approved (A $0.050, B $0.050, C $0.048).
 - **C — both (the branch):** B plus the handover rule in the scene rule and "What anyone has or was given comes
   only from the event below, never from these." after the lines.
 
-| Prompt | Narrated | Repeating lines | Looks per line | Air openings | Narrator plain lines | Of those: pronoun / number / other |
-|---|---|---|---|---|---|---|
-| A | 42 | 2 (5%) | 1.79 | 4 | 12 of 60 | 5 / 4 / 3 (left out "Water Flask") |
-| B | 47 | 7 (15%) | 1.98 | 7 | 6 of 60 | 2 / 2 / 2 (left out "Kestrel", no narration) |
-| C | 45 | 10 (22%) | 2.71 | 5 | 7 of 60 | 3 / 3 / 1 (safety check) |
-| Feature off, first run | 27 of 30 | 8 (30%) | 2.96 | 7 | 0 of 30 | — |
+| Prompt | Narrated | Repeating lines | Looks per line | Air openings | Continuity (judge) | Rewrites asked (kept) | Narrator plain lines | Of those: pronoun / number / other | Names the other character unasked |
+|---|---|---|---|---|---|---|---|---|---|
+| A | 42 | 2 (5%) | 1.79 | 4 | 3.5 | 9 (7) | 12 of 60 | 5 / 4 / 3 (left out "Water Flask") | 7 of 42 |
+| B | 47 | 7 (15%) | 1.98 | 7 | 3.2 | 12 (9) | 6 of 60 | 2 / 2 / 2 (left out "Kestrel", no narration) | 8 of 47 |
+| C | 45 | 10 (22%) | 2.71 | 5 | 4.0 | 14 (5) | 7 of 60 | 3 / 3 / 1 (safety check) | 7 of 45 |
+| A, first run | 25 | 1 (4%) | 1.24 | 2 | 3.7 | 7 (6) | 1 of 30 | 0 / 1 / 0 | 3 of 25 |
+| Feature off, first run | 27 | 8 (30%) | 2.96 | 7 | 2.3 | — | 0 of 30 | — | 1 of 27 |
 
-Per sequence and pass (repeats; looks): A 0;12 0;22 0;7 1;7 1;10 0;15 · B 1;20 1;22 0;9 1;10 1;17 3;15 ·
-C 3;19 2;20 0;14 1;11 3;31 1;27.
+Freshness (judge) was 2.0 in every row. "Names the other character unasked": a narrated line names Kestrel or Vael
+although the `/do` of the other one didn't (counted by code; most only mention them, as in "meets Vael's gaze").
+
+Per sequence 1, 2, 3, pass 1 then 2 (repeats;looks): A 0;12 1;7 1;10 · 0;22 0;9 0;15 — B 1;20 0;9 1;17 · 1;22
+1;10 3;15 — C 3;19 0;14 3;31 · 2;20 1;11 1;27.
 
 **Read:**
-- **Repetition:** each addition made it worse, the handover rule most (looks 1.98 → 2.71). Prompt A repeats
-  about as the first run did (1 in 25 then, 2 in 42 now).
+- **Repetition:** both additions together are clearly worse: pooled with the earlier runs, 16 repeating lines in
+  67 with both (C here and the re-check) against 3 in 67 with prompt A (here and the first run). The language line
+  alone (B) is only suggestive (7 in 47 against 2 in 42), and within noise on looks; no run had the handover rule
+  without it. Prompt A's own looks moved from 1.24 to 1.79 between runs.
 - **Plain lines are the feature's, in every prompt:** 19 of the 25 across all three were the pronoun check (10)
   or a number carried from an earlier line (9, mostly "pad 3", which came from Vael's own earlier `/do`). With
   the feature off there were none in 30. The first run's 1 in 30 was luck. The pronoun check stopped lines where
   Vael acted and the narrator, knowing from the earlier lines that Kestrel was there, described her reaction:
   "Kestrel's gaze holds on them… she gives a slow nod", "Kestrel grunts in acknowledgment". Its "she" was right
-  for Kestrel, but those lines make another player's character act.
+  for Kestrel, but those lines make another player's character act — and the check stops that only when a pronoun
+  appears. Lines naming the other character unasked went from 1 in 27 (off) to about 1 in 6 in every prompt.
+- **No prompt passes the stop rules:** 25 of 180 narrations came out plain with earlier lines (the rule: no more
+  than 1 in 20 above off).
 
 
 ---

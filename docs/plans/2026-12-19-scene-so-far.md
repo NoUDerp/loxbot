@@ -354,6 +354,19 @@ more approved; total $0.309).** The `5 lines` arm once, the languages, the mask,
 - **Not merge-ready.** Separating the causes takes the `5 lines` arm on three prompts (as first measured, with
   the language line only, with both), ideally twice each since one sequence can swing it.
 
+**Three prompts compared (`…-prompt-comparison.md`, $0.148 of 16¢ more approved; total $0.457).** The `5 lines`
+arm twice on each of: A, as first measured; B, plus the language line; C, plus the handover rule too (the branch).
+- **No prompt passes:** narrator plain lines 12, 6 and 7 of 60 (off: 0 of 30), nearly all the pronoun check
+  (10) or a number carried from an earlier line (9). The first run's 1 in 30 was luck. The pronoun check stopped
+  lines where the narrator, knowing Kestrel was there, made her nod or grunt in Vael's `/do`; lines naming the
+  other character unasked rose from 1 in 27 (off) to about 1 in 6 in every prompt.
+- **Repetition:** both additions together are clearly worse (16 repeating lines in 67, against 3 in 67 for A,
+  pooling the runs); the language line alone is only suggestive. Continuity (judge): A 3.5, B 3.2, C 4.0 (off 2.3).
+- **Reverting isn't a fix:** A carries the handover (4 of 4) and misses the language once in 2.
+- **Not merge-ready.** The plain lines come from the feature, not the prompt: they need a fix outside that
+  prompt (candidates: hide numbers in the earlier lines the narrator sees; a retry note after a pronoun stop)
+  and a re-measure — or the feature ships off by default (`scene-lines` 0).
+
 **Unmeasured before the re-check:** the mask case (one valid run, no baseline).
 
 ## Risks
