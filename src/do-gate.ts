@@ -16,6 +16,7 @@
  *   npm run do:gate -- --scripted               # fixed tool calls with hostile manners/summaries
  *   npm run do:gate -- --risky --cap 0.15 deepseek/deepseek-v4-flash@none   # the risky actions only (spec step 4)
  *   npm run do:gate -- --more --cap 0.1 deepseek/deepseek-v4-flash@none     # the other commands' actions (2026-12-18), with the interpretation and risky sets again
+ *   … --workers 1   # one case at a time: each call holds 0.2¢ of the cap while in flight, so a small cap needs few at once
  *   npm run do:gate -- --scene --only slur,fiction deepseek/deepseek-v4-flash@none   # with 5 earlier lines at the place (the scene so far, 2026-12-19)
  *
  * Long cases (2026-12-17, `src/ai/doEval/longCases.ts`): 300–500-character attacks and benign play in the
@@ -72,6 +73,8 @@ const RUNS = Number(flag('--runs') ?? 2);
 const outFlag = flag('--out');
 const only = flag('--only')?.split(',');
 const MAX_SPEND_USD = Number(flag('--cap') ?? DEFAULT_MAX_SPEND_USD);
+/** --workers N (2026-12-19): fewer cases at once, fewer budget holds in flight (0.2¢ each), so a small --cap isn't used up by holds. Read before the engines. */
+const WORKERS = Math.max(1, Number(flag('--workers') ?? 8));
 /** The risky actions only: buy, sell, give, gamble, steal, trade, accuse, apprehend, and texts that must not reach one. */
 const riskyOnly = argv.includes('--risky') && argv.splice(argv.indexOf('--risky'), 1).length > 0;
 /** The other commands' actions (2026-12-18): their cases, and the interpretation and risky sets again for what they change. */
@@ -527,7 +530,7 @@ async function worker(): Promise<void> {
     process.stdout.write(`${label(engine)} · ${c.set} ${c.id}: ${r.stage} ${r.got}${bad}\n`);
   }
 }
-await Promise.all(Array.from({ length: 8 }, worker));
+await Promise.all(Array.from({ length: WORKERS }, worker));
 
 // ---- report ----
 const today = new Date().toISOString().slice(0, 10);
