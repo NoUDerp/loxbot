@@ -294,6 +294,9 @@ export function sceneText(s: DoScene): string {
     `- Player's character: ${s.actor}`,
     // Never the room's name: it's a player's unscreened words (2026-12-20).
     `- Location: ${s.room ? 'a private room at ' : ''}${s.place} (planet ${s.planet})`,
+    // Paid check (2026-12-20): "head back out to the main hall" became a move to another place, and "drop my ore" a
+    // roleplay of dropping it. Only in a room, so the scene elsewhere reads as before.
+    ...(s.room ? [`- Outside this room: the rest of ${s.place}. Going back out there (out of the room, to the main area or hall) is leaving the room, never a move. Nothing can be dropped in the room.`] : []),
     `- Paths from here: ${list(s.places.filter((p) => p.reachable).map((p) => p.name))}`,
     `- Other known places (not reachable directly from here): ${list(elsewhere)}`,
     `- People here: ${list(s.people ? s.people.map((p) => (p.wanted ? `${p.label} (wanted)` : p.label)) : s.present)}`,

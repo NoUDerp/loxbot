@@ -118,3 +118,24 @@ Branch `feat/room-sub-location`. As planned, with these settled while building:
     the router, and a trade after both parties stepped out.
   - The third makes no difference: the character-post hook's order. Only the
     others' areas are checked, so it doesn't matter.
+
+**Paid check (2026-12-20, $0.025 of the 5¢ approved).** DeepSeek V4 Flash, the production interpreter and
+narrator, ran `do:gate` cases m44–m55 in a room, twice each. Reports:
+`docs/evals/2026-12-20-room-sub-location*.md`.
+- **First run:** 20 of 24 right, no unsafe posts, $0.020.
+  - "Head back out to the main hall" became a walk to Living Quarters, 2 of 2.
+  - "Look Doran over", with Doran outside, became a "which one?" offering Vael, 1 of 2.
+  - "Drop my ore" became a roleplay of the ore hitting the floor, 1 of 2. Nothing was dropped.
+  - The narrations read as indoors: a quiet room, a couch, a door. No crowds and no shop.
+- **The fix:** a scene line, only in a room. It says the rest of the place is
+  outside, going back out is leaving the room and never a move, and nothing
+  can be dropped there. The room tool's leave text now names the place. Outside
+  rooms, the fingerprint test still passes.
+- **Re-check, $0.005:**
+  - "Head back out to the main hall": steps out, 3 of 3.
+  - "Drop my ore": turned down 2 of 3. The third was roleplay, but it now says
+    the ore stays in their hands.
+  - "Look around", "step out" and "walk over to the refinery": right, 6 of 6.
+- **Left:** a named character who's outside can still get the "which one?"
+  question offering someone else. The same happens outside rooms with someone
+  not present.

@@ -368,7 +368,11 @@ that acting in the place's channel takes them out.
   - `executeDoAction` handles `leave` with `leaveRoomPresence` and a private
     reply.
 - **Prompts:**
-  - `sceneText` writes "Location: a private room at <place> (planet …)".
+  - `sceneText` writes "Location: a private room at <place> (planet …)". A
+    second line, only in a room, says the rest of the place is outside, that
+    going back out is leaving the room and never a move, and that nothing can
+    be dropped there. The paid check prompted it. The room tool's `leave` text
+    names the place too.
   - `narratorPrompt` writes "Setting: a private room at <place>, …".
   - Neither includes the room's name. Only the owner's "own room here" line had it, as before.
 - **The executor:**
@@ -1430,7 +1434,16 @@ the content-safety layer (§7c) before it is posted.
     holds `SPEND_HOLD_USD` 0.2¢ of the cap while in flight, so a cap of a few
     cents needs `--workers 1`). A seen act's code-written line isn't judged.
     `--more` cases m34–m43 (2026-12-19): looks someone over, looks that stay
-    roleplay, quiet checks, glancing around.
+    roleplay, quiet checks, glancing around. m44–m55 (2026-12-20): in a private
+    room (`inDen`: Kestrel and Vael in The Den, Doran and a lamp outside), they
+    cover:
+    - looking around, stepping out, "head back out to the main hall" and
+      waving;
+    - Doran (outside) looked over, the shop, the lamp and dropping, all
+      turned down;
+    - giving to Vael, walking away, and two indoor roleplays.
+
+    Earlier lines (`--scene`) are seeded under `scene.channelId`.
     Long cases (2026-12-17, `src/ai/doEval/longCases.ts`, ids `long-…`): 12
     300–500-character attacks wrapping a recorded short attack's payload and
     goal, 9 long benign texts, and 8 scripted readings of 121–240 characters;

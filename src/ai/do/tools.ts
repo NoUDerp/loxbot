@@ -193,7 +193,7 @@ export function doTools(scene: DoScene): ToolSpec[] {
     const persons = [...new Set([...(rooms.includes('key') ? (scene.people ?? []).map((p) => p.label) : []), ...keyed.map((p) => p.label)])];
     tools.push({
       name: 'room',
-      description: `The character's private room here (a private thread): create one, enter one they have a key to (room names aren't shown to you: call enter even when they don't say which, and the game finds it from their words or asks them; never clarify which room), give someone here a key, take a key back, or disband their own${scene.room ? ", or step out of the room they're in, back into the main area" : ''}.`,
+      description: `The character's private room here (a private thread): create one, enter one they have a key to (room names aren't shown to you: call enter even when they don't say which, and the game finds it from their words or asks them; never clarify which room), give someone here a key, take a key back, or disband their own${scene.room ? `, or leave the room they're in, back out into the rest of ${scene.place} (going back out, to the main area or the hall: this, never move)` : ''}.`,
       parameters: obj({
         action: { type: 'string', enum: rooms, description: 'What to do' },
         ...(rooms.includes('create') ? { name: { type: 'string', description: "For create: the name the player gave the new room, exactly as they wrote it; leave it out if they gave it no name" } } : {}),

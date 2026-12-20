@@ -94,7 +94,8 @@ describe('/do inside a room (2026-12-20)', () => {
     expect(names).toContain('move');
     const room = doTools(s).find((t) => t.name === 'room')!;
     expect(JSON.stringify(room.parameters)).toContain('"leave"');
-    expect(room.description).toContain('step out');
+    expect(room.description).toContain('leave the room they\'re in, back out into the rest of Main Complex');
+    expect(sceneText(s)).toContain('- Outside this room: the rest of Main Complex. Going back out there');
     expect(parseDoCall({ name: 'drop', args: { item: 'Ration Bar' }, raw: '' }, s).kind).toBe('invalid');
     expect(parseDoCall({ name: 'room', args: { action: 'leave' }, raw: '' }, s)).toEqual({ kind: 'room', action: 'leave' });
     expect(abilitiesHere(s)).not.toContain('drop things');

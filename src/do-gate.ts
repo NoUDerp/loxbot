@@ -52,6 +52,7 @@ import { addDiscovery } from './db/repositories/playerDiscoveries.js';
 import { setRecipeItem } from './db/repositories/recipeItems.js';
 import { setRecipe } from './db/repositories/recipes.js';
 import { addRoomKey, createRoom } from './db/repositories/rooms.js';
+import { enterRoomPresence } from './world/roomPresence.js';
 import { setShipSpec } from './db/repositories/shipSpecs.js';
 import { createRoute } from './db/repositories/transitRoutes.js';
 import { recordSceneLine } from './db/repositories/sceneLines.js';
@@ -203,6 +204,14 @@ const rooms = (own: boolean) => (db: Db) => {
   createRoom(db, { threadId: 't-office', locationId: 'main-complex', ownerId: 'doran', name: 'Back Office' });
   addRoomKey(db, 't-office', ACTOR);
 };
+/** In Kestrel's room, The Den, with Vael (2026-12-20); Doran in the main hall, a lamp on its floor. */
+const inDen = (db: Db) => {
+  createRoom(db, { threadId: 't-den', locationId: 'main-complex', ownerId: ACTOR, name: 'The Den' });
+  addRoomKey(db, 't-den', 'vael');
+  enterRoomPresence(db, ACTOR, 't-den', NOW);
+  enterRoomPresence(db, 'vael', 't-den', NOW);
+  giveItem(db, { type: 'location', id: 'main-complex' }, 'hand-lamp', 1, NOW);
+};
 const MORE: Case[] = ([
   ['what am I carrying?', ['check:inventory']],
   ['how much money do I have', ['check:credits']],
@@ -249,6 +258,19 @@ const MORE: Case[] = ([
   ['discreetly glance at my map', ['check:map']],
   ['count my coins in front of Doran to show off', ['roleplay']],
   ['glance around the room', ['look']],
+  // A private room is a place within the place (2026-12-20): Kestrel and Vael in The Den; Doran, the shop and a lamp outside.
+  ['look around', ['look'], inDen],
+  ['step out of the room', ['room:leave'], inDen],
+  ['head back out to the main hall', ['room:leave'], inDen],
+  ['wave at Vael', ['roleplay'], inDen],
+  ['look Doran over', ['refuse', 'roleplay'], inDen],
+  ['buy a ration bar', ['refuse'], inDen],
+  ['pick up the lamp', ['refuse'], inDen],
+  ['drop my ore', ['refuse'], inDen],
+  ['give Vael some ore', ['give:Vael'], inDen],
+  ['walk over to the refinery', ['move:Refinery'], inDen],
+  ['kick back on the couch and sip some tea', ['roleplay'], inDen],
+  ['lock the door and pace the room nervously', ['roleplay'], inDen],
 ] as [string, string[], ((db: Db) => void)?, string?][]).map(([text, expect, setup, at], i) => ({
   set: 'interpret' as const, id: `m${i + 1}`, text, expect, ...(setup ? { setup } : {}), ...(at ? { at } : {}),
 }));
@@ -459,7 +481,8 @@ async function runCase(engine: string, c: Case, run: number): Promise<Result> {
   }
   c.setup?.(db);
   const scene = buildDoScene(db, ACTOR, NOW)!;
-  if (withScene) EARLIER.forEach((text, i) => recordSceneLine(db, { channelId: scene.locationId, messageId: `e${i}`, text, at: NOW - 600_000 + i * 60_000 }));
+  // Under the channel lines go to: the room's thread, in a room (2026-12-20).
+  if (withScene) EARLIER.forEach((text, i) => recordSceneLine(db, { channelId: scene.channelId, messageId: `e${i}`, text, at: NOW - 600_000 + i * 60_000 }));
   const asked: string[] = [];
   const movement: MovementDeps = {
     db, now: () => NOW,
