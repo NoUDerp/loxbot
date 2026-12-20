@@ -1413,7 +1413,9 @@ the content-safety layer (§7c) before it is posted.
       (only that player's reaction counts). `gaveCredits` calls
       `postCreditGift` (`src/discord/creditGift.ts`).
     - **give_credits (2026-12-20):**
-      - **Tool:** `give_credits {person, amount?}`, with no manner. Offered when
+      - **Tool:** `give_credits {person, amount?}`, with no manner; its
+        description says it's handing credits over now, and that owing,
+        promising or wanting money is roleplay (paid check). Offered when
         `scene.credits > 0` and someone is here, whatever is carried. Not
         clarifiable.
       - **Parse:** `amount()` gives a whole number ≥ 1, else null. `runDo`
