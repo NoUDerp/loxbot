@@ -7,7 +7,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { addBalance, getBalance, setPlayerLocation } from '../../db/repositories/players.js';
+import { addRoomKey, createRoom } from '../../db/repositories/rooms.js';
 import type { MovementDeps } from '../../types.js';
+import { enterRoomPresence } from '../../world/roomPresence.js';
 import { ACTOR, NOW, buildWorld, evalHooks } from '../doEval/world.js';
 import type { Completer } from '../llmClient.js';
 import type { SafetyClassifier } from '../safety/classifier.js';
@@ -81,6 +83,16 @@ describe('give_credits: run', () => {
     expect(out).toEqual({ ok: true, privateReply: 'You give 30 credits to Vael.' });
     expect([getBalance(db, ACTOR), getBalance(db, 'vael')]).toEqual([90, 30]);
     expect(log).toEqual([`${ACTOR} gave vael credits in main-complex`]);
+  });
+
+  it("in a room, the ping goes to the room's thread", async () => {
+    const { db, log, run } = setup();
+    createRoom(db, { threadId: 't-den', locationId: 'main-complex', ownerId: ACTOR, name: 'The Den' });
+    addRoomKey(db, 't-den', 'vael');
+    enterRoomPresence(db, ACTOR, 't-den', NOW);
+    enterRoomPresence(db, 'vael', 't-den', NOW);
+    expect(await run({ person: 'Vael', amount: 5 })).toMatchObject({ ok: true });
+    expect(log).toEqual([`${ACTOR} gave vael credits in t-den`]);
   });
 
   it('more than they have: refused with the game\'s reason, nothing moves, nobody pinged', async () => {

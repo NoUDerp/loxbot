@@ -55,5 +55,7 @@ causes:
   - `src/commands/giveCredits.test.ts`
   - `src/discord/creditGift.test.ts`
   - updates to `risky.test.ts` and `roomArea.test.ts`
+- **Breakage checks:** 19 of 19 caught. Two tests were added after the first
+  run missed them: the room-thread ping through `/do`, and the hook's wiring.
 - **Paid check:** cases in `src/do-gate.ts`: m62–m63, r17–r22 and n9–n12. Not
   yet run.
