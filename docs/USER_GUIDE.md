@@ -265,9 +265,11 @@ sheet. The welcome says when this applies to you.
 - **Entering:** `/room enter` joins a room here that you own or have a key to.
   You must be in the room's place.
 - **Being in a room:** a room is a place of its own inside its place.
-  - **Going in and out:** you're in it once you enter it, or once you post or
-    use a command in its thread. Posting or using a command in the place's
-    channel takes you back out, and so does moving on. `/do step out of the
+  - **Going in and out:** you're in it once you enter it, or once you use a
+    command or post in character in its thread. Doing so in the place's
+    channel takes you back out, and so does moving on. (Posts count only on
+    servers where the bot reads messages for character posts; commands
+    always count.) `/do step out of the
     room` takes you out too, privately. If your key is taken back, or the
     room locks while its owner is away, you're out until you enter again.
   - **Who you see:** in a room, `/do`, `/me`, `/rp`, `/roleplay` and `/look`

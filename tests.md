@@ -1047,8 +1047,8 @@ On a server with AI narration on. Answer each question 👍 unless it says other
 Three players at one place: A owns a room, B holds a key to it, and C holds
 no key.
 
-- [ ] A `/room enter` → "Entered "<name>": #thread. Posting or acting in
-  #place takes you back out." A `/do text: look around` (typed anywhere but the
+- [ ] A `/room enter` → "Entered "<name>": #thread. A command used in #place
+  takes you back out." A `/do text: look around` (typed anywhere but the
   place's channel) → "**Place** (Planet), in your room "<name>"", here: only
   those in the room; nothing on the ground; no creatures or harvests.
 - [ ] B posts in character in the room's thread → B is in the room. A
@@ -1078,6 +1078,9 @@ no key.
   once (B's `/do look around` shows C). `/room disband` → nobody is in it.
 - [ ] Outside rooms, nothing changes: `/do look around` and a narrated
   `/do` read as before.
+- [ ] Leave a room's thread quiet until Discord archives it, then from another
+  channel `/do text: wave` while still in the room → the line posts and the
+  thread reopens (the bot has Send Messages in Threads).
 
 ## Regression smoke (any release)
 

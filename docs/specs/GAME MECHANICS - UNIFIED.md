@@ -1050,7 +1050,8 @@ All three require both characters to be **co-located, active, and not in transit
 - **Where you are is where you last acted.** You're in a room from when you
   enter it (`/room enter`, or through `/do`), or post in character or use any
   command in its thread. Posting in character or using a command in the place's
-  channel puts you back in the main area. A command used anywhere else (a bot
+  channel puts you back in the main area. Posts count only where the bot reads
+  messages (character posts on); commands always count. A command used anywhere else (a bot
   channel, say) changes nothing. Moving to another place, starting over or
   leaving the server clears it, so arriving is always in the main area.
   `/do step out of the room` leaves privately. You only count as in a room

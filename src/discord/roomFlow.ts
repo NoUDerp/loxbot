@@ -62,7 +62,7 @@ export async function enterRoomFor(client: Client, db: Db, userId: string, threa
   await addRoomMember(client, room.thread_id, userId);
   // In it now (2026-12-20): its own people and lines, until they act in the place's channel or move on.
   enterRoomPresence(db, userId, room.thread_id, Date.now());
-  return done(`Entered "${room.name}": <#${room.thread_id}>. Posting or acting in <#${room.location_id}> takes you back out.`);
+  return done(`Entered "${room.name}": <#${room.thread_id}>. A command used in <#${room.location_id}> takes you back out.`);
 }
 
 /** The rooms here the player may enter. */
