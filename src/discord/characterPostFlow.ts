@@ -258,7 +258,7 @@ export async function handleCharacterPost(m: Message, now: number = Date.now()):
   // Not a pin notice, a forward or a voice message (review): only something written.
   if (place && incoming.type !== 'other' && !m.system && !outOfCharacter(m.content)) {
     // Where they are (2026-12-20): a line in a room's thread puts them in it; one in the place's channel, out.
-    // First, so the time together below is counted in the area they're now in. Never in the way of the post.
+    // Never in the way of the post.
     try {
       noteWhereActed(db, m.author.id, m.channelId, now);
     } catch (err) {

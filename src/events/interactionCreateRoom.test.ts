@@ -44,4 +44,23 @@ describe('where a character is: where they last used a command (2026-12-20)', ()
     await interactionCreate.execute(command('dock', () => { ran = true; }));
     expect(ran).toBe(true);
   });
+
+  it("the /look picker is judged by the channel it's typed in, before the command runs", async () => {
+    db = new Database(':memory:');
+    applySchema(db);
+    upsertLocation(db, { id: 'dock', planet: 'retaw', place: 'dock', name: 'dock', now: 0 });
+    createPlayer(db, { userId: 'u1', characterName: 'Derpy', species: 'human', locationId: 'dock', now: 0 });
+    createPlayer(db, { userId: 'u2', characterName: 'Vael', species: 'corvid', locationId: 'dock', now: 0 });
+    createRoom(db, { threadId: 'den', locationId: 'dock', ownerId: 'u1', name: 'Den' });
+    const respond = vi.fn(async () => {});
+    const picker = (channelId: string) => ({
+      commandName: 'look', guildId: 'g1', channelId, user: { id: 'u1' }, isAutocomplete: () => true,
+      options: { getFocused: (full?: boolean) => (full ? { name: 'who', value: '' } : '') }, respond,
+    });
+    await interactionCreate.execute(picker('den'));
+    expect(respond).toHaveBeenLastCalledWith([]); // in the Den, Vael (in the main area) isn't there
+    await interactionCreate.execute(picker('dock'));
+    expect(respond).toHaveBeenLastCalledWith([{ name: 'Vael', value: 'u2' }]);
+    expect(currentRoom(db, 'u1')).toBeNull(); // typing changes nothing
+  });
 });

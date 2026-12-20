@@ -342,8 +342,8 @@ room_presence(user_id TEXT PK, thread_id TEXT, since INTEGER)
 Where `noteWhereActed` is called:
 - `interactionCreate`, for every chat command before it runs. It is
   best-effort and wrapped in try/catch.
-- `handleCharacterPost`, under the same conditions as `noteActivity`. It runs
-  before `noteActivity` and is wrapped in try/catch.
+- `handleCharacterPost`, under the same conditions as `noteActivity`. It is
+  wrapped in try/catch.
 
 `noteActivity` grants "together" only to others whose `currentRoom` matches
 the channel's area (the room for a room's thread, else the main area).

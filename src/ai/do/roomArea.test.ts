@@ -267,6 +267,16 @@ describe('after a wait inside the action (review, 2026-12-20)', () => {
     });
   }
 
+  it('a trade accepted after both stepped out together: nothing traded (its line would go to the room)', async () => {
+    const db = den();
+    const s = buildDoScene(db, ACTOR, NOW)!;
+    const ctx = base(db);
+    ctx.hooks = { ...ctx.hooks, askOther: async () => { leaveRoomPresence(db, ACTOR); leaveRoomPresence(db, 'vael'); return 'yes'; } };
+    const ore = s.carrying.find((i) => i.name === 'Ferrite Ore')!;
+    const out = await executeDoAction(s, { kind: 'trade', person: s.people!.find((p) => p.label === 'Vael')!, offer: ore, offerQuantity: 1, want: 'Ferrite Ore', wantItemId: 'ferrite-ore', wantQuantity: 1 } as never, ctx);
+    expect(out).toMatchObject({ ok: false, privateReply: "You're no longer together — the trade didn't happen." });
+  });
+
   it('a steal whose victim stepped out while the thief chose: nothing taken', async () => {
     const db = world();
     enterRoomPresence(db, ACTOR, 't-den', NOW);

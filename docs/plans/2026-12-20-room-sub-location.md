@@ -113,4 +113,8 @@ Branch `feat/room-sub-location`. As planned, with these settled while building:
 
 **Breakage checks:**
 - First run: 36 of 44 caught. All 8 missed now have tests.
-- Then 22 more checks on the missed ones and the review fixes.
+- Then 22 more checks on the missed ones and the review fixes: 19 caught.
+  - Two misses got tests, and both are now caught: the `/look` picker through
+    the router, and a trade after both parties stepped out.
+  - The third makes no difference: the character-post hook's order. Only the
+    others' areas are checked, so it doesn't matter.
