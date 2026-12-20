@@ -1070,7 +1070,11 @@ room, or both out in the place's main area ([Ch. 19](#19-private-rooms)).
   messages (character posts on); commands always count. A command used anywhere else (a bot
   channel, say) changes nothing. Moving to another place, starting over or
   leaving the server clears it, so arriving is always in the main area.
-  `/do step out of the room` leaves privately. You only count as in a room
+  `/do step out of the room` leaves privately, and the reply says to act in
+  the place's channel from then on. Asked while already out (say, typed in the
+  place's channel, which took you out), it says you aren't in a room and never
+  puts you in (a live report, 2026-12-20: "leave the room" had been read as
+  entering it). You only count as in a room
   while you could enter it: if the room is disbanded, your key is taken back,
   or the room locks while its owner is away, you're back in the main area,
   and stay there: a key given back, or the owner returning, doesn't put you

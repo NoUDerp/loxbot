@@ -8,7 +8,7 @@ import { describeScene, executeDoAction } from './execute.js';
 import { abilitiesHere } from './guide.js';
 import { interpreterPrompt, narratorPrompt } from './prompts.js';
 import { buildDoScene, sceneText } from './scene.js';
-import { doTools, parseDoCall } from './tools.js';
+import { doTools, parseDoCall, roomActions } from './tools.js';
 import type { MovementDeps } from '../../types.js';
 import { addGamblingLocation } from '../../db/repositories/config.js';
 import { defineItem } from '../../db/repositories/itemDefs.js';
@@ -99,9 +99,25 @@ describe('/do inside a room (2026-12-20)', () => {
     expect(parseDoCall({ name: 'drop', args: { item: 'Ration Bar' }, raw: '' }, s).kind).toBe('invalid');
     expect(parseDoCall({ name: 'room', args: { action: 'leave' }, raw: '' }, s)).toEqual({ kind: 'room', action: 'leave' });
     expect(abilitiesHere(s)).not.toContain('drop things');
-    // Not offered outside a room.
+    // Not offered to someone with no room to be in.
     const out = buildDoScene(db, 'doran', NOW)!;
     expect(parseDoCall({ name: 'room', args: { action: 'leave' }, raw: '' }, out).kind).toBe('invalid');
+  });
+
+  it('"leave the room" from outside (live report, 2026-12-20): offered as leave, never read as enter, and answered without going in', async () => {
+    const db = inDen();
+    leaveRoomPresence(db, ACTOR); // e.g. typed in the place's channel, which already took them out
+    const s = buildDoScene(db, ACTOR, NOW)!;
+    expect(s.room).toBeUndefined();
+    expect(roomActions(s)).toContain('enter');
+    expect(roomActions(s)).toContain('leave');
+    const room = doTools(s).find((t) => t.name === 'room')!;
+    expect(room.description).toContain("or leave a room (they're in no room now, already out in the main area of Main Complex: a request to leave, exit or step out of a room is this, never enter)");
+    const out = await executeDoAction(s, parseDoCall({ name: 'room', args: { action: 'leave' }, raw: '' }, s) as never, {
+      movement: { db, now: () => NOW } as unknown as MovementDeps, now: NOW, rng: () => 0.5, ask: { choice: async () => 0, yesNo: async () => true }, hooks: evalHooks(),
+    });
+    expect(out).toMatchObject({ ok: false, privateReply: "You aren't in a private room: you're already out in Main Complex." });
+    expect(buildDoScene(db, ACTOR, NOW)!.room).toBeUndefined();
   });
 
   it('the room it is in is not one to enter', () => {
@@ -139,7 +155,7 @@ describe('/do inside a room (2026-12-20)', () => {
     });
     expect(out.ok).toBe(true);
     expect(out.publicLine).toBeUndefined();
-    expect(out.privateReply).toContain('Main Complex');
+    expect(out.privateReply).toBe("You step out of the room, back into Main Complex. Act in <#main-complex> from here: a command or post in the room's thread takes you back in.");
     expect(buildDoScene(db, ACTOR, NOW)!.room).toBeUndefined();
   });
 

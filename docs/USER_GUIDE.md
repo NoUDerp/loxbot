@@ -271,8 +271,10 @@ sheet. The welcome says when this applies to you.
     channel takes you back out, and so does moving on. (Posts count only on
     servers where the bot reads messages for character posts; commands
     always count.) `/do step out of the
-    room` takes you out too, privately. If your key is taken back, or the
-    room locks while its owner is away, you're out until you enter again.
+    room` takes you out too, privately. After that, use commands in the place's
+    channel: one in the room's thread takes you back in. If your key is taken
+    back, or the room locks while its owner is away, you're out until you
+    enter again.
   - **Who you see:** in a room, `/do`, `/me`, `/rp`, `/roleplay` and `/look`
     see only the people in that room. People outside don't see you there, and
     the narrator's lines go to the room's thread.

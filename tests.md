@@ -1061,6 +1061,11 @@ no key.
   lamp`, `… drop my ore` → "That isn't something you can do here." with a
   "Here you can" that has no shop, harvests or dropping. `/do text: eat a
   ration bar` and `/do text: give B a ration bar` work.
+- [ ] Live report (2026-12-20): in the place's channel, with A out of the room,
+  `/do text: leave the room` → "You aren't in a private room: you're already
+  out in <place>." and A is not put in. In the room's thread,
+  `/do text: leave the room` → steps out, and the reply says to act in
+  #place from then on.
 - [ ] `/do text: step out of the room` → private "You step out of the room,
   back into <place>.", nothing posted; the next `/do look around` shows the
   main area.

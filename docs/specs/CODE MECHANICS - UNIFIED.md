@@ -364,9 +364,17 @@ that acting in the place's channel takes them out.
 - **Tools and parsing:**
   - `namesFor('drop')` is empty in a room, and `resolve` refuses `drop` there.
   - `roomActions` adds `leave` in a room. The room tool's description gains
-    "or step out of the room they're in…" only then.
-  - `executeDoAction` handles `leave` with `leaveRoomPresence` and a private
-    reply.
+    "or leave the room they're in…" only then.
+  - Live report, 2026-12-20: "leave the room" typed in the place's channel
+    (already out) was read as `enter`, the only room action left. So `leave` is
+    also offered out in the main area when `enterable` is non-empty. The
+    description then says they're in no room, and that leave, exit or step out
+    "is this, never enter".
+  - `executeDoAction` handles `leave`:
+    - In a room: `leaveRoomPresence`, and a private reply naming `<#place>` to
+      act in.
+    - Outside: "You aren't in a private room: you're already out in <place>."
+      (not done), with no presence change.
 - **Prompts:**
   - `sceneText` writes "Location: a private room at <place> (planet …)". A
     second line, only in a room, says the rest of the place is outside, that

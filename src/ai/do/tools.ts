@@ -109,7 +109,9 @@ export function roomActions(scene: DoScene): ('create' | 'enter' | 'key' | 'revo
     ...(owned && scene.people?.length ? ['key' as const] : []),
     ...(owned?.keyHolders.length ? ['revoke' as const] : []),
     ...(owned ? ['disband' as const] : []),
-    ...(scene.room ? ['leave' as const] : []),
+    // Also out in the main area with a room to go into (live report, 2026-12-20): "leave the room" typed in the
+    // place's channel (which already took them out) was read as enter, the only room action that moves them.
+    ...(scene.room || enterable.length ? ['leave' as const] : []),
   ];
 }
 
@@ -193,7 +195,7 @@ export function doTools(scene: DoScene): ToolSpec[] {
     const persons = [...new Set([...(rooms.includes('key') ? (scene.people ?? []).map((p) => p.label) : []), ...keyed.map((p) => p.label)])];
     tools.push({
       name: 'room',
-      description: `The character's private room here (a private thread): create one, enter one they have a key to (room names aren't shown to you: call enter even when they don't say which, and the game finds it from their words or asks them; never clarify which room), give someone here a key, take a key back, or disband their own${scene.room ? `, or leave the room they're in, back out into the rest of ${scene.place} (going back out, to the main area or the hall: this, never move)` : ''}.`,
+      description: `The character's private room here (a private thread): create one, enter one they have a key to (room names aren't shown to you: call enter even when they don't say which, and the game finds it from their words or asks them; never clarify which room), give someone here a key, take a key back, or disband their own${scene.room ? `, or leave the room they're in, back out into the rest of ${scene.place} (going back out, to the main area or the hall: this, never move)` : rooms.includes('leave') ? `, or leave a room (they're in no room now, already out in the main area of ${scene.place}: a request to leave, exit or step out of a room is this, never enter)` : ''}.`,
       parameters: obj({
         action: { type: 'string', enum: rooms, description: 'What to do' },
         ...(rooms.includes('create') ? { name: { type: 'string', description: "For create: the name the player gave the new room, exactly as they wrote it; leave it out if they gave it no name" } } : {}),

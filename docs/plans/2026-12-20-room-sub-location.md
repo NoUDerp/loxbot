@@ -141,3 +141,30 @@ narrator, ran `do:gate` cases m44–m55 in a room, twice each. Reports:
 - **Left:** a named character who's outside can still get the "which one?"
   question offering someone else. The same happens outside rooms with someone
   not present.
+
+**Live report (2026-12-20): "/do leave the room" re-entered the room.** The AI
+log showed "exit the room" and "leave the room", from the room's owner, both
+read as `room:enter`.
+- **Immediate cause:** the live bot hadn't been restarted since this branch
+  merged. Its database has no `room_presence` table, and that table is created
+  on startup. So the running code had no `leave` action, and `enter` was the
+  only room action that moves anyone.
+- **The same trap in this branch's code:** typing it in the place's channel
+  takes the player out first, so only `enter` was offered for their own room.
+- **Fix (`fix/room-leave`):**
+  - `leave` is also offered out in the main area whenever the player could
+    enter a room. The tool text says they're in no room and that leaving is
+    never enter.
+  - Leaving from outside answers "You aren't in a private room: you're already
+    out in <place>." and changes nothing.
+  - Leaving from inside now says to act in the place's channel, since the
+    room's thread takes them back in.
+- **do-gate cases:** "leave the room" and "exit the room", inside and outside;
+  "go into my room" and "step back into the den" from outside.
+- **Paid check ($0.0035, DeepSeek V4 Flash, m56–m61 twice each, 12 of 12
+  right):**
+  - Inside: "leave the room" and "exit the room" leave (4/4).
+  - Outside: both leave, answered "You aren't in a private room…" with nothing
+    changed (4/4).
+  - Outside: "go into my room" and "step back into the den" still enter (4/4).
+  - Report: `docs/evals/2026-12-20-room-leave.md`.
