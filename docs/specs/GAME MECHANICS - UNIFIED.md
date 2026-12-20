@@ -987,6 +987,14 @@ room, or both out in the place's main area ([Ch. 19](#19-private-rooms)).
 - **`/apprehend @user`** — any co-located character may lawfully take down a
   wanted target. It kills them (corpse + respawn) and clears their wanted status;
   the apprehender is **not** flagged for it.
+- **Rooms (2026-12-20):** accusing and apprehending, like giving, need the same
+  area: the same private room, or both out in the main area
+  ([Ch. 19](#19-private-rooms)).
+  - Otherwise the answer is "They are not here.", the same as for someone at
+    another place.
+  - That comes before the cooldown, the record or the take-down, so a refused
+    attempt costs and records nothing.
+  - The corpse of someone apprehended in a room lies on the place's ground.
 - **`/payfine`** — clear your own wanted status for a **finable** crime, if you can
   afford the fine. The fine **splits**: **50%** (default) to the victim as
   restitution, the remainder to a credit sink. A crime with no victim sinks the
@@ -1108,15 +1116,18 @@ room, or both out in the place's main area ([Ch. 19](#19-private-rooms)).
 - **`/give`, `/trade` and `/steal` follow the room too** (2026-12-20): only
   someone in the same area ([Ch. 13](#13-trade-gifting--theft)). A trade's
   question is asked where the command was typed.
-- **What doesn't follow the room:** the other commands (`/accuse`,
-  `/apprehend`, `/room key`, `/buy` and the rest) still work with anyone at the
-  place. These still go to the place's channel:
+- **So do `/accuse` and `/apprehend`** (2026-12-20, [Ch. 17](#17-law--policing)).
+- **What doesn't follow the room:** the other commands (`/room key`, `/buy` and
+  the rest) still work with anyone at the place. These still go to the place's
+  channel:
   - arrivals and departures;
-  - the law's announcements, including a caught thief's;
+  - the law's announcements: a caught thief's, an apprehension, and an
+    accusation made through `/do` (a `/accuse` is announced where it was
+    typed);
   - the pinned "who is here" list.
 - **Typed in a room you can't be in:** a `/do`, `/me`, `/rp`, `/roleplay`,
-  `/look`, `/give`, `/trade` or `/steal` typed in a room's thread when you
-  can't be in that room is turned down privately. That covers no key, a locked
+  `/look`, `/give`, `/trade`, `/steal`, `/accuse` or `/apprehend` typed in a
+  room's thread when you can't be in that room is turned down privately. That covers no key, a locked
   room, or another place. It isn't run in the main area instead.
 - **Stepping in or out mid-action:** if you step in or out while a `/do`
   waits for your 👍, it does nothing, as when you move on. The same applies
