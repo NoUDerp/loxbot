@@ -6,16 +6,26 @@ import { insertTheftAttempt, lastStealAt } from '../db/repositories/theftLog.js'
 import { getStealChance, getStealCooldownSeconds, getWantedFine } from '../db/repositories/config.js';
 import { markWanted } from './law.js';
 import { noteInteraction } from './familiarity.js';
+import { sameArea } from './roomPresence.js';
 import type { Db, Holder, StealOutcome, TradeItem } from '../types.js';
 
-/** The shared active location of two distinct players, or null if they can't interact. */
+/**
+ * Why a give, trade or steal can't reach someone. The same words whether they're at another place or in
+ * another area of this one: a private room is never named (2026-12-20).
+ */
+export const NOT_TOGETHER = "They aren't here with you.";
+
+/**
+ * The shared active location of two distinct players, or null if they can't interact. Since 2026-12-20 they
+ * must also be in the same area: both in the same private room, or both out in the main area.
+ */
 export function sharedLocation(db: Db, aId: string, bId: string): string | null {
   if (aId === bId) return null;
   const a = getPlayer(db, aId);
   const b = getPlayer(db, bId);
   if (!a || a.state !== 'active' || !a.current_location_id) return null;
   if (!b || b.state !== 'active' || b.current_location_id !== a.current_location_id) return null;
-  return a.current_location_id;
+  return sameArea(db, aId, bId) ? a.current_location_id : null;
 }
 
 /** Move one TradeItem between two holders, stamping `event` on unique instances. */
@@ -25,7 +35,7 @@ export function moveOne(db: Db, from: Holder, to: Holder, ref: TradeItem, event:
 }
 
 export function giveOne(db: Db, fromUserId: string, toUserId: string, ref: TradeItem, now: number): { ok: boolean; reason?: string } {
-  if (!sharedLocation(db, fromUserId, toUserId)) return { ok: false, reason: 'You must both be at the same location.' };
+  if (!sharedLocation(db, fromUserId, toUserId)) return { ok: false, reason: NOT_TOGETHER };
   const res = moveOne(db, { type: 'player', id: fromUserId }, { type: 'player', id: toUserId }, ref, 'given', now);
   // Something done together: they come to know each other a little, if the other was around lately (2026-12-17).
   if (res.ok) noteInteraction(db, fromUserId, toUserId, now);
@@ -46,7 +56,7 @@ export function executeTrade(
   want: TradeItem[],
   now: number,
 ): { ok: boolean; reason?: string } {
-  if (!sharedLocation(db, proposerId, targetId)) return { ok: false, reason: 'You must both be at the same location.' };
+  if (!sharedLocation(db, proposerId, targetId)) return { ok: false, reason: NOT_TOGETHER };
   const p: Holder = { type: 'player', id: proposerId };
   const t: Holder = { type: 'player', id: targetId };
   for (const g of give) if (!holderHas(db, p, g)) return { ok: false, reason: 'You no longer have what you offered.' };
@@ -67,7 +77,7 @@ export function stealItem(db: Db, thiefId: string, victimId: string, ref: TradeI
 
 export function attemptSteal(db: Db, thiefId: string, victimId: string, now: number, rng: () => number): StealOutcome {
   const loc = sharedLocation(db, thiefId, victimId);
-  if (!loc) return { outcome: 'rejected', reason: 'You must both be at the same location.' };
+  if (!loc) return { outcome: 'rejected', reason: NOT_TOGETHER };
   const last = lastStealAt(db, thiefId);
   if (last !== undefined && now - last < getStealCooldownSeconds(db) * 1000) {
     return { outcome: 'rejected', reason: 'You need to lay low a while longer.' };

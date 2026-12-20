@@ -410,7 +410,8 @@ fingerprints of `sceneText`, `doTools`, `describeScene`, `interpreterPrompt` and
 `narratorPrompt` on the do-eval world, taken before the change.
 
 **Not changed:**
-- The other slash commands (place-wide).
+- The other slash commands (place-wide), except `/give`, `/trade` and `/steal`,
+  which follow the room since 2026-12-20 (`sharedLocation`, below).
 - The presence roster.
 - Arrival and departure lines.
 - The law's announcements, which go to the place's channel.
@@ -733,10 +734,29 @@ Pure; `now`/`rng` injected; no discord.js.
   (`round(value × payout)`), `buyAvailable`, `sellAvailable`, `shopListing`,
   `buy` (validate active/at-shop/not-wanted/stock/balance; atomic debit +
   decrement + `giveItem`), `sell` (atomic `takeItem` + increment + credit).
-- **trading.ts** — `sharedLocation`, `moveOne`, `giveOne`, `executeTrade`
-  (re-validate + atomic swap), `stealItem`, `attemptSteal(db,thief,victim,now,
-  rng)` (`success = rng() < steal_chance`; logs `caught = success ? 0 : 1`; on
-  `!success` calls `markWanted(crime:'theft')`).
+- **trading.ts:**
+  - `sharedLocation` returns the place both are active at. Since 2026-12-20 it
+    also requires `sameArea` (`roomPresence.ts`), else null.
+  - `NOT_TOGETHER` is "They aren't here with you.", one string for another
+    place or another area.
+  - `moveOne`.
+  - `giveOne`; `executeTrade` (re-validate + atomic swap); `stealItem` ("They
+    slipped away before you could.").
+  - `attemptSteal(db,thief,victim,now,rng)` refuses with `NOT_TOGETHER` before
+    the cooldown, the log and the roll. Then `success = rng() < steal_chance`,
+    it logs `caught = success ? 0 : 1`, and on `!success` calls
+    `markWanted(crime:'theft')`.
+  - `/give`, `/trade` and `/steal` (2026-12-20):
+    - They refuse a room's thread the player can't be in with
+      `notInRoomReason`, as `/look` does.
+    - `/give` and `/trade` check `sharedLocation` before the item pick. `/trade`
+      checks again before posting its question.
+    - The rules check again after each wait.
+    - `/trade` also fails with "you've moved since the offer." if the actor's
+      `currentRoom` changed during the question, as `/do`'s `parted`.
+    - `/trade` and `/steal` answer self and no-character first, as `/give`.
+    - Tests: `src/world/tradingArea.test.ts`,
+      `src/commands/giveTradeSteal.test.ts`.
 - **charter.ts** — `ownedShips`, `charterableDestinations(db,userId)` (other
   starports, if you're at one), `charterCost(source,ship) = { fuel: ceil(base ×
   fuelMult), durationMs: round(flight × speedMult) }` (from the source starport),

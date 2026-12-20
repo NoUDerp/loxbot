@@ -115,7 +115,7 @@ describe('give', () => {
   it('fails if they left while the question waited', async () => {
     const { db, run } = setup();
     const out = await run('give', { person: 'Vael', item: 'Ferrite Ore' }, [], () => setPlayerLocation(db, 'vael', 'refinery'));
-    expect(out).toEqual({ ok: false, privateReply: 'Cannot give: You must both be at the same location.' });
+    expect(out).toEqual({ ok: false, privateReply: "Cannot give: They aren't here with you." });
   });
 });
 

@@ -5,16 +5,33 @@ import { getPlayer } from '../db/repositories/players.js';
 import { getItemDef } from '../db/repositories/itemDefs.js';
 import { holderContents } from '../world/inventory.js';
 import { attemptSteal, stealItem } from '../world/trading.js';
+import { notInRoomReason } from '../world/roomPresence.js';
 import { afterCaughtStealing, discordLawSinks } from '../discord/lawEffects.js';
 import type { Command } from '../types.js';
 
 const steal: Command = {
-  data: new SlashCommandBuilder().setName('steal').setDescription('Attempt to steal from someone at your location.')
+  data: new SlashCommandBuilder().setName('steal').setDescription('Attempt to steal from someone here with you.')
     .addUserOption((o) => o.setName('from').setDescription('Who to steal from').setRequired(true)),
   async execute(interaction) {
     const db = getDb(interaction.guildId!);
     const userId = interaction.user.id;
     const victim = interaction.options.getUser('from', true);
+    // A room's thread the player can't be in (2026-12-20), as /look.
+    const outside = interaction.channelId ? notInRoomReason(db, userId, interaction.channelId) : null;
+    if (outside) {
+      await interaction.editReply({ content: `${outside} Nothing was done.` });
+      return;
+    }
+    // Its own answers first, as /give (review, 2026-12-20): not "They aren't here with you."
+    const thief = getPlayer(db, userId);
+    if (!thief || thief.state !== 'active' || !thief.current_location_id) {
+      await interaction.editReply({ content: 'You must be at a location to steal.' });
+      return;
+    }
+    if (victim.id === userId) {
+      await interaction.editReply({ content: "You can't steal from yourself." });
+      return;
+    }
     const outcome = attemptSteal(db, userId, victim.id, Date.now(), Math.random);
 
     if (outcome.outcome === 'rejected') {
@@ -27,7 +44,7 @@ const steal: Command = {
     }
     if (outcome.outcome === 'caught') {
       await interaction.editReply({ content: 'You were caught in the act!' });
-      const where = getPlayer(db, userId)?.current_location_id;
+      const where = thief.current_location_id;
       if (where) await afterCaughtStealing(db, discordLawSinks(interaction.client, interaction.guild, db), userId, victim.id, where);
       return;
     }

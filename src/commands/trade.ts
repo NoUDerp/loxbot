@@ -4,12 +4,13 @@ import { getDb } from '../db/connection.js';
 import { getItemDef } from '../db/repositories/itemDefs.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { holderContents } from '../world/inventory.js';
-import { executeTrade, sharedLocation } from '../world/trading.js';
+import { executeTrade, NOT_TOGETHER, sharedLocation } from '../world/trading.js';
+import { currentRoom, notInRoomReason } from '../world/roomPresence.js';
 import type { TradeItem } from '../types.js';
 import type { Command } from '../types.js';
 
 const trade: Command = {
-  data: new SlashCommandBuilder().setName('trade').setDescription('Propose a barter to someone at your location.')
+  data: new SlashCommandBuilder().setName('trade').setDescription('Propose a barter to someone here with you.')
     .addUserOption((o) => o.setName('with').setDescription('Who to trade with').setRequired(true))
     .addStringOption((o) => o.setName('want-item').setDescription('Item id you want in return').setRequired(true))
     .addIntegerOption((o) => o.setName('want-qty').setDescription('How many you want').setRequired(true))
@@ -22,8 +23,25 @@ const trade: Command = {
     const wantQty = interaction.options.getInteger('want-qty', true);
     const offerQty = interaction.options.getInteger('offer-qty') ?? 1;
 
+    // A room's thread the player can't be in (2026-12-20), as /look.
+    const outside = interaction.channelId ? notInRoomReason(db, userId, interaction.channelId) : null;
+    if (outside) {
+      await interaction.editReply({ content: `${outside} Nothing was done.` });
+      return;
+    }
+    // Its own answers first, as /give (review, 2026-12-20): not "They aren't here with you."
+    const player = getPlayer(db, userId);
+    if (!player || player.state !== 'active' || !player.current_location_id) {
+      await interaction.editReply({ content: 'You must be at a location to trade.' });
+      return;
+    }
+    if (target.id === userId) {
+      await interaction.editReply({ content: "You can't trade with yourself." });
+      return;
+    }
+    // The same area too, since 2026-12-20: the question is posted where the command was typed.
     if (!sharedLocation(db, userId, target.id)) {
-      await interaction.editReply({ content: 'You must both be active and at the same location.' });
+      await interaction.editReply({ content: NOT_TOGETHER });
       return;
     }
     if (wantQty <= 0 || offerQty <= 0) {
@@ -48,6 +66,11 @@ const trade: Command = {
       await interaction.editReply({ content: 'Trade cancelled (timed out).', components: [] }).catch(() => {});
       return;
     }
+    // Again after choosing (review, 2026-12-20): the question would ping them in an area they've left.
+    if (!sharedLocation(db, userId, target.id)) {
+      await interaction.editReply({ content: NOT_TOGETHER, components: [] });
+      return;
+    }
     const [kind, ref] = offered.split(':');
     const give: TradeItem = kind === 'instance' ? { kind: 'instance', instanceId: Number(ref) } : { kind: 'stack', itemId: ref, qty: offerQty };
     const want: TradeItem = { kind: 'stack', itemId: wantItem, qty: wantQty };
@@ -56,7 +79,8 @@ const trade: Command = {
     await interaction.editReply({ content: 'Proposal sent.', components: [] });
 
     // Asked in the channel so the target can answer; only their reaction counts.
-    const offerer = getPlayer(db, userId)?.character_name ?? interaction.user.username;
+    const offerer = player.character_name;
+    const area = currentRoom(db, userId)?.thread_id ?? null;
     const accepted = await askYesNo(
       interaction,
       `${offerer} offers **${giveLabel}** for your **${wantLabel}**. Accept?`,
@@ -70,7 +94,9 @@ const trade: Command = {
       await interaction.editReply({ content: `${target} declined the trade.`, components: [] });
       return;
     }
-    const result = executeTrade(db, userId, target.id, [give], [want], Date.now());
+    // As /do's trade: stepping in or out since the offer ends it, even if both went together (review, 2026-12-20).
+    const moved = (currentRoom(db, userId)?.thread_id ?? null) !== area;
+    const result = moved ? { ok: false, reason: "you've moved since the offer." } : executeTrade(db, userId, target.id, [give], [want], Date.now());
     const outcome = result.ok ? `Trade complete: ${interaction.user} ↔ ${target}.` : `Trade failed: ${result.reason}`;
     await interaction.editReply({ content: outcome, components: [] });
     // The target can't see the offerer's private reply, so the result is also posted.
