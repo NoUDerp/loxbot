@@ -1112,6 +1112,25 @@ The same three players: A and B in A's room, C out in the main area.
 - [ ] A `/steal from:@B` in the room, caught → the "caught trying to rob"
   announcement posts in the **place's channel**, as before.
 
+## 38. `/accuse` and `/apprehend` follow the room (2026-12-20)
+
+A and B in A's room, C out in the main area; B and C are wanted (a caught
+`/steal`, or `/accuse`).
+
+- [ ] In the room's thread, A `/accuse player:@C` → "Cannot accuse: They are
+  not here." Nothing is announced, and A can accuse B right away (no
+  cooldown spent).
+- [ ] In the room's thread, A `/accuse player:@B` → announced **in the room's
+  thread**; `/wanted` lists B.
+- [ ] In the room's thread, A `/apprehend player:@C` → "Cannot apprehend: They
+  are not here." C is unharmed. A `/apprehend player:@B` there → B is taken
+  down; the "apprehends the wanted" line posts in the **place's channel**, and
+  B's corpse is on the place's ground (`/loot` from the main area).
+- [ ] A types `/apprehend player:@B` in the **place's channel** while B is in
+  the room → "Cannot apprehend: They are not here." (typing there took A out).
+- [ ] C types `/accuse` in the room's thread (only possible as a GM) → "You
+  don't have a key to that room. Nothing was done."
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

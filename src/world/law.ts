@@ -7,6 +7,7 @@ import {
 import { getWantedDurationMs, getWantedFine, getWantedRestitutionPct } from '../db/repositories/config.js';
 import { getPlayer, getBalance, addBalance } from '../db/repositories/players.js';
 import { killPlayer } from './death.js';
+import { sameArea } from './roomPresence.js';
 
 export const ACCUSE_COOLDOWN_MS = 300_000; // 5 minutes
 
@@ -56,7 +57,9 @@ export function accuse(db: Db, accuserId: string, targetId: string, now: number)
   if (!target || target.state !== 'active' || !target.current_location_id) {
     return { ok: false, reason: 'There is no one here by that name.' };
   }
-  if (accuser.current_location_id !== target.current_location_id) {
+  // The same area too (2026-12-20): the same private room, or both out in the main area. The same words as for
+  // another place, so a room is never named; before any record, cooldown or kill.
+  if (accuser.current_location_id !== target.current_location_id || !sameArea(db, accuserId, targetId)) {
     return { ok: false, reason: 'They are not here.' };
   }
   const last = lastAccusedAt(db, accuserId);
@@ -82,7 +85,9 @@ export function apprehend(
   if (!target || target.state !== 'active' || !target.current_location_id) {
     return { ok: false, reason: 'There is no one here by that name.' };
   }
-  if (apprehender.current_location_id !== target.current_location_id) {
+  // The same area too (2026-12-20): the same private room, or both out in the main area. The same words as for
+  // another place, so a room is never named; before any record, cooldown or kill.
+  if (apprehender.current_location_id !== target.current_location_id || !sameArea(db, apprehenderId, targetId)) {
     return { ok: false, reason: 'They are not here.' };
   }
   if (!isWanted(db, targetId, now)) return { ok: false, reason: 'They are not wanted — that would be murder.' };

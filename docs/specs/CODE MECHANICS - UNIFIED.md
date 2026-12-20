@@ -418,8 +418,9 @@ fingerprints of `sceneText`, `doTools`, `describeScene`, `interpreterPrompt` and
 `narratorPrompt` on the do-eval world, taken before the change.
 
 **Not changed:**
-- The other slash commands (place-wide), except `/give`, `/trade` and `/steal`,
-  which follow the room since 2026-12-20 (`sharedLocation`, below).
+- The other slash commands (place-wide), except `/give`, `/trade`, `/steal`,
+  `/accuse` and `/apprehend`, which follow the room since 2026-12-20
+  (`sharedLocation`; `accuse` and `apprehend` in `law.ts`, below).
 - The presence roster.
 - Arrival and departure lines.
 - The law's announcements, which go to the place's channel.
@@ -829,7 +830,12 @@ Pure; `now`/`rng` injected; no discord.js.
   wanted_duration_ms`, overwrites), `clearWanted`, `sweepExpiredWanted` (delete
   expired, return ids), `accuse` (co-located + cooldown, mark `'accusation'`,
   no victim), `apprehend` (wanted + co-located → atomic `killPlayer` +
-  `clearWanted`; apprehender unflagged), `payFine` (finable + balance → debit
+  `clearWanted`; apprehender unflagged). Since 2026-12-20 both also require
+  `sameArea` alongside the same-place check ("They are not here.", before
+  any record, cooldown or kill). `/accuse` and `/apprehend` refuse a room's
+  thread the player can't be in (`notInRoomReason`). Tests:
+  `src/world/lawArea.test.ts`, `src/commands/accuseApprehend.test.ts`.
+  `payFine` (finable + balance → debit
   fine, credit `round(fine × restitution_pct/100)` to victim if any, sink the
   rest, clear).
 - **familiarity.ts** (2026-12-17; replaces skills.ts and the Perception
