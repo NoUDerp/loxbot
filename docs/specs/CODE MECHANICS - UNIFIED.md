@@ -316,7 +316,88 @@ rooms(thread_id TEXT PK, location_id TEXT, owner_id TEXT, name TEXT, locked INTE
 room_keys(thread_id TEXT, user_id TEXT, PRIMARY KEY(thread_id, user_id))
 -- A room is a private Discord thread; thread_id is its channel id, location_id
 -- is the parent location/channel. locked flips as the owner leaves/returns.
+room_presence(user_id TEXT PK, thread_id TEXT, since INTEGER)
+-- (2026-12-20) the private room a character is in: where they last acted. Read only through
+-- currentRoom (src/world/roomPresence.ts), which also checks the room exists, is at their
+-- place and canEnterRoom still allows them. Cleared by setPlayerLocation and createPlayer
+-- (any change of place, a new start), retirePlayer, deleteRoom and startOver (its old rooms).
+-- In WIPED_TABLES.
 ```
+
+**A room as a sub-location (2026-12-20, `docs/plans/2026-12-20-room-sub-location.md`).**
+
+`src/world/roomPresence.ts` has the room-presence functions:
+- `enterRoomPresence` and `leaveRoomPresence`;
+- `currentRoom`;
+- `areaChannel` (the room's thread, else the place's channel);
+- `sameArea`;
+- `notInRoomReason`, which returns `canEnterRoom`'s reason for a thread the
+  player can't be in;
+- `roomAfterActing`, which says where acting in a channel would put them and
+  changes nothing;
+- `noteWhereActed`.
+
+Where `noteWhereActed` is called:
+- `interactionCreate`, for every chat command before it runs. It is
+  best-effort and wrapped in try/catch.
+- `handleCharacterPost`, under the same conditions as `noteActivity`.
+
+`enterRoomFor` puts the player in the room. Its reply links the thread and says
+that acting in the place's channel takes them out.
+
+**`/do`:**
+- **`DoScene`:**
+  - It gains `channelId` (the room's thread, else the place) and `room?: { threadId, name }`.
+  - `locationId` stays the place's id. The AI log and law hooks still use it.
+- **`buildDoScene`:**
+  - It keeps only the others whose `currentRoom` matches the actor's.
+  - In a room, it empties `ground`, `forSale`, `buying`, `creatures`,
+    `resources`, `remains`, `recipes` and `ruins`, sets `gambling` to false, and
+    drops `shuttle` and `charter`.
+  - `rooms.enterable` excludes the room they're in.
+- **Tools and parsing:**
+  - `namesFor('drop')` is empty in a room, and `resolve` refuses `drop` there.
+  - `roomActions` adds `leave` in a room. The room tool's description gains
+    "or step out of the room they're in…" only then.
+  - `executeDoAction` handles `leave` with `leaveRoomPresence` and a private
+    reply.
+- **Prompts:**
+  - `sceneText` writes "Location: a private room at <place> (planet …)".
+  - `narratorPrompt` writes "Setting: a private room at <place>, …".
+  - Neither includes the room's name. Only the owner's "own room here" line had it, as before.
+- **The executor:**
+  - `PERSON_ACTIONS` (give, trade, steal, accuse, apprehend, look_at) and a room
+    key grant are refused when the target is still at the place but no longer
+    `sameArea`. A target who left the place gets the game's own answer, as
+    before.
+  - `mayShowAct` and the trade's `askOther` use `scene.channelId`.
+- **`runDo`:**
+  - It stops with `moved` if `currentRoom` differs from `scene.room` after
+    the 👍 questions.
+  - Earlier lines come from `recentLinesFor(db, scene.channelId)`. Lines are
+    already stored under the channel they were posted in, which is the thread.
+- **`performDoOutcome`:**
+  - It posts to `scene.channelId` and calls `noteActivity` with it.
+  - `DoFlowDeps.typedIn` (`interaction.channelId`) refuses a thread the player
+    can't be in, before the gate, as "<reason> Nothing was done."
+
+**`/look`:**
+- `othersHere` filters by room. `charactersHere(…, channelId)` uses
+  `roomAfterActing`, since autocomplete runs before the command.
+- `lookAt` refuses someone who isn't `sameArea`, and returns `channelId` for the
+  notice.
+- `runLook` refuses a thread the player can't be in.
+
+**Unchanged outside rooms:** `src/ai/do/roomArea.test.ts` pins sha256
+fingerprints of `sceneText`, `doTools`, `describeScene`, `interpreterPrompt` and
+`narratorPrompt` on the do-eval world, taken before the change.
+
+**Not changed:**
+- The other slash commands (place-wide).
+- The presence roster.
+- Arrival and departure lines.
+- The law's announcements, which go to the place's channel.
+- `/ai audit`'s place.
 
 ### Knowing each other (2026-12-17, per pair)
 ```sql

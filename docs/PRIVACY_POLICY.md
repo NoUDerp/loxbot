@@ -1,6 +1,6 @@
 # Privacy Policy — loxbot
 
-**Last updated: 2026-12-19**
+**Last updated: 2026-12-20**
 
 > **Fill in the placeholders** in `[BRACKETS]` before publishing. This is a
 > plain-language template describing how loxbot actually handles data — it is
@@ -30,9 +30,13 @@ controlled by the Server operator:
   actions that involve them and looks). To count those once each, the bot
   keeps who last wrote in each place for an hour, and what was counted (whom,
   with whom, when) for about two days; both are cleared every hour after that.
+  It also keeps which private room your character is in, if any (the room and
+  since when), until you act in the place's channel, move on, start over or
+  leave the Server, or the room is closed.
   Skill points from the old Perception skill (replaced on 2026-12-17), with the
   places that raised them, are no longer used, and go with the character.
-- **What others can see with `/look`** — another player in the same place can
+- **What others can see with `/look`** — another player in the same place (in
+  a private room, the same room) can
   see your character's profile (portrait, species, pronouns, origin, demeanor,
   bio; a bio or pronouns the safety check refused are withheld), and, the
   better they know your character, a phrase about your mood, a rough idea of your wealth
@@ -187,7 +191,8 @@ We do not share your data except:
   narration and run the safety checks on it. When you use **`/do`** (or **`/me`**, **`/rp`** or **`/roleplay`**), what you type
   is sent the same way — first to the safety checks, then, if it passes, to the
   AI that works out what you meant — together with a summary of your character's
-  situation (their name, where they are, what they carry and their credits,
+  situation (their name, where they are, and whether that is inside a private
+  room (never the room's name, unless it is your own), what they carry and their credits,
   the names of the other characters there, whether they are wanted and for
   what, their ships, their private room's name and who holds its keys, and
   whose remains lie there). Your **character profile** — pronouns, species,
@@ -200,7 +205,7 @@ We do not share your data except:
   needs it), and is used only if it passes. Pronouns you type yourself are
   checked the same way even without a bio, unless they are plain pronoun
   words (like they/them or xe/xem). Up to 5 narration lines the bot posted in
-  the same place in the last two hours (a GM can set 0 to 8) are sent with each
+  the same place (in a private room, in that room) in the last two hours (a GM can set 0 to 8) are sent with each
   narration request there, so the narrator carries on the scene; they are
   never sent to the AI that works out what a `/do` meant. If a GM has uploaded world lore, it is sent with
   each narration request, and an upload is sent to the safety checks before it

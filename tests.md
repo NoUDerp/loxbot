@@ -1042,6 +1042,43 @@ On a server with AI narration on. Answer each question 👍 unless it says other
 - [ ] `/ai audit` → an `/rp` row starts "/rp"; a turned-down one says
   `rp-game-action`.
 
+## 36. A private room is a place within the place (2026-12-20)
+
+Three players at one place: A owns a room, B holds a key to it, and C holds
+no key.
+
+- [ ] A `/room enter` → "Entered "<name>": #thread. Posting or acting in
+  #place takes you back out." A `/do text: look around` (typed anywhere but the
+  place's channel) → "**Place** (Planet), in your room "<name>"", here: only
+  those in the room; nothing on the ground; no creatures or harvests.
+- [ ] B posts in character in the room's thread → B is in the room. A
+  `/do text: wave at B` → narrated **in the room's thread**, not the place's
+  channel. C's `/do text: look around` in the place's channel → neither A nor B
+  listed. C's `/look` picker → neither A nor B.
+- [ ] A `/look`'s picker typed in the room's thread → only B; typed in the
+  place's channel → only C (and using it there takes A out).
+- [ ] In the room: `/do text: buy a ration bar`, `… hunt`, `… pick up the
+  lamp`, `… drop my ore` → "That isn't something you can do here." with a
+  "Here you can" that has no shop, harvests or dropping. `/do text: eat a
+  ration bar` and `/do text: give B a ration bar` work.
+- [ ] `/do text: step out of the room` → private "You step out of the room,
+  back into <place>.", nothing posted; the next `/do look around` shows the
+  main area.
+- [ ] A narrated `/do` in the room, then one in the main area within two hours:
+  `/ai audit` → each narrator prompt has only its own area's earlier lines.
+- [ ] C types `/do text: wave` in the room's thread (C can see it only as a
+  GM) → "You don't have a key to that room. Nothing was done." and nothing
+  posted. The same for `/look`.
+- [ ] A starts a `/do text: give B my ore`; before pressing 👍, B posts in the
+  place's channel; A presses 👍 → nothing given, and A sees "B isn't here
+  with you any more."
+- [ ] A posts in the place's channel → A is out (a `/do look around` shows the
+  main area). A walks to another place and back → arrives in the main area.
+- [ ] A leaves the place → the room locks → B is back in the main area at
+  once (B's `/do look around` shows C). `/room disband` → nobody is in it.
+- [ ] Outside rooms, nothing changes: `/do look around` and a narrated
+  `/do` read as before.
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

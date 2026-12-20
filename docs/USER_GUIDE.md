@@ -13,7 +13,7 @@ loxbot runs a Discord server as a living science-fiction world, **Stellarmeshed*
 You play one character. Each place in the world is a channel, and you see only
 the place where your character is standing right now.
 
-> **Last updated:** 2026-12-19. If something here doesn't match what the bot
+> **Last updated:** 2026-12-20. If something here doesn't match what the bot
 > does, the bot wins. Please tell a GM so the guide can be fixed.
 
 **Contents**
@@ -131,7 +131,8 @@ sheet. The welcome says when this applies to you.
 
 ### Looking at others and getting to know them
 
-- `/look who:<character>` shows another character in your place: their
+- `/look who:<character>` shows another character in your place (in a private
+  room, someone in the same room): their
   portrait, species, pronouns, origin, demeanor and bio. Only you see it. A bio
   or pronouns the safety check refused stay hidden. `/do look Vael over` does
   the same, but others see you do it (see `/do` below).
@@ -263,6 +264,27 @@ sheet. The welcome says when this applies to you.
   user:@player` takes their key back.
 - **Entering:** `/room enter` joins a room here that you own or have a key to.
   You must be in the room's place.
+- **Being in a room:** a room is a place of its own inside its place.
+  - **Going in and out:** you're in it once you enter it, or once you post or
+    use a command in its thread. Posting or using a command in the place's
+    channel takes you back out, and so does moving on. `/do step out of the
+    room` takes you out too, privately.
+  - **Who you see:** in a room, `/do`, `/me`, `/rp`, `/roleplay` and `/look`
+    see only the people in that room. People outside don't see you there, and
+    the narrator's lines go to the room's thread.
+  - **What works there:** the same planet and place, but indoors. Through
+    `/do` you can still eat and drink, give, trade, check your things, look
+    around, look someone over, roleplay, use your room and pay a fine. The
+    place's shop, gambling, hunting, mining and gathering don't work from a
+    room. Nor do items on the ground, remains, ruins, crafting, shuttles and
+    your own ship, and you can't drop things there. Step out first.
+  - **Other commands:** `/give`, `/trade`, `/steal`, `/accuse`, `/apprehend`
+    and the rest still work with anyone at the place. Arrivals, departures and
+    the law's announcements still post in the place's channel.
+  - **A room you can't be in:** a `/do`, `/me`, `/rp`, `/roleplay` or `/look`
+    typed in a room's thread while you can't be in it is turned down
+    privately. For example, its owner is away and it's locked, or your key was
+    taken back.
 - **Leaving the place:**
   - When you, the owner, leave, nobody new can enter until you return.
   - A guest who leaves the place is removed from the room. Their key still
@@ -334,7 +356,8 @@ detail of a long `/do` makes it into the line.
   or drink, hunt, gather, mine, look around, look someone over, buy, sell,
   give, gamble, steal, trade, accuse, apprehend, book or cancel a shuttle
   seat, loot remains, craft, pillage a ruin, pay your fine, fly your own ship,
-  your private room, checking your things (below), opening your profile
+  your private room (including stepping out of it), checking your things
+  (below), opening your profile
   editor, or plain roleplay
   such as a gesture, a line or a mood. The Curious then narrates the result in
   the channel. Plain roleplay gets no private reply, as the narration says it
@@ -375,7 +398,9 @@ detail of a long `/do` makes it into the line.
   "*Derpy studies a map.*", "*Derpy glances at the sky.*" or "*Derpy scans
   the wanted notices.*". What you saw stays private. There's at most one such
   line every 10 minutes for the same act in the same place (for a look at
-  someone, the same character); within that, it works as before, privately.
+  someone, the same character; a private room counts as its own place, and
+  its line goes to the room's thread); within that, it works as before,
+  privately.
   These lines aren't narration: the narrator doesn't see them, and they don't
   count as time together.
 - **Nothing that matches:** if `/do` can't match what you asked to anything
@@ -519,19 +544,23 @@ and each player can turn it off for themselves.
     or the safety AI runs out of room before it answers, that counts as the
     check failing it, not as the AI being down.
 - **Checks on names, pronouns and bios:** blocklisted words are refused.
-- **What others see of you:** players in the same place can `/look` at your
+- **What others see of you:** players in the same place (in a private room,
+  the same room) can `/look` at your
   character: its profile, and, the better they know your character, a phrase
   about your mood, a rough idea of your wealth and up to three pieces of gear.
   Never your exact money or mood.
 - **Who knows whom:** the bot keeps how well each character knows each other
   one, until either starts over or leaves. To count time together, it keeps
   who last wrote in each place for an hour, and what was counted for two days.
+- **Which room you're in:** the bot keeps which private room your character is
+  in, if any, until you act in the place's channel, move on, start over or
+  leave the server.
 - **🚩 Report:** react 🚩 to any message the bot posted, including a character
   post. The mods get a private link to it, and the 🚩 disappears again so your
   report stays discreet.
 - **What is sent to AI providers:** while AI is on, character and place names,
   profiles, `/do`, `/me`, `/rp` and `/roleplay` text, your own private room's name (with a `/do`),
-  recent narration lines from the same place and the
+  recent narration lines from the same place (or the same room) and the
   server's lore go to OpenRouter and the AI
   provider it routes to. The bot uses only providers that don't keep or train
   on what they receive.
@@ -553,7 +582,7 @@ Full details: [Privacy Policy](PRIVACY_POLICY.md) and
 |---|---|
 | **Begin Orientation** (button in #orientation) | Create your character, or start over from scratch |
 | `/character` | Your sheet (with whom you know best); **Edit Character**; while character posts are on, **Posting as <name> ✓** (press to turn it off); `language:` your narration language |
-| `/look who:<…>` | Look another character in your place over; you notice more the better you know them |
+| `/look who:<…>` | Look another character in your place (or your room) over; you notice more the better you know them |
 | `/register` | Fallback character creation (no bio or traits) |
 | `/do text:<…>` | Act in your own words (when AI narration is on); with no text, a short guide |
 | `/me text:<…>` | The same as `/do` |

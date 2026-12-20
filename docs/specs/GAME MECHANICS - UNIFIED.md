@@ -1045,6 +1045,51 @@ All three require both characters to be **co-located, active, and not in transit
   they come back.
 - **`/room disband`** tears your room down.
 
+### A room is a place within the place (2026-12-20)
+
+- **Where you are is where you last acted.** You're in a room from when you
+  enter it (`/room enter`, or through `/do`), or post in character or use any
+  command in its thread. Posting in character or using a command in the place's
+  channel puts you back in the main area. A command used anywhere else (a bot
+  channel, say) changes nothing. Moving to another place, starting over or
+  leaving the server clears it, so arriving is always in the main area.
+  `/do step out of the room` leaves privately. You only count as in a room
+  while you could enter it: if the room is disbanded, your key is taken back,
+  or the room locks while its owner is away, you're back in the main area.
+- **What follows the room:** `/do`, `/me`, `/rp`, `/roleplay` and `/look`.
+  - **People:** only people in the same room are there. In the main area,
+    only those not in a room are.
+  - **Lines:** narration and the small grey lines post in the room's thread.
+    A trade's question goes there too.
+  - **Context:** the narrator's earlier lines come from the room alone. Time
+    together counts only between people in the room.
+  - **Seen acts:** the 10-minute limit is counted per room.
+  - **`/look`:** its picker follows the channel it's typed in, and its notice
+    posts in the room.
+  - **The setting:** the narrator and the AI that reads a `/do` are told "a
+    private room at <place>", never the room's name. The planet, place and
+    weather are the same.
+- **Indoors only.** In a room, `/do` still offers:
+  - your own things: eat and drink, give, trade, check;
+  - looking around and looking someone over;
+  - roleplay, your room's actions and paying a fine;
+  - moving to another place.
+
+  Not offered: the place's shop, gambling, creatures, gathering and mining,
+  items on the ground, remains, ruins, crafting, shuttles and your own ship.
+  Dropping isn't offered either, since the item would land in the main area.
+- **What doesn't follow the room:** the other commands (`/give`, `/trade`,
+  `/steal`, `/accuse`, `/apprehend`, `/buy` and the rest) still work with
+  anyone at the place. Arrivals, departures, the law's announcements and the
+  pinned "who is here" list still go to the place's channel.
+- **Typed in a room you can't be in:** a `/do`, `/me`, `/rp`, `/roleplay` or
+  `/look` typed in a room's thread when you can't be in that room (no key,
+  locked, another place) is turned down privately. It isn't run in the main
+  area instead.
+- **Stepping in or out mid-action:** if you step in or out while a `/do`
+  waits for your 👍, it does nothing, as when you move on. Someone who stepped
+  in or out since is no longer there to give to, look at or steal from.
+
 ---
 
 ## 19b. Character posts
