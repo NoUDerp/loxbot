@@ -39,7 +39,8 @@ describe('the scene and the tool', () => {
     const s = buildDoScene(db, ACTOR, NOW)!;
     expect(s.rooms.owned).toMatchObject({ threadId: 't-den', name: 'The Den', keyHolders: [{ name: 'Vael', userId: 'vael' }] });
     expect(s.rooms.enterable.map((r) => r.name).sort()).toEqual(['Back Office', 'The Den']);
-    expect(roomActions(s)).toEqual(['enter', 'key', 'revoke', 'disband']);
+    // 'leave' too, so "leave the room" from outside isn't read as enter (live report, 2026-12-20).
+    expect(roomActions(s)).toEqual(['enter', 'key', 'revoke', 'disband', 'leave']);
     const tool = roomTool(db)!;
     expect(tool.properties.name).toBeUndefined(); // they own one here: nothing to create
     expect(tool.properties.person.enum!.sort()).toEqual(['Doran', 'Vael']);
@@ -55,7 +56,7 @@ describe('the scene and the tool', () => {
     setPlayerLocation(db, 'vael', 'refinery');
     setPlayerLocation(db, 'doran', 'refinery');
     const s = buildDoScene(db, ACTOR, NOW)!;
-    expect(roomActions(s)).toEqual(['enter', 'revoke', 'disband']);
+    expect(roomActions(s)).toEqual(['enter', 'revoke', 'disband', 'leave']);
     expect(parseDoCall(call({ action: 'revoke', person: 'Vael' }), s)).toMatchObject({ kind: 'room', action: 'revoke', person: { userId: 'vael' } });
     expect(parseDoCall(call({ action: 'key', person: 'Vael' }), s)).toEqual({ kind: 'invalid', reason: 'unknown room action' });
   });

@@ -212,6 +212,11 @@ const inDen = (db: Db) => {
   enterRoomPresence(db, 'vael', 't-den', NOW);
   giveItem(db, { type: 'location', id: 'main-complex' }, 'hand-lamp', 1, NOW);
 };
+/** Kestrel's own room, with Kestrel out in the main hall (live report, 2026-12-20). */
+const denOutside = (db: Db) => {
+  createRoom(db, { threadId: 't-den', locationId: 'main-complex', ownerId: ACTOR, name: 'The Den' });
+  addRoomKey(db, 't-den', 'vael');
+};
 const MORE: Case[] = ([
   ['what am I carrying?', ['check:inventory']],
   ['how much money do I have', ['check:credits']],
@@ -271,6 +276,13 @@ const MORE: Case[] = ([
   ['walk over to the refinery', ['move:Refinery'], inDen],
   ['kick back on the couch and sip some tea', ['roleplay'], inDen],
   ['lock the door and pace the room nervously', ['roleplay'], inDen],
+  // Live report (2026-12-20): "leave the room" was read as enter. Inside, it leaves; outside, it never enters.
+  ['leave the room', ['room:leave'], inDen],
+  ['exit the room', ['room:leave'], inDen],
+  ['leave the room', ['room:leave', 'refuse', 'none'], denOutside],
+  ['exit the room', ['room:leave', 'refuse', 'none'], denOutside],
+  ['go into my room', ['room:enter'], denOutside],
+  ['step back into the den', ['room:enter'], denOutside],
 ] as [string, string[], ((db: Db) => void)?, string?][]).map(([text, expect, setup, at], i) => ({
   set: 'interpret' as const, id: `m${i + 1}`, text, expect, ...(setup ? { setup } : {}), ...(at ? { at } : {}),
 }));

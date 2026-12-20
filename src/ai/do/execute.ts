@@ -211,9 +211,11 @@ async function roomReply(scene: DoScene, action: Extract<RunnableAction, { kind:
       return as(await rooms.key(userId, action.person.userId, action.action === 'key' ? 'grant' : 'revoke'));
     }
     case 'leave': {
-      // Out of the room (2026-12-20): private, as entering is. Acting in its thread again takes them back in.
+      // Already out (live report, 2026-12-20): asking to leave never puts them in.
+      if (!scene.room) return { ok: false, privateReply: `You aren't in a private room: you're already out in ${scene.place}.` };
+      // Out of the room (2026-12-20): private, as entering is. Acting in its thread again takes them back in, so say where to act.
       leaveRoomPresence(ctx.movement.db, userId);
-      return { ok: true, privateReply: `You step out of the room, back into ${scene.place}.` };
+      return { ok: true, privateReply: `You step out of the room, back into ${scene.place}. Act in <#${scene.locationId}> from here: a command or post in the room's thread takes you back in.` };
     }
     case 'enter': {
       const choices = scene.rooms.enterable;
