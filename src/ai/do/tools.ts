@@ -164,7 +164,7 @@ export function doTools(scene: DoScene): ToolSpec[] {
   add('sell', 'Sell something the character carries to the shop here.', (n) => obj({ item: choice(n, 'The item'), quantity, manner }, ['item']));
   add('give', 'Give something the character carries to another character here.', (n) =>
     obj({ person: choice(n, 'Who to give it to'), item: choice(carried, 'The item'), quantity, manner }, ['person', 'item']));
-  add('give_credits', "Give some of the character's own credits (money) to another character here.", (n) =>
+  add('give_credits', "Hand some of the character's own credits (money) to another character here, now. Saying they owe, will pay or want money is roleplay.", (n) =>
     obj({ person: choice(n, 'Who to give them to'), amount: { type: 'integer', minimum: 1, description: 'The credits the player said to give; leave it out if they named no amount' } }, ['person']));
   add('gamble', 'Gamble credits here on a coin flip or a dice roll.', (n) =>
     obj({ game: choice(n, 'coinflip or dice'), bet: { type: 'integer', minimum: 1, description: 'The credits the player said to bet; leave it out if they named no amount' }, manner }, ['game']));
