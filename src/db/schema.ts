@@ -355,6 +355,12 @@ CREATE TABLE IF NOT EXISTS room_keys (
   user_id TEXT NOT NULL,
   PRIMARY KEY (thread_id, user_id)
 );
+-- Which private room a character is in (2026-12-20): where they last acted. Read through currentRoom, which checks it.
+CREATE TABLE IF NOT EXISTS room_presence (
+  user_id TEXT PRIMARY KEY,
+  thread_id TEXT NOT NULL,
+  since INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS ai_audit (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   at INTEGER NOT NULL,
