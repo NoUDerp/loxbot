@@ -268,7 +268,8 @@ sheet. The welcome says when this applies to you.
   - **Going in and out:** you're in it once you enter it, or once you post or
     use a command in its thread. Posting or using a command in the place's
     channel takes you back out, and so does moving on. `/do step out of the
-    room` takes you out too, privately.
+    room` takes you out too, privately. If your key is taken back, or the
+    room locks while its owner is away, you're out until you enter again.
   - **Who you see:** in a room, `/do`, `/me`, `/rp`, `/roleplay` and `/look`
     see only the people in that room. People outside don't see you there, and
     the narrator's lines go to the room's thread.

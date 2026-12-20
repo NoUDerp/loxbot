@@ -79,3 +79,38 @@ visible here, etc; but it is still the same kind of setting".
    - The cases: look around, wave at someone inside, look over someone outside, buy, pick up, move, step out, and
      roleplay.
    - The judge asks whether a narration describes anyone else, a crowd or a shop.
+
+## Built (2026-12-20)
+
+Branch `feat/room-sub-location`. As planned, with these settled while building:
+
+- **The AI log and mod alerts keep the place** (`scene.locationId`), not the
+  room: GMs read the log by place. Only lines, earlier lines, the seen-act
+  limit, the trade question and time together use the room's thread
+  (`scene.channelId`).
+- **The owner's own room name** was already given to the AI as "The player's own
+  room here: …" (their own words); unchanged. No one else's room name ever is.
+- **Outside rooms**, sha256 fingerprints of the scene text, tools, look-around and
+  both prompts, taken before the change, are pinned in `roomArea.test.ts`.
+
+**Independent review:**
+- **Findings fixed (each with a test):**
+  - The under-18 check now sees everyone at the place.
+  - A trade's answer and a thief's pick re-check that both are still
+    together.
+  - A revoked key, a lock or a failed read drops the record, so it can't come
+    back.
+  - Time together counts per area.
+  - A Try again counts as acting where the command was typed.
+  - Without a character, the reply asks the player to register.
+  - The character-post hook runs first, wrapped.
+- **Left as decided:** the other slash commands are place-wide. `/buy`,
+  `/hunt` and the rest work from a room, and `/give`, `/steal` and the like reach
+  across areas. Typing one in a room's thread also puts the player in the room.
+- **Left, minor:** an owner inside their room is offered "give a key" only for
+  people in the room, who usually hold one already. `/room key` works
+  place-wide.
+
+**Breakage checks:**
+- First run: 36 of 44 caught. All 8 missed now have tests.
+- Then 22 more checks on the missed ones and the review fixes.

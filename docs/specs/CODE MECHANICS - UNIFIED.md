@@ -319,8 +319,10 @@ room_keys(thread_id TEXT, user_id TEXT, PRIMARY KEY(thread_id, user_id))
 room_presence(user_id TEXT PK, thread_id TEXT, since INTEGER)
 -- (2026-12-20) the private room a character is in: where they last acted. Read only through
 -- currentRoom (src/world/roomPresence.ts), which also checks the room exists, is at their
--- place and canEnterRoom still allows them. Cleared by setPlayerLocation and createPlayer
--- (any change of place, a new start), retirePlayer, deleteRoom and startOver (its old rooms).
+-- place and canEnterRoom still allows them; a row that fails that is deleted on the read. Also
+-- cleared by setPlayerLocation and createPlayer (any change of place, a new start), retirePlayer,
+-- deleteRoom, startOver (its old rooms), removeRoomKey (that holder), and
+-- setRoomsLockedForOwnerAt(locked) (every guest, not the owner).
 -- In WIPED_TABLES.
 ```
 
@@ -340,7 +342,11 @@ room_presence(user_id TEXT PK, thread_id TEXT, since INTEGER)
 Where `noteWhereActed` is called:
 - `interactionCreate`, for every chat command before it runs. It is
   best-effort and wrapped in try/catch.
-- `handleCharacterPost`, under the same conditions as `noteActivity`.
+- `handleCharacterPost`, under the same conditions as `noteActivity`. It runs
+  before `noteActivity` and is wrapped in try/catch.
+
+`noteActivity` grants "together" only to others whose `currentRoom` matches
+the channel's area (the room for a room's thread, else the main area).
 
 `enterRoomFor` puts the player in the room. Its reply links the thread and says
 that acting in the place's channel takes them out.
@@ -370,16 +376,23 @@ that acting in the place's channel takes them out.
     key grant are refused when the target is still at the place but no longer
     `sameArea`. A target who left the place gets the game's own answer, as
     before.
+  - After the waits inside an action (a trade's answer, a thief's pick),
+    `parted` checks again: the actor's room must still be `scene.room`, and
+    the target, if still at the place, must be `sameArea`.
   - `mayShowAct` and the trade's `askOther` use `scene.channelId`.
 - **`runDo`:**
   - It stops with `moved` if `currentRoom` differs from `scene.room` after
     the 👍 questions.
+  - The under-18 list and its romance refusal use every active player at the
+    place (`listActivePlayersAt`), not only `scene.people`.
   - Earlier lines come from `recentLinesFor(db, scene.channelId)`. Lines are
     already stored under the channel they were posted in, which is the thread.
 - **`performDoOutcome`:**
   - It posts to `scene.channelId` and calls `noteActivity` with it.
-  - `DoFlowDeps.typedIn` (`interaction.channelId`) refuses a thread the player
-    can't be in, before the gate, as "<reason> Nothing was done."
+  - `DoFlowDeps.typedIn` (`interaction.channelId`) runs `noteWhereActed`
+    itself, so a Try again counts as acting there. It then refuses a thread
+    the player can't be in, before the gate, as "<reason> Nothing was done."
+    Without a character, it leaves the answer to the gate.
 
 **`/look`:**
 - `othersHere` filters by room. `charactersHere(…, channelId)` uses

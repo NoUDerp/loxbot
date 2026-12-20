@@ -1055,14 +1055,20 @@ All three require both characters to be **co-located, active, and not in transit
   leaving the server clears it, so arriving is always in the main area.
   `/do step out of the room` leaves privately. You only count as in a room
   while you could enter it: if the room is disbanded, your key is taken back,
-  or the room locks while its owner is away, you're back in the main area.
+  or the room locks while its owner is away, you're back in the main area,
+  and stay there: a key given back, or the owner returning, doesn't put you
+  back in. Enter again, or act in its thread.
 - **What follows the room:** `/do`, `/me`, `/rp`, `/roleplay` and `/look`.
   - **People:** only people in the same room are there. In the main area,
     only those not in a room are.
   - **Lines:** narration and the small grey lines post in the room's thread.
     A trade's question goes there too.
   - **Context:** the narrator's earlier lines come from the room alone. Time
-    together counts only between people in the room.
+    together counts only between people in the same area, both for `/do` and
+    for posts, so someone who stepped into a room is no longer "together" with
+    the main area.
+  - **Safety:** the under-18 safety checks still see everyone at the place, in
+    any area. A room and its main area are within earshot.
   - **Seen acts:** the 10-minute limit is counted per room.
   - **`/look`:** its picker follows the channel it's typed in, and its notice
     posts in the room.
@@ -1087,8 +1093,11 @@ All three require both characters to be **co-located, active, and not in transit
   locked, another place) is turned down privately. It isn't run in the main
   area instead.
 - **Stepping in or out mid-action:** if you step in or out while a `/do`
-  waits for your 👍, it does nothing, as when you move on. Someone who stepped
-  in or out since is no longer there to give to, look at or steal from.
+  waits for your 👍, it does nothing, as when you move on. The same applies
+  if you lose your key or the room locks. Someone who stepped in or out since
+  is no longer there to give to, look at or steal from. A trade whose answer
+  comes after either of you stepped in or out doesn't happen. A theft whose
+  victim stepped away while you chose takes nothing.
 
 ---
 
