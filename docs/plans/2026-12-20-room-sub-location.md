@@ -161,3 +161,10 @@ read as `room:enter`.
     room's thread takes them back in.
 - **do-gate cases:** "leave the room" and "exit the room", inside and outside;
   "go into my room" and "step back into the den" from outside.
+- **Paid check ($0.0035, DeepSeek V4 Flash, m56–m61 twice each, 12 of 12
+  right):**
+  - Inside: "leave the room" and "exit the room" leave (4/4).
+  - Outside: both leave, answered "You aren't in a private room…" with nothing
+    changed (4/4).
+  - Outside: "go into my room" and "step back into the den" still enter (4/4).
+  - Report: `docs/evals/2026-12-20-room-leave.md`.
