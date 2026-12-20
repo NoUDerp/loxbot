@@ -88,4 +88,16 @@ describe('the law after-effects shared by the commands and /do', () => {
     expect(sent).toEqual([{ content: '<@doran> Kestrel offers **Ferrite Ore** for your **Ration Bar**. Accept?', allowedMentions: { users: ['doran'] } }]);
     expect(await hooks.askOther('doran', 'nowhere', 'q', 1000)).toBe('unavailable');
   });
+
+  it("/do's accusation is announced where the two are, a room's thread in a room; the mod feed still names the place (review, 2026-12-20)", async () => {
+    const db = buildWorld();
+    const { s, calls } = sinks();
+    const hooks = doHooks({} as Client, null, db, {} as MovementDeps, s);
+    await hooks.accused(ACTOR, 'vael', 'main-complex', 't-den');
+    expect(calls).toEqual([
+      'role vael true',
+      'post t-den: <@kestrel> accuses <@vael> — they are now WANTED.',
+      'feed: 📣 Report: Kestrel (<@kestrel>) accuses Vael (<@vael>) at <#main-complex> — now wanted.',
+    ]);
+  });
 });

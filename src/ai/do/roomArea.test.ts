@@ -146,6 +146,19 @@ describe('/do inside a room (2026-12-20)', () => {
     expect(describeScene(guest)).toContain('in the room "The Den"');
   });
 
+  it("/do's accusation in a room is announced in the room's thread, as /accuse typed there is (review, 2026-12-20)", async () => {
+    const db = inDen();
+    const s = buildDoScene(db, ACTOR, NOW)!;
+    const seen: unknown[][] = [];
+    const hooks = { ...evalHooks(), accused: async (...a: unknown[]) => { seen.push(a); } };
+    const vael = s.people!.find((p) => p.label === 'Vael')!;
+    const out = await executeDoAction(s, { kind: 'accuse', person: vael } as never, {
+      movement: { db, now: () => NOW } as unknown as MovementDeps, now: NOW, rng: () => 0.5, ask: { choice: async () => 0, yesNo: async () => true }, hooks,
+    });
+    expect(out.ok).toBe(true);
+    expect(seen).toEqual([[ACTOR, 'vael', 'main-complex', 't-den']]);
+  });
+
   it('leaving the room: private, nothing posted; the character is back in the main area', async () => {
     const db = inDen();
     const s = buildDoScene(db, ACTOR, NOW)!;

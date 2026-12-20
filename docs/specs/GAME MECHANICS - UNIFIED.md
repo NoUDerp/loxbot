@@ -1121,9 +1121,9 @@ room, or both out in the place's main area ([Ch. 19](#19-private-rooms)).
   the rest) still work with anyone at the place. These still go to the place's
   channel:
   - arrivals and departures;
-  - the law's announcements: a caught thief's, an apprehension, and an
-    accusation made through `/do` (a `/accuse` is announced where it was
-    typed);
+  - the law's announcements: a caught thief's and an apprehension. An
+    accusation is the exception: it's announced where the two are, in the
+    room's thread for a room, by `/accuse` or `/do`;
   - the pinned "who is here" list.
 - **Typed in a room you can't be in:** a `/do`, `/me`, `/rp`, `/roleplay`,
   `/look`, `/give`, `/trade`, `/steal`, `/accuse` or `/apprehend` typed in a

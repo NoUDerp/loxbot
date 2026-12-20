@@ -76,7 +76,8 @@ export interface DoHooks {
   /** A caught theft: the public line, the wanted role and the mod feed, as /steal. */
   caughtStealing(thiefId: string, victimId: string, locationId: string): Promise<void>;
   /** An accusation: the wanted role, the public line and the mod feed, as /accuse. */
-  accused(accuserId: string, targetId: string, locationId: string): Promise<void>;
+  /** `channelId`: where it's announced, the room's thread in a room (review, 2026-12-20), as /accuse posts where typed. */
+  accused(accuserId: string, targetId: string, locationId: string, channelId: string): Promise<void>;
   /** An apprehension: the views, the role, the public line and the mod feed, as /apprehend. */
   apprehended(apprehenderId: string, targetId: string, res: { fromLocationId: string; respawnLocationId: string }): Promise<void>;
   /** Private rooms (2026-12-18), as /room: each returns the player's reply and whether it was done. */
@@ -419,7 +420,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
     case 'accuse': {
       const r = accuse(db, userId, action.person.userId, ctx.now);
       if (!r.ok) return { ok: false, privateReply: `Cannot accuse: ${r.reason ?? 'not possible'}` };
-      await ctx.hooks.accused(userId, action.person.userId, scene.locationId);
+      await ctx.hooks.accused(userId, action.person.userId, scene.locationId, scene.channelId);
       return { ok: true, privateReply: `You accuse ${action.person.name}. They are now wanted.` };
     }
     case 'apprehend': {

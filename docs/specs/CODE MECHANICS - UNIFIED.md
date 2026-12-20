@@ -423,7 +423,11 @@ fingerprints of `sceneText`, `doTools`, `describeScene`, `interpreterPrompt` and
   (`sharedLocation`; `accuse` and `apprehend` in `law.ts`, below).
 - The presence roster.
 - Arrival and departure lines.
-- The law's announcements, which go to the place's channel.
+- The law's announcements, which go to the place's channel. The exception is
+  an accusation (review, 2026-12-20): `/accuse` posts its follow-up where it
+  was typed, and `/do`'s `hooks.accused(…, locationId, channelId)` posts to
+  `scene.channelId`, so in a room both go to its thread. The mod feed still
+  names the place.
 - `/ai audit`'s place.
 
 ### Knowing each other (2026-12-17, per pair)
@@ -1382,7 +1386,8 @@ the content-safety layer (§7c) before it is posted.
       (`TEMPLATES.noBet`); any question not answered 👍 ends `declined` or
       `timed-out` before execute. `describe()` audits names only.
     - **Execute:** `ExecuteContext` gains `ask` (steal's private pick) and
-      `hooks: DoHooks {caughtStealing, accused, apprehended, askOther}`.
+      `hooks: DoHooks {caughtStealing, accused, apprehended, askOther}`
+      (`accused` takes the channel to announce in since 2026-12-20).
       Buy/sell re-read `shopListing` and stop if the price moved; facts carry
       the credits, and `runDo` now applies `numberNotIn` (shared with
       `inspectNarration`) to every `/do` narration: an amount the facts lack

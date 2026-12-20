@@ -291,8 +291,8 @@ sheet. The welcome says when this applies to you.
     or out before it's answered.
   - **Accusing and apprehending:** `/accuse` and `/apprehend` follow the room
     the same way. Otherwise you're told "They are not here." An accusation
-    made in a room's thread is announced there; an apprehension is announced
-    in the place's channel.
+    made in a room, by `/accuse` or `/do`, is announced in the room's thread.
+    An apprehension is announced in the place's channel.
   - **Other commands:** `/room key` and the rest still work with anyone at the
     place. Arrivals, departures and the law's other announcements, including
     a caught thief's, still post in the place's channel.
