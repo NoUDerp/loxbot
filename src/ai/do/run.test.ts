@@ -23,6 +23,8 @@ import { PLAYER_PRONOUN_RULE, PRONOUN_RULE } from '../pronouns.js';
 import { TEMPLATES } from './prompts.js';
 import { runDo, type RunDoDeps } from './run.js';
 import { buildDoScene } from './scene.js';
+import { createRoom } from '../../db/repositories/rooms.js';
+import { enterRoomPresence } from '../../world/roomPresence.js';
 import { createCorpse } from '../../db/repositories/corpses.js';
 import { getCharacterProfile } from '../../db/repositories/players.js';
 import { markWanted } from '../../world/law.js';
@@ -438,6 +440,20 @@ describe('runDo', () => {
       expect(alerts).toEqual([]);
       expect(strikeCount(db, ACTOR, NOW)).toBe(0);
       expect(JSON.parse(audit().verdict!).young).toEqual({ names: ['Vael'], word: 'kiss' });
+    });
+
+    it('a young character in another area of the place still counts: a room and its main area are in earshot (review, 2026-12-20)', async () => {
+      for (const actorInRoom of [false, true]) {
+        const i = interpreter('roleplay', { summary: 'blows Vael a kiss' });
+        const { db, deps } = setup({ text: 'blow vael a kiss', interpreter: i.c });
+        setCharacterProfile(db, 'vael', { bio: CHILD });
+        createRoom(db, { threadId: 't-den', locationId: 'main-complex', ownerId: actorInRoom ? ACTOR : 'vael', name: 'The Den' });
+        enterRoomPresence(db, actorInRoom ? ACTOR : 'vael', 't-den', NOW);
+        deps.scene = buildDoScene(db, ACTOR, NOW)!;
+        expect(deps.scene.present).not.toContain('Vael');
+        expect(await runDo(deps), String(actorInRoom)).toMatchObject({ stage: 'young-refused' });
+        expect(i.seen).toHaveLength(0);
+      }
     });
 
     it('refuses a young actor’s romance toward someone they name, but not a kiss with no one in it', async () => {

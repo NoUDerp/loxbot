@@ -8,6 +8,7 @@ import { holderContents } from '../world/inventory.js';
 import { BEGIN_BUTTON_ID, runOrientation } from '../discord/orientation.js';
 import { languageChoices } from '../discord/languageChoice.js';
 import { charactersHere } from '../world/look.js';
+import { noteWhereActed } from '../world/roomPresence.js';
 import { handleSeatButton, SEAT_PREFIX } from '../discord/departuresBoard.js';
 
 const interactionCreate: BotEvent = {
@@ -33,7 +34,8 @@ const interactionCreate: BotEvent = {
         await interaction.respond(choices);
       } else if (interaction.commandName === 'look' && interaction.guildId) {
         // The other characters in your place (2026-12-17).
-        await interaction.respond(charactersHere(getDb(interaction.guildId), interaction.user.id, String(interaction.options.getFocused())));
+        // In a private room, those in it (2026-12-20): judged by the channel it's typed in, as the command will be.
+        await interaction.respond(charactersHere(getDb(interaction.guildId), interaction.user.id, String(interaction.options.getFocused()), interaction.channelId));
       } else if ((interaction.commandName === 'ai' || interaction.commandName === 'character') && interaction.options.getFocused(true).name === 'language') {
         // The narration language: the fixed list (and, for a player, "server default").
         await interaction.respond(languageChoices(String(interaction.options.getFocused()), { withDefault: interaction.commandName === 'character' }));
@@ -88,6 +90,14 @@ const interactionCreate: BotEvent = {
     if (!command) {
       console.warn(`Received unknown command: ${interaction.commandName}`);
       return;
+    }
+
+    // Where the character is (2026-12-20): a command in a private room's thread puts them in it, one in the place's
+    // channel back in the main area, before it runs. Best-effort: never in the way of the command itself.
+    try {
+      noteWhereActed(getDb(interaction.guildId), interaction.user.id, interaction.channelId, Date.now());
+    } catch (err) {
+      console.warn('Could not note where a command was used:', err);
     }
 
     // Acknowledge within Discord's 3-second window BEFORE running the handler,

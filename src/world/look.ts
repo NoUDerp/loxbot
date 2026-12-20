@@ -15,6 +15,7 @@ import type { Db } from '../types.js';
 import { buildCharacterSheet } from './character.js';
 import { holderContents } from './inventory.js';
 import { gainFromLook, getFamiliarity, noticesLook } from './familiarity.js';
+import { currentRoom, roomAfterActing, sameArea } from './roomPresence.js';
 
 /** How well the looker must know them for each thing a look can tell (familiarity.ts names the tiers). */
 export const SEES = { condition: 15, wealth: 35, gear: 55, fullCondition: 75 } as const;
@@ -51,6 +52,8 @@ export type LookOutcome =
       insights: string[];
       noticed: boolean;
       locationId: string;
+      /** Where a notice goes (2026-12-20): the looker's room's thread, else the place's channel. */
+      channelId: string;
     };
 
 /** A look that worked: what `/look` and `/do` show (src/discord/lookCard.ts). */
@@ -67,7 +70,8 @@ export function lookAt(db: Db, lookerId: string, targetId: string, now: number):
   if (targetId === lookerId) return { ok: false, message: 'That\'s you: `/character` shows your own sheet.' };
   const target = getPlayer(db, targetId);
   const sheet = target?.state === 'active' ? buildCharacterSheet(db, targetId) : null;
-  if (!target || !sheet || target.current_location_id !== looker.current_location_id) return { ok: false, message: NO_ONE_HERE };
+  // Not someone in another room, or in the main area while the looker is in a room (2026-12-20).
+  if (!target || !sheet || target.current_location_id !== looker.current_location_id || !sameArea(db, lookerId, targetId)) return { ok: false, message: NO_ONE_HERE };
   const before = getFamiliarity(db, lookerId, targetId);
   // Noticing is decided by how well each knew the other before this look…
   const noticed = noticesLook(db, lookerId, targetId);
@@ -90,6 +94,7 @@ export function lookAt(db: Db, lookerId: string, targetId: string, now: number):
     insights: insightsAbout(db, targetId, before + gained),
     noticed,
     locationId: looker.current_location_id,
+    channelId: currentRoom(db, lookerId)?.thread_id ?? looker.current_location_id,
   };
 }
 
@@ -161,21 +166,27 @@ export function shouldPostNotice(db: Db, lookerId: string, targetId: string, now
 
 interface Here { user_id: string; character_name: string; species: string }
 
-/** The other active characters in the looker's place, by name. */
-function othersHere(db: Db, lookerId: string): Here[] {
+/**
+ * The other active characters in the looker's place, by name: in the same private room as the looker, or with
+ * them in its main area (2026-12-20). `room`: the looker's area to use (a room's thread id, null for the main
+ * area); by default, where they are.
+ */
+function othersHere(db: Db, lookerId: string, room: string | null = currentRoom(db, lookerId)?.thread_id ?? null): Here[] {
   const here = getPlayer(db, lookerId);
   if (!here || here.state !== 'active' || !here.current_location_id) return [];
-  return db.prepare(
+  return (db.prepare(
     "SELECT user_id, character_name, species FROM players WHERE state = 'active' AND current_location_id = ? AND user_id != ? ORDER BY character_name COLLATE NOCASE, user_id",
-  ).all(here.current_location_id, lookerId) as Here[];
+  ).all(here.current_location_id, lookerId) as Here[]).filter((r) => (currentRoom(db, r.user_id)?.thread_id ?? null) === room);
 }
 
 /**
  * Autocomplete: the other active characters in the looker's place whose names
  * hold `typed`. Two with the same name are told apart by species.
  */
-export function charactersHere(db: Db, lookerId: string, typed: string): { name: string; value: string }[] {
-  const rows = othersHere(db, lookerId);
+export function charactersHere(db: Db, lookerId: string, typed: string, channelId?: string): { name: string; value: string }[] {
+  // While typing (2026-12-20): where the command will put them, since it hasn't run yet.
+  const after = channelId === undefined ? undefined : roomAfterActing(db, lookerId, channelId);
+  const rows = after === undefined ? othersHere(db, lookerId) : othersHere(db, lookerId, after);
   const t = typed.trim().toLowerCase();
   const count = (name: string) => rows.filter((r) => r.character_name.toLowerCase() === name.toLowerCase()).length;
   return rows.filter((r) => r.character_name.toLowerCase().includes(t)).slice(0, 25)

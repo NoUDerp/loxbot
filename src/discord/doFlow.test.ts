@@ -19,6 +19,11 @@ import { recentSceneLines } from '../db/repositories/sceneLines.js';
 import { describeScene } from '../ai/do/execute.js';
 import { doGuide } from '../ai/do/guide.js';
 import { buildDoScene } from '../ai/do/scene.js';
+import { addRoomKey, createRoom, removeRoomKey } from '../db/repositories/rooms.js';
+import { lockOwnerRooms } from '../world/rooms.js';
+import { giveItem } from '../world/inventory.js';
+import { recordSceneLine } from '../db/repositories/sceneLines.js';
+import { enterRoomPresence, leaveRoomPresence } from '../world/roomPresence.js';
 
 function clients(call: ToolReply['calls'][number] | null, narration: string | null): AiClients {
   const c = (async () => 'SAFE') as Completer; // classifiers read this
@@ -311,5 +316,85 @@ describe('channelPoster: posting to the place (2026-12-19)', () => {
     expect(await channelPoster({ fetch: async () => { throw new Error('Unknown Channel'); } }, db)('x', 'line', true)).toBe(false);
     expect(await channelPoster({ fetch: async () => ch }, db)('main-complex', 'line', true)).toBe(false);
     expect(sent).toEqual([]);
+  });
+});
+
+describe('/do in a private room (2026-12-20)', () => {
+  function inDen(over: Partial<DoFlowDeps> = {}) {
+    const t = setup(over);
+    createRoom(t.db, { threadId: 't-den', locationId: 'main-complex', ownerId: ACTOR, name: 'The Den' });
+    addRoomKey(t.db, 't-den', 'vael');
+    enterRoomPresence(t.db, ACTOR, 't-den', NOW);
+    enterRoomPresence(t.db, 'vael', 't-den', NOW);
+    return t;
+  }
+  const wave = { text: 'wave at vael', ai: clients({ name: 'roleplay', args: { summary: 'waves at Vael.' }, raw: '' }, 'Kestrel waves at Vael across the room.') };
+
+  it('the line goes to the room\'s thread; being there together counts in the room', async () => {
+    const t = inDen(wave);
+    noteActivity(t.db, 'vael', { channelId: 't-den', locationId: 'main-complex' }, NOW - 60_000);
+    expect(await performDo(t.deps)).toBe('');
+    expect(t.posts).toEqual(['t-den: Kestrel waves at Vael across the room.']);
+    expect(getFamiliarity(t.db, ACTOR, 'vael')).toBe(TOGETHER_GAIN + INTERACT_GAIN);
+  });
+
+  it('the narrator gets the room\'s own earlier lines, never the main area\'s', async () => {
+    let prompt = '';
+    const ai = clients({ name: 'roleplay', args: { summary: 'waves at Vael.' }, raw: '' }, 'Kestrel waves at Vael across the room.');
+    ai.narrator.detailed = async (_s, user) => { prompt = user; return { text: 'Kestrel waves at Vael across the room.', moderated: false }; };
+    const t = inDen({ text: 'wave at vael', ai });
+    recordSceneLine(t.db, { channelId: 'main-complex', messageId: 'm1', text: 'The main hall roars with a crowd.', at: NOW - 60_000 });
+    recordSceneLine(t.db, { channelId: 't-den', messageId: 'm2', text: 'A kettle ticks on the hotplate.', at: NOW - 30_000 });
+    await performDo(t.deps);
+    expect(prompt).toContain('A kettle ticks on the hotplate.');
+    expect(prompt).not.toContain('crowd');
+  });
+
+  it('stepping out (or in) while a question waited: nothing happens, nothing is posted', async () => {
+    const t = inDen({
+      text: 'give vael a ration bar',
+      ai: clients({ name: 'give', args: { person: 'Vael', item: 'Ferrite Ore', quantity: 1 }, raw: '' }, 'Kestrel hands Vael some ore.'),
+    });
+    t.deps.ask = { choice: async () => 0, yesNo: async () => { leaveRoomPresence(t.db, ACTOR); return true; } };
+    expect(await performDo(t.deps)).toBe(TEMPLATES.moved);
+    expect(t.posts).toEqual([]);
+  });
+
+  it('a guest whose key is taken back (or whose room locks) while a question waited: nothing happens, nothing is posted', async () => {
+    for (const lose of ['revoke', 'lock'] as const) {
+      const t = inDen({ text: 'give kestrel some ore', userId: 'vael' });
+      t.deps.ai = clients({ name: 'give', args: { person: 'Kestrel', item: 'Ferrite Ore', quantity: 1 }, raw: '' }, 'Vael hands Kestrel some ore.');
+      t.deps.ask = { choice: async () => 0, yesNo: async () => {
+        if (lose === 'revoke') removeRoomKey(t.db, 't-den', 'vael'); else lockOwnerRooms(t.db, ACTOR, 'main-complex');
+        return true;
+      } };
+      giveItem(t.db, { type: 'player', id: 'vael' }, 'ferrite-ore', 1, 0);
+      expect(await performDo(t.deps), lose).toBe(TEMPLATES.moved);
+      expect(t.posts).toEqual([]);
+    }
+  });
+
+  it('a Try again typed in the room\'s thread counts as acting there again, after stepping out meanwhile (review)', async () => {
+    const t = inDen({ ...wave, typedIn: 't-den' });
+    leaveRoomPresence(t.db, ACTOR); // posted in the place's channel meanwhile
+    expect(await performDo(t.deps)).toBe('');
+    expect(t.posts).toEqual(['t-den: Kestrel waves at Vael across the room.']);
+  });
+
+  it('no character, typed in a room\'s thread: told to register, not about the room (review)', async () => {
+    const t = inDen({ ...wave, typedIn: 't-den', userId: 'nobody' });
+    expect(await performDo(t.deps)).toBe(GATE_REPLIES.unregistered);
+  });
+
+  it('typed in a room\'s thread the player is not in (locked, or no key): refused privately, nothing run or posted', async () => {
+    const t = setup({ ...wave, typedIn: 't-den' });
+    createRoom(t.db, { threadId: 't-den', locationId: 'main-complex', ownerId: 'vael', name: 'The Den' });
+    expect(await performDo(t.deps)).toBe("You don't have a key to that room. Nothing was done.");
+    expect(t.posts).toEqual([]);
+    // In it: as any /do. And typed in the place's channel, or elsewhere: as before.
+    addRoomKey(t.db, 't-den', ACTOR);
+    enterRoomPresence(t.db, ACTOR, 't-den', NOW);
+    expect(await performDo(t.deps)).toBe('');
+    expect(t.posts).toEqual(['t-den: Kestrel waves at Vael across the room.']);
   });
 });

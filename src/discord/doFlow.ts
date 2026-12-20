@@ -14,6 +14,7 @@ import { getWorldAiName } from '../db/repositories/config.js';
 import type { Db, MovementDeps } from '../types.js';
 import { vehicleFare } from '../world/depart.js';
 import { noteActivity, noteInteraction } from '../world/familiarity.js';
+import { noteWhereActed, notInRoomReason } from '../world/roomPresence.js';
 import { sendNarration, sendQuietLine } from './aiIdentity.js';
 import { lookEmbed } from './lookCard.js';
 
@@ -37,6 +38,8 @@ export interface DoFlowDeps {
   rng?: () => number;
   /** `rp`: `/rp` or `/roleplay`, roleplay only (2026-12-19). */
   mode?: DoMode;
+  /** The channel the command was typed in (2026-12-20): a room's thread the player isn't in is refused. */
+  typedIn?: string;
 }
 
 /**
@@ -98,6 +101,12 @@ export async function performDo(d: DoFlowDeps): Promise<string> {
 export async function performDoOutcome(d: DoFlowDeps): Promise<DoOutcome> {
   const { db, userId, ai } = d;
   const now = d.movement.now();
+  // Typed in a private room's thread they can't be in (locked, no key, another place): nothing is run there,
+  // nor in the main area instead, where its line would post for all to see (2026-12-20).
+  // Acting there (a Try again too, which the router doesn't see) puts them in that room, or back in the main area.
+  if (d.typedIn) noteWhereActed(db, userId, d.typedIn, now);
+  const outside = d.typedIn ? notInRoomReason(db, userId, d.typedIn) : null;
+  if (outside) return { reply: `${outside} Nothing was done.` };
   const gate = openDoGate(db, userId, ai, now);
   if (!gate.ok) return gate.retryAt === undefined ? { reply: gate.reply } : { reply: gate.reply, retryAt: gate.retryAt };
   return withDoGate(gate, async (): Promise<DoOutcome> => {
@@ -115,13 +124,14 @@ export async function performDoOutcome(d: DoFlowDeps): Promise<DoOutcome> {
       strikePlayer: DO_STRIKES,
       ...(d.mode ? { mode: d.mode } : {}),
     });
-    const posted = result.publicPost ? await d.post(scene.locationId, result.publicPost, result.quiet) : false;
+    // In a private room, its thread (2026-12-20).
+    const posted = result.publicPost ? await d.post(scene.channelId, result.publicPost, result.quiet) : false;
     // A visible act's short line is a glance, not time spent together (2026-12-19).
     if (posted && !result.card && !result.quiet) {
       // A /do others saw is time together, and doing something with those it names (2026-12-17).
       // Not a look's notice: a look counts as /look does, on its own (review).
       const at = d.movement.now();
-      noteActivity(db, userId, { channelId: scene.locationId, locationId: scene.locationId }, at);
+      noteActivity(db, userId, { channelId: scene.channelId, locationId: scene.locationId }, at);
       for (const other of result.others ?? []) noteInteraction(db, userId, other, at);
     }
     // A look's card is its answer, whatever was posted (2026-12-17).

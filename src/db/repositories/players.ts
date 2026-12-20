@@ -24,6 +24,8 @@ export function createPlayer(
        charge = excluded.charge,
        created_at = excluded.created_at`,
   ).run({ ...p, imprisoned: p.imprisoned ? 1 : 0, charge: p.charge ?? null });
+  // A new start is never inside a private room (2026-12-20).
+  db.prepare('DELETE FROM room_presence WHERE user_id = ?').run(p.userId);
 }
 
 export function setImprisoned(db: Db, userId: string, imprisoned: boolean, charge: string | null = null): void {
@@ -41,6 +43,8 @@ export function setPlayerLocation(
   userId: string,
   locationId: string | null,
 ): void {
+  // Any change of place leaves a private room (2026-12-20): arriving is always in the main area.
+  db.prepare('DELETE FROM room_presence WHERE user_id = ?').run(userId);
   db.prepare(
     'UPDATE players SET current_location_id = ? WHERE user_id = ?',
   ).run(locationId, userId);
@@ -48,6 +52,7 @@ export function setPlayerLocation(
 
 export function retirePlayer(db: Db, userId: string): void {
   db.prepare("UPDATE players SET state = 'retired' WHERE user_id = ?").run(userId);
+  db.prepare('DELETE FROM room_presence WHERE user_id = ?').run(userId);
 }
 
 export function listActivePlayersAt(db: Db, locationId: string): PlayerRow[] {

@@ -20,6 +20,7 @@ export function listRoomsOwnedAt(db: Db, ownerId: string, locationId: string): R
 export function deleteRoom(db: Db, threadId: string): void {
   db.transaction(() => {
     db.prepare('DELETE FROM room_keys WHERE thread_id = ?').run(threadId);
+    db.prepare('DELETE FROM room_presence WHERE thread_id = ?').run(threadId);
     db.prepare('DELETE FROM rooms WHERE thread_id = ?').run(threadId);
   })();
 }
@@ -30,6 +31,11 @@ export function setRoomLocked(db: Db, threadId: string, locked: boolean): void {
 
 export function setRoomsLockedForOwnerAt(db: Db, ownerId: string, locationId: string, locked: boolean): void {
   db.prepare('UPDATE rooms SET locked = ? WHERE owner_id = ? AND location_id = ?').run(locked ? 1 : 0, ownerId, locationId);
+  // Locked, its guests are out for good (review, 2026-12-20): not back in, unasked, when it unlocks.
+  if (locked) {
+    db.prepare('DELETE FROM room_presence WHERE user_id <> ? AND thread_id IN (SELECT thread_id FROM rooms WHERE owner_id = ? AND location_id = ?)')
+      .run(ownerId, ownerId, locationId);
+  }
 }
 
 export function addRoomKey(db: Db, threadId: string, userId: string): void {
@@ -38,6 +44,8 @@ export function addRoomKey(db: Db, threadId: string, userId: string): void {
 
 export function removeRoomKey(db: Db, threadId: string, userId: string): void {
   db.prepare('DELETE FROM room_keys WHERE thread_id = ? AND user_id = ?').run(threadId, userId);
+  // Out of it too (review, 2026-12-20): a key given back later doesn't put them back in.
+  db.prepare('DELETE FROM room_presence WHERE thread_id = ? AND user_id = ?').run(threadId, userId);
 }
 
 export function hasRoomKey(db: Db, threadId: string, userId: string): boolean {

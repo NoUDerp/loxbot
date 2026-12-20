@@ -7,6 +7,8 @@
  * general Perception any more: the user chose per pair only.
  */
 import { getPlayer } from '../db/repositories/players.js';
+import { getRoom } from '../db/repositories/rooms.js';
+import { currentRoom } from './roomPresence.js';
 import type { Db } from '../types.js';
 
 /** Time together: both active in one channel within this long. */
@@ -111,8 +113,11 @@ function activity(db: Db, userId: string, where: { channelId: string; locationId
   ).run(where.channelId, userId, where.locationId, now);
   const others = db.prepare('SELECT user_id FROM scene_activity WHERE channel_id = ? AND user_id <> ? AND at >= ?')
     .all(where.channelId, userId, now - TOGETHER_MS) as { user_id: string }[];
+  // Only those still in this channel's area (review, 2026-12-20): someone who stepped into a private room since is
+  // no longer together with the main area, nor the reverse. Outside rooms, everyone is in the main area: as before.
+  const area = getRoom(db, where.channelId) ? where.channelId : null;
   for (const o of others) {
-    if (activeAt(db, o.user_id, where.locationId)) grantPair(db, userId, o.user_id, 'together', utcHour(now), TOGETHER_GAIN, TOGETHER_DAILY, now);
+    if (activeAt(db, o.user_id, where.locationId) && (currentRoom(db, o.user_id)?.thread_id ?? null) === area) grantPair(db, userId, o.user_id, 'together', utcHour(now), TOGETHER_GAIN, TOGETHER_DAILY, now);
   }
 }
 

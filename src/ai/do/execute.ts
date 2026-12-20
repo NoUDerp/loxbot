@@ -5,6 +5,7 @@
  * written by code for when narration is withheld, code-written subtext, and
  * the private reply. Everything is revalidated by the game functions.
  */
+import { escapeMarkdown } from 'discord.js';
 import { getItemDef } from '../../db/repositories/itemDefs.js';
 import { getPlayer } from '../../db/repositories/players.js';
 import { getLocation } from '../../db/repositories/locations.js';
@@ -25,6 +26,7 @@ import { buy, sell, shopListing } from '../../world/market.js';
 import { startSession } from '../../world/mining.js';
 import { balanceText, inventoryText, mapParts, wantedList, weatherSummary } from '../../world/playerInfo.js';
 import { consumeForMood } from '../../world/mood.js';
+import { currentRoom, leaveRoomPresence, sameArea } from '../../world/roomPresence.js';
 import { attemptSteal, executeTrade, giveOne, stealItem } from '../../world/trading.js';
 import { GAME_NAME, TRADE_ANSWER_MS } from './risky.js';
 import type { DoScene, SceneItem } from './scene.js';
@@ -120,8 +122,10 @@ const amountOf = (i: SceneItem, quantity: number) => counted(i.ref.kind === 'ins
 export function describeScene(s: DoScene): string {
   const list = (xs: string[]) => (xs.length ? xs.join(', ') : 'nothing');
   const reachable = s.places.filter((p) => p.reachable).map((p) => p.name);
+  // Which room, to the player alone (2026-12-20): they hold its key, and the AI never sees its name.
+  const room = s.room ? `, in ${s.rooms.owned?.threadId === s.room.threadId ? 'your' : 'the'} room "${escapeMarkdown(s.room.name)}"` : '';
   return [
-    `**${s.place}** (${s.planet})`,
+    `**${s.place}** (${s.planet})${room}`,
     `Paths: ${reachable.length ? reachable.join(', ') : 'none'}`,
     `Here: ${s.present.length ? s.present.join(', ') : 'no one else'}`,
     `On the ground: ${list(s.ground.map((i) => counted(i.quantity, i.name)))}`,
@@ -201,10 +205,15 @@ async function roomReply(scene: DoScene, action: Extract<RunnableAction, { kind:
     case 'key': case 'revoke': {
       // A key goes only to someone still here (review, 2026-12-18): they may have left while the owner was asked.
       const them = getPlayer(ctx.movement.db, action.person.userId);
-      if (action.action === 'key' && (them?.state !== 'active' || them.current_location_id !== scene.locationId)) {
+      if (action.action === 'key' && (them?.state !== 'active' || them.current_location_id !== scene.locationId || !sameArea(ctx.movement.db, userId, action.person.userId))) {
         return { ok: false, privateReply: `${action.person.name} isn't here any more, so no key was given.` };
       }
       return as(await rooms.key(userId, action.person.userId, action.action === 'key' ? 'grant' : 'revoke'));
+    }
+    case 'leave': {
+      // Out of the room (2026-12-20): private, as entering is. Acting in its thread again takes them back in.
+      leaveRoomPresence(ctx.movement.db, userId);
+      return { ok: true, privateReply: `You step out of the room, back into ${scene.place}.` };
     }
     case 'enter': {
       const choices = scene.rooms.enterable;
@@ -220,13 +229,32 @@ async function roomReply(scene: DoScene, action: Extract<RunnableAction, { kind:
   }
 }
 
+/** The actions done with someone here: they must be in the same room, or the same main area (2026-12-20). */
+const PERSON_ACTIONS = new Set<RunnableAction['kind']>(['give', 'trade', 'steal', 'accuse', 'apprehend', 'look_at']);
+
 export async function executeDoAction(scene: DoScene, action: RunnableAction, ctx: ExecuteContext): Promise<DoOutcome> {
   // The facts never name where this happens: the line is posted in that place's channel (2026-12-17).
   const { actor, userId } = scene;
   const db = ctx.movement.db;
   /** A private answer whose act others see (2026-12-19): the short quiet line, at most once per 10 minutes. */
   const seen = (out: DoOutcome, act: VisibleAct): DoOutcome =>
-    out.ok && mayShowAct(db, userId, scene.locationId, act, ctx.now) ? { ...out, publicLine: visibleLine(act, actor), quiet: true } : out;
+    out.ok && mayShowAct(db, userId, scene.channelId, act, ctx.now) ? { ...out, publicLine: visibleLine(act, actor), quiet: true } : out;
+  /**
+   * After a wait inside the action (a trade's answer, a thief's pick): either of them stepped into or out of a
+   * room since (review, 2026-12-20). Someone who left the place gets the game's own answer, as before.
+   */
+  const parted = (other: string): boolean => {
+    if ((currentRoom(db, userId)?.thread_id ?? null) !== (scene.room?.threadId ?? null)) return true;
+    return getPlayer(db, other)?.current_location_id === scene.locationId && !sameArea(db, userId, other);
+  };
+  // Someone still at the place who has gone into a room, or come out of one, since the scene was read (a 👍 waited):
+  // not here with them any more (2026-12-20). Someone who left the place gets the game's own answer, as before.
+  if (PERSON_ACTIONS.has(action.kind) && 'person' in action) {
+    const them = getPlayer(db, action.person.userId);
+    if (them?.current_location_id === scene.locationId && !sameArea(db, userId, action.person.userId)) {
+      return { ok: false, privateReply: `${action.person.name} isn't here with you any more.` };
+    }
+  }
   switch (action.kind) {
     case 'book_shuttle':
       return shuttleSeat(scene, action, db, ctx.now);
@@ -382,6 +410,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       const picked = await ctx.ask.choice('You slip a hand into their belongings — take what?', options.map((o) => o.label));
       const choice = picked === null ? undefined : options[picked];
       if (!choice) return { ok: false, privateReply: 'You think better of it (no answer).' };
+      if (parted(victim)) return { ok: false, privateReply: 'They have stepped away: you come up empty.' };
       const r = stealItem(db, userId, victim, choice.ref, ctx.movement.now());
       return { ok: r.ok, privateReply: r.ok ? `You lift ${choice.name}.` : `It slips away: ${r.reason ?? 'not possible'}` };
     }
@@ -401,12 +430,14 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       const offer = amountOf(action.offer, action.offerQuantity);
       const want = counted(action.wantQuantity, action.want);
       // The same words as /trade, in the location channel, pinging only them.
-      const yes = await ctx.hooks.askOther(action.person.userId, scene.locationId, `${actor} offers **${offer}** for your **${want}**. Accept?`, TRADE_ANSWER_MS);
+      // Asked where the two of them are (2026-12-20): in the room's thread, if they're in one.
+      const yes = await ctx.hooks.askOther(action.person.userId, scene.channelId, `${actor} offers **${offer}** for your **${want}**. Accept?`, TRADE_ANSWER_MS);
       if (yes === 'unavailable') return { ok: false, privateReply: "They couldn't be asked in the channel — try /trade." };
       if (yes === 'timeout') return { ok: false, privateReply: 'The trade offer expired.' };
       if (yes === 'no') return { ok: false, privateReply: `${action.person.name} declined the trade.` };
       // Two minutes may have passed: the narration must not name a place the actor has left.
       if (getPlayer(db, userId)?.current_location_id !== scene.locationId) return { ok: false, privateReply: "You've moved on since — the trade didn't happen." };
+      if (parted(action.person.userId)) return { ok: false, privateReply: "You're no longer together — the trade didn't happen." };
       const r = executeTrade(db, userId, action.person.userId, [tradeItem(action.offer, action.offerQuantity)], [{ kind: 'stack', itemId: action.wantItemId, qty: action.wantQuantity }], ctx.movement.now());
       if (!r.ok) return { ok: false, privateReply: `Trade failed: ${r.reason ?? 'not possible'}` };
       return {
@@ -523,7 +554,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       if (!out.ok) return { ok: false, privateReply: out.message };
       // Seen (2026-12-19): the short line, which stands for the notice and uses it up. Within its 10 minutes, the
       // notice as /look gives it. /look itself stays the discreet way.
-      const shown = mayShowAct(db, userId, scene.locationId, { kind: 'look_at', target: action.person.userId }, ctx.now);
+      const shown = mayShowAct(db, userId, scene.channelId, { kind: 'look_at', target: action.person.userId }, ctx.now);
       if (shown && out.noticed) shouldPostNotice(db, userId, action.person.userId, ctx.now);
       const notice = !shown && out.noticed && shouldPostNotice(db, userId, action.person.userId, ctx.now);
       return {

@@ -18,6 +18,7 @@ import {
   removeRoomKey,
 } from '../db/repositories/rooms.js';
 import { canEnterRoom, ROOM_NAME_MAX } from '../world/rooms.js';
+import { enterRoomPresence } from '../world/roomPresence.js';
 import { addRoomMember, removeRoomMember } from './roomThreads.js';
 import type { Db, RoomRow } from '../types.js';
 
@@ -59,7 +60,9 @@ export async function enterRoomFor(client: Client, db: Db, userId: string, threa
   const check = room ? canEnterRoom(db, userId, room, getPlayer(db, userId)?.current_location_id ?? null) : { ok: false, reason: 'That room no longer exists.' };
   if (!room || !check.ok) return no(check.reason ?? "You can't enter that room.");
   await addRoomMember(client, room.thread_id, userId);
-  return done(`Entered "${room.name}".`);
+  // In it now (2026-12-20): its own people and lines, until they act in the place's channel or move on.
+  enterRoomPresence(db, userId, room.thread_id, Date.now());
+  return done(`Entered "${room.name}": <#${room.thread_id}>. A command used in <#${room.location_id}> takes you back out.`);
 }
 
 /** The rooms here the player may enter. */

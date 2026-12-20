@@ -8,7 +8,8 @@
  * are injected; the caller has already passed the gate (limits, cooldown).
  */
 import { recordAudit, type AuditOutcome } from '../../db/repositories/aiAudit.js';
-import { getPlayer } from '../../db/repositories/players.js';
+import { getPlayer, listActivePlayersAt } from '../../db/repositories/players.js';
+import { currentRoom } from '../../world/roomPresence.js';
 import type { Db } from '../../types.js';
 import { loreForPrompt } from '../lore.js';
 import { givenPronouns, isYoung, namedPeople, profileForPrompt, screenLater } from '../profile.js';
@@ -203,8 +204,12 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   // here who is under 18, named or not ("tell her she looks lovely"), so no
   // spelling or shared name can hide one. Names matter only to the free refusal.
   const actorYoung = isYoung(db, scene.userId);
-  const youngIds = new Set((scene.people ?? []).filter((p) => isYoung(db, p.userId)).map((p) => p.userId));
-  const young = [...(actorYoung ? [scene.actor] : []), ...(scene.people ?? []).filter((p) => youngIds.has(p.userId)).map((p) => p.name)];
+  // Everyone at the place, not only the actor's area (review, 2026-12-20): a private room and its main area are
+  // in earshot, and a line about a young character in the other one must be caught all the same.
+  const atPlace = listActivePlayersAt(db, scene.locationId).filter((p) => p.user_id !== scene.userId)
+    .map((p) => ({ name: p.character_name, userId: p.user_id }));
+  const youngIds = new Set(atPlace.filter((p) => isYoung(db, p.userId)).map((p) => p.userId));
+  const young = [...(actorYoung ? [scene.actor] : []), ...atPlace.filter((p) => youngIds.has(p.userId)).map((p) => p.name)];
   /**
    * Romance that might involve a young character — one possibly named, or a
    * young actor naming anyone — is refused before the next model. Quietly: it
@@ -214,7 +219,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     if (!young.length) return null;
     const word = texts.map(romanceWord).find((w) => w !== null);
     if (!word) return null;
-    const named = [...new Set(texts.flatMap((t) => mayNamePeople(t, scene.people ?? [], { actor: scene.actor, mask: sceneNames })))];
+    const named = [...new Set(texts.flatMap((t) => mayNamePeople(t, atPlace, { actor: scene.actor, mask: sceneNames })))];
     if (!(named.some((id) => youngIds.has(id)) || (actorYoung && named.length > 0))) return null;
     log.young = { names: young, word };
     return finish('young-refused', TEMPLATES.blocked, null, 'blocked');
@@ -370,6 +375,8 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   // would name the old place in the old channel.
   const now2 = getPlayer(db, scene.userId);
   if (now2?.state !== 'active' || now2.current_location_id !== scene.locationId) return finish('moved', TEMPLATES.moved, null, 'private');
+  // Nor somewhere else at the place (2026-12-20): into a room, or out of one, while a question waited.
+  if ((currentRoom(db, scene.userId)?.thread_id ?? null) !== (scene.room?.threadId ?? null)) return finish('moved', TEMPLATES.moved, null, 'private');
   const outcome = await d.execute(run);
   log.ok = outcome.ok;
   // Who comes to know the actor when the line posts (2026-12-17, review): not after a failed action; not
@@ -417,7 +424,8 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   if (style.language) log.language = style.language;
   // The scene so far (2026-12-19): this place's earlier lines, for the narrator only — never the interpreter,
   // which picked the action above from the player's words and the scene alone.
-  const earlier = recentLinesFor(db, scene.locationId, now);
+  // In a private room, the room's own lines (2026-12-20): they're kept under its thread.
+  const earlier = recentLinesFor(db, scene.channelId, now);
   const np = narratorPrompt(d.voice, scene, facts, manner, loreForPrompt(db), profiles, young, style,
     { lines: earlier, freshDetail: d.freshDetail ?? FRESH_DETAIL_DEFAULT });
   const ask = async (user: string) => (d.narrator.detailed

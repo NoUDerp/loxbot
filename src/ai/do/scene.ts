@@ -13,6 +13,7 @@ import type { Db } from '../../types.js';
 import { listCorpsesAt } from '../../db/repositories/corpses.js';
 import { listRoomKeys, listRoomsAt, listRoomsOwnedAt } from '../../db/repositories/rooms.js';
 import { canEnterRoom, ROOM_NAME_MAX } from '../../world/rooms.js';
+import { currentRoom } from '../../world/roomPresence.js';
 import { charterableDestinations, ownedShips, type OwnedShip } from '../../world/charter.js';
 import { availableRecipes, recipeParts } from '../../world/crafting.js';
 import { availableEncounters } from '../../world/encounters.js';
@@ -64,6 +65,13 @@ export interface DoScene {
   userId: string;
   actor: string;
   locationId: string;
+  /**
+   * Where its lines go and its earlier lines come from (2026-12-20): the room's thread when the character is in a
+   * private room, else the place's channel (a location's id is its channel's).
+   */
+  channelId: string;
+  /** The private room the character is in (2026-12-20): the same place, but its own people, and indoors only. */
+  room?: { threadId: string; name: string };
   place: string;
   planet: string;
   /** Every other place the player knows of (discovered, or a path from here); `reachable` = a path leads there. */
@@ -165,7 +173,7 @@ function items(db: Db, holder: { type: 'player' | 'location' | 'corpse'; id: str
 }
 
 /** The player's room here (with its key holders, wherever they are) and the rooms here they may enter. */
-function roomsAt(db: Db, userId: string, locationId: string, now: number): DoScene['rooms'] {
+function roomsAt(db: Db, userId: string, locationId: string, now: number, inside: string | null): DoScene['rooms'] {
   const own = listRoomsOwnedAt(db, userId, locationId)[0];
   const holders = own ? listRoomKeys(db, own.thread_id).filter((id) => id !== userId).flatMap((id) => {
     const p = getPlayer(db, id);
@@ -173,7 +181,8 @@ function roomsAt(db: Db, userId: string, locationId: string, now: number): DoSce
   }) : [];
   return {
     owned: own ? { threadId: own.thread_id, name: own.name, keyHolders: people(db, holders, now) } : null,
-    enterable: uniqueNames(listRoomsAt(db, locationId).filter((r) => canEnterRoom(db, userId, r, locationId).ok).map((r) => ({ name: r.name, threadId: r.thread_id })), (r) => r.name),
+    // Not the room they're in (2026-12-20).
+    enterable: uniqueNames(listRoomsAt(db, locationId).filter((r) => r.thread_id !== inside && canEnterRoom(db, userId, r, locationId).ok).map((r) => ({ name: r.name, threadId: r.thread_id })), (r) => r.name),
   };
 }
 
@@ -215,7 +224,13 @@ export function buildDoScene(db: Db, userId: string, now: number): DoScene | nul
       .map((l) => ({ name: l.name, display: l.name, id: l.id, planet: titleCase(l.planet), reachable: reachable.has(l.id) })),
     (p) => `${p.name} (${p.planet})`,
   );
-  const others = listActivePlayersAt(db, here.id).filter((p) => p.user_id !== userId);
+  // A private room is a place of its own within the place (2026-12-20): only those in the same room, or in the
+  // main area, are here; and in a room, nothing of the main area (its ground, shop, wildlife…) is.
+  const room = currentRoom(db, userId);
+  const inside = room?.thread_id ?? null;
+  const indoors = inside !== null;
+  const others = listActivePlayersAt(db, here.id)
+    .filter((p) => p.user_id !== userId && (currentRoom(db, p.user_id)?.thread_id ?? null) === inside);
   const carrying = items(db, { type: 'player', id: userId });
   // Settles the shop's stock, as /buy's listing does.
   const shop = shopListing(db, here.id, now);
@@ -225,36 +240,39 @@ export function buildDoScene(db: Db, userId: string, now: number): DoScene | nul
       .filter((r) => biomeResourceFor(db, here.id, r.item_id))
       .map((r) => ({ name: getItemDef(db, r.item_id)?.name ?? r.item_id, itemId: r.item_id, method })),
   );
+  const none = <T>(xs: T[]): T[] => (indoors ? [] : xs);
   return {
     userId,
     actor: player.character_name,
     locationId: here.id,
+    channelId: inside ?? here.id,
+    ...(room ? { room: { threadId: room.thread_id, name: room.name } } : {}),
     place: here.name,
     planet: titleCase(here.planet),
     places,
     present: others.map((p) => p.character_name),
     people: people(db, others, now),
     carrying,
-    ground: items(db, { type: 'location', id: here.id }),
+    ground: none(items(db, { type: 'location', id: here.id })),
     consumables: carrying.filter((i) => i.ref.kind === 'stack' && getConsumableEffect(db, i.ref.itemId)),
     credits: getBalance(db, userId),
-    creatures: availableEncounters(db, userId, 'monster', now).map((e) => ({ name: e.name, id: e.id })),
-    resources,
+    creatures: none(availableEncounters(db, userId, 'monster', now).map((e) => ({ name: e.name, id: e.id }))),
+    resources: none(resources),
     // Stock is fractional while it restocks: only whole items can be bought.
-    forSale: uniqueNames(shop.filter((e) => e.buyAvailable && e.stock >= 1).map((e) => ({ name: e.name, display: e.name, itemId: e.itemId, price: e.buyPrice, stock: Math.floor(e.stock) })), byId),
-    buying: uniqueNames(shop.filter((e) => e.sellAvailable && carried.has(e.itemId)).map((e) => ({ name: e.name, display: e.name, itemId: e.itemId, price: e.sellPrice, stock: Math.floor(e.stock) })), byId),
-    gambling: isGamblingLocation(db, here.id),
+    forSale: none(uniqueNames(shop.filter((e) => e.buyAvailable && e.stock >= 1).map((e) => ({ name: e.name, display: e.name, itemId: e.itemId, price: e.buyPrice, stock: Math.floor(e.stock) })), byId)),
+    buying: none(uniqueNames(shop.filter((e) => e.sellAvailable && carried.has(e.itemId)).map((e) => ({ name: e.name, display: e.name, itemId: e.itemId, price: e.sellPrice, stock: Math.floor(e.stock) })), byId)),
+    gambling: !indoors && isGamblingLocation(db, here.id),
     // A trade asks for a stack (executeTrade), so unique items can't be asked for.
     allItems: uniqueNames(listItemDefs(db).filter((d) => !d.is_unique).map((d) => ({ name: d.name, display: d.name, itemId: d.id })), byId),
-    ...((shuttle) => (shuttle ? { shuttle } : {}))(shuttleAt(db, userId, here.id)),
-    remains: remainsAt(db, userId, here.id),
-    recipes: uniqueNames(availableRecipes(db, userId).map((r) => {
+    ...((shuttle) => (shuttle && !indoors ? { shuttle } : {}))(shuttleAt(db, userId, here.id)),
+    remains: none(remainsAt(db, userId, here.id)),
+    recipes: none(uniqueNames(availableRecipes(db, userId).map((r) => {
       const { inputs, outputs } = recipeParts(db, r.id);
       return { name: r.name, display: r.name, recipeId: r.id, inputs, outputs };
-    }), (r) => `${r.name} (${r.outputs})`),
-    ruins: availableEncounters(db, userId, 'ruin', now).map((e) => ({ name: e.name, id: e.id })),
-    ...((charter) => (charter ? { charter } : {}))(charterAt(db, userId)),
-    rooms: roomsAt(db, userId, here.id, now),
+    }), (r) => `${r.name} (${r.outputs})`)),
+    ruins: none(availableEncounters(db, userId, 'ruin', now).map((e) => ({ name: e.name, id: e.id }))),
+    ...((charter) => (charter && !indoors ? { charter } : {}))(charterAt(db, userId)),
+    rooms: roomsAt(db, userId, here.id, now, inside),
     wanted: ((w) => (w ? { crime: w.crime, fine: w.fine, finable: !!w.finable } : null))(getWantedStatus(db, userId, now)),
   };
 }
@@ -274,7 +292,11 @@ export function sceneText(s: DoScene): string {
   const elsewhere = s.places.filter((p) => !p.reachable).map((p) => `${p.name} (on ${p.planet})`);
   return [
     `- Player's character: ${s.actor}`,
-    `- Location: ${s.place} (planet ${s.planet})`,
+    // Never the room's name: it's a player's unscreened words (2026-12-20).
+    `- Location: ${s.room ? 'a private room at ' : ''}${s.place} (planet ${s.planet})`,
+    // Paid check (2026-12-20): "head back out to the main hall" became a move to another place, and "drop my ore" a
+    // roleplay of dropping it. Only in a room, so the scene elsewhere reads as before.
+    ...(s.room ? [`- Outside this room: the rest of ${s.place}. Going back out there (out of the room, to the main area or hall) is leaving the room, never a move. Nothing can be dropped in the room.`] : []),
     `- Paths from here: ${list(s.places.filter((p) => p.reachable).map((p) => p.name))}`,
     `- Other known places (not reachable directly from here): ${list(elsewhere)}`,
     `- People here: ${list(s.people ? s.people.map((p) => (p.wanted ? `${p.label} (wanted)` : p.label)) : s.present)}`,

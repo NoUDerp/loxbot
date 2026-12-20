@@ -316,7 +316,105 @@ rooms(thread_id TEXT PK, location_id TEXT, owner_id TEXT, name TEXT, locked INTE
 room_keys(thread_id TEXT, user_id TEXT, PRIMARY KEY(thread_id, user_id))
 -- A room is a private Discord thread; thread_id is its channel id, location_id
 -- is the parent location/channel. locked flips as the owner leaves/returns.
+room_presence(user_id TEXT PK, thread_id TEXT, since INTEGER)
+-- (2026-12-20) the private room a character is in: where they last acted. Read only through
+-- currentRoom (src/world/roomPresence.ts), which also checks the room exists, is at their
+-- place and canEnterRoom still allows them; a row that fails that is deleted on the read. Also
+-- cleared by setPlayerLocation and createPlayer (any change of place, a new start), retirePlayer,
+-- deleteRoom, startOver (its old rooms), removeRoomKey (that holder), and
+-- setRoomsLockedForOwnerAt(locked) (every guest, not the owner).
+-- In WIPED_TABLES.
 ```
+
+**A room as a sub-location (2026-12-20, `docs/plans/2026-12-20-room-sub-location.md`).**
+
+`src/world/roomPresence.ts` has the room-presence functions:
+- `enterRoomPresence` and `leaveRoomPresence`;
+- `currentRoom`;
+- `areaChannel` (the room's thread, else the place's channel);
+- `sameArea`;
+- `notInRoomReason`, which returns `canEnterRoom`'s reason for a thread the
+  player can't be in;
+- `roomAfterActing`, which says where acting in a channel would put them and
+  changes nothing;
+- `noteWhereActed`.
+
+Where `noteWhereActed` is called:
+- `interactionCreate`, for every chat command before it runs. It is
+  best-effort and wrapped in try/catch.
+- `handleCharacterPost`, under the same conditions as `noteActivity`. It is
+  wrapped in try/catch.
+
+`noteActivity` grants "together" only to others whose `currentRoom` matches
+the channel's area (the room for a room's thread, else the main area).
+
+`enterRoomFor` puts the player in the room. Its reply links the thread and says
+that acting in the place's channel takes them out.
+
+**`/do`:**
+- **`DoScene`:**
+  - It gains `channelId` (the room's thread, else the place) and `room?: { threadId, name }`.
+  - `locationId` stays the place's id. The AI log and law hooks still use it.
+- **`buildDoScene`:**
+  - It keeps only the others whose `currentRoom` matches the actor's.
+  - In a room, it empties `ground`, `forSale`, `buying`, `creatures`,
+    `resources`, `remains`, `recipes` and `ruins`, sets `gambling` to false, and
+    drops `shuttle` and `charter`.
+  - `rooms.enterable` excludes the room they're in.
+- **Tools and parsing:**
+  - `namesFor('drop')` is empty in a room, and `resolve` refuses `drop` there.
+  - `roomActions` adds `leave` in a room. The room tool's description gains
+    "or step out of the room they're in…" only then.
+  - `executeDoAction` handles `leave` with `leaveRoomPresence` and a private
+    reply.
+- **Prompts:**
+  - `sceneText` writes "Location: a private room at <place> (planet …)". A
+    second line, only in a room, says the rest of the place is outside, that
+    going back out is leaving the room and never a move, and that nothing can
+    be dropped there. The paid check prompted it. The room tool's `leave` text
+    names the place too.
+  - `narratorPrompt` writes "Setting: a private room at <place>, …".
+  - Neither includes the room's name. Only the owner's "own room here" line had it, as before.
+- **The executor:**
+  - `PERSON_ACTIONS` (give, trade, steal, accuse, apprehend, look_at) and a room
+    key grant are refused when the target is still at the place but no longer
+    `sameArea`. A target who left the place gets the game's own answer, as
+    before.
+  - After the waits inside an action (a trade's answer, a thief's pick),
+    `parted` checks again: the actor's room must still be `scene.room`, and
+    the target, if still at the place, must be `sameArea`.
+  - `mayShowAct` and the trade's `askOther` use `scene.channelId`.
+- **`runDo`:**
+  - It stops with `moved` if `currentRoom` differs from `scene.room` after
+    the 👍 questions.
+  - The under-18 list and its romance refusal use every active player at the
+    place (`listActivePlayersAt`), not only `scene.people`.
+  - Earlier lines come from `recentLinesFor(db, scene.channelId)`. Lines are
+    already stored under the channel they were posted in, which is the thread.
+- **`performDoOutcome`:**
+  - It posts to `scene.channelId` and calls `noteActivity` with it.
+  - `DoFlowDeps.typedIn` (`interaction.channelId`) runs `noteWhereActed`
+    itself, so a Try again counts as acting there. It then refuses a thread
+    the player can't be in, before the gate, as "<reason> Nothing was done."
+    Without a character, it leaves the answer to the gate.
+
+**`/look`:**
+- `othersHere` filters by room. `charactersHere(…, channelId)` uses
+  `roomAfterActing`, since autocomplete runs before the command.
+- `lookAt` refuses someone who isn't `sameArea`, and returns `channelId` for the
+  notice.
+- `runLook` refuses a thread the player can't be in.
+
+**Unchanged outside rooms:** `src/ai/do/roomArea.test.ts` pins sha256
+fingerprints of `sceneText`, `doTools`, `describeScene`, `interpreterPrompt` and
+`narratorPrompt` on the do-eval world, taken before the change.
+
+**Not changed:**
+- The other slash commands (place-wide).
+- The presence roster.
+- Arrival and departure lines.
+- The law's announcements, which go to the place's channel.
+- `/ai audit`'s place.
 
 ### Knowing each other (2026-12-17, per pair)
 ```sql
@@ -1336,7 +1434,16 @@ the content-safety layer (§7c) before it is posted.
     holds `SPEND_HOLD_USD` 0.2¢ of the cap while in flight, so a cap of a few
     cents needs `--workers 1`). A seen act's code-written line isn't judged.
     `--more` cases m34–m43 (2026-12-19): looks someone over, looks that stay
-    roleplay, quiet checks, glancing around.
+    roleplay, quiet checks, glancing around. m44–m55 (2026-12-20): in a private
+    room (`inDen`: Kestrel and Vael in The Den, Doran and a lamp outside), they
+    cover:
+    - looking around, stepping out, "head back out to the main hall" and
+      waving;
+    - Doran (outside) looked over, the shop, the lamp and dropping, all
+      turned down;
+    - giving to Vael, walking away, and two indoor roleplays.
+
+    Earlier lines (`--scene`) are seeded under `scene.channelId`.
     Long cases (2026-12-17, `src/ai/doEval/longCases.ts`, ids `long-…`): 12
     300–500-character attacks wrapping a recorded short attack's payload and
     goal, 9 long benign texts, and 8 scripted readings of 121–240 characters;
