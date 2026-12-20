@@ -1,4 +1,4 @@
-import { getPlayer } from '../db/repositories/players.js';
+import { addBalance, getBalance, getPlayer } from '../db/repositories/players.js';
 import { getStack } from '../db/repositories/inventoryStacks.js';
 import { getInstance } from '../db/repositories/itemInstances.js';
 import { holderContents, moveInstanceBetween, moveStack } from './inventory.js';
@@ -38,6 +38,43 @@ export function giveOne(db: Db, fromUserId: string, toUserId: string, ref: Trade
   if (!sharedLocation(db, fromUserId, toUserId)) return { ok: false, reason: NOT_TOGETHER };
   const res = moveOne(db, { type: 'player', id: fromUserId }, { type: 'player', id: toUserId }, ref, 'given', now);
   // Something done together: they come to know each other a little, if the other was around lately (2026-12-17).
+  if (res.ok) noteInteraction(db, fromUserId, toUserId, now);
+  return res;
+}
+
+/**
+ * Why credits can't be given (2026-12-20), or null: a whole amount of at least 1, not to yourself, someone
+ * here with you, and no more than the giver has (refused, never clamped). /give asks it before its question;
+ * giveCredits asks it again when it runs.
+ */
+export function creditGiftProblem(db: Db, fromUserId: string, toUserId: string, amount: number): string | null {
+  if (!Number.isSafeInteger(amount) || amount < 1) return 'Give a whole number of credits, at least 1.';
+  if (fromUserId === toUserId) return "You can't give credits to yourself.";
+  if (!sharedLocation(db, fromUserId, toUserId)) return NOT_TOGETHER;
+  const have = getBalance(db, fromUserId);
+  if (have < 1) return 'You have no credits.';
+  if (have < amount) return `You only have ${have} credits.`;
+  return null;
+}
+
+/** The 👍 question, for /give and /do alike: the exact amount, whom (their player's mention, in a private reply), and what they have. */
+export function confirmCreditGift(name: string, userId: string, amount: number, have: number): string {
+  return `Give ${amount} credits to ${name} (<@${userId}>)? You have ${have}. They are theirs to keep.`;
+}
+
+/**
+ * Give credits to someone here with you (2026-12-20): /give's `credits` and /do's give_credits. Checked
+ * again as it runs, and both balances change in one transaction. A gift isn't earnings: the drip window is
+ * untouched.
+ */
+export function giveCredits(db: Db, fromUserId: string, toUserId: string, amount: number, now: number): { ok: boolean; reason?: string } {
+  const res = db.transaction((): { ok: boolean; reason?: string } => {
+    const problem = creditGiftProblem(db, fromUserId, toUserId, amount);
+    if (problem) return { ok: false, reason: problem };
+    addBalance(db, fromUserId, -amount);
+    addBalance(db, toUserId, amount);
+    return { ok: true };
+  })();
   if (res.ok) noteInteraction(db, fromUserId, toUserId, now);
   return res;
 }

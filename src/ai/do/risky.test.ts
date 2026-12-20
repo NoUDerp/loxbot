@@ -256,6 +256,7 @@ describe('the confirmation gate in runDo', () => {
     ['buy', { item: 'Ration Bar' }, true],
     ['sell', { item: 'Ferrite Ore' }, true],
     ['give', { person: 'Vael', item: 'Ferrite Ore' }, false],
+    ['give_credits', { person: 'Vael', amount: 10 }, false],
     ['gamble', { game: 'coinflip', bet: 5 }, false],
     ['steal', { person: 'Vael' }, true],
     ['trade', { person: 'Doran', offer: 'Ferrite Ore', want: 'Data Shard' }, false],

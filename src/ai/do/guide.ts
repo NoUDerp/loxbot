@@ -36,6 +36,7 @@ export const ABILITY_WORDS: Record<string, string | null> = {
   buy: 'buy',
   sell: 'sell',
   give: 'give things',
+  give_credits: 'give credits',
   gamble: 'gamble',
   steal: 'steal',
   trade: 'trade',

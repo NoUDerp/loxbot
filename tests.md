@@ -1148,6 +1148,30 @@ A owns a room; B and C have no key yet.
 - [ ] A `/room revoke user:@B` while B is inside the room and A is in the main
   area → "Revoked @B's key." (revoking works on anyone).
 
+## 40. Giving credits (2026-12-20)
+
+A has 100 credits and nothing in their pack; B is at the same place.
+
+- [ ] `/give to:@B credits:30` → a private 👍/👎: "Give 30 credits to B
+  (@B)? You have 100. They are theirs to keep." 👍 → "You give 30 credits to
+  @B."; B is pinged in the place's channel: "@B, A hands you some credits."
+  No amount is posted; `/balance`: A 70, B 30.
+- [ ] 👎, or no answer → nothing moves, nobody pinged.
+- [ ] `/give to:@B credits:500` → "You only have 70 credits." with no question.
+- [ ] B at another place, or in a room while A is out → "They aren't here with
+  you." with no question.
+- [ ] Both in A's room → the ping goes to the room's thread.
+- [ ] `/do give B 20 credits` (pockets empty) → the same question; 👍 → the
+  same ping; no narration.
+- [ ] `/do give B some money` → "How much? Say it with an amount…"; nothing
+  asked.
+- [ ] `/do give B 500 credits` → "You only have …"; nothing asked.
+- [ ] `/do count out 20 credits on the table` → narrated roleplay; no question.
+- [ ] `/give to:@B` with no credits (A's pack empty) → "You have nothing to
+  give."; give A an item first → the item picker, as before.
+- [ ] `/give to:@B credits:5` typed in an unrelated channel → the ping still
+  goes to the place's channel (or the room's thread), not there.
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

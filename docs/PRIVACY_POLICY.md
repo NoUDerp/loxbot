@@ -48,6 +48,9 @@ controlled by the Server operator:
   minutes for the same act in the same place. What you saw is never posted.
   The bot remembers when it last posted such a line only in memory, until it
   restarts. `/look` itself posts nothing unless the character notices you.
+- **Credits you give** — when you give credits (`/give` with `credits`, or
+  `/do`), the player you give to is pinged in the channel ("@Vael, Kestrel
+  hands you some credits."). The amount is never posted or narrated.
 - **Law-system records** — "wanted" status (crime, fine, expiry) and logs used to
   enforce gameplay rules, specifically theft attempts (thief, victim, location,
   outcome, time) and accusations (accuser, target, time).

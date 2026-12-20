@@ -89,6 +89,16 @@ describe('the law after-effects shared by the commands and /do', () => {
     expect(await hooks.askOther('doran', 'nowhere', 'q', 1000)).toBe('unavailable');
   });
 
+  it("/do's credit gift pings only the recipient in the channel it's given, without the amount (2026-12-20)", async () => {
+    const db = buildWorld();
+    const sent: unknown[] = [];
+    const channel = { isSendable: () => true, send: async (p: unknown) => { sent.push(p); return {}; } };
+    const client = { channels: { fetch: async (id: string) => (id === 't-den' ? channel : null) } } as unknown as Client;
+    const hooks = doHooks(client, null, db, {} as MovementDeps, sinks().s);
+    await hooks.gaveCredits(ACTOR, 'vael', 't-den');
+    expect(sent).toEqual([{ content: '<@vael>, Kestrel hands you some credits.', allowedMentions: { users: ['vael'] } }]);
+  });
+
   it("/do's accusation is announced where the two are, a room's thread in a room; the mod feed still names the place (review, 2026-12-20)", async () => {
     const db = buildWorld();
     const { s, calls } = sinks();

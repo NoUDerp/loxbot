@@ -1,16 +1,18 @@
 import { SlashCommandBuilder } from 'discord.js';
-import { askChoice } from '../discord/reactionPrompt.js';
+import { askChoice, askYesNo } from '../discord/reactionPrompt.js';
+import { postCreditGift } from '../discord/creditGift.js';
 import { getDb } from '../db/connection.js';
-import { getPlayer } from '../db/repositories/players.js';
+import { getBalance, getPlayer } from '../db/repositories/players.js';
 import { getItemDef } from '../db/repositories/itemDefs.js';
 import { holderContents } from '../world/inventory.js';
-import { giveOne, NOT_TOGETHER, sharedLocation } from '../world/trading.js';
-import { notInRoomReason } from '../world/roomPresence.js';
+import { confirmCreditGift, creditGiftProblem, giveCredits, giveOne, NOT_TOGETHER, sharedLocation } from '../world/trading.js';
+import { areaChannel, notInRoomReason } from '../world/roomPresence.js';
 import type { Command } from '../types.js';
 
 const give: Command = {
-  data: new SlashCommandBuilder().setName('give').setDescription('Give an item to someone here with you.')
-    .addUserOption((o) => o.setName('to').setDescription('Who to give to').setRequired(true)),
+  data: new SlashCommandBuilder().setName('give').setDescription('Give an item or credits to someone here with you.')
+    .addUserOption((o) => o.setName('to').setDescription('Who to give to').setRequired(true))
+    .addIntegerOption((o) => o.setName('credits').setDescription('Give this many credits instead of an item').setMinValue(1)),
   async execute(interaction) {
     const db = getDb(interaction.guildId!);
     const userId = interaction.user.id;
@@ -33,6 +35,28 @@ const give: Command = {
     // Only someone in the same area: the same private room, or both out in the main area (2026-12-20).
     if (!sharedLocation(db, userId, target.id)) {
       await interaction.editReply({ content: NOT_TOGETHER });
+      return;
+    }
+    // Credits (2026-12-20): asked 👍 privately with the exact amount, given by the shared rule (checked again as
+    // it runs), then the recipient pinged where it happened, without the amount.
+    const credits = interaction.options.getInteger('credits');
+    if (credits !== null) {
+      const problem = creditGiftProblem(db, userId, target.id, credits);
+      if (problem) {
+        await interaction.editReply({ content: problem });
+        return;
+      }
+      const name = getPlayer(db, target.id)?.character_name ?? target.username;
+      const yes = await askYesNo(interaction, confirmCreditGift(name, target.id, credits, getBalance(db, userId)), { private: true });
+      if (yes !== true) {
+        await interaction.editReply({ content: yes === null ? 'Give cancelled (timed out).' : 'Give cancelled.', components: [] }).catch(() => {});
+        return;
+      }
+      const r = giveCredits(db, userId, target.id, credits, Date.now());
+      // Where they both are now, read before any await (review): the room's thread in a room, else the place.
+      const channel = r.ok ? areaChannel(db, userId) : null;
+      await interaction.editReply({ content: r.ok ? `You give ${credits} credits to ${target}.` : `Cannot give: ${r.reason}`, components: [] });
+      if (channel) await postCreditGift(interaction.client, db, channel, userId, target.id);
       return;
     }
     const { stacks, instances } = holderContents(db, { type: 'player', id: userId });

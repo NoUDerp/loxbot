@@ -27,7 +27,7 @@ import { startSession } from '../../world/mining.js';
 import { balanceText, inventoryText, mapParts, wantedList, weatherSummary } from '../../world/playerInfo.js';
 import { consumeForMood } from '../../world/mood.js';
 import { currentRoom, leaveRoomPresence, sameArea } from '../../world/roomPresence.js';
-import { attemptSteal, executeTrade, giveOne, stealItem } from '../../world/trading.js';
+import { attemptSteal, executeTrade, giveCredits, giveOne, stealItem } from '../../world/trading.js';
 import { GAME_NAME, TRADE_ANSWER_MS } from './risky.js';
 import type { DoScene, SceneItem } from './scene.js';
 import type { CheckWhat, DoAction } from './tools.js';
@@ -89,6 +89,11 @@ export interface DoHooks {
   };
   /** A fine paid (2026-12-18): the wanted role off and the mod feed, as /payfine. */
   paidFine(userId: string, res: { paidVictim?: number; paidSink?: number }): Promise<void>;
+  /**
+   * Credits given (2026-12-20): one code-written line in `channelId` (the room's thread in a room) pinging only
+   * the recipient, without the amount, as /give credits posts.
+   */
+  gaveCredits(giverId: string, recipientId: string, channelId: string): Promise<void>;
   /** Ask another player 👍/👎 in a location channel, pinging only them. 'unavailable': the bot couldn't post or react there. */
   askOther(userId: string, locationId: string, question: string, timeoutMs: number): Promise<'yes' | 'no' | 'timeout' | 'unavailable'>;
 }
@@ -233,7 +238,7 @@ async function roomReply(scene: DoScene, action: Extract<RunnableAction, { kind:
 }
 
 /** The actions done with someone here: they must be in the same room, or the same main area (2026-12-20). */
-const PERSON_ACTIONS = new Set<RunnableAction['kind']>(['give', 'trade', 'steal', 'accuse', 'apprehend', 'look_at']);
+const PERSON_ACTIONS = new Set<RunnableAction['kind']>(['give', 'give_credits', 'trade', 'steal', 'accuse', 'apprehend', 'look_at']);
 
 export async function executeDoAction(scene: DoScene, action: RunnableAction, ctx: ExecuteContext): Promise<DoOutcome> {
   // The facts never name where this happens: the line is posted in that place's channel (2026-12-17).
@@ -393,6 +398,14 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
         fallbackLine: `*${actor} gives ${what} to ${action.person.name}.*`,
         privateReply: `You give ${what} to ${action.person.name}.`,
       };
+    }
+    case 'give_credits': {
+      // As /give credits (2026-12-20): the shared rule, re-checked now; never narrated, so the amount stays private.
+      if (action.amount === null) return { ok: false, privateReply: 'No amount was named.' };
+      const r = giveCredits(db, userId, action.person.userId, action.amount, ctx.now);
+      if (!r.ok) return { ok: false, privateReply: `Cannot give: ${r.reason ?? 'not possible'}` };
+      await ctx.hooks.gaveCredits(userId, action.person.userId, scene.channelId);
+      return { ok: true, privateReply: `You give ${action.amount} credits to ${action.person.name}.` };
     }
     case 'steal': {
       // As /steal: the roll first, then (on success) the thief picks, privately. Nothing public on success.

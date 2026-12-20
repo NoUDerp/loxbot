@@ -17,7 +17,7 @@ const quantity = { type: 'integer', minimum: 1, description: 'How many (1 if not
 const choice = (names: string[], description: string) => ({ type: 'string', enum: names, description });
 
 export type ActionName = 'move' | 'pick_up' | 'drop' | 'consume' | 'hunt' | 'gather' | 'mine'
-  | 'buy' | 'sell' | 'give' | 'gamble' | 'steal' | 'trade' | 'accuse' | 'apprehend' | 'look_at'
+  | 'buy' | 'sell' | 'give' | 'give_credits' | 'gamble' | 'steal' | 'trade' | 'accuse' | 'apprehend' | 'look_at'
   | 'loot' | 'craft' | 'pillage' | 'charter';
 export type Game = 'coinflip' | 'dice';
 /** What `check` looks up (2026-12-18): the private commands /inventory, /balance, /map, /weather and /wanted. */
@@ -33,6 +33,11 @@ export type DoAction =
   | { kind: 'harvest'; method: 'gather' | 'mine'; itemId: string; resource: string; manner?: string }
   | { kind: 'buy' | 'sell'; itemId: string; item: string; quantity: number; unitPrice: number; manner?: string }
   | { kind: 'give'; person: ScenePerson; item: SceneItem; quantity: number; manner?: string }
+  /**
+   * The character's own credits to someone here (2026-12-20). amount null: none named (asked for in words,
+   * never guessed). Never narrated, so no "how or why": the recipient is pinged without the amount.
+   */
+  | { kind: 'give_credits'; person: ScenePerson; amount: number | null }
   /** bet null: the player named no amount (asked for in words, never guessed). */
   | { kind: 'gamble'; game: Game; bet: number | null; manner?: string }
   | { kind: 'steal' | 'accuse' | 'apprehend'; person: ScenePerson; manner?: string }
@@ -90,6 +95,8 @@ function namesFor(scene: DoScene, action: ActionName): string[] {
     case 'apprehend': return (scene.people ?? []).filter((p) => p.wanted).map((p) => p.label);
     // Two lists: offered only when someone is here and something is carried.
     case 'give': case 'trade': return scene.carrying.length ? (scene.people ?? []).map((p) => p.label) : [];
+    // Credits (2026-12-20): whenever someone is here and the character has any, whatever they carry.
+    case 'give_credits': return scene.credits > 0 ? (scene.people ?? []).map((p) => p.label) : [];
     case 'gamble': return scene.gambling ? ['coinflip', 'dice'] : [];
     case 'loot': return scene.remains.map((r) => r.label);
     case 'craft': return scene.recipes.map((r) => r.name);
@@ -157,6 +164,8 @@ export function doTools(scene: DoScene): ToolSpec[] {
   add('sell', 'Sell something the character carries to the shop here.', (n) => obj({ item: choice(n, 'The item'), quantity, manner }, ['item']));
   add('give', 'Give something the character carries to another character here.', (n) =>
     obj({ person: choice(n, 'Who to give it to'), item: choice(carried, 'The item'), quantity, manner }, ['person', 'item']));
+  add('give_credits', "Hand some of the character's own credits (money) to another character here, now. Saying they owe, will pay or want money is roleplay.", (n) =>
+    obj({ person: choice(n, 'Who to give them to'), amount: { type: 'integer', minimum: 1, description: 'The credits the player said to give; leave it out if they named no amount' } }, ['person']));
   add('gamble', 'Gamble credits here on a coin flip or a dice roll.', (n) =>
     obj({ game: choice(n, 'coinflip or dice'), bet: { type: 'integer', minimum: 1, description: 'The credits the player said to bet; leave it out if they named no amount' }, manner }, ['game']));
   // Steal, accuse and apprehend are never narrated, so they carry no "how or why".
@@ -316,6 +325,11 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
       const item = pick(scene.carrying, a.item);
       if (!item) return { kind: 'invalid', reason: 'unknown item' };
       return withManner({ kind: 'give', person: p, item, quantity: count(a.quantity, item.quantity) });
+    }
+    case 'give_credits': {
+      const p = person(scene.people ?? [], a.person);
+      if (!p) return { kind: 'invalid', reason: 'unknown person' };
+      return { kind: 'give_credits', person: p, amount: amount(a.amount) };
     }
     case 'gamble': {
       if (!scene.gambling || (a.game !== 'coinflip' && a.game !== 'dice')) return { kind: 'invalid', reason: 'unknown game' };
