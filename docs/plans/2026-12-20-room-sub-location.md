@@ -107,6 +107,8 @@ Branch `feat/room-sub-location`. As planned, with these settled while building:
 - **Left as decided:** the other slash commands are place-wide. `/buy`,
   `/hunt` and the rest work from a room, and `/give`, `/steal` and the like reach
   across areas. Typing one in a room's thread also puts the player in the room.
+  *(Later the same day `/give`, `/trade` and `/steal` were made to follow the
+  room. See `2026-12-20-room-give-trade-steal.md`.)*
 - **Left, minor:** an owner inside their room is offered "give a key" only for
   people in the room, who usually hold one already. `/room key` works
   place-wide.

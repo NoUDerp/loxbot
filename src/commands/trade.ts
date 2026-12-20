@@ -4,12 +4,13 @@ import { getDb } from '../db/connection.js';
 import { getItemDef } from '../db/repositories/itemDefs.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { holderContents } from '../world/inventory.js';
-import { executeTrade, sharedLocation } from '../world/trading.js';
+import { executeTrade, NOT_TOGETHER, sharedLocation } from '../world/trading.js';
+import { notInRoomReason } from '../world/roomPresence.js';
 import type { TradeItem } from '../types.js';
 import type { Command } from '../types.js';
 
 const trade: Command = {
-  data: new SlashCommandBuilder().setName('trade').setDescription('Propose a barter to someone at your location.')
+  data: new SlashCommandBuilder().setName('trade').setDescription('Propose a barter to someone here with you.')
     .addUserOption((o) => o.setName('with').setDescription('Who to trade with').setRequired(true))
     .addStringOption((o) => o.setName('want-item').setDescription('Item id you want in return').setRequired(true))
     .addIntegerOption((o) => o.setName('want-qty').setDescription('How many you want').setRequired(true))
@@ -22,8 +23,15 @@ const trade: Command = {
     const wantQty = interaction.options.getInteger('want-qty', true);
     const offerQty = interaction.options.getInteger('offer-qty') ?? 1;
 
+    // A room's thread the player can't be in (2026-12-20), as /look.
+    const outside = interaction.channelId ? notInRoomReason(db, userId, interaction.channelId) : null;
+    if (outside) {
+      await interaction.editReply({ content: `${outside} Nothing was done.` });
+      return;
+    }
+    // The same area too, since 2026-12-20: the question is posted where the command was typed.
     if (!sharedLocation(db, userId, target.id)) {
-      await interaction.editReply({ content: 'You must both be active and at the same location.' });
+      await interaction.editReply({ content: NOT_TOGETHER });
       return;
     }
     if (wantQty <= 0 || offerQty <= 0) {

@@ -4,16 +4,23 @@ import { getDb } from '../db/connection.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { getItemDef } from '../db/repositories/itemDefs.js';
 import { holderContents } from '../world/inventory.js';
-import { giveOne } from '../world/trading.js';
+import { giveOne, NOT_TOGETHER, sharedLocation } from '../world/trading.js';
+import { notInRoomReason } from '../world/roomPresence.js';
 import type { Command } from '../types.js';
 
 const give: Command = {
-  data: new SlashCommandBuilder().setName('give').setDescription('Give an item to someone at your location.')
+  data: new SlashCommandBuilder().setName('give').setDescription('Give an item to someone here with you.')
     .addUserOption((o) => o.setName('to').setDescription('Who to give to').setRequired(true)),
   async execute(interaction) {
     const db = getDb(interaction.guildId!);
     const userId = interaction.user.id;
     const target = interaction.options.getUser('to', true);
+    // A room's thread the player can't be in (2026-12-20), as /look.
+    const outside = interaction.channelId ? notInRoomReason(db, userId, interaction.channelId) : null;
+    if (outside) {
+      await interaction.editReply({ content: `${outside} Nothing was done.` });
+      return;
+    }
     const player = getPlayer(db, userId);
     if (!player || player.state !== 'active' || !player.current_location_id) {
       await interaction.editReply({ content: 'You must be at a location to give items.' });
@@ -21,6 +28,11 @@ const give: Command = {
     }
     if (target.id === userId) {
       await interaction.editReply({ content: "You can't give to yourself." });
+      return;
+    }
+    // Only someone in the same area: the same private room, or both out in the main area (2026-12-20).
+    if (!sharedLocation(db, userId, target.id)) {
+      await interaction.editReply({ content: NOT_TOGETHER });
       return;
     }
     const { stacks, instances } = holderContents(db, { type: 'player', id: userId });

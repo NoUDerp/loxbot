@@ -894,6 +894,16 @@ selling hauls at shops and player-to-player trade, two systems mint credits:
 ## 13. Trade, gifting & theft
 
 All three require both characters to be **co-located, active, and not in transit.**
+Since 2026-12-20 they must also be in the **same area**: both in the same private
+room, or both out in the place's main area ([Ch. 19](#19-private-rooms)).
+- **Refusal:** "They aren't here with you." The same words whether the other is at
+  another place or in another area, so a room is never given away.
+- **Where you are:** the command itself decides it, because using a command in a
+  room's thread puts you in the room, and in the place's channel takes you out.
+- **A move during the wait:** if the other steps in or out while you pick an
+  item, or before they answer a trade, nothing moves.
+- **A refused steal** happens before the roll, so there's no cooldown, no record
+  and no alarm.
 
 - **`/give @user`** — a one-way gift of one of your items.
 - **`/trade @target`** — propose an item-for-item barter; the target is asked
@@ -1085,14 +1095,19 @@ All three require both characters to be **co-located, active, and not in transit
   Not offered: the place's shop, gambling, creatures, gathering and mining,
   items on the ground, remains, ruins, crafting, shuttles and your own ship.
   Dropping isn't offered either, since the item would land in the main area.
-- **What doesn't follow the room:** the other commands (`/give`, `/trade`,
-  `/steal`, `/accuse`, `/apprehend`, `/buy` and the rest) still work with
-  anyone at the place. Arrivals, departures, the law's announcements and the
-  pinned "who is here" list still go to the place's channel.
-- **Typed in a room you can't be in:** a `/do`, `/me`, `/rp`, `/roleplay` or
-  `/look` typed in a room's thread when you can't be in that room (no key,
-  locked, another place) is turned down privately. It isn't run in the main
-  area instead.
+- **`/give`, `/trade` and `/steal` follow the room too** (2026-12-20): only
+  someone in the same area ([Ch. 13](#13-trade-gifting--theft)). A trade's
+  question is asked where the command was typed.
+- **What doesn't follow the room:** the other commands (`/accuse`,
+  `/apprehend`, `/room key`, `/buy` and the rest) still work with anyone at the
+  place. These still go to the place's channel:
+  - arrivals and departures;
+  - the law's announcements, including a caught thief's;
+  - the pinned "who is here" list.
+- **Typed in a room you can't be in:** a `/do`, `/me`, `/rp`, `/roleplay`,
+  `/look`, `/give`, `/trade` or `/steal` typed in a room's thread when you
+  can't be in that room is turned down privately. That covers no key, a locked
+  room, or another place. It isn't run in the main area instead.
 - **Stepping in or out mid-action:** if you step in or out while a `/do`
   waits for your 👍, it does nothing, as when you move on. The same applies
   if you lose your key or the room locks. Someone who stepped in or out since

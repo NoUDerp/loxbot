@@ -1082,6 +1082,27 @@ no key.
   channel `/do text: wave` while still in the room → the line posts and the
   thread reopens (the bot has Send Messages in Threads).
 
+## 37. `/give`, `/trade` and `/steal` follow the room (2026-12-20)
+
+The same three players: A and B in A's room, C out in the main area.
+
+- [ ] Discord's command list → `/give`, `/trade` and `/steal` say "…someone
+  here with you."
+- [ ] In the room's thread, A `/give to:@B` → picks an item → "You give <item>
+  to @B." A `/give to:@C` there → "They aren't here with you." with no item
+  question. The same words for someone at another place.
+- [ ] In the room's thread, A `/trade with:@B want-item:<id> want-qty:1` → the
+  👍/👎 question appears **in the room's thread**. B steps out (posts in the
+  place's channel) before answering, then answers 👍 → "Trade failed: They
+  aren't here with you." and nothing moves.
+- [ ] A `/steal from:@C` in the room's thread → "They aren't here with you."
+  `/wanted` doesn't list A, and an immediate second try isn't told to lay low.
+- [ ] C `/give to:@A` in the place's channel → "They aren't here with you."
+  (A is in the room.) C types `/give` in the room's thread (only possible as a
+  GM) → "You don't have a key to that room. Nothing was done."
+- [ ] A `/steal from:@B` in the room, caught → the "caught trying to rob"
+  announcement posts in the **place's channel**, as before.
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

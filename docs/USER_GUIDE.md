@@ -223,7 +223,8 @@ sheet. The welcome says when this applies to you.
 - **Earning:** you earn a few credits automatically for visiting somewhere new
   and for finishing a mining or hunting session. This is capped per hour, and
   chatting never earns anything.
-- **Giving:** `/give to:@player` hands an item to someone in the same place.
+- **Giving:** `/give to:@player` hands an item to someone here with you. In a
+  private room, that means someone in the same room (see *Being in a room*).
 - **Trading:** `/trade with:@player` offers a swap. They accept with 👍 or
   refuse with 👎.
 
@@ -281,12 +282,17 @@ sheet. The welcome says when this applies to you.
     place's shop, gambling, hunting, mining and gathering don't work from a
     room. Nor do items on the ground, remains, ruins, crafting, shuttles and
     your own ship, and you can't drop things there. Step out first.
-  - **Other commands:** `/give`, `/trade`, `/steal`, `/accuse`, `/apprehend`
-    and the rest still work with anyone at the place. Arrivals, departures and
-    the law's announcements still post in the place's channel.
-  - **A room you can't be in:** a `/do`, `/me`, `/rp`, `/roleplay` or `/look`
-    typed in a room's thread while you can't be in it is turned down
-    privately. For example, its owner is away and it's locked, or your key was
+  - **Giving, trading and stealing:** `/give`, `/trade` and `/steal` reach only
+    people in the same room, or, out in the main area, only people out there
+    too. Otherwise you're told "They aren't here with you." A trade's question
+    is asked where you typed the command.
+  - **Other commands:** `/accuse`, `/apprehend`, `/room key` and the rest still
+    work with anyone at the place. Arrivals, departures and the law's
+    announcements, including a caught thief's, still post in the place's
+    channel.
+  - **A room you can't be in:** a `/do`, `/me`, `/rp`, `/roleplay`, `/look`,
+    `/give`, `/trade` or `/steal` typed in a room's thread while you can't be
+    in it is turned down privately. For example, its owner is away and it's locked, or your key was
     taken back.
 - **Leaving the place:**
   - When you, the owner, leave, nobody new can enter until you return.
