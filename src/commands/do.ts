@@ -52,6 +52,7 @@ const doCommand: Command = {
           yesNo: (question) => askYesNo(interaction, question, { private: true }),
         },
         post: channelPoster(interaction.client.channels, db),
+        typedIn: interaction.channelId,
       });
     };
     // No text, only punctuation, or "help" (2026-12-19): the guide, privately, shown as any reply is.

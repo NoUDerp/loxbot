@@ -52,6 +52,7 @@ export function setPlayerLocation(
 
 export function retirePlayer(db: Db, userId: string): void {
   db.prepare("UPDATE players SET state = 'retired' WHERE user_id = ?").run(userId);
+  db.prepare('DELETE FROM room_presence WHERE user_id = ?').run(userId);
 }
 
 export function listActivePlayersAt(db: Db, locationId: string): PlayerRow[] {

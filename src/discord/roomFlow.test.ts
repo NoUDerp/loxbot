@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { ACTOR, buildWorld } from '../ai/doEval/world.js';
 import { addRoomKey, createRoom, getRoom, hasRoomKey } from '../db/repositories/rooms.js';
 import room from '../commands/room.js';
+import { currentRoom } from '../world/roomPresence.js';
 import { createRoomFor, disbandRoomFor, enterRoomFor, enterableRooms, roomKeyFor } from './roomFlow.js';
 
 function fakeClient(opts: { createFails?: boolean; notText?: boolean } = {}) {
@@ -59,7 +60,9 @@ describe('room functions shared by /room and /do', () => {
     expect(await enterRoomFor(client, db, ACTOR, 't-office')).toEqual({ ok: false, reply: "You don't have a key to that room." });
     addRoomKey(db, 't-office', ACTOR);
     expect(enterableRooms(db, ACTOR).map((r) => r.thread_id)).toEqual(['t-office']);
-    expect(await enterRoomFor(client, db, ACTOR, 't-office')).toEqual({ ok: true, reply: 'Entered "Back Office".' });
+    expect(await enterRoomFor(client, db, ACTOR, 't-office')).toEqual({ ok: true, reply: 'Entered "Back Office": <#t-office>. Posting or acting in <#main-complex> takes you back out.' });
+    // In it now (2026-12-20): its own people and lines.
+    expect(currentRoom(db, ACTOR)?.thread_id).toBe('t-office');
     expect(log).toEqual(['add kestrel to t-office']);
     expect(await enterRoomFor(client, db, ACTOR, 't-gone')).toEqual({ ok: false, reply: 'That room no longer exists.' });
   });

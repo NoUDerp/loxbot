@@ -1,6 +1,13 @@
+import Database from 'better-sqlite3';
 import { MessageFlags } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
-import interactionCreate from './interactionCreate.js';
+import { applySchema } from '../db/schema.js';
+
+// The router notes where each command was used (2026-12-20): an in-memory world, never a file under data/.
+const db = new Database(':memory:');
+applySchema(db);
+vi.mock('../db/connection.js', () => ({ getDb: () => db }));
+const { default: interactionCreate } = await import('./interactionCreate.js');
 
 /** Minimal chat-input interaction stub the router understands. */
 function fakeInteraction(opts: {

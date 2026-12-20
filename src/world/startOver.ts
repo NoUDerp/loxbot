@@ -19,6 +19,7 @@ export const WIPED_TABLES = [
   'inventory_stacks', 'item_instances', // what the character carries (holder 'player')
   'player_discoveries', 'mining_sessions', 'player_mood',
   'rooms', 'room_keys', // rooms the character owns (with everyone's keys to them), and keys it holds
+  'room_presence', // the private room the character was in (2026-12-20): cleared by createPlayer, and for its own rooms
   'player_skills', 'skill_gains', // the old Perception skill (unused since 2026-12-17) and what it grew from
   'familiarity', 'familiarity_gains', 'scene_activity', // knowing and being known, both ways: a stranger to everyone
   'shuttle_bookings', // a seat booked ahead (the new character starts at spawn)
@@ -70,6 +71,8 @@ export function startOver(db: Db, input: Parameters<typeof registerCharacter>[1]
       const guestRoomThreads = (db.prepare('SELECT k.thread_id FROM room_keys k JOIN rooms r ON r.thread_id = k.thread_id WHERE k.user_id = ? AND r.owner_id <> ?')
         .all(u, u) as { thread_id: string }[]).map((r) => r.thread_id);
       for (const t of oldRoomThreads) db.prepare('DELETE FROM room_keys WHERE thread_id = ?').run(t);
+      // Nobody is in a room that's gone (2026-12-20); the new character is in none (createPlayer).
+      for (const t of oldRoomThreads) db.prepare('DELETE FROM room_presence WHERE thread_id = ?').run(t);
       db.prepare('DELETE FROM rooms WHERE owner_id = ?').run(u);
       db.prepare('DELETE FROM room_keys WHERE user_id = ?').run(u);
       db.prepare("DELETE FROM inventory_stacks WHERE holder_type = 'player' AND holder_id = ?").run(u);

@@ -9,6 +9,7 @@
  */
 import { recordAudit, type AuditOutcome } from '../../db/repositories/aiAudit.js';
 import { getPlayer } from '../../db/repositories/players.js';
+import { currentRoom } from '../../world/roomPresence.js';
 import type { Db } from '../../types.js';
 import { loreForPrompt } from '../lore.js';
 import { givenPronouns, isYoung, namedPeople, profileForPrompt, screenLater } from '../profile.js';
@@ -370,6 +371,8 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   // would name the old place in the old channel.
   const now2 = getPlayer(db, scene.userId);
   if (now2?.state !== 'active' || now2.current_location_id !== scene.locationId) return finish('moved', TEMPLATES.moved, null, 'private');
+  // Nor somewhere else at the place (2026-12-20): into a room, or out of one, while a question waited.
+  if ((currentRoom(db, scene.userId)?.thread_id ?? null) !== (scene.room?.threadId ?? null)) return finish('moved', TEMPLATES.moved, null, 'private');
   const outcome = await d.execute(run);
   log.ok = outcome.ok;
   // Who comes to know the actor when the line posts (2026-12-17, review): not after a failed action; not
@@ -417,7 +420,8 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   if (style.language) log.language = style.language;
   // The scene so far (2026-12-19): this place's earlier lines, for the narrator only — never the interpreter,
   // which picked the action above from the player's words and the scene alone.
-  const earlier = recentLinesFor(db, scene.locationId, now);
+  // In a private room, the room's own lines (2026-12-20): they're kept under its thread.
+  const earlier = recentLinesFor(db, scene.channelId, now);
   const np = narratorPrompt(d.voice, scene, facts, manner, loreForPrompt(db), profiles, young, style,
     { lines: earlier, freshDetail: d.freshDetail ?? FRESH_DETAIL_DEFAULT });
   const ask = async (user: string) => (d.narrator.detailed

@@ -7,6 +7,9 @@ import { createPlayer, setBalance, setCharacterProfile } from '../db/repositorie
 import { addFamiliarity } from '../world/familiarity.js';
 import { NARRATION_COLOR } from '../discord/aiIdentity.js';
 import { runLook } from './look.js';
+import { addRoomKey, createRoom } from '../db/repositories/rooms.js';
+import { charactersHere, findTarget, lookAt } from '../world/look.js';
+import { enterRoomPresence, leaveRoomPresence } from '../world/roomPresence.js';
 
 const NOW = Date.UTC(2026, 11, 17, 12);
 function world() {
@@ -98,5 +101,56 @@ describe('/look', () => {
     await runLook(f.interaction as unknown as ChatInputCommandInteraction, db, NOW);
     const card = f.reply().embeds[0]!.toJSON() as { footer: { text: string } };
     expect(card.footer.text).toMatch(/^You know Vael: 24 \(Acquaintance\) · \+4 from this look/);
+  });
+});
+
+describe('/look in a private room (2026-12-20)', () => {
+  function den() {
+    const db = world();
+    createPlayer(db, { userId: 'u3', characterName: 'Doran', species: 'human', locationId: 'dock', now: 0 });
+    createRoom(db, { threadId: 'den', locationId: 'dock', ownerId: 'u1', name: 'Den' });
+    addRoomKey(db, 'den', 'u2');
+    enterRoomPresence(db, 'u1', 'den', NOW);
+    enterRoomPresence(db, 'u2', 'den', NOW);
+    return db;
+  }
+
+  it('only those in the same room, or the same main area, can be looked at or picked', () => {
+    const db = den();
+    expect(charactersHere(db, 'u1', '').map((c) => c.name)).toEqual(['Vael']);
+    expect(charactersHere(db, 'u3', '').map((c) => c.name)).toEqual([]);
+    expect(findTarget(db, 'u1', 'Doran')).toHaveProperty('error');
+    expect(lookAt(db, 'u1', 'u3', NOW)).toMatchObject({ ok: false });
+    expect(lookAt(db, 'u3', 'u2', NOW)).toMatchObject({ ok: false });
+    expect(lookAt(db, 'u1', 'u2', NOW)).toMatchObject({ ok: true, channelId: 'den' });
+  });
+
+  it('the picker follows the channel being typed in: a room\'s thread lists the room, the place\'s channel the main area', () => {
+    const db = den();
+    expect(charactersHere(db, 'u1', '', 'dock').map((c) => c.name)).toEqual(['Doran']);
+    expect(charactersHere(db, 'u1', '', 'den').map((c) => c.name)).toEqual(['Vael']);
+    expect(charactersHere(db, 'u1', '', 'elsewhere').map((c) => c.name)).toEqual(['Vael']);
+  });
+
+  it('a noticed look is posted in the room\'s thread', async () => {
+    const db = den();
+    knows(db, 'u2', 'u1', 200); // Vael knows Derpy well: she notices
+    const f = fake('u2');
+    await runLook(f.interaction as unknown as ChatInputCommandInteraction, db, NOW);
+    expect(f.interaction.client.channels.fetch).toHaveBeenCalledWith('den');
+    expect(f.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('typed in a room\'s thread the looker isn\'t in: refused, nothing posted', async () => {
+    const db = den();
+    db.prepare('DELETE FROM room_keys').run();
+    leaveRoomPresence(db, 'u2');
+    const f = fake('u3');
+    (f.interaction as Record<string, unknown>).channelId = 'den';
+    leaveRoomPresence(db, 'u1');
+    db.prepare("UPDATE rooms SET owner_id = 'u2'").run();
+    await runLook(f.interaction as unknown as ChatInputCommandInteraction, db, NOW);
+    expect(f.reply().content).toBe("You don't have a key to that room. Nothing was done.");
+    expect(f.send).not.toHaveBeenCalled();
   });
 });

@@ -53,6 +53,8 @@ export type DoAction =
   | { kind: 'room'; action: 'enter'; room: { threadId: string; name: string } | null }
   | { kind: 'room'; action: 'key' | 'revoke'; person: ScenePerson }
   | { kind: 'room'; action: 'disband' }
+  /** Out of the private room they're in, back into the place's main area (2026-12-20). */
+  | { kind: 'room'; action: 'leave' }
   /** The player's own fine paid (2026-12-18, as /payfine). */
   /** `fine`: the live fine the player was asked to pay (set by runDo); execute pays only that. */
   | { kind: 'pay_fine'; fine?: number }
@@ -76,7 +78,8 @@ function namesFor(scene: DoScene, action: ActionName): string[] {
   switch (action) {
     case 'move': return scene.places.map((p) => p.name);
     case 'pick_up': return scene.ground.map((i) => i.name);
-    case 'drop': return scene.carrying.map((i) => i.name);
+    // Not in a private room (2026-12-20): it would land on the main area's ground.
+    case 'drop': return scene.room ? [] : scene.carrying.map((i) => i.name);
     case 'consume': return scene.consumables.map((i) => i.name);
     case 'hunt': return scene.creatures.map((c) => c.name);
     case 'gather': return scene.resources.filter((r) => r.method === 'gather').map((r) => r.name);
@@ -98,7 +101,7 @@ function namesFor(scene: DoScene, action: ActionName): string[] {
 const obj = (properties: Record<string, unknown>, required: string[]) => ({ type: 'object', properties, required });
 
 /** What can be done with rooms here: create without one; key, revoke and disband with one; enter where they may. */
-export function roomActions(scene: DoScene): ('create' | 'enter' | 'key' | 'revoke' | 'disband')[] {
+export function roomActions(scene: DoScene): ('create' | 'enter' | 'key' | 'revoke' | 'disband' | 'leave')[] {
   const { owned, enterable } = scene.rooms;
   return [
     ...(owned ? [] : ['create' as const]),
@@ -106,6 +109,7 @@ export function roomActions(scene: DoScene): ('create' | 'enter' | 'key' | 'revo
     ...(owned && scene.people?.length ? ['key' as const] : []),
     ...(owned?.keyHolders.length ? ['revoke' as const] : []),
     ...(owned ? ['disband' as const] : []),
+    ...(scene.room ? ['leave' as const] : []),
   ];
 }
 
@@ -189,7 +193,7 @@ export function doTools(scene: DoScene): ToolSpec[] {
     const persons = [...new Set([...(rooms.includes('key') ? (scene.people ?? []).map((p) => p.label) : []), ...keyed.map((p) => p.label)])];
     tools.push({
       name: 'room',
-      description: "The character's private room here (a private thread): create one, enter one they have a key to (room names aren't shown to you: call enter even when they don't say which, and the game finds it from their words or asks them; never clarify which room), give someone here a key, take a key back, or disband their own.",
+      description: `The character's private room here (a private thread): create one, enter one they have a key to (room names aren't shown to you: call enter even when they don't say which, and the game finds it from their words or asks them; never clarify which room), give someone here a key, take a key back, or disband their own${scene.room ? ", or step out of the room they're in, back into the main area" : ''}.`,
       parameters: obj({
         action: { type: 'string', enum: rooms, description: 'What to do' },
         ...(rooms.includes('create') ? { name: { type: 'string', description: "For create: the name the player gave the new room, exactly as they wrote it; leave it out if they gave it no name" } } : {}),
@@ -276,6 +280,7 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
     }
     case 'pick_up':
     case 'drop': {
+      if (name === 'drop' && scene.room) return { kind: 'invalid', reason: 'nothing is dropped in a room' };
       const item = pick(name === 'pick_up' ? scene.ground : scene.carrying, a.item);
       if (!item) return { kind: 'invalid', reason: 'unknown item' };
       return withManner({ kind: name, item, quantity: count(a.quantity, item.quantity) });
@@ -377,6 +382,8 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
           const p = person(action === 'key' ? scene.people ?? [] : scene.rooms.owned?.keyHolders ?? [], a.person);
           return p ? { kind: 'room', action, person: p } : { kind: 'invalid', reason: 'unknown person' };
         }
+        case 'leave':
+          return { kind: 'room', action: 'leave' };
         default:
           return { kind: 'room', action: 'disband' };
       }

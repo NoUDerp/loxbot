@@ -5,9 +5,16 @@ import { NO_PINGS, sendNarration } from '../discord/aiIdentity.js';
 import { lookEmbed } from '../discord/lookCard.js';
 import { findTarget, lookAt, noticedYou, noticeLine, shouldPostNotice } from '../world/look.js';
 import type { Command, Db } from '../types.js';
+import { notInRoomReason } from '../world/roomPresence.js';
 
 /** The command, with the database and clock passed in (tests pass their own). */
 export async function runLook(interaction: ChatInputCommandInteraction, db: Db, now: number = Date.now()): Promise<void> {
+  // Typed in a private room's thread they can't be in (2026-12-20): not a look at the main area instead.
+  const outside = interaction.channelId ? notInRoomReason(db, interaction.user.id, interaction.channelId) : null;
+  if (outside) {
+    await interaction.editReply({ content: `${outside} Nothing was done.`, allowedMentions: NO_PINGS });
+    return;
+  }
   const target = findTarget(db, interaction.user.id, interaction.options.getString('who', true));
   if ('error' in target) {
     await interaction.editReply({ content: target.error, allowedMentions: NO_PINGS });
@@ -24,7 +31,8 @@ export async function runLook(interaction: ChatInputCommandInteraction, db: Db, 
     content = noticedYou(out.profile.name);
     // A public card in the place, at most once an hour for this pair.
     if (shouldPostNotice(db, interaction.user.id, targetId, now)) {
-      const channel = await interaction.client.channels.fetch(out.locationId).catch(() => null);
+      // Where the looker is: their room's thread, if they're in one (2026-12-20).
+      const channel = await interaction.client.channels.fetch(out.channelId).catch(() => null);
       if (channel && 'isSendable' in channel && channel.isSendable()) {
         await sendNarration(channel, db, noticeLine(out.profile.name, out.lookerName));
       }

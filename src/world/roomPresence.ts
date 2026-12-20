@@ -31,6 +31,17 @@ export function currentRoom(db: Db, userId: string): RoomRow | null {
   return canEnterRoom(db, userId, room, player.current_location_id).ok ? room : null;
 }
 
+/**
+ * Typed in a private room's thread the character isn't in: why not (the room's
+ * own reason: locked, no key, another place), else null. Not a room's thread,
+ * or the room they're in: null.
+ */
+export function notInRoomReason(db: Db, userId: string, channelId: string): string | null {
+  const room = getRoom(db, channelId);
+  if (!room || currentRoom(db, userId)?.thread_id === room.thread_id) return null;
+  return canEnterRoom(db, userId, room, getPlayer(db, userId)?.current_location_id ?? null).reason ?? "You aren't in that room.";
+}
+
 /** Where the character's lines go: their room's thread, else their place's channel (a location's id is its channel's). */
 export function areaChannel(db: Db, userId: string): string | null {
   return currentRoom(db, userId)?.thread_id ?? getPlayer(db, userId)?.current_location_id ?? null;
@@ -50,12 +61,21 @@ export function sameArea(db: Db, a: string, b: string): boolean {
  * place's channel puts them back in the main area; anywhere else changes nothing.
  */
 export function noteWhereActed(db: Db, userId: string, channelId: string, now: number): void {
+  const after = roomAfterActing(db, userId, channelId);
+  if (after === undefined) return;
+  if (after === null) leaveRoomPresence(db, userId);
+  else if (after !== currentRoom(db, userId)?.thread_id) enterRoomPresence(db, userId, after, now);
+}
+
+/**
+ * The room the character would be in once they act in `channelId` (its thread id), null for the main area;
+ * undefined when acting there changes nothing (no character, or a channel that is neither). Changes nothing:
+ * the `/look` picker asks it while a command is still being typed.
+ */
+export function roomAfterActing(db: Db, userId: string, channelId: string): string | null | undefined {
   const player = getPlayer(db, userId);
-  if (!player || player.state !== 'active' || !player.current_location_id) return;
-  if (channelId === player.current_location_id) {
-    leaveRoomPresence(db, userId);
-    return;
-  }
+  if (!player || player.state !== 'active' || !player.current_location_id) return undefined;
+  if (channelId === player.current_location_id) return null;
   const room = getRoom(db, channelId);
-  if (room && canEnterRoom(db, userId, room, player.current_location_id).ok) enterRoomPresence(db, userId, room.thread_id, now);
+  return room && canEnterRoom(db, userId, room, player.current_location_id).ok ? room.thread_id : undefined;
 }

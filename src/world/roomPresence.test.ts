@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addRoomKey, createRoom, deleteRoom, removeRoomKey } from '../db/repositories/rooms.js';
-import { createPlayer, setPlayerLocation } from '../db/repositories/players.js';
+import { createPlayer, retirePlayer, setPlayerLocation } from '../db/repositories/players.js';
 import { ACTOR, NOW, buildWorld } from '../ai/doEval/world.js';
 import { lockOwnerRooms } from './rooms.js';
 import { areaChannel, currentRoom, enterRoomPresence, leaveRoomPresence, noteWhereActed, sameArea } from './roomPresence.js';
@@ -81,5 +81,41 @@ describe('which room a character is in (2026-12-20)', () => {
     expect(sameArea(db, ACTOR, 'vael')).toBe(true);
     setPlayerLocation(db, 'doran', 'refinery');
     expect(sameArea(db, 'doran', 'vael')).toBe(false);
+  });
+});
+
+describe('nothing kept once it means nothing (2026-12-20)', () => {
+  const rows = (db: ReturnType<typeof setup>) => (db.prepare('SELECT user_id FROM room_presence ORDER BY user_id').all() as { user_id: string }[]).map((r) => r.user_id);
+
+  it('a disbanded room takes its presence with it', () => {
+    const db = setup();
+    enterRoomPresence(db, ACTOR, 't-den', NOW);
+    enterRoomPresence(db, 'vael', 't-den', NOW);
+    deleteRoom(db, 't-den');
+    expect(rows(db)).toEqual([]);
+  });
+
+  it('a member who leaves the server (retired) is in no room', () => {
+    const db = setup();
+    enterRoomPresence(db, 'vael', 't-den', NOW);
+    retirePlayer(db, 'vael');
+    expect(rows(db)).toEqual([]);
+  });
+});
+
+describe('starting over (2026-12-20)', () => {
+  it('the new character is in no room, and nobody is in the old character\'s rooms', async () => {
+    const { startOver } = await import('./startOver.js');
+    const { addSpecies } = await import('../db/repositories/species.js');
+    const db = setup();
+    addSpecies(db, 'human');
+    const { setSpawnLocationId } = await import('../db/repositories/config.js');
+    setSpawnLocationId(db, 'main-complex');
+    db.prepare("UPDATE players SET created_at = 0 WHERE user_id = ?").run(ACTOR);
+    enterRoomPresence(db, ACTOR, 't-den', NOW);
+    enterRoomPresence(db, 'vael', 't-den', NOW);
+    const res = startOver(db, { userId: ACTOR, name: 'Mira', species: 'human', now: NOW + 30 * 24 * 3600_000, profile: {} }, () => 0);
+    expect(res.ok, JSON.stringify(res)).toBe(true);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM room_presence').get()).toEqual({ n: 0 });
   });
 });

@@ -20,6 +20,7 @@ export function listRoomsOwnedAt(db: Db, ownerId: string, locationId: string): R
 export function deleteRoom(db: Db, threadId: string): void {
   db.transaction(() => {
     db.prepare('DELETE FROM room_keys WHERE thread_id = ?').run(threadId);
+    db.prepare('DELETE FROM room_presence WHERE thread_id = ?').run(threadId);
     db.prepare('DELETE FROM rooms WHERE thread_id = ?').run(threadId);
   })();
 }
