@@ -419,8 +419,9 @@ fingerprints of `sceneText`, `doTools`, `describeScene`, `interpreterPrompt` and
 
 **Not changed:**
 - The other slash commands (place-wide), except `/give`, `/trade`, `/steal`,
-  `/accuse` and `/apprehend`, which follow the room since 2026-12-20
-  (`sharedLocation`; `accuse` and `apprehend` in `law.ts`, below).
+  `/accuse`, `/apprehend` and `/room key`, which follow the room since
+  2026-12-20 (`sharedLocation`; `accuse` and `apprehend` in `law.ts`, below;
+  `roomKeyFor`).
 - The presence roster.
 - Arrival and departure lines.
 - The law's announcements, which go to the place's channel. The exception is
@@ -1440,7 +1441,11 @@ the content-safety layer (§7c) before it is posted.
       client-level `createRoomFor`, `enterRoomFor`, `disbandRoomFor`,
       `roomKeyFor`, also behind `/room`; each returns `RoomResult {ok,
       reply}`, so a refusal is logged as not done). A key is given only if
-      the person is still here. Loot, craft and pillage narrate;
+      the person is still here. Since 2026-12-20, `roomKeyFor`'s grant itself
+      requires `sharedLocation` (`NOT_TOGETHER`) and refuses self ("You can
+      always enter your own room."). Revoke has no area check. `runRoomKey`
+      refuses a grant typed in a room's thread the owner can't be in
+      (`notInRoomReason`). Loot, craft and pillage narrate;
       the rest reply privately.
     - **run.ts:** a room `create` keeps `ownWords(typed, name)` (the player's
       own substring, ≤ `ROOM_NAME_MAX` 100), else `no-action` with

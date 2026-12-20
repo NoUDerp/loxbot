@@ -18,7 +18,8 @@ import {
   removeRoomKey,
 } from '../db/repositories/rooms.js';
 import { canEnterRoom, ROOM_NAME_MAX } from '../world/rooms.js';
-import { enterRoomPresence } from '../world/roomPresence.js';
+import { enterRoomPresence, notInRoomReason } from '../world/roomPresence.js';
+import { NOT_TOGETHER, sharedLocation } from '../world/trading.js';
 import { addRoomMember, removeRoomMember } from './roomThreads.js';
 import type { Db, RoomRow } from '../types.js';
 
@@ -87,6 +88,11 @@ export async function roomKeyFor(client: Client, db: Db, userId: string, targetI
   if (!locationId) return no('You must be at a location.');
   if (!room) return no("You don't own a room here.");
   if (action === 'grant') {
+    if (targetId === userId) return no('You can always enter your own room.');
+    // Follows the room (2026-12-20): only someone here with you, in the same room or both out in the main area.
+    // The same words for another place, another area or no character, so no room is named. Taking a key back
+    // (below) works on anyone, wherever they are.
+    if (!sharedLocation(db, userId, targetId)) return no(NOT_TOGETHER);
     addRoomKey(db, room.thread_id, targetId);
     return done(`Gave <@${targetId}> a key. They can \`/room enter\` here.`);
   }
@@ -145,5 +151,12 @@ export async function runRoomDisband(interaction: ChatInputCommandInteraction): 
 
 export async function runRoomKey(interaction: ChatInputCommandInteraction, action: 'grant' | 'revoke'): Promise<void> {
   const target = interaction.options.getUser('user', true).id;
-  await interaction.editReply((await roomKeyFor(interaction.client, getDb(interaction.guildId!), interaction.user.id, target, action)).reply);
+  const db = getDb(interaction.guildId!);
+  // Giving a key, typed in a room's thread the owner can't be in (2026-12-20), as the other room commands.
+  const outside = action === 'grant' && interaction.channelId ? notInRoomReason(db, interaction.user.id, interaction.channelId) : null;
+  if (outside) {
+    await interaction.editReply(`${outside} Nothing was done.`);
+    return;
+  }
+  await interaction.editReply((await roomKeyFor(interaction.client, db, interaction.user.id, target, action)).reply);
 }

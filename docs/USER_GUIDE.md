@@ -262,7 +262,9 @@ sheet. The welcome says when this applies to you.
 - **Making a room:** `/room create name:<name>` opens a private thread in your
   current place. A name can be up to 100 characters. You get one room per place.
 - **Keys:** `/room key user:@player` lets someone in, and `/room revoke
-  user:@player` takes their key back.
+  user:@player` takes their key back. You can give a key only to someone here
+  with you: out in the main area if you're out there, or in the same room.
+  You can take a key back from anyone, wherever they are.
 - **Entering:** `/room enter` joins a room here that you own or have a key to.
   You must be in the room's place.
 - **Being in a room:** a room is a place of its own inside its place.
@@ -293,13 +295,13 @@ sheet. The welcome says when this applies to you.
     the same way. Otherwise you're told "They are not here." An accusation
     made in a room, by `/accuse` or `/do`, is announced in the room's thread.
     An apprehension is announced in the place's channel.
-  - **Other commands:** `/room key` and the rest still work with anyone at the
-    place. Arrivals, departures and the law's other announcements, including
+  - **Other commands:** `/room revoke` and the rest still work with anyone at
+    the place. Arrivals, departures and the law's other announcements, including
     a caught thief's, still post in the place's channel.
   - **A room you can't be in:** a `/do`, `/me`, `/rp`, `/roleplay`, `/look`,
-    `/give`, `/trade`, `/steal`, `/accuse` or `/apprehend` typed in a room's
-    thread while you can't be in it is turned down privately. For example, its owner is away and it's
-    locked, or your key was taken back.
+    `/give`, `/trade`, `/steal`, `/accuse`, `/apprehend` or `/room key` typed
+    in a room's thread while you can't be in it is turned down privately. For
+    example, its owner is away and it's locked, or your key was taken back.
 - **Leaving the place:**
   - When you, the owner, leave, nobody new can enter until you return.
   - A guest who leaves the place is removed from the room. Their key still
