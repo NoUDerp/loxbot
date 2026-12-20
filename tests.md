@@ -1133,6 +1133,21 @@ A and B in A's room, C out in the main area. Only C is wanted (a caught
 - [ ] C types `/accuse` in the room's thread (only possible as a GM) → "You
   don't have a key to that room. Nothing was done."
 
+## 39. `/room key` follows the room (2026-12-20)
+
+A owns a room; B and C have no key yet.
+
+- [ ] Discord's command list → `/room key` says "Give someone here with you a
+  key to your room".
+- [ ] A in the room (typed in its thread), B out in the main area: A `/room
+  key user:@B` in the thread → "They aren't here with you." and B has no key.
+- [ ] A `/room key user:@B` typed in the **place's channel** (which takes A
+  out) → "Gave @B a key…"; B can `/room enter`.
+- [ ] A `/room key user:@<someone at another place>` → "They aren't here with
+  you." A `/room key user:@A` → "You can always enter your own room."
+- [ ] A `/room revoke user:@B` while B is inside the room and A is in the main
+  area → "Revoked @B's key." (revoking works on anyone).
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

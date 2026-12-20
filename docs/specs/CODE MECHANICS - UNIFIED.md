@@ -419,8 +419,9 @@ fingerprints of `sceneText`, `doTools`, `describeScene`, `interpreterPrompt` and
 
 **Not changed:**
 - The other slash commands (place-wide), except `/give`, `/trade`, `/steal`,
-  `/accuse` and `/apprehend`, which follow the room since 2026-12-20
-  (`sharedLocation`; `accuse` and `apprehend` in `law.ts`, below).
+  `/accuse`, `/apprehend` and `/room key`, which follow the room since
+  2026-12-20 (`sharedLocation`; `accuse` and `apprehend` in `law.ts`, below;
+  `roomKeyFor`).
 - The presence roster.
 - Arrival and departure lines.
 - The law's announcements, which go to the place's channel. The exception is
@@ -751,7 +752,7 @@ Pure; `now`/`rng` injected; no discord.js.
   - `sharedLocation` returns the place both are active at. Since 2026-12-20 it
     also requires `sameArea` (`roomPresence.ts`), else null.
   - `NOT_TOGETHER` is "They aren't here with you.", one string for another
-    place or another area.
+    place, another area or no character. `roomKeyFor`'s grant uses it too.
   - `moveOne`.
   - `giveOne`; `executeTrade` (re-validate + atomic swap); `stealItem` ("They
     slipped away before you could.").
@@ -1440,7 +1441,11 @@ the content-safety layer (§7c) before it is posted.
       client-level `createRoomFor`, `enterRoomFor`, `disbandRoomFor`,
       `roomKeyFor`, also behind `/room`; each returns `RoomResult {ok,
       reply}`, so a refusal is logged as not done). A key is given only if
-      the person is still here. Loot, craft and pillage narrate;
+      the person is still here. Since 2026-12-20, `roomKeyFor`'s grant itself
+      requires `sharedLocation` (`NOT_TOGETHER`) and refuses self ("You can
+      always enter your own room."). Revoke has no area check. `runRoomKey`
+      refuses a grant typed in a room's thread the owner can't be in
+      (`notInRoomReason`). Loot, craft and pillage narrate;
       the rest reply privately.
     - **run.ts:** a room `create` keeps `ownWords(typed, name)` (the player's
       own substring, ≤ `ROOM_NAME_MAX` 100), else `no-action` with
@@ -2221,7 +2226,13 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
 - **roomFlow.ts** — `runRoomCreate`/`runRoomEnter`/`runRoomDisband`/`runRoomKey(
   interaction, 'grant'|'revoke')`: create/delete private threads, add/remove thread
   members, and enforce co-location + lock via `canEnterRoom`. `/room enter`'s
-  pick among several rooms is a private question. All thread I/O is
+  pick among several rooms is a private question.
+  - **Granting a key (2026-12-20)** requires `sharedLocation`; otherwise
+    `NOT_TOGETHER`. An owner inside their own room gets a hint to give keys
+    from `<#place>`.
+  - Revoke has no area check.
+  - `runRoomKey` refuses a grant typed in a room's thread the owner can't be
+    in. All thread I/O is
   best-effort (missing thread permissions → a friendly message, never a crash).
 - **moodFormat.ts** — `formatDeltas(applied)` + `MOOD_EMOJI`: the shared
   mood-delta rendering (😊 ⚡ 🛋 💬), used by both mood flows.
