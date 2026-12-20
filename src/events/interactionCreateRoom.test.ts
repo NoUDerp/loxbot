@@ -35,4 +35,13 @@ describe('where a character is: where they last used a command (2026-12-20)', ()
     expect(currentRoom(db, 'u1')).toBeNull();
     addRoomKey(db, 'den', 'u2'); // nothing to do with u1
   });
+
+  it('a failure noting where it was used never stops the command (review)', async () => {
+    db = new Database(':memory:');
+    applySchema(db);
+    db.exec('DROP TABLE room_presence');
+    let ran = false;
+    await interactionCreate.execute(command('dock', () => { ran = true; }));
+    expect(ran).toBe(true);
+  });
 });

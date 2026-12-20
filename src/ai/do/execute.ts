@@ -26,7 +26,7 @@ import { buy, sell, shopListing } from '../../world/market.js';
 import { startSession } from '../../world/mining.js';
 import { balanceText, inventoryText, mapParts, wantedList, weatherSummary } from '../../world/playerInfo.js';
 import { consumeForMood } from '../../world/mood.js';
-import { leaveRoomPresence, sameArea } from '../../world/roomPresence.js';
+import { currentRoom, leaveRoomPresence, sameArea } from '../../world/roomPresence.js';
 import { attemptSteal, executeTrade, giveOne, stealItem } from '../../world/trading.js';
 import { GAME_NAME, TRADE_ANSWER_MS } from './risky.js';
 import type { DoScene, SceneItem } from './scene.js';
@@ -239,6 +239,14 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
   /** A private answer whose act others see (2026-12-19): the short quiet line, at most once per 10 minutes. */
   const seen = (out: DoOutcome, act: VisibleAct): DoOutcome =>
     out.ok && mayShowAct(db, userId, scene.channelId, act, ctx.now) ? { ...out, publicLine: visibleLine(act, actor), quiet: true } : out;
+  /**
+   * After a wait inside the action (a trade's answer, a thief's pick): either of them stepped into or out of a
+   * room since (review, 2026-12-20). Someone who left the place gets the game's own answer, as before.
+   */
+  const parted = (other: string): boolean => {
+    if ((currentRoom(db, userId)?.thread_id ?? null) !== (scene.room?.threadId ?? null)) return true;
+    return getPlayer(db, other)?.current_location_id === scene.locationId && !sameArea(db, userId, other);
+  };
   // Someone still at the place who has gone into a room, or come out of one, since the scene was read (a 👍 waited):
   // not here with them any more (2026-12-20). Someone who left the place gets the game's own answer, as before.
   if (PERSON_ACTIONS.has(action.kind) && 'person' in action) {
@@ -402,6 +410,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       const picked = await ctx.ask.choice('You slip a hand into their belongings — take what?', options.map((o) => o.label));
       const choice = picked === null ? undefined : options[picked];
       if (!choice) return { ok: false, privateReply: 'You think better of it (no answer).' };
+      if (parted(victim)) return { ok: false, privateReply: 'They have stepped away: you come up empty.' };
       const r = stealItem(db, userId, victim, choice.ref, ctx.movement.now());
       return { ok: r.ok, privateReply: r.ok ? `You lift ${choice.name}.` : `It slips away: ${r.reason ?? 'not possible'}` };
     }
@@ -428,6 +437,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       if (yes === 'no') return { ok: false, privateReply: `${action.person.name} declined the trade.` };
       // Two minutes may have passed: the narration must not name a place the actor has left.
       if (getPlayer(db, userId)?.current_location_id !== scene.locationId) return { ok: false, privateReply: "You've moved on since — the trade didn't happen." };
+      if (parted(action.person.userId)) return { ok: false, privateReply: "You're no longer together — the trade didn't happen." };
       const r = executeTrade(db, userId, action.person.userId, [tradeItem(action.offer, action.offerQuantity)], [{ kind: 'stack', itemId: action.wantItemId, qty: action.wantQuantity }], ctx.movement.now());
       if (!r.ok) return { ok: false, privateReply: `Trade failed: ${r.reason ?? 'not possible'}` };
       return {

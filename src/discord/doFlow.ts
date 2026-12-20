@@ -14,7 +14,7 @@ import { getWorldAiName } from '../db/repositories/config.js';
 import type { Db, MovementDeps } from '../types.js';
 import { vehicleFare } from '../world/depart.js';
 import { noteActivity, noteInteraction } from '../world/familiarity.js';
-import { notInRoomReason } from '../world/roomPresence.js';
+import { noteWhereActed, notInRoomReason } from '../world/roomPresence.js';
 import { sendNarration, sendQuietLine } from './aiIdentity.js';
 import { lookEmbed } from './lookCard.js';
 
@@ -103,6 +103,8 @@ export async function performDoOutcome(d: DoFlowDeps): Promise<DoOutcome> {
   const now = d.movement.now();
   // Typed in a private room's thread they can't be in (locked, no key, another place): nothing is run there,
   // nor in the main area instead, where its line would post for all to see (2026-12-20).
+  // Acting there (a Try again too, which the router doesn't see) puts them in that room, or back in the main area.
+  if (d.typedIn) noteWhereActed(db, userId, d.typedIn, now);
   const outside = d.typedIn ? notInRoomReason(db, userId, d.typedIn) : null;
   if (outside) return { reply: `${outside} Nothing was done.` };
   const gate = openDoGate(db, userId, ai, now);

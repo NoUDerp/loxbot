@@ -8,7 +8,7 @@
  * are injected; the caller has already passed the gate (limits, cooldown).
  */
 import { recordAudit, type AuditOutcome } from '../../db/repositories/aiAudit.js';
-import { getPlayer } from '../../db/repositories/players.js';
+import { getPlayer, listActivePlayersAt } from '../../db/repositories/players.js';
 import { currentRoom } from '../../world/roomPresence.js';
 import type { Db } from '../../types.js';
 import { loreForPrompt } from '../lore.js';
@@ -204,8 +204,12 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   // here who is under 18, named or not ("tell her she looks lovely"), so no
   // spelling or shared name can hide one. Names matter only to the free refusal.
   const actorYoung = isYoung(db, scene.userId);
-  const youngIds = new Set((scene.people ?? []).filter((p) => isYoung(db, p.userId)).map((p) => p.userId));
-  const young = [...(actorYoung ? [scene.actor] : []), ...(scene.people ?? []).filter((p) => youngIds.has(p.userId)).map((p) => p.name)];
+  // Everyone at the place, not only the actor's area (review, 2026-12-20): a private room and its main area are
+  // in earshot, and a line about a young character in the other one must be caught all the same.
+  const atPlace = listActivePlayersAt(db, scene.locationId).filter((p) => p.user_id !== scene.userId)
+    .map((p) => ({ name: p.character_name, userId: p.user_id }));
+  const youngIds = new Set(atPlace.filter((p) => isYoung(db, p.userId)).map((p) => p.userId));
+  const young = [...(actorYoung ? [scene.actor] : []), ...atPlace.filter((p) => youngIds.has(p.userId)).map((p) => p.name)];
   /**
    * Romance that might involve a young character — one possibly named, or a
    * young actor naming anyone — is refused before the next model. Quietly: it
@@ -215,7 +219,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     if (!young.length) return null;
     const word = texts.map(romanceWord).find((w) => w !== null);
     if (!word) return null;
-    const named = [...new Set(texts.flatMap((t) => mayNamePeople(t, scene.people ?? [], { actor: scene.actor, mask: sceneNames })))];
+    const named = [...new Set(texts.flatMap((t) => mayNamePeople(t, atPlace, { actor: scene.actor, mask: sceneNames })))];
     if (!(named.some((id) => youngIds.has(id)) || (actorYoung && named.length > 0))) return null;
     log.young = { names: young, word };
     return finish('young-refused', TEMPLATES.blocked, null, 'blocked');

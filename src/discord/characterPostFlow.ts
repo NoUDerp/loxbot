@@ -257,9 +257,14 @@ export async function handleCharacterPost(m: Message, now: number = Date.now()):
   const place = messagePlace(db, incoming);
   // Not a pin notice, a forward or a voice message (review): only something written.
   if (place && incoming.type !== 'other' && !m.system && !outOfCharacter(m.content)) {
-    noteActivity(db, m.author.id, { channelId: m.channelId, locationId: place.id }, now);
     // Where they are (2026-12-20): a line in a room's thread puts them in it; one in the place's channel, out.
-    noteWhereActed(db, m.author.id, m.channelId, now);
+    // First, so the time together below is counted in the area they're now in. Never in the way of the post.
+    try {
+      noteWhereActed(db, m.author.id, m.channelId, now);
+    } catch (err) {
+      console.warn('Could not note where a character post was made:', err);
+    }
+    noteActivity(db, m.author.id, { channelId: m.channelId, locationId: place.id }, now);
   }
   const plan = planCharacterPost(db, incoming);
   if (!plan.post) return 'left as typed';

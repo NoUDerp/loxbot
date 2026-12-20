@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addRoomKey, createRoom, deleteRoom, removeRoomKey } from '../db/repositories/rooms.js';
 import { createPlayer, retirePlayer, setPlayerLocation } from '../db/repositories/players.js';
 import { ACTOR, NOW, buildWorld } from '../ai/doEval/world.js';
-import { lockOwnerRooms } from './rooms.js';
+import { lockOwnerRooms, unlockOwnerRooms } from './rooms.js';
 import { areaChannel, currentRoom, enterRoomPresence, leaveRoomPresence, noteWhereActed, sameArea } from './roomPresence.js';
 
 /** Kestrel owns The Den at Main Complex; Vael holds a key; Doran doesn't. */
@@ -25,15 +25,19 @@ describe('which room a character is in (2026-12-20)', () => {
     expect(currentRoom(db, ACTOR)).toBeNull();
   });
 
-  it('counts only while allowed in: a disbanded room, a lost key, a locked room or another place puts them back outside', () => {
+  it('counts only while allowed in: a disbanded room, a lost key, a locked room or another place puts them back outside, for good (review)', () => {
     const db = setup();
     enterRoomPresence(db, 'vael', 't-den', NOW);
     expect(currentRoom(db, 'vael')?.thread_id).toBe('t-den');
     removeRoomKey(db, 't-den', 'vael');
     expect(currentRoom(db, 'vael')).toBeNull();
+    // A key given back doesn't put her back in: she enters, or acts in the thread, again.
     addRoomKey(db, 't-den', 'vael');
-    expect(currentRoom(db, 'vael')?.thread_id).toBe('t-den');
+    expect(currentRoom(db, 'vael')).toBeNull();
+    enterRoomPresence(db, 'vael', 't-den', NOW);
     lockOwnerRooms(db, ACTOR, 'main-complex');
+    expect(currentRoom(db, 'vael')).toBeNull();
+    unlockOwnerRooms(db, ACTOR, 'main-complex'); // the owner is back: idle guests don't drift back in
     expect(currentRoom(db, 'vael')).toBeNull();
     enterRoomPresence(db, ACTOR, 't-den', NOW);
     expect(currentRoom(db, ACTOR)?.thread_id).toBe('t-den'); // the owner, locked or not
@@ -117,5 +121,25 @@ describe('starting over (2026-12-20)', () => {
     const res = startOver(db, { userId: ACTOR, name: 'Mira', species: 'human', now: NOW + 30 * 24 * 3600_000, profile: {} }, () => 0);
     expect(res.ok, JSON.stringify(res)).toBe(true);
     expect(db.prepare('SELECT COUNT(*) AS n FROM room_presence').get()).toEqual({ n: 0 });
+  });
+});
+
+describe('a record that no longer counts is dropped (review, 2026-12-20)', () => {
+  const count = (db: ReturnType<typeof setup>) => (db.prepare('SELECT COUNT(*) AS n FROM room_presence').get() as { n: number }).n;
+  it('when a key is taken back, the room locks, or a read finds it no longer counts', () => {
+    const db = setup();
+    enterRoomPresence(db, 'vael', 't-den', NOW);
+    removeRoomKey(db, 't-den', 'vael');
+    expect(count(db)).toBe(0);
+    addRoomKey(db, 't-den', 'vael');
+    enterRoomPresence(db, 'vael', 't-den', NOW);
+    enterRoomPresence(db, ACTOR, 't-den', NOW);
+    lockOwnerRooms(db, ACTOR, 'main-complex');
+    expect(db.prepare('SELECT user_id FROM room_presence').all()).toEqual([{ user_id: ACTOR }]); // the owner may stay
+    unlockOwnerRooms(db, ACTOR, 'main-complex');
+    enterRoomPresence(db, 'vael', 't-den', NOW);
+    db.prepare("DELETE FROM room_keys WHERE user_id = 'vael'").run(); // gone some other way
+    expect(currentRoom(db, 'vael')).toBeNull();
+    expect(db.prepare("SELECT COUNT(*) AS n FROM room_presence WHERE user_id = 'vael'").get()).toEqual({ n: 0 });
   });
 });

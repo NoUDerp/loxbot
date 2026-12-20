@@ -27,8 +27,10 @@ export function currentRoom(db: Db, userId: string): RoomRow | null {
   if (!row) return null;
   const room = getRoom(db, row.thread_id);
   const player = getPlayer(db, userId);
-  if (!room || !player || player.state !== 'active') return null;
-  return canEnterRoom(db, userId, room, player.current_location_id).ok ? room : null;
+  if (room && player?.state === 'active' && canEnterRoom(db, userId, room, player.current_location_id).ok) return room;
+  // No longer counts: dropped, so nothing later brings it back (review, 2026-12-20).
+  leaveRoomPresence(db, userId);
+  return null;
 }
 
 /**
@@ -38,8 +40,10 @@ export function currentRoom(db: Db, userId: string): RoomRow | null {
  */
 export function notInRoomReason(db: Db, userId: string, channelId: string): string | null {
   const room = getRoom(db, channelId);
-  if (!room || currentRoom(db, userId)?.thread_id === room.thread_id) return null;
-  return canEnterRoom(db, userId, room, getPlayer(db, userId)?.current_location_id ?? null).reason ?? "You aren't in that room.";
+  const player = getPlayer(db, userId);
+  // No character: the command's own answer (register first) is the useful one (review, 2026-12-20).
+  if (!room || player?.state !== 'active' || currentRoom(db, userId)?.thread_id === room.thread_id) return null;
+  return canEnterRoom(db, userId, room, player.current_location_id).reason ?? "You aren't in that room.";
 }
 
 /** Where the character's lines go: their room's thread, else their place's channel (a location's id is its channel's). */

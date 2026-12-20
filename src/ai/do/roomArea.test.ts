@@ -10,6 +10,13 @@ import { interpreterPrompt, narratorPrompt } from './prompts.js';
 import { buildDoScene, sceneText } from './scene.js';
 import { doTools, parseDoCall } from './tools.js';
 import type { MovementDeps } from '../../types.js';
+import { addGamblingLocation } from '../../db/repositories/config.js';
+import { defineItem } from '../../db/repositories/itemDefs.js';
+import { createInstance } from '../../db/repositories/itemInstances.js';
+import { addDiscovery } from '../../db/repositories/playerDiscoveries.js';
+import { createPlayer, setPlayerLocation } from '../../db/repositories/players.js';
+import { setShipSpec } from '../../db/repositories/shipSpecs.js';
+import { createRoute } from '../../db/repositories/transitRoutes.js';
 
 const h = (s: string) => createHash('sha256').update(s).digest('hex').slice(0, 16);
 
@@ -152,5 +159,125 @@ describe('/do inside a room (2026-12-20)', () => {
       expect(out.ok, action.kind).toBe(false);
       expect(out.privateReply, action.kind).toContain("isn't here with you");
     }
+  });
+});
+
+describe('/do inside a room: what the breakage checks asked for (2026-12-20)', () => {
+  const ctxFor = (db: ReturnType<typeof world>, log: string[] = []) => ({
+    movement: { db, now: () => NOW } as unknown as MovementDeps, now: NOW, rng: () => 0.5,
+    ask: { choice: async () => 0, yesNo: async () => true }, hooks: evalHooks(log),
+  });
+
+  it('at a starport with gambling and the player\'s own ship: none of the three from inside a room', () => {
+    const db = buildWorld();
+    const port = (id: string) => ({ id, hub_location_id: id, dest_location_id: '', vehicle_channel_id: `${id}-veh`, flight_duration: 120_000, departure_interval: 300_000, boarding_window: 60_000, next_departure_at: NOW + 300_000, rotation: 0 });
+    createRoute(db, port('landing-port-36'));
+    createRoute(db, port('abrogate-tavern'));
+    defineItem(db, { id: 'scout', name: 'Scout', description: '', rarity: 'rare', value: 100, kind: 'ship', is_unique: 1, max_stack: 0 });
+    setShipSpec(db, { item_id: 'scout', fuel_multiplier: 1, speed_multiplier: 1 });
+    createInstance(db, 'scout', 'player', ACTOR, '[]');
+    addDiscovery(db, ACTOR, 'abrogate-tavern', NOW);
+    addGamblingLocation(db, 'landing-port-36');
+    setPlayerLocation(db, ACTOR, 'landing-port-36');
+    createRoom(db, { threadId: 't-lounge', locationId: 'landing-port-36', ownerId: ACTOR, name: 'Lounge' });
+    const out = buildDoScene(db, ACTOR, NOW)!;
+    expect([out.gambling, !!out.shuttle, !!out.charter]).toEqual([true, true, true]);
+    enterRoomPresence(db, ACTOR, 't-lounge', NOW);
+    const s = buildDoScene(db, ACTOR, NOW)!;
+    expect([s.gambling, s.shuttle, s.charter]).toEqual([false, undefined, undefined]);
+    expect(doTools(s).map((t) => t.name).filter((n) => ['gamble', 'book_shuttle', 'charter'].includes(n))).toEqual([]);
+  });
+
+  it('a seen act is limited per room: a look in the room, then in the main area, both show', async () => {
+    const db = world();
+    enterRoomPresence(db, ACTOR, 't-den', NOW);
+    const inRoom = await executeDoAction(buildDoScene(db, ACTOR, NOW)!, { kind: 'look' }, ctxFor(db));
+    expect(inRoom.publicLine).toBeDefined();
+    leaveRoomPresence(db, ACTOR);
+    const outside = await executeDoAction(buildDoScene(db, ACTOR, NOW)!, { kind: 'look' }, ctxFor(db));
+    expect(outside.publicLine).toBeDefined();
+  });
+
+  it('looking someone over is limited per room too', async () => {
+    const db = world();
+    enterRoomPresence(db, ACTOR, 't-den', NOW);
+    enterRoomPresence(db, 'vael', 't-den', NOW);
+    const s = buildDoScene(db, ACTOR, NOW)!;
+    const vael = s.people!.find((p) => p.label === 'Vael')!;
+    expect((await executeDoAction(s, { kind: 'look_at', person: vael }, ctxFor(db))).publicLine).toBeDefined();
+    leaveRoomPresence(db, ACTOR);
+    leaveRoomPresence(db, 'vael');
+    const out = buildDoScene(db, ACTOR, NOW)!;
+    expect((await executeDoAction(out, { kind: 'look_at', person: out.people!.find((p) => p.label === 'Vael')! }, ctxFor(db))).publicLine).toBeDefined();
+  });
+
+  it('a trade\'s question is asked in the room\'s thread', async () => {
+    const db = world();
+    enterRoomPresence(db, ACTOR, 't-den', NOW);
+    enterRoomPresence(db, 'vael', 't-den', NOW);
+    const s = buildDoScene(db, ACTOR, NOW)!;
+    const where: string[] = [];
+    const ctx = ctxFor(db);
+    ctx.hooks = { ...ctx.hooks, askOther: async (_u, loc) => { where.push(loc); return 'timeout'; } };
+    const ore = s.carrying.find((i) => i.name === 'Ferrite Ore')!;
+    await executeDoAction(s, { kind: 'trade', person: s.people!.find((p) => p.label === 'Vael')!, offer: ore, offerQuantity: 1, want: 'Data Shard', wantItemId: 'data-shard', wantQuantity: 1 } as never, ctx);
+    expect(where).toEqual(['t-den']);
+  });
+
+  it('a key goes only to someone still in the room with the owner', async () => {
+    const db = world();
+    createPlayer(db, { userId: 'mira', characterName: 'Mira', species: 'human', locationId: 'main-complex', now: 0 });
+    enterRoomPresence(db, ACTOR, 't-den', NOW);
+    addRoomKey(db, 't-den', 'mira');
+    enterRoomPresence(db, 'mira', 't-den', NOW);
+    const s = buildDoScene(db, ACTOR, NOW)!;
+    const mira = s.people!.find((p) => p.label === 'Mira')!;
+    db.prepare("DELETE FROM room_keys WHERE user_id = 'mira'").run(); // she can't stay in; she's out
+    const log: string[] = [];
+    const out = await executeDoAction(s, { kind: 'room', action: 'key', person: mira }, ctxFor(db, log));
+    expect(out).toMatchObject({ ok: false, privateReply: "Mira isn't here any more, so no key was given." });
+    expect(log).toEqual([]);
+  });
+});
+
+describe('after a wait inside the action (review, 2026-12-20)', () => {
+  function den() {
+    const db = world();
+    enterRoomPresence(db, ACTOR, 't-den', NOW);
+    enterRoomPresence(db, 'vael', 't-den', NOW);
+    return db;
+  }
+  const base = (db: ReturnType<typeof world>) => ({
+    movement: { db, now: () => NOW } as unknown as MovementDeps, now: NOW, rng: () => 0.1,
+    ask: { choice: async () => 0, yesNo: async () => true }, hooks: evalHooks(),
+  });
+  const holdings = (db: ReturnType<typeof world>, id: string) => JSON.stringify(db.prepare("SELECT item_id, quantity FROM inventory_stacks WHERE holder_type = 'player' AND holder_id = ? ORDER BY item_id").all(id));
+
+  for (const who of [ACTOR, 'vael']) {
+    it(`a trade accepted after ${who === ACTOR ? 'the offerer' : 'the other'} stepped out: nothing traded`, async () => {
+      const db = den();
+      const s = buildDoScene(db, ACTOR, NOW)!;
+      const ctx = base(db);
+      ctx.hooks = { ...ctx.hooks, askOther: async () => { leaveRoomPresence(db, who); return 'yes'; } };
+      const before = [holdings(db, ACTOR), holdings(db, 'vael')];
+      const ore = s.carrying.find((i) => i.name === 'Ferrite Ore')!;
+      const out = await executeDoAction(s, { kind: 'trade', person: s.people!.find((p) => p.label === 'Vael')!, offer: ore, offerQuantity: 1, want: 'Ferrite Ore', wantItemId: 'ferrite-ore', wantQuantity: 1 } as never, ctx);
+      expect(out).toMatchObject({ ok: false, privateReply: "You're no longer together — the trade didn't happen." });
+      expect([holdings(db, ACTOR), holdings(db, 'vael')]).toEqual(before);
+    });
+  }
+
+  it('a steal whose victim stepped out while the thief chose: nothing taken', async () => {
+    const db = world();
+    enterRoomPresence(db, ACTOR, 't-den', NOW);
+    addRoomKey(db, 't-den', 'doran');
+    enterRoomPresence(db, 'doran', 't-den', NOW);
+    const s = buildDoScene(db, ACTOR, NOW)!;
+    const ctx = base(db);
+    ctx.ask = { choice: async () => { leaveRoomPresence(db, 'doran'); return 0; }, yesNo: async () => true };
+    const before = holdings(db, 'doran');
+    const out = await executeDoAction(s, { kind: 'steal', person: s.people!.find((p) => p.label === 'Doran')! }, ctx);
+    expect(out).toMatchObject({ ok: false, privateReply: 'They have stepped away: you come up empty.' });
+    expect(holdings(db, 'doran')).toBe(before);
   });
 });

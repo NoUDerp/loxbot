@@ -19,7 +19,9 @@ import { recentSceneLines } from '../db/repositories/sceneLines.js';
 import { describeScene } from '../ai/do/execute.js';
 import { doGuide } from '../ai/do/guide.js';
 import { buildDoScene } from '../ai/do/scene.js';
-import { addRoomKey, createRoom } from '../db/repositories/rooms.js';
+import { addRoomKey, createRoom, removeRoomKey } from '../db/repositories/rooms.js';
+import { lockOwnerRooms } from '../world/rooms.js';
+import { giveItem } from '../world/inventory.js';
 import { recordSceneLine } from '../db/repositories/sceneLines.js';
 import { enterRoomPresence, leaveRoomPresence } from '../world/roomPresence.js';
 
@@ -356,6 +358,32 @@ describe('/do in a private room (2026-12-20)', () => {
     t.deps.ask = { choice: async () => 0, yesNo: async () => { leaveRoomPresence(t.db, ACTOR); return true; } };
     expect(await performDo(t.deps)).toBe(TEMPLATES.moved);
     expect(t.posts).toEqual([]);
+  });
+
+  it('a guest whose key is taken back (or whose room locks) while a question waited: nothing happens, nothing is posted', async () => {
+    for (const lose of ['revoke', 'lock'] as const) {
+      const t = inDen({ text: 'give kestrel some ore', userId: 'vael' });
+      t.deps.ai = clients({ name: 'give', args: { person: 'Kestrel', item: 'Ferrite Ore', quantity: 1 }, raw: '' }, 'Vael hands Kestrel some ore.');
+      t.deps.ask = { choice: async () => 0, yesNo: async () => {
+        if (lose === 'revoke') removeRoomKey(t.db, 't-den', 'vael'); else lockOwnerRooms(t.db, ACTOR, 'main-complex');
+        return true;
+      } };
+      giveItem(t.db, { type: 'player', id: 'vael' }, 'ferrite-ore', 1, 0);
+      expect(await performDo(t.deps), lose).toBe(TEMPLATES.moved);
+      expect(t.posts).toEqual([]);
+    }
+  });
+
+  it('a Try again typed in the room\'s thread counts as acting there again, after stepping out meanwhile (review)', async () => {
+    const t = inDen({ ...wave, typedIn: 't-den' });
+    leaveRoomPresence(t.db, ACTOR); // posted in the place's channel meanwhile
+    expect(await performDo(t.deps)).toBe('');
+    expect(t.posts).toEqual(['t-den: Kestrel waves at Vael across the room.']);
+  });
+
+  it('no character, typed in a room\'s thread: told to register, not about the room (review)', async () => {
+    const t = inDen({ ...wave, typedIn: 't-den', userId: 'nobody' });
+    expect(await performDo(t.deps)).toBe(GATE_REPLIES.unregistered);
   });
 
   it('typed in a room\'s thread the player is not in (locked, or no key): refused privately, nothing run or posted', async () => {
