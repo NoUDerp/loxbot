@@ -1094,9 +1094,13 @@ The same three players: A and B in A's room, C out in the main area.
 - [ ] In the room's thread, A `/trade with:@B want-item:<id> want-qty:1` → the
   👍/👎 question appears **in the room's thread**. B steps out (posts in the
   place's channel) before answering, then answers 👍 → "Trade failed: They
-  aren't here with you." and nothing moves.
+  aren't here with you." and nothing moves. Again, but A steps out instead →
+  "Trade failed: you've moved since the offer."
+- [ ] `/trade with:@<yourself>` → "You can't trade with yourself."; `/steal
+  from:@<yourself>` → "You can't steal from yourself."
 - [ ] A `/steal from:@C` in the room's thread → "They aren't here with you."
-  `/wanted` doesn't list A, and an immediate second try isn't told to lay low.
+  `/wanted` doesn't list A. A then `/steal from:@B` right away → not "You need
+  to lay low" (the refused try set no cooldown).
 - [ ] C `/give to:@A` in the place's channel → "They aren't here with you."
   (A is in the room.) C types `/give` in the room's thread (only possible as a
   GM) → "You don't have a key to that room. Nothing was done."

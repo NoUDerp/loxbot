@@ -11,7 +11,7 @@ import type { Db, Holder, StealOutcome, TradeItem } from '../types.js';
 
 /**
  * Why a give, trade or steal can't reach someone. The same words whether they're at another place or in
- * another area of this one, so a private room is never given away (2026-12-20).
+ * another area of this one: a private room is never named (2026-12-20).
  */
 export const NOT_TOGETHER = "They aren't here with you.";
 

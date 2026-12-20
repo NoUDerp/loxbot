@@ -897,11 +897,17 @@ All three require both characters to be **co-located, active, and not in transit
 Since 2026-12-20 they must also be in the **same area**: both in the same private
 room, or both out in the place's main area ([Ch. 19](#19-private-rooms)).
 - **Refusal:** "They aren't here with you." The same words whether the other is at
-  another place or in another area, so a room is never given away.
+  another place or in another area, so a room is never named. Someone who sees you
+  listed at the place can still tell you're not out in the main area, as with
+  `/look`.
 - **Where you are:** the command itself decides it, because using a command in a
   room's thread puts you in the room, and in the place's channel takes you out.
-- **A move during the wait:** if the other steps in or out while you pick an
-  item, or before they answer a trade, nothing moves.
+- **A move during the wait:** if you're no longer together once you've picked an
+  item, nothing moves. A trade's question isn't posted if they left while you
+  chose your offer. The trade fails if you're no longer together when they
+  answer, or if you stepped in or out since the offer, even together.
+- **Yourself, or no character:** `/trade` and `/steal` answer that first, as
+  `/give` does.
 - **A refused steal** happens before the roll, so there's no cooldown, no record
   and no alarm.
 

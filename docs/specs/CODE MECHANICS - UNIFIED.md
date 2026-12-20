@@ -749,9 +749,12 @@ Pure; `now`/`rng` injected; no discord.js.
   - `/give`, `/trade` and `/steal` (2026-12-20):
     - They refuse a room's thread the player can't be in with
       `notInRoomReason`, as `/look` does.
-    - `/give` and `/trade` check `sharedLocation` before the item pick or the
-      question.
+    - `/give` and `/trade` check `sharedLocation` before the item pick. `/trade`
+      checks again before posting its question.
     - The rules check again after each wait.
+    - `/trade` also fails with "you've moved since the offer." if the actor's
+      `currentRoom` changed during the question, as `/do`'s `parted`.
+    - `/trade` and `/steal` answer self and no-character first, as `/give`.
     - Tests: `src/world/tradingArea.test.ts`,
       `src/commands/giveTradeSteal.test.ts`.
 - **charter.ts** — `ownedShips`, `charterableDestinations(db,userId)` (other

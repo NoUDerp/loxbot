@@ -22,6 +22,16 @@ const steal: Command = {
       await interaction.editReply({ content: `${outside} Nothing was done.` });
       return;
     }
+    // Its own answers first, as /give (review, 2026-12-20): not "They aren't here with you."
+    const thief = getPlayer(db, userId);
+    if (!thief || thief.state !== 'active' || !thief.current_location_id) {
+      await interaction.editReply({ content: 'You must be at a location to steal.' });
+      return;
+    }
+    if (victim.id === userId) {
+      await interaction.editReply({ content: "You can't steal from yourself." });
+      return;
+    }
     const outcome = attemptSteal(db, userId, victim.id, Date.now(), Math.random);
 
     if (outcome.outcome === 'rejected') {
@@ -34,7 +44,7 @@ const steal: Command = {
     }
     if (outcome.outcome === 'caught') {
       await interaction.editReply({ content: 'You were caught in the act!' });
-      const where = getPlayer(db, userId)?.current_location_id;
+      const where = thief.current_location_id;
       if (where) await afterCaughtStealing(db, discordLawSinks(interaction.client, interaction.guild, db), userId, victim.id, where);
       return;
     }

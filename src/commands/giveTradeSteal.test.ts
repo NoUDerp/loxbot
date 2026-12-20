@@ -21,6 +21,7 @@ vi.mock('../discord/lawEffects.js', () => law);
 const { default: give } = await import('./give.js');
 const { default: trade } = await import('./trade.js');
 const { default: steal } = await import('./steal.js');
+const { default: interactionCreate } = await import('../events/interactionCreate.js');
 
 beforeEach(() => {
   db = new Database(':memory:');
@@ -117,6 +118,36 @@ describe('/trade follows the room', () => {
     expect([ore('u1'), ore('u2')]).toEqual([5, 5]);
   });
 
+  it('the other stepping out while you choose your offer: no question is posted (review)', async () => {
+    prompt.askChoice.mockImplementation(async () => { leaveRoomPresence(db, 'u2'); return 'stack:ore'; });
+    const r = run('u1', 'den', 'u2', TRADE);
+    await trade.execute(r.interaction);
+    expect(r.last()).toBe("They aren't here with you.");
+    expect(prompt.askYesNo).not.toHaveBeenCalled();
+  });
+
+  it('you stepping out before they answer ends it, even if both went together (review)', async () => {
+    for (const leaving of [['u1'], ['u1', 'u2']]) {
+      prompt.askYesNo.mockImplementation(async () => { for (const id of leaving) leaveRoomPresence(db, id); return true; });
+      enterRoomPresence(db, 'u1', 'den', 0);
+      enterRoomPresence(db, 'u2', 'den', 0);
+      const r = run('u1', 'den', 'u2', TRADE);
+      await trade.execute(r.interaction);
+      expect(r.last()).toBe("Trade failed: you've moved since the offer.");
+      expect([ore('u1'), ore('u2')]).toEqual([5, 5]);
+    }
+  });
+
+  it('the other stepping into a room before answering ends it (review)', async () => {
+    leaveRoomPresence(db, 'u1');
+    leaveRoomPresence(db, 'u2');
+    prompt.askYesNo.mockImplementation(async () => { enterRoomPresence(db, 'u2', 'den', 1); return true; });
+    const r = run('u1', 'dock', 'u2', TRADE);
+    await trade.execute(r.interaction);
+    expect(r.last()).toBe("Trade failed: They aren't here with you.");
+    expect([ore('u1'), ore('u2')]).toEqual([5, 5]);
+  });
+
   it("is refused when typed in a room's thread you aren't in: no question posted there", async () => {
     const r = run('u3', 'den', 'u1', TRADE);
     await trade.execute(r.interaction);
@@ -158,6 +189,46 @@ describe('/steal follows the room', () => {
     expect(r.last()).toBe("You don't have a key to that room. Nothing was done.");
     expect(lastStealAt(db, 'u3')).toBeUndefined();
   });
+});
+
+describe('their own answers come first (review)', () => {
+  it('yourself, or no character, is not "They aren\'t here with you."', async () => {
+    const self = run('u1', 'den', 'u1', TRADE);
+    await trade.execute(self.interaction);
+    expect(self.last()).toBe("You can't trade with yourself.");
+    const thief = run('u1', 'den', 'u1');
+    await steal.execute(thief.interaction);
+    expect(thief.last()).toBe("You can't steal from yourself.");
+    db.prepare("UPDATE players SET state = 'retired' WHERE user_id = 'u3'").run();
+    for (const [cmd, words] of [[trade, 'You must be at a location to trade.'], [steal, 'You must be at a location to steal.']] as const) {
+      for (const who of ['nobody', 'u3']) { // no character, or a retired one
+        const r = run(who, 'dock', 'u2', TRADE);
+        await cmd.execute(r.interaction);
+        expect(r.last()).toBe(words);
+      }
+    }
+  });
+});
+
+it("a thief caught in a room: the law's announcement still goes to the place's channel", async () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0.99);
+  const r = run('u1', 'den', 'u2');
+  await steal.execute(r.interaction);
+  expect(r.last()).toBe('You were caught in the act!');
+  expect(law.afterCaughtStealing).toHaveBeenCalledWith(db, expect.anything(), 'u1', 'u2', 'dock');
+});
+
+it("through the router: /give typed in the place's channel takes you out of the room first, so someone in it is out of reach", async () => {
+  const r = run('u1', 'dock', 'u2');
+  const i = r.interaction as unknown as Record<string, unknown>;
+  Object.assign(i, {
+    commandName: 'give', replied: false, deferred: false, client: { commands: new Map([['give', give]]) },
+    isAutocomplete: () => false, isChatInputCommand: () => true, isMessageContextMenuCommand: () => false, isButton: () => false,
+    deferReply: vi.fn(async () => {}), reply: vi.fn(async () => {}),
+  });
+  await interactionCreate.execute(i);
+  expect(r.last()).toBe("They aren't here with you.");
+  expect([ore('u1'), ore('u2')]).toEqual([5, 5]);
 });
 
 it('the three commands say "someone here with you"', () => {

@@ -55,3 +55,33 @@ place, in any area.
 4. Docs: the user guide, both unified docs and `tests.md` §36 (which said these
    reach across areas), plus the earlier plan's "Left as decided" note.
 5. Independent review, breakage checks, then all checks.
+
+## Outcome (2026-12-20)
+
+Built as planned.
+
+**Breakage checks:** 14 of 14 caught.
+
+**Independent review:** nothing serious. Fixed, each with a test that fails
+when the fix is broken:
+- **`/trade` before its question:** it checks again after the offer pick, so
+  the question never pings someone who left the area.
+- **`/trade` after the answer:** it fails if the actor stepped in or out during
+  the question, even with the other ("you've moved since the offer."), as
+  `/do`'s trade does.
+- **Yourself, or no character:** `/trade` and `/steal` answer these first
+  ("You can't trade with yourself.", "You must be at a location to steal."),
+  where they now said "They aren't here with you."
+- **Wording:** the docs say the refusal never *names* a room. Someone who sees
+  a player listed at the place can still tell they aren't out in the main
+  area, as with `/look` and `/do look around`.
+- **New tests:** through the router (typing in the place's channel takes you
+  out first), and a caught thief in a room is announced in the place's
+  channel.
+
+**Left:**
+- A command typed in a channel that is neither the place's nor one of its
+  rooms (say `#ooc`) leaves the actor's area as it was. A `/trade` there
+  posts its question in that channel, as before rooms existed.
+- `/drop` and `/pickup` still pass items through the ground, which is in the
+  main area.

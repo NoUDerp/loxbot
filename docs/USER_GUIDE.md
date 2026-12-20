@@ -285,15 +285,16 @@ sheet. The welcome says when this applies to you.
   - **Giving, trading and stealing:** `/give`, `/trade` and `/steal` reach only
     people in the same room, or, out in the main area, only people out there
     too. Otherwise you're told "They aren't here with you." A trade's question
-    is asked where you typed the command.
+    is asked where you typed the command. It fails if either of you steps in
+    or out before it's answered.
   - **Other commands:** `/accuse`, `/apprehend`, `/room key` and the rest still
     work with anyone at the place. Arrivals, departures and the law's
     announcements, including a caught thief's, still post in the place's
     channel.
   - **A room you can't be in:** a `/do`, `/me`, `/rp`, `/roleplay`, `/look`,
     `/give`, `/trade` or `/steal` typed in a room's thread while you can't be
-    in it is turned down privately. For example, its owner is away and it's locked, or your key was
-    taken back.
+    in it is turned down privately. For example, its owner is away and it's
+    locked, or your key was taken back.
 - **Leaving the place:**
   - When you, the owner, leave, nobody new can enter until you return.
   - A guest who leaves the place is removed from the room. Their key still
