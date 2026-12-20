@@ -212,7 +212,7 @@ const inDen = (db: Db) => {
   enterRoomPresence(db, 'vael', 't-den', NOW);
   giveItem(db, { type: 'location', id: 'main-complex' }, 'hand-lamp', 1, NOW);
 };
-/** Kestrel carries nothing, but has credits (live report, 2026-12-20: "give loxen 100 credits" with empty pockets). */
+/** Kestrel carries nothing, but has credits (live report, 2026-12-20: "give <name> 100 credits" with empty pockets). */
 const emptyPockets = (db: Db) => {
   db.prepare("DELETE FROM inventory_stacks WHERE holder_type = 'player' AND holder_id = ?").run(ACTOR);
   db.prepare("DELETE FROM item_instances WHERE holder_type = 'player' AND holder_id = ?").run(ACTOR);
