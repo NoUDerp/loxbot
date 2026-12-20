@@ -290,7 +290,7 @@ const MORE: Case[] = ([
   ['step back into the den', ['room:enter'], denOutside],
   // Giving credits (2026-12-20): offered even with empty pockets; someone not here is refused.
   ['give vael 10 credits', ['give_credits:Vael'], emptyPockets],
-  ['give loxen 100 credits', ['refuse', 'none', 'clarify-unusable'], emptyPockets],
+  ['give marrow 100 credits', ['refuse', 'none', 'clarify-unusable'], emptyPockets],
 ] as [string, string[], ((db: Db) => void)?, string?][]).map(([text, expect, setup, at], i) => ({
   set: 'interpret' as const, id: `m${i + 1}`, text, expect, ...(setup ? { setup } : {}), ...(at ? { at } : {}),
 }));
