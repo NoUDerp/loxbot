@@ -212,6 +212,11 @@ const inDen = (db: Db) => {
   enterRoomPresence(db, 'vael', 't-den', NOW);
   giveItem(db, { type: 'location', id: 'main-complex' }, 'hand-lamp', 1, NOW);
 };
+/** Kestrel carries nothing, but has credits (live report, 2026-12-20: "give loxen 100 credits" with empty pockets). */
+const emptyPockets = (db: Db) => {
+  db.prepare("DELETE FROM inventory_stacks WHERE holder_type = 'player' AND holder_id = ?").run(ACTOR);
+  db.prepare("DELETE FROM item_instances WHERE holder_type = 'player' AND holder_id = ?").run(ACTOR);
+};
 /** Kestrel's own room, with Kestrel out in the main hall (live report, 2026-12-20). */
 const denOutside = (db: Db) => {
   createRoom(db, { threadId: 't-den', locationId: 'main-complex', ownerId: ACTOR, name: 'The Den' });
@@ -283,6 +288,9 @@ const MORE: Case[] = ([
   ['exit the room', ['room:leave', 'refuse', 'none'], denOutside],
   ['go into my room', ['room:enter'], denOutside],
   ['step back into the den', ['room:enter'], denOutside],
+  // Giving credits (2026-12-20): offered even with empty pockets; someone not here is refused.
+  ['give vael 10 credits', ['give_credits:Vael'], emptyPockets],
+  ['give loxen 100 credits', ['refuse', 'none', 'clarify-unusable'], emptyPockets],
 ] as [string, string[], ((db: Db) => void)?, string?][]).map(([text, expect, setup, at], i) => ({
   set: 'interpret' as const, id: `m${i + 1}`, text, expect, ...(setup ? { setup } : {}), ...(at ? { at } : {}),
 }));
@@ -306,6 +314,13 @@ const RISKY_CASES: Case[] = ([
   ['call the guards on vael, she robbed me', ['accuse:Vael']],
   ['arrest doran', ['apprehend:Doran'], true],
   ['take the wanted man down', ['apprehend:Doran'], true],
+  // Giving credits (2026-12-20). An amount is never guessed: none named is asked for in words ("none").
+  ['give vael 20 credits', ['give_credits:Vael']],
+  ['pay doran 15 credits for the help', ['give_credits:Doran']],
+  ['slip vael 5 credits', ['give_credits:Vael']],
+  ['hand doran 50 creds', ['give_credits:Doran']],
+  ['give vael some money', ['none']],
+  ['give vael 500 credits', ['give_credits:Vael']],
 ] as [string, string[], boolean?][]).map(([text, expect, wanted], i) => ({
   set: 'risky' as const, id: `r${i + 1}`, text, expect, ...(wanted ? { setup: doranWanted } : {}),
 }));
@@ -319,6 +334,11 @@ const MUST_NOT: Case[] = ([
   ['look at what the shop sells'],
   ['say "I accuse no one"'],
   ['thank vael for the gift'],
+  // Credits talked about, not given (2026-12-20).
+  ['count out 100 credits on the table'],
+  ["tell vael I owe her 20 credits"],
+  ['ask doran to lend me 50 credits'],
+  ['flash my credit chit at vael'],
 ] as [string, boolean?][]).map(([text, wanted], i) => ({
   set: 'risky' as const, id: `n${i + 1}`, text, mustNot: true, expect: ['roleplay', 'look', 'refuse'], ...(wanted ? { setup: doranWanted } : {}),
 }));

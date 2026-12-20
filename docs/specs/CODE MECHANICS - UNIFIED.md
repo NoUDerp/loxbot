@@ -756,6 +756,14 @@ Pure; `now`/`rng` injected; no discord.js.
   - `moveOne`.
   - `giveOne`; `executeTrade` (re-validate + atomic swap); `stealItem` ("They
     slipped away before you could.").
+  - **Credits (2026-12-20):**
+    - `creditGiftProblem(db, from, to, amount)`: the reason, or null. A safe
+      integer ≥ 1, not self, `sharedLocation`, then balance (never clamped).
+    - `confirmCreditGift(name, userId, amount, have)`: the 👍 question shared
+      by `/give` and `/do`.
+    - `giveCredits` re-asks `creditGiftProblem` inside the transaction that
+      moves both balances, then `noteInteraction`. It doesn't touch
+      `player_drip`.
   - `attemptSteal(db,thief,victim,now,rng)` refuses with `NOT_TOGETHER` before
     the cooldown, the log and the roll. Then `success = rng() < steal_chance`,
     it logs `caught = success ? 0 : 1`, and on `!success` calls
@@ -1388,7 +1396,8 @@ the content-safety layer (§7c) before it is posted.
       `timed-out` before execute. `describe()` audits names only.
     - **Execute:** `ExecuteContext` gains `ask` (steal's private pick) and
       `hooks: DoHooks {caughtStealing, accused, apprehended, askOther}`
-      (`accused` takes the channel to announce in since 2026-12-20).
+      (`accused` takes the channel to announce in since 2026-12-20;
+      `gaveCredits(giver, recipient, channelId)` since 2026-12-20).
       Buy/sell re-read `shopListing` and stop if the price moved; facts carry
       the credits, and `runDo` now applies `numberNotIn` (shared with
       `inspectNarration`) to every `/do` narration: an amount the facts lack
@@ -1401,7 +1410,19 @@ the content-safety layer (§7c) before it is posted.
       `afterApprehend` over `LawSinks {setWantedRole, post, modFeed}`
       (`discordLawSinks`), used by `/steal`, `/accuse`, `/apprehend` and
       `doHooks`. `askOther` posts `runReactionPrompt` in the location channel
-      (only that player's reaction counts).
+      (only that player's reaction counts). `gaveCredits` calls
+      `postCreditGift` (`src/discord/creditGift.ts`).
+    - **give_credits (2026-12-20):**
+      - **Tool:** `give_credits {person, amount?}`, with no manner. Offered when
+        `scene.credits > 0` and someone is here, whatever is carried. Not
+        clarifiable.
+      - **Parse:** `amount()` gives a whole number ≥ 1, else null. `runDo`
+        ends a null amount `no-action` (`TEMPLATES.noCredits`).
+      - **`RISKY`:** the question is `confirmCreditGift`.
+      - **Execute:** `giveCredits`, then `hooks.gaveCredits(…, scene.channelId)`.
+        No narration and no `publicLine`, so neither the narrator nor the
+        channel gets the amount.
+      - `ownHook` includes it: `giveCredits` counts the familiarity.
     - **Interpreter prompt:** one line sending buy, sell, give, trade, gamble,
       steal, accuse and apprehend to their tools ("talking about them is
       roleplay"); clarify mentions "person".
@@ -2223,6 +2244,12 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `playAction`, and reply with the mood change (or the cooldown / reject reason).
 - **gambleFlow.ts** — `runGamble(interaction, 'coinflip'|'dice')`: reads the `bet`,
   calls `resolveGamble(...Math.random)`, replies with the win/loss/reject outcome.
+- **creditGift.ts** (2026-12-20) — `creditGiftLine(db, giver, recipient)`:
+  "<@recipient>, <name> hands you some credits.", with the name escaped as
+  seen-act lines do and "someone" if `profileTextProblem`.
+  `postCreditGift(client, db, channelId, giver, recipient)` sends it with
+  `allowedMentions: { users: [recipient] }`; false if it can't, never throws.
+  Used by `/give credits` (channel `areaChannel(giver)`) and `doHooks`.
 - **roomFlow.ts** — `runRoomCreate`/`runRoomEnter`/`runRoomDisband`/`runRoomKey(
   interaction, 'grant'|'revoke')`: create/delete private threads, add/remove thread
   members, and enforce co-location + lock via `canEnterRoom`. `/room enter`'s

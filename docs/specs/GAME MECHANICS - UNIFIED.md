@@ -323,8 +323,8 @@ location you currently occupy.
   an action in their own words (`/do text: heading over to the refinery to check on
   the smelters`, up to 500 characters, any language). The AI picks **one** of the
   game's own actions — move, pick up, drop, eat or drink, hunt, gather, mine,
-  look around, look someone over, buy, sell, give, gamble, steal, trade, accuse,
-  apprehend, book or cancel a shuttle seat, loot, craft, pillage, pay a fine,
+  look around, look someone over, buy, sell, give (items or credits), gamble, steal,
+  trade, accuse, apprehend, book or cancel a shuttle seat, loot, craft, pillage, pay a fine,
   charter one's own ship, a private room, check one's things, open the profile
   editor, or plain roleplay (a gesture, a line, a mood) — and the
   game runs it exactly as the
@@ -412,8 +412,8 @@ location you currently occupy.
     act, below), a death posts the usual
     💀 line, and everything else gets one narration (or a plain line if the
     narration fails a check).
-  - **Risky actions ask first (2026-12-16).** Buy, sell, give, gamble, steal,
-    trade, accuse and apprehend each ask a private 👍/👎 that says exactly what
+  - **Risky actions ask first (2026-12-16).** Buy, sell, give, give credits,
+    gamble, steal, trade, accuse and apprehend each ask a private 👍/👎 that says exactly what
     will happen, with this server's numbers: "Buy 2× Ration Bar for 12 credits
     (6 each)? You have 120.", "Bet 20 credits on a coin flip? Win +18 credits,
     lose 20 (1 chance in 2).", the steal chance with the wanted time and fine,
@@ -423,6 +423,11 @@ location you currently occupy.
       were asked, nothing is sold. A wanted character can't trade with shops.
     - **Gamble:** coin flip or dice at a gambling place, for the amount you
       name. With no amount, you're asked to say one.
+    - **Give credits (2026-12-20):** offered whenever someone is here and you
+      have credits, whether or not you carry anything. The amount is yours, never
+      guessed: with none named, you're asked to say one. The question: "Give 20
+      credits to Vael (@player)? You have 120. They are theirs to keep." Never
+      narrated: the recipient is pinged without the amount, as with `/give`.
     - **Steal:** the game's own roll (default 50%). Caught: announced, wanted,
       as with `/steal`. Success: you pick the item from a private list, and
       nothing is posted.
@@ -912,6 +917,21 @@ room, or both out in the place's main area ([Ch. 19](#19-private-rooms)).
   and no alarm.
 
 - **`/give @user`** — a one-way gift of one of your items.
+- **`/give @user credits:<n>`** (2026-12-20) — a one-way gift of credits.
+  - **Rules:** a whole number of at least 1, never to yourself, only to someone
+    here with you (the same place and area; with a character), and never more
+    than you have. Too much is refused, not lowered. These are checked before
+    the question and again as it's given, and both balances change together.
+  - **Asked first:** a private 👍/👎 with the amount and your balance. No answer
+    or 👎: nothing happens.
+  - **Seen:** one line where you are (the room's thread in a room), pinging
+    only the recipient: "@Vael, Kestrel hands you some credits." No amount is
+    posted or sent to the AI. A giver's name now on the blocklist shows as
+    "someone".
+  - **Not earning:** a gift doesn't touch the hourly earning cap.
+  - **Knowing each other:** like an item gift, it counts as doing something
+    together.
+  - **`/do`:** "give Vael 20 credits" runs the same rule (see Ch. on `/do`).
 - **`/trade @target`** — propose an item-for-item barter; the target is asked
   in the channel and answers with 👍 or 👎. On accept the swap is **atomic** and **re-validated**
   (if either side no longer holds the goods, it fails cleanly).

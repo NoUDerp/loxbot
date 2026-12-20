@@ -162,7 +162,7 @@ sheet. The welcome says when this applies to you.
     trades and looks count.
 - **Being noticed.** If the character you look at knows you better than you
   know them, they notice. Two strangers never do. A card in the channel says
-  "Vael notices Derpy watching", and you're told too. There's at most one card
+  "Vael notices Kestrel watching", and you're told too. There's at most one card
   an hour for the same two characters, and one every 10 minutes for the same
   looker. `/look` is the discreet way: a `/do` look is seen (at most once
   every 10 minutes for the same character; see `/do` below), and its line
@@ -225,6 +225,12 @@ sheet. The welcome says when this applies to you.
   chatting never earns anything.
 - **Giving:** `/give to:@player` hands an item to someone here with you. In a
   private room, that means someone in the same room (see *Being in a room*).
+- **Giving credits:** `/give to:@player credits:20` gives them 20 of your
+  credits. You're asked 👍/👎 first, privately, with the amount and what you
+  have; you can't give more than you have. Then they're pinged where you are:
+  "@Vael, Kestrel hands you some credits." The amount isn't posted; they see
+  it with `/balance`. A gift doesn't count as earning. Through `/do`: "give
+  Vael 20 credits"; with no amount named, you're asked to say one.
 - **Trading:** `/trade with:@player` offers a swap. They accept with 👍 or
   refuse with 👎.
 
@@ -371,7 +377,7 @@ detail of a long `/do` makes it into the line.
 - **What it can do:** the AI picks **one** game action and the game runs it
   exactly as the slash command would. The actions are move, pick up, drop, eat
   or drink, hunt, gather, mine, look around, look someone over, buy, sell,
-  give, gamble, steal, trade, accuse, apprehend, book or cancel a shuttle
+  give items or credits, gamble, steal, trade, accuse, apprehend, book or cancel a shuttle
   seat, loot remains, craft, pillage a ruin, pay your fine, fly your own ship,
   your private room (including stepping out of it), checking your things
   (below), opening your profile
@@ -410,9 +416,9 @@ detail of a long `/do` makes it into the line.
   meant to be felt, like a glare or a nod, is roleplay and is narrated.
 - **Others see you look.** Looking around, looking someone over
   and checking your things post a short line in small grey text, written by
-  the game with no AI: "*Derpy looks around.*", "*Derpy looks Vael over.*",
-  "*Derpy rummages through a pack.*", "*Derpy checks a credit chit.*",
-  "*Derpy studies a map.*", "*Derpy glances at the sky.*" or "*Derpy scans
+  the game with no AI: "*Kestrel looks around.*", "*Kestrel looks Vael over.*",
+  "*Kestrel rummages through a pack.*", "*Kestrel checks a credit chit.*",
+  "*Kestrel studies a map.*", "*Kestrel glances at the sky.*" or "*Kestrel scans
   the wanted notices.*". What you saw stays private. There's at most one such
   line every 10 minutes for the same act in the same place (for a look at
   someone, the same character; a private room counts as its own place, and
@@ -446,8 +452,9 @@ detail of a long `/do` makes it into the line.
   someone a key. Nothing happens unless you press 👍 within a
   minute. Talking about one ("I joke that Doran should be arrested") is just
   roleplay.
-- **What others see.** Buying, selling, giving, gambling and trades are
-  narrated in the channel, credits included. Saying *how* you do something
+- **What others see.** Buying, selling, giving items, gambling and trades are
+  narrated in the channel, credits included. Giving credits isn't narrated:
+  the one you give to is pinged, and the amount stays private. Saying *how* you do something
   can't add money: if the narration of another action mentions credits, even
   ones your *how* brought up, the plain line is posted instead. Plain roleplay
   ("I count my credits") may still mention them. `/sell`, `/give` and `/play`
@@ -616,7 +623,7 @@ Full details: [Privacy Policy](PRIVACY_POLICY.md) and
 | `/craft` | Make something from a recipe available here |
 | `/balance` | Your credits |
 | `/buy`, `/sell` | Trade with the shop here |
-| `/give`, `/trade` | Give or swap items with someone here |
+| `/give`, `/trade` | Give items or credits, or swap items, with someone here |
 | `/steal` | Try to rob someone here |
 | `/hunt`, `/pillage` | Fight a creature, raid a ruin |
 | `/loot` | Take items from a corpse here |

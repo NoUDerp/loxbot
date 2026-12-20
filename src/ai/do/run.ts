@@ -115,6 +115,7 @@ function describe(a: DoAction): unknown {
     case 'book_shuttle': return { kind: a.kind, destination: a.destination, cancel: a.cancel };
     case 'buy': case 'sell': return { kind: a.kind, item: a.item, quantity: a.quantity, unitPrice: a.unitPrice, manner: a.manner };
     case 'give': return { kind: a.kind, person: a.person.name, item: a.item.name, quantity: a.quantity, manner: a.manner };
+    case 'give_credits': return { kind: a.kind, person: a.person.name, amount: a.amount };
     case 'gamble': return { kind: a.kind, game: a.game, bet: a.bet, manner: a.manner };
     case 'steal': case 'accuse': case 'apprehend': return { kind: a.kind, person: a.person.name, manner: a.manner };
     case 'look_at': return { kind: a.kind, person: a.person.name };
@@ -324,6 +325,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
 
   // 5. Costs and risks are confirmed privately. A risky action runs only on 👍.
   if (run.kind === 'gamble' && run.bet === null) return finish('no-action', TEMPLATES.noBet, null, 'private');
+  if (run.kind === 'give_credits' && run.amount === null) return finish('no-action', TEMPLATES.noCredits, null, 'private');
   // A new room's name is the player's own words (2026-12-18): the model's must be in what they typed, and theirs is kept.
   if (run.kind === 'room' && run.action === 'create') {
     const name = ownWords(input.text, run.name);
@@ -381,7 +383,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   log.ok = outcome.ok;
   // Who comes to know the actor when the line posts (2026-12-17, review): not after a failed action; not
   // from a look (it has its own gain, as /look); not a give's or trade's other party (giveOne and executeTrade count it).
-  const ownHook = run.kind === 'look_at' || run.kind === 'give' || run.kind === 'trade' ? run.person.userId : null;
+  const ownHook = run.kind === 'look_at' || run.kind === 'give' || run.kind === 'give_credits' || run.kind === 'trade' ? run.person.userId : null;
   others = !outcome.ok || run.kind === 'look_at' ? [] : involved([input.text, (run.kind === 'roleplay' ? run.summary : 'manner' in run ? run.manner : undefined) ?? ''])
     .filter((id) => id !== scene.userId && id !== ownHook);
   if (!outcome.narration) {

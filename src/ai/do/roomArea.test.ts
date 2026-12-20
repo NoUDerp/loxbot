@@ -39,7 +39,8 @@ describe('/do outside a room is as before (2026-12-20)', () => {
       sceneText: h(sceneText(s)), tools: h(JSON.stringify(doTools(s))), describe: h(describeScene(s)),
       interp: h(JSON.stringify(interpreterPrompt(sceneText(s), 'wave'))), narrSystem: h(np.system), narrUser: h(np.user),
     }).toEqual({
-      sceneText: '865bd25277def1ff', tools: '94dda94c148fcd2a', describe: '2ff9477780fc2c3b',
+      // tools: the give_credits action was added on purpose (2026-12-20); nothing else changed.
+      sceneText: '865bd25277def1ff', tools: 'd088528e1ab03382', describe: '2ff9477780fc2c3b',
       interp: '08fd893f1a542de3', narrSystem: 'fc322ceb4d281f25', narrUser: '3433f74cc3ef6e28',
     });
   });

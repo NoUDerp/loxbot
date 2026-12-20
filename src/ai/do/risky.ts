@@ -10,11 +10,12 @@ import { getRoute } from '../../db/repositories/transitRoutes.js';
 import { charterCost } from '../../world/charter.js';
 import type { Db } from '../../types.js';
 import { GAMBLE_GAMES, gambleProfit } from '../../world/gambling.js';
+import { confirmCreditGift } from '../../world/trading.js';
 import type { RunnableAction } from './execute.js';
 import type { DoScene, ScenePerson } from './scene.js';
 import type { ActionName } from './tools.js';
 
-export const RISKY: readonly ActionName[] = ['buy', 'sell', 'give', 'gamble', 'steal', 'trade', 'accuse', 'apprehend'];
+export const RISKY: readonly ActionName[] = ['buy', 'sell', 'give', 'give_credits', 'gamble', 'steal', 'trade', 'accuse', 'apprehend'];
 
 /** How long the other player has to answer a trade. */
 export const TRADE_ANSWER_MS = 120_000;
@@ -38,6 +39,9 @@ export function confirmRisky(db: Db, scene: DoScene, run: RunnableAction): strin
     case 'buy': return `Buy ${run.quantity}× ${run.item} for ${run.quantity * run.unitPrice} credits (${run.unitPrice} each)? You have ${getBalance(db, scene.userId)}.`;
     case 'sell': return `Sell ${run.quantity}× ${run.item} to the shop for ${run.quantity * run.unitPrice} credits (${run.unitPrice} each)?`;
     case 'give': return `Give ${counted(run.item.ref.kind === 'instance' ? 1 : run.quantity, run.item.display)} to ${who(run.person)}? It is theirs to keep.`;
+    // The exact amount and what they have (2026-12-20); none named is asked for in words first (runDo).
+    case 'give_credits':
+      return run.amount === null ? null : confirmCreditGift(run.person.name, run.person.userId, run.amount, getBalance(db, scene.userId));
     case 'gamble': {
       if (run.bet === null) return null;
       const odds = Math.round(1 / GAMBLE_GAMES[run.game].pWin);

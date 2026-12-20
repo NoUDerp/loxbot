@@ -137,6 +137,7 @@ export const TEMPLATES = {
   noVehicle: (place: string) => `No vehicle runs to ${place} from here. Walk instead?`,
   timedOut: 'You let it go (no answer).',
   noBet: 'How much? Say it with an amount, e.g. "bet 20 credits on a coin flip".',
+  noCredits: 'How much? Say it with an amount, e.g. "give Vael 20 credits".',
   moved: "You've moved on since — that no longer applies.",
   declined: 'You think better of it.',
   busy: 'Your last action is still under way.',
@@ -151,7 +152,7 @@ const VERB: Record<ActionName, string> = {
   buy: 'Buy which?', sell: 'Sell which?', steal: 'Steal from whom?', accuse: 'Accuse whom?', apprehend: 'Apprehend whom?', look_at: 'Look at whom?',
   loot: 'Loot which remains?', craft: 'Craft which?', pillage: 'Pillage which?', charter: 'Fly to which starport?',
   // Never asked (more than one target each), but named for completeness.
-  give: 'Give to whom?', trade: 'Trade with whom?', gamble: 'Which game?',
+  give: 'Give to whom?', give_credits: 'Give credits to whom?', trade: 'Trade with whom?', gamble: 'Which game?',
 };
 
 /** The clarify question for an action, with the consume verb when known. */
