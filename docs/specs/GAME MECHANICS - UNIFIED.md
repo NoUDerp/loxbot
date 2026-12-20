@@ -1057,10 +1057,14 @@ room, or both out in the place's main area ([Ch. 19](#19-private-rooms)).
   right to enter; **`/room revoke user:@someone`** takes it back (and removes them
   from the room). Granting a key doesn't drag them in — they choose to enter.
   - **Who can get a key (2026-12-20):** only someone here with you, in the same
-    area. That means both out in the main area, or both in the same room. Anyone
-    else (another area, another place, no character) gets "They aren't here with
-    you.", and the room isn't named. Giving yourself one: "You can always enter
-    your own room."
+    area. That means both out in the main area, or both in the same room.
+    - In practice keys are given from the main area, since everyone inside your
+      own room already holds one. Asked from inside it, the refusal says to give
+      keys from the place's channel.
+    - Anyone else (another area, another place, no character) gets "They aren't
+      here with you." through `/room key`, and the room isn't named. Through
+      `/do` it's "<name> isn't here any more, so no key was given."
+    - Giving yourself one: "You can always enter your own room."
   - **Revoking** works on anyone, wherever they are.
 - **`/room enter`** joins a room here that you own or hold a key for (a private
   picker appears if several are open to you). You must be **at the room's location** to
@@ -1125,8 +1129,9 @@ room, or both out in the place's main area ([Ch. 19](#19-private-rooms)).
 - **So do `/accuse` and `/apprehend`** (2026-12-20, [Ch. 17](#17-law--policing)),
   **and giving a key with `/room key`** (2026-12-20; taking one back with
   `/room revoke` still works on anyone).
-- **What doesn't follow the room:** the other commands (`/room revoke`, `/buy`
-  and the rest) still work with anyone at the place. These still go to the place's
+- **What doesn't follow the room:** the other commands (`/buy`, `/hunt` and the
+  rest) still work from anywhere at the place, and `/room revoke` works on
+  anyone, wherever they are. These still go to the place's
   channel:
   - arrivals and departures;
   - the law's announcements: a caught thief's and an apprehension. An

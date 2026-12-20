@@ -77,9 +77,9 @@ describe('room functions shared by /room and /do', () => {
     createRoom(db, { threadId: 't-den', locationId: 'main-complex', ownerId: ACTOR, name: 'The Den' });
     createRoom(db, { threadId: 't-office', locationId: 'main-complex', ownerId: 'doran', name: 'Back Office' });
     const refused = { ok: false, reply: "They aren't here with you." };
-    // The owner in the room, Vael out in the main area: not together.
+    // The owner in their own room, Vael out in the main area: not together, and told where keys are given.
     enterRoomPresence(db, ACTOR, 't-den', 0);
-    expect(await roomKeyFor(client, db, ACTOR, 'vael', 'grant')).toEqual(refused);
+    expect(await roomKeyFor(client, db, ACTOR, 'vael', 'grant')).toEqual({ ok: false, reply: "They aren't here with you. You're in your room: give keys from <#main-complex>." });
     expect(hasRoomKey(db, 't-den', 'vael')).toBe(false);
     // Both out in the main area: given.
     db.prepare("DELETE FROM room_presence WHERE user_id = ?").run(ACTOR);
@@ -94,6 +94,10 @@ describe('room functions shared by /room and /do', () => {
     expect(hasRoomKey(db, 't-den', 'nobody')).toBe(false);
     // Yourself: your own words.
     expect(await roomKeyFor(client, db, ACTOR, ACTOR, 'grant')).toEqual({ ok: false, reply: 'You can always enter your own room.' });
+    // Both in someone else's room (the owner holds a key to Doran's office): given (review).
+    addRoomKey(db, 't-office', ACTOR);
+    enterRoomPresence(db, ACTOR, 't-office', 0);
+    expect(await roomKeyFor(client, db, ACTOR, 'doran', 'grant')).toEqual({ ok: true, reply: 'Gave <@doran> a key. They can `/room enter` here.' });
     // Taking a key back works wherever they are (Vael, at another place, still held one).
     expect(await roomKeyFor(client, db, ACTOR, 'vael', 'revoke')).toEqual({ ok: true, reply: "Revoked <@vael>'s key." });
     expect(hasRoomKey(db, 't-den', 'vael')).toBe(false);
@@ -117,6 +121,11 @@ describe('room functions shared by /room and /do', () => {
     addRoomKey(db, 't-den', 'vael');
     await room.execute(typed('revoke', 't-office') as never);
     expect(replies.at(-1)).toBe("Revoked <@vael>'s key.");
+    // Typed in their own room's thread (the router put them in it): past the thread check, to the rule's own answer,
+    // since Vael, with no key, can only be out in the main area (review).
+    enterRoomPresence(db, ACTOR, 't-den', 0);
+    await room.execute(typed('key', 't-den') as never);
+    expect(replies.at(-1)).toBe("They aren't here with you. You're in your room: give keys from <#main-complex>.");
   });
 
   it('keys: given and taken back (the holder taken out of the thread); disband deletes the thread and the room', async () => {

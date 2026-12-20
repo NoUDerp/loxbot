@@ -39,3 +39,17 @@ area (`execute.ts`, review 2026-12-18 and 2026-12-20).
 - **Breakage checks:** 5 of 5 caught. The description check was added after
   the first run missed it.
 - **Checks:** all tests pass.
+
+**Independent review:** nothing serious. Fixed:
+- **An owner inside their own room** can never usefully give a key, since
+  everyone in it holds one. The refusal now adds "You're in your room: give
+  keys from <#place>.", and the guide says to give keys from the place's
+  channel.
+- **Tests:** a grant with both in someone else's room; the thread guard letting
+  the owner through in their own room's thread.
+- **Comments and docs:**
+  - the comment wrongly said "as the other room commands";
+  - "with anyone at the place" for revoke became "wherever they are";
+  - `NOT_TOGETHER`'s doc now covers keys and no character;
+  - the code doc's `roomFlow.ts` entry;
+  - the `/do` refusal wording.

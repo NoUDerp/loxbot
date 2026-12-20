@@ -18,7 +18,7 @@ import {
   removeRoomKey,
 } from '../db/repositories/rooms.js';
 import { canEnterRoom, ROOM_NAME_MAX } from '../world/rooms.js';
-import { enterRoomPresence, notInRoomReason } from '../world/roomPresence.js';
+import { currentRoom, enterRoomPresence, notInRoomReason } from '../world/roomPresence.js';
 import { NOT_TOGETHER, sharedLocation } from '../world/trading.js';
 import { addRoomMember, removeRoomMember } from './roomThreads.js';
 import type { Db, RoomRow } from '../types.js';
@@ -92,7 +92,12 @@ export async function roomKeyFor(client: Client, db: Db, userId: string, targetI
     // Follows the room (2026-12-20): only someone here with you, in the same room or both out in the main area.
     // The same words for another place, another area or no character, so no room is named. Taking a key back
     // (below) works on anyone, wherever they are.
-    if (!sharedLocation(db, userId, targetId)) return no(NOT_TOGETHER);
+    if (!sharedLocation(db, userId, targetId)) {
+      // In their own room everyone with them already holds a key, so say where keys can be given (review). It names
+      // nothing the owner doesn't know.
+      const inOwn = currentRoom(db, userId)?.thread_id === room.thread_id;
+      return no(inOwn ? `${NOT_TOGETHER} You're in your room: give keys from <#${room.location_id}>.` : NOT_TOGETHER);
+    }
     addRoomKey(db, room.thread_id, targetId);
     return done(`Gave <@${targetId}> a key. They can \`/room enter\` here.`);
   }
@@ -152,7 +157,7 @@ export async function runRoomDisband(interaction: ChatInputCommandInteraction): 
 export async function runRoomKey(interaction: ChatInputCommandInteraction, action: 'grant' | 'revoke'): Promise<void> {
   const target = interaction.options.getUser('user', true).id;
   const db = getDb(interaction.guildId!);
-  // Giving a key, typed in a room's thread the owner can't be in (2026-12-20), as the other room commands.
+  // Giving a key, typed in a room's thread the owner can't be in (2026-12-20), as /give, /steal and /accuse.
   const outside = action === 'grant' && interaction.channelId ? notInRoomReason(db, interaction.user.id, interaction.channelId) : null;
   if (outside) {
     await interaction.editReply(`${outside} Nothing was done.`);

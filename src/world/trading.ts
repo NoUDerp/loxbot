@@ -10,8 +10,8 @@ import { sameArea } from './roomPresence.js';
 import type { Db, Holder, StealOutcome, TradeItem } from '../types.js';
 
 /**
- * Why a give, trade or steal can't reach someone. The same words whether they're at another place or in
- * another area of this one: a private room is never named (2026-12-20).
+ * Why a give, trade, steal or room key can't reach someone. The same words whether they're at another place,
+ * in another area of this one, or have no character: a private room is never named (2026-12-20).
  */
 export const NOT_TOGETHER = "They aren't here with you.";
 
