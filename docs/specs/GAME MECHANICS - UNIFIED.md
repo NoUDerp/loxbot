@@ -425,8 +425,10 @@ location you currently occupy.
       name. With no amount, you're asked to say one.
     - **Give credits (2026-12-20):** offered whenever someone is here and you
       have credits, whether or not you carry anything. The amount is yours, never
-      guessed: with none named, you're asked to say one. The question: "Give 20
-      credits to Vael (@player)? You have 120. They are theirs to keep." Never
+      guessed: with none named, you're asked to say one. More than you have, or
+      someone not here, is refused before the question, as with `/give`. The
+      question: "Give 20 credits to Vael (@player)? You have 120. They are
+      theirs to keep." Never
       narrated: the recipient is pinged without the amount, as with `/give`.
     - **Steal:** the game's own roll (default 50%). Caught: announced, wanted,
       as with `/steal`. Success: you pick the item from a private list, and
@@ -926,8 +928,9 @@ room, or both out in the place's main area ([Ch. 19](#19-private-rooms)).
     or 👎: nothing happens.
   - **Seen:** one line where you are (the room's thread in a room), pinging
     only the recipient: "@Vael, Kestrel hands you some credits." No amount is
-    posted or sent to the AI. A giver's name now on the blocklist shows as
-    "someone".
+    posted or narrated. (Through `/do` the amount typed goes to the AI that reads
+    the request and into the AI log, like any `/do` text.) A giver's name now on
+    the blocklist shows as "someone".
   - **Not earning:** a gift doesn't touch the hourly earning cap.
   - **Knowing each other:** like an item gift, it counts as doing something
     together.

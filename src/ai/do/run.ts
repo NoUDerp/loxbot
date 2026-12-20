@@ -30,6 +30,7 @@ import { confirmRisky } from './risky.js';
 import { missingInputs, recipeParts } from '../../world/crafting.js';
 import { getWantedStatus } from '../../world/law.js';
 import { ROOM_NAME_MAX } from '../../world/rooms.js';
+import { creditGiftProblem } from '../../world/trading.js';
 import { ABILITY_WORDS, refusedReply, type DoMode } from './guide.js';
 import { clarifyQuestion, confirmCraft, confirmDrop, confirmVehicle, interpreterPrompt, narratorPrompt, optionLabel, TEMPLATES } from './prompts.js';
 import { sceneText, type DoScene } from './scene.js';
@@ -326,6 +327,11 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   // 5. Costs and risks are confirmed privately. A risky action runs only on 👍.
   if (run.kind === 'gamble' && run.bet === null) return finish('no-action', TEMPLATES.noBet, null, 'private');
   if (run.kind === 'give_credits' && run.amount === null) return finish('no-action', TEMPLATES.noCredits, null, 'private');
+  // Refused before the question, as /give does (review, 2026-12-20): more than they have, or someone not here.
+  if (run.kind === 'give_credits' && run.amount !== null) {
+    const problem = creditGiftProblem(db, scene.userId, run.person.userId, run.amount);
+    if (problem) return finish('no-action', problem, null, 'private');
+  }
   // A new room's name is the player's own words (2026-12-18): the model's must be in what they typed, and theirs is kept.
   if (run.kind === 'room' && run.action === 'create') {
     const name = ownWords(input.text, run.name);

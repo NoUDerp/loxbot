@@ -49,8 +49,8 @@ describe('/give credits', () => {
     expect(opt?.required ?? false).toBe(false);
   });
 
-  it('asks privately with the exact amount, gives, and pings the recipient where it happened', async () => {
-    const { go, last } = run(30);
+  it('asks privately with the exact amount, gives, and pings the recipient where they both are, not where it was typed', async () => {
+    const { go, last } = run(30, 'off-topic');
     await go();
     expect(prompt.askYesNo).toHaveBeenCalledWith(expect.anything(), 'Give 30 credits to Vael (<@u2>)? You have 100. They are theirs to keep.', { private: true });
     expect(prompt.askChoice).not.toHaveBeenCalled();
@@ -62,7 +62,7 @@ describe('/give credits', () => {
   it("in a room, the ping goes to the room's thread", async () => {
     enterRoomPresence(db, 'u1', 'den', 0);
     enterRoomPresence(db, 'u2', 'den', 0);
-    await run(5, 'den').go();
+    await run(5, 'off-topic').go();
     expect(both()).toEqual([95, 5]);
     expect(gift.postCreditGift).toHaveBeenCalledWith({ fake: true }, db, 'den', 'u1', 'u2');
   });

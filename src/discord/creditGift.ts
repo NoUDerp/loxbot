@@ -2,8 +2,9 @@
  * Credits given (2026-12-20, the user's choice: "ping them, amount hidden"). One
  * code-written line where it happened (the room's thread in a room, else the
  * place's channel), pinging only the recipient: "@Vael, Kestrel hands you some
- * credits." The amount is never posted or sent to the AI; the recipient sees it
- * by checking their credits. Shared by /give credits and /do.
+ * credits." The amount is never posted or narrated (a /do's typed text still
+ * goes to the interpreter and the AI log); the recipient sees it by checking
+ * their credits. Shared by /give credits and /do.
  */
 import { escapeMarkdown, type Client } from 'discord.js';
 import { profileTextProblem } from '../ai/safety/blocklist.js';

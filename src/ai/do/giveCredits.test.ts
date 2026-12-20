@@ -9,12 +9,13 @@ import { describe, expect, it } from 'vitest';
 import { addBalance, getBalance, setPlayerLocation } from '../../db/repositories/players.js';
 import { addRoomKey, createRoom } from '../../db/repositories/rooms.js';
 import type { MovementDeps } from '../../types.js';
+import { getFamiliarity, noteActivity } from '../../world/familiarity.js';
 import { enterRoomPresence } from '../../world/roomPresence.js';
 import { ACTOR, NOW, buildWorld, evalHooks } from '../doEval/world.js';
 import type { Completer } from '../llmClient.js';
 import type { SafetyClassifier } from '../safety/classifier.js';
 import { executeDoAction, type DoOutcome, type RunnableAction } from './execute.js';
-import { ABILITY_WORDS } from './guide.js';
+import { abilitiesHere, ABILITY_WORDS } from './guide.js';
 import { TEMPLATES } from './prompts.js';
 import { confirmRisky, RISKY } from './risky.js';
 import { runDo } from './run.js';
@@ -57,8 +58,9 @@ describe('give_credits: offered, read and asked', () => {
     expect(confirmRisky(db, scene, run)).toBe('Give 30 credits to Vael (<@vael>)? You have 120. They are theirs to keep.');
   });
 
-  it('the guide and /rp name it', () => {
+  it('the guide names it where it is offered', () => {
     expect(ABILITY_WORDS.give_credits).toBe('give credits');
+    expect(abilitiesHere(buildDoScene(buildWorld(), ACTOR, NOW)!)).toContain('give credits');
   });
 });
 
@@ -83,6 +85,14 @@ describe('give_credits: run', () => {
     expect(out).toEqual({ ok: true, privateReply: 'You give 30 credits to Vael.' });
     expect([getBalance(db, ACTOR), getBalance(db, 'vael')]).toEqual([90, 30]);
     expect(log).toEqual([`${ACTOR} gave vael credits in main-complex`]);
+  });
+
+  it('counts as doing something together, as an item gift does', async () => {
+    const { db, run } = setup();
+    noteActivity(db, 'vael', { channelId: 'main-complex', locationId: 'main-complex' }, NOW - 1000); // Vael around lately
+    const before = getFamiliarity(db, 'vael', ACTOR);
+    await run({ person: 'Vael', amount: 1 });
+    expect(getFamiliarity(db, 'vael', ACTOR)).toBeGreaterThan(before);
   });
 
   it("in a room, the ping goes to the room's thread", async () => {
@@ -118,7 +128,7 @@ describe('give_credits through runDo', () => {
     c.withTools = async () => ({ text: null, calls: [call(args)], moderated: false });
     return c;
   };
-  async function go(args: Record<string, unknown>, answer: boolean | null) {
+  async function go(args: Record<string, unknown>, answer: boolean | null, mode?: 'rp') {
     const db = buildWorld();
     const executed: RunnableAction[] = [];
     const asked: string[] = [];
@@ -129,6 +139,7 @@ describe('give_credits through runDo', () => {
       ask: { choice: async () => 0, yesNo: async (q) => { asked.push(q); return answer; } },
       execute: async (a) => { executed.push(a); return done; },
       vehicleFare: () => null,
+      ...(mode ? { mode } : {}),
     });
     return { r, executed, asked };
   }
@@ -140,7 +151,21 @@ describe('give_credits through runDo', () => {
     expect(executed).toEqual([]);
   });
 
-  it('runs only on 👍, and posts nothing itself (the ping is the hook\'s)', async () => {
+  it('more than they have, or someone gone: refused before any question (review)', async () => {
+    const over = await go({ person: 'Vael', amount: 500 }, true);
+    expect(over.r).toMatchObject({ stage: 'no-action', privateReply: 'You only have 120 credits.', publicPost: null });
+    expect(over.asked).toEqual([]);
+    expect(over.executed).toEqual([]);
+  });
+
+  it('/rp turns it down as a game action', async () => {
+    const r = await go({ person: 'Vael', amount: 30 }, true, 'rp');
+    expect(r.r).toMatchObject({ privateReply: TEMPLATES.rpGameAction('give credits') });
+    expect(r.asked).toEqual([]);
+    expect(r.executed).toEqual([]);
+  });
+
+  it('runs only on 👍', async () => {
     const yes = await go({ person: 'Vael', amount: 30 }, true);
     expect(yes.asked).toEqual(['Give 30 credits to Vael (<@vael>)? You have 120. They are theirs to keep.']);
     expect(yes.executed.map((a) => a.kind)).toEqual(['give_credits']);

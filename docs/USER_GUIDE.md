@@ -227,7 +227,8 @@ sheet. The welcome says when this applies to you.
   private room, that means someone in the same room (see *Being in a room*).
 - **Giving credits:** `/give to:@player credits:20` gives them 20 of your
   credits. You're asked 👍/👎 first, privately, with the amount and what you
-  have; you can't give more than you have. Then they're pinged where you are:
+  have; you can't give more than you have, and through `/do` too that's said
+  before any question. Then they're pinged where you are:
   "@Vael, Kestrel hands you some credits." The amount isn't posted; they see
   it with `/balance`. A gift doesn't count as earning. Through `/do`: "give
   Vael 20 credits"; with no amount named, you're asked to say one.
@@ -454,12 +455,12 @@ detail of a long `/do` makes it into the line.
   roleplay.
 - **What others see.** Buying, selling, giving items, gambling and trades are
   narrated in the channel, credits included. Giving credits isn't narrated:
-  the one you give to is pinged, and the amount stays private. Saying *how* you do something
+  the one you give to is pinged, and the amount isn't posted. Saying *how* you do something
   can't add money: if the narration of another action mentions credits, even
   ones your *how* brought up, the plain line is posted instead. Plain roleplay
-  ("I count my credits") may still mention them. `/sell`, `/give` and `/play`
-  answer only you (`/buy` shows its list in the channel, but the purchase
-  itself stays private). A successful theft is never posted: you pick
+  ("I count my credits") may still mention them. `/sell`, `/give` (for an
+  item) and `/play` answer only you (`/buy` shows its list in the channel, but
+  the purchase itself stays private). A successful theft is never posted: you pick
   what to take from a private list. Getting caught, an accusation and an
   apprehension are announced, as with the commands.
 - **Trades** ask the other player in the channel, with a ping, and they have

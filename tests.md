@@ -1165,8 +1165,12 @@ A has 100 credits and nothing in their pack; B is at the same place.
   same ping; no narration.
 - [ ] `/do give B some money` → "How much? Say it with an amount…"; nothing
   asked.
+- [ ] `/do give B 500 credits` → "You only have …"; nothing asked.
 - [ ] `/do count out 20 credits on the table` → narrated roleplay; no question.
-- [ ] `/give to:@B` with no credits → the item picker, as before.
+- [ ] `/give to:@B` with no credits (A's pack empty) → "You have nothing to
+  give."; give A an item first → the item picker, as before.
+- [ ] `/give to:@B credits:5` typed in an unrelated channel → the ping still
+  goes to the place's channel (or the room's thread), not there.
 
 ## Regression smoke (any release)
 

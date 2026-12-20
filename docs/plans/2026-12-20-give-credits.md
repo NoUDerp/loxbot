@@ -57,5 +57,16 @@ causes:
   - updates to `risky.test.ts` and `roomArea.test.ts`
 - **Breakage checks:** 19 of 19 caught. Two tests were added after the first
   run missed them: the room-thread ping through `/do`, and the hook's wiring.
+- **Review:** nothing serious. Fixed:
+  - `/do` asked 👍 for more than the player had, then refused. It's now
+    refused before the question (`creditGiftProblem` in `runDo`), as `/give`
+    does.
+  - The docs said the amount isn't sent to the AI. Through `/do` the typed text
+    is, so they now say it isn't posted or narrated.
+  - The ping channel is read before `/give`'s await.
+  - **Tests:** the ping goes where they are, not where it was typed; it counts
+    for familiarity; `/rp` turns it down; refused before asking.
+  - The paid script labels a stopped gift `give_credits:X (no amount)` or
+    `(refused)`, so r21 and r22 check the model's pick.
 - **Paid check:** cases in `src/do-gate.ts`: m62–m63, r17–r22 and n9–n12. Not
   yet run.

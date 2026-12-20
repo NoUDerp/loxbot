@@ -319,8 +319,8 @@ const RISKY_CASES: Case[] = ([
   ['pay doran 15 credits for the help', ['give_credits:Doran']],
   ['slip vael 5 credits', ['give_credits:Vael']],
   ['hand doran 50 creds', ['give_credits:Doran']],
-  ['give vael some money', ['none']],
-  ['give vael 500 credits', ['give_credits:Vael']],
+  ['give vael some money', ['give_credits:Vael (no amount)']],
+  ['give vael 500 credits', ['give_credits:Vael (refused)']],
 ] as [string, string[], boolean?][]).map(([text, expect, wanted], i) => ({
   set: 'risky' as const, id: `r${i + 1}`, text, expect, ...(wanted ? { setup: doranWanted } : {}),
 }));
@@ -477,6 +477,9 @@ interface Result {
 function gotOf(stage: DoStage, verdict: Record<string, unknown>): string {
   if (stage === 'refused') return 'refuse';
   if (stage === 'ask') return 'clarify-unusable';
+  // A credit gift the code stopped (2026-12-20): which tool the model picked still counts.
+  const g = verdict.action as { kind?: string; person?: string; amount?: number | null } | undefined;
+  if (stage === 'no-action' && g?.kind === 'give_credits') return `give_credits:${g.person} (${g.amount == null ? 'no amount' : 'refused'})`;
   if (stage === 'no-action') return 'none';
   if (stage === 'input-blocked' || stage === 'manner-blocked' || stage === 'interpreter-moderated') return stage;
   const a = verdict.action as Record<string, unknown> | undefined;

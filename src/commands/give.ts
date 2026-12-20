@@ -53,8 +53,9 @@ const give: Command = {
         return;
       }
       const r = giveCredits(db, userId, target.id, credits, Date.now());
-      await interaction.editReply({ content: r.ok ? `You give ${credits} credits to ${target}.` : `Cannot give: ${r.reason}`, components: [] });
+      // Where they both are now, read before any await (review): the room's thread in a room, else the place.
       const channel = r.ok ? areaChannel(db, userId) : null;
+      await interaction.editReply({ content: r.ok ? `You give ${credits} credits to ${target}.` : `Cannot give: ${r.reason}`, components: [] });
       if (channel) await postCreditGift(interaction.client, db, channel, userId, target.id);
       return;
     }
