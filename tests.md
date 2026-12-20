@@ -1114,14 +1114,16 @@ The same three players: A and B in A's room, C out in the main area.
 
 ## 38. `/accuse` and `/apprehend` follow the room (2026-12-20)
 
-A and B in A's room, C out in the main area; B and C are wanted (a caught
-`/steal`, or `/accuse`).
+A and B in A's room, C out in the main area. Only C is wanted (a caught
+`/steal`, or another player's `/accuse`); B isn't.
 
 - [ ] In the room's thread, A `/accuse player:@C` → "Cannot accuse: They are
-  not here." Nothing is announced, and A can accuse B right away (no
-  cooldown spent).
-- [ ] In the room's thread, A `/accuse player:@B` → announced **in the room's
-  thread**; `/wanted` lists B.
+  not here." Nothing is announced. Then, right away, A `/accuse player:@B`
+  there → it works (the refused try spent no cooldown), it's announced **in
+  the room's thread**, and `/wanted` now lists B.
+- [ ] Another room: D and E in D's room, E not wanted. D `/do text: accuse E of
+  theft` → after 👍, announced **in the room's thread**, not the place's
+  channel.
 - [ ] In the room's thread, A `/apprehend player:@C` → "Cannot apprehend: They
   are not here." C is unharmed. A `/apprehend player:@B` there → B is taken
   down; the "apprehends the wanted" line posts in the **place's channel**, and

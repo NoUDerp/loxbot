@@ -73,7 +73,8 @@ export async function afterPayFine(db: Db, s: LawSinks, userId: string, res: { p
 export function doHooks(client: Client, guild: Guild | null, db: Db, movement: MovementDeps, sinks = discordLawSinks(client, guild, db)): DoHooks {
   return {
     caughtStealing: (thief, victim, loc) => afterCaughtStealing(db, sinks, thief, victim, loc),
-    accused: (accuser, target, loc) => afterAccuse(db, sinks, accuser, target, loc),
+    // Announced where the two are (review, 2026-12-20): the room's thread in a room; the mod feed still names the place.
+    accused: (accuser, target, loc, channel) => afterAccuse(db, sinks, accuser, target, loc, (content) => sinks.post(channel, content)),
     apprehended: (by, target, res) => afterApprehend(db, sinks, movement, by, target, res),
     paidFine: (userId, res) => afterPayFine(db, sinks, userId, res),
     room: roomHooks(client, db),

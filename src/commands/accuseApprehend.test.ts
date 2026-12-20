@@ -62,6 +62,10 @@ describe('/accuse follows the room', () => {
     expect(r.last()).toBe('You accuse <@u2>. They are now WANTED.');
     expect(getWanted(db, 'u2')).toBeDefined();
     expect(law.afterAccuse).toHaveBeenCalledTimes(1);
+    // Its announcement is the command's follow-up: posted in the thread it was typed in.
+    const post = (law.afterAccuse.mock.calls[0] as unknown[])[5] as (c: string) => Promise<unknown>;
+    await post('announced');
+    expect(r.raw.followUp).toHaveBeenCalledWith({ content: 'announced' });
   });
 
   it('refuses someone out in the main area: no cooldown, nothing announced', async () => {
@@ -88,6 +92,9 @@ describe('/apprehend follows the room', () => {
     await apprehend.execute(r.interaction);
     expect(r.last()).toBe('You apprehend Vael. Justice is served.');
     expect(law.afterApprehend).toHaveBeenCalledTimes(1);
+    // Announced in the place's channel; the corpse lies on the place's ground (review, 2026-12-20).
+    expect((law.afterApprehend.mock.calls[0] as unknown[])[5]).toMatchObject({ fromLocationId: 'dock' });
+    expect(db.prepare("SELECT location_id FROM corpses WHERE owner_id = 'u2'").all()).toEqual([{ location_id: 'dock' }]);
   });
 
   it('refuses a wanted character out in the main area: no one is killed', async () => {
@@ -117,4 +124,32 @@ it("through the router: /apprehend typed in the place's channel takes you out of
   await interactionCreate.execute(r.raw);
   expect(r.last()).toBe('Cannot apprehend: They are not here.');
   expect(getPlayer(db, 'u2')).toMatchObject({ state: 'active', current_location_id: 'dock' });
+});
+
+function routed(r: ReturnType<typeof run>, name: string, command: unknown) {
+  Object.assign(r.raw, {
+    commandName: name, replied: false, deferred: false, client: { commands: new Map([[name, command]]) },
+    isAutocomplete: () => false, isChatInputCommand: () => true, isMessageContextMenuCommand: () => false, isButton: () => false,
+    deferReply: vi.fn(async () => {}), reply: vi.fn(async () => {}),
+  });
+  return r.raw;
+}
+
+it("through the router: /accuse typed in the room's thread puts you in it first, so someone in it can be accused (review)", async () => {
+  db.prepare("DELETE FROM room_presence WHERE user_id = 'u1'").run(); // Kestrel out in the main area
+  db.prepare("DELETE FROM wanted WHERE user_id = 'u2'").run();
+  const r = run('u1', 'den', 'u2');
+  await interactionCreate.execute(routed(r, 'accuse', accuse));
+  expect(r.last()).toBe('You accuse <@u2>. They are now WANTED.');
+  expect(getWanted(db, 'u2')).toBeDefined();
+});
+
+it('someone whose key was taken counts as out in the main area, even with a stale record (review)', async () => {
+  db.prepare("DELETE FROM room_keys WHERE user_id = 'u2'").run(); // the room_presence row is left behind
+  const fromRoom = run('u1', 'den', 'u2');
+  await apprehend.execute(fromRoom.interaction);
+  expect(fromRoom.last()).toBe('Cannot apprehend: They are not here.');
+  const fromMain = run('u3', 'dock', 'u2');
+  await apprehend.execute(fromMain.interaction);
+  expect(fromMain.last()).toBe('You apprehend Vael. Justice is served.');
 });
