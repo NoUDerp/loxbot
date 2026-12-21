@@ -495,18 +495,24 @@ location you currently occupy.
     `/rp` guide. `/ai audit` marks them "/rp".
   - **Someone named who isn't here** (2026-12-21, live report: "give <name>
     100 credits", with that character at another place, became "steal from
-    whom?" among those here). When the player's words name a living character
-    (their full name, or a part no one else shares; a place's, item's or
-    creature's words never count) who isn't in the player's area (another
-    place, a private room, or travelling), and the AI's pick is aimed at a
-    person (give, credits, trade, steal, accuse, apprehend, look over) or asks
-    which person, and the person it's aimed at isn't one the words name, the
-    reply is "<name> isn't here with you." and nothing runs. The same reply
-    replaces "That didn't come through" when the AI's pick came to nothing
-    (paid check: "hand marrow my ore" sometimes did). The name is shown
-    as registered, never as formatting. Code decides; the AI is never asked to
-    guess. Roleplay about them, room keys (a key is taken back from anyone),
-    and an action at someone here who is named run as before.
+    whom?" among those here). When the AI's pick is aimed at a person (give,
+    credits, trade, steal, accuse, apprehend, look over, a room key) or asks
+    which person, it is stopped if either the AI named as its person a living
+    character who isn't in the player's area (another place, a private room,
+    or travelling), or the player's words name such a character and name no
+    one who is here, by name or by "him", "her", "them" and the like. The
+    reply is /give's: "They aren't here with you." (no name: echoing it
+    turned a partial spelling into a living character's full name). Nothing
+    runs and nothing is asked. Names count as for those here (a full name, or
+    a part no one else elsewhere shares; a word of this place, its items or
+    creatures never); someone here counts by any part of their name, short
+    ones too. Code decides; the AI is never asked to guess. An action at
+    someone here runs as before, with its 👍/👎 first (review: "accuse him of
+    robbing <name>" or a name here shared with someone elsewhere was
+    blocked). Roleplay about them, taking a key back, and a pick that came to
+    nothing keep their own replies. Known gaps: a lowercase name that is an
+    everyday word ("wren") isn't read as a name; nor is a name part two
+    characters elsewhere share.
   - **A newer `/do` stops one waiting on an answer** (2026-12-21, the user:
     "new actions should cancel pending actions that are pending on a
     response"; a dismissed private question held `/do` for its 60 s). If the

@@ -9,7 +9,6 @@ import { SAFETY_RULES, SCENE_RULE, SELF_RULE, SETTING_RULE, sceneBlock } from '.
 import { PLAYER_PRONOUN_RULE, PRONOUN_RULE } from '../pronouns.js';
 import { DEFAULT_STYLE, describeRule, voiceBlock, type NarrationStyle } from '../style.js';
 import { quotedNames } from '../young.js';
-import { plainName } from '../../lib/plainName.js';
 import type { DoScene, SceneItem } from './scene.js';
 import { MANNER_WORDS, type ActionName, type DoAction } from './tools.js';
 
@@ -133,8 +132,11 @@ export const TEMPLATES = {
   rpGameAction: (words: string | null) =>
     `That reads as a game action${words ? ` (${words})` : ''}, so \`/rp\` won't do it. Use \`/do\` or \`/i\` for that.`,
   ask: 'Could you say that more exactly — which place, item or creature?',
-  /** A /do aimed at a character the player named who isn't in their area (2026-12-21); the name as registered. */
-  notHere: (name: string) => `${plainName(name)} isn't here with you.`,
+  /**
+   * A /do aimed at a character the player named who isn't in their area (2026-12-21). /give's words, and no
+   * name (review: echoing the registered name turned a partial spelling into a living character's full name).
+   */
+  notHere: "They aren't here with you.",
   failed: "That didn't come through. Try saying it another way, or use the game's own commands.",
   unavailable: "The world can't take free-form actions right now — use the game's own commands.",
   noVehicle: (place: string) => `No vehicle runs to ${place} from here. Walk instead?`,

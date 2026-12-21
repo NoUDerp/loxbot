@@ -1404,11 +1404,11 @@ describe('a person named who isn\'t here (2026-12-21: "give <name> 100 credits" 
     createPlayer(s.db, { userId: 'marrow', characterName: 'Marrow', species: 'human', locationId: 'abrogate-mine', now: 0 });
     return s;
   }
-  const reply = (name: string) => TEMPLATES.notHere(name);
+  const notHere = TEMPLATES.notHere;
 
   it('a give of credits the AI could only answer with "which one?": says so, asks nothing', async () => {
     const { deps, executed, asked, audit } = away({ text: 'give marrow 100 credits', interpreter: interpreter('clarify', { action: 'give_credits', options: ['Vael', 'Doran'] }).c });
-    expect(await runDo(deps)).toMatchObject({ stage: 'not-here', privateReply: reply('Marrow'), publicPost: null });
+    expect(await runDo(deps)).toMatchObject({ stage: 'not-here', privateReply: notHere, publicPost: null });
     expect(asked).toEqual([]);
     expect(executed).toEqual([]);
     expect(audit().outcome).toBe('private');
@@ -1417,20 +1417,27 @@ describe('a person named who isn\'t here (2026-12-21: "give <name> 100 credits" 
 
   it('the reported case: a "steal from whom?" among those here is never asked', async () => {
     const { deps, executed, asked } = away({ text: 'give 100 credits to marrow', interpreter: interpreter('clarify', { action: 'steal', options: ['Vael', 'Doran'] }).c });
-    expect((await runDo(deps)).privateReply).toBe(reply('Marrow'));
+    expect((await runDo(deps)).privateReply).toBe(notHere);
     expect(asked).toEqual([]);
     expect(executed).toEqual([]);
   });
 
-  it('an action aimed at someone else here instead: nothing runs', async () => {
-    const { deps, executed } = away({ text: 'steal from marrow', interpreter: interpreter('steal', { person: 'Doran' }).c });
-    expect((await runDo(deps)).privateReply).toBe(reply('Marrow'));
+  it('an action at someone here, when the words name only someone elsewhere: nothing runs, nothing is asked', async () => {
+    const { deps, executed, asked } = away({ text: 'steal from marrow', interpreter: interpreter('steal', { person: 'Doran' }).c });
+    expect((await runDo(deps)).privateReply).toBe(notHere);
     expect(executed).toEqual([]);
+    expect(asked).toEqual([]);
   });
 
-  it('a person the AI couldn\'t find here: the same reply, not "that didn\'t come through"', async () => {
-    const { deps } = away({ text: 'look marrow over', interpreter: interpreter('look_at', { person: 'Marrow' }).c });
-    expect((await runDo(deps)).privateReply).toBe(reply('Marrow'));
+  it('the AI naming someone elsewhere as the person: the same reply, not "that didn\'t come through"', async () => {
+    const { deps } = away({ text: 'look over the trader', interpreter: interpreter('look_at', { person: 'Marrow' }).c });
+    expect((await runDo(deps)).privateReply).toBe(notHere);
+  });
+
+  it('a key to the room for someone elsewhere: the same reply', async () => {
+    const { deps, executed } = away({ text: 'give marrow a key to my room', interpreter: interpreter('room', { action: 'key', person: 'Doran' }).c });
+    expect((await runDo(deps)).privateReply).toBe(notHere);
+    expect(executed).toEqual([]);
   });
 
   it('someone here who is named runs as usual, whoever else the words name', async () => {
@@ -1439,29 +1446,33 @@ describe('a person named who isn\'t here (2026-12-21: "give <name> 100 credits" 
     expect(executed).toMatchObject([{ kind: 'give', person: { userId: 'vael' } }]);
   });
 
-  it('nothing usable came of it (no tool, an unusable "which one?"): the same reply, not "that didn\'t come through" (paid check)', async () => {
-    const unusable = away({ text: 'hand marrow my ore', interpreter: interpreter('clarify', { action: 'drop', options: ['Nothing'] }).c });
-    expect((await runDo(unusable.deps)).privateReply).toBe(reply('Marrow'));
-    const none = away({ text: 'look marrow over', interpreter: interpreter(null).c });
-    expect((await runDo(none.deps)).privateReply).toBe(reply('Marrow'));
-  });
-
-  it('a room with no name given still asks for one, whoever the words name', async () => {
-    const { deps } = away({ text: 'make a room for marrow and me', interpreter: interpreter('room', { action: 'create' }).c });
-    expect((await runDo(deps)).privateReply).toBe(TEMPLATES.roomName);
-  });
-
-  it('a usable action at no one (a sale) runs as before: its own question comes first', async () => {
-    const { deps, executed } = away({ text: 'hand marrow my ore', interpreter: interpreter('sell', { item: 'Ferrite Ore' }).c, outcome: drank });
+  it("someone here is still named when another character elsewhere shares the name (review)", async () => {
+    const { db, deps, executed } = away({ text: 'give vael my ore, the ore marrow sold me', interpreter: interpreter('give', { person: 'Vael', item: 'Ferrite Ore' }).c, outcome: drank });
+    createPlayer(db, { userId: 'vael-dorn', characterName: 'Vael Dorn', species: 'human', locationId: 'abrogate-mine', now: 0 });
     await runDo(deps);
-    expect(executed).toMatchObject([{ kind: 'sell' }]);
+    expect(executed).toMatchObject([{ kind: 'give', person: { userId: 'vael' } }]);
   });
 
-  it('someone here who is named is never told to be elsewhere, whoever the AI aimed at', async () => {
-    const { deps, executed } = away({ text: 'steal from vael', interpreter: interpreter('steal', { person: 'Doran' }).c, outcome: drank });
-    const out = await runDo(deps);
-    expect(out.stage).not.toBe('not-here');
-    expect(executed).toMatchObject([{ kind: 'steal' }]);
+  it('a short name here counts (review): "bo"', async () => {
+    const { db, deps, executed } = away({ text: 'give bo the ore marrow sold me', interpreter: interpreter('give', { person: 'Bo', item: 'Ferrite Ore' }).c, outcome: drank });
+    createPlayer(db, { userId: 'bo', characterName: 'Bo', species: 'human', locationId: 'main-complex', now: 0 });
+    deps.scene = buildDoScene(db, ACTOR, NOW)!;
+    await runDo(deps);
+    expect(executed).toMatchObject([{ kind: 'give', person: { userId: 'bo' } }]);
+  });
+
+  it('"him", "her", "them" may be someone here (review): the AI\'s pick stands, and its question comes first', async () => {
+    const { deps, asked, executed } = away({ text: 'accuse him of robbing marrow', interpreter: interpreter('accuse', { person: 'Doran' }).c, outcome: drank });
+    await runDo(deps);
+    expect(asked.join(' ')).toContain('Doran');
+    expect(executed).toMatchObject([{ kind: 'accuse', person: { userId: 'doran' } }]);
+  });
+
+  it('a pick that came to nothing keeps its own reply: an unknown place named after someone is no person (review)', async () => {
+    const { deps } = away({ text: "go to Marrow's Rest", interpreter: interpreter('move', { destination: "Marrow's Rest" }).c });
+    expect((await runDo(deps)).privateReply).not.toBe(notHere);
+    const none = away({ text: 'look marrow over', interpreter: interpreter(null).c });
+    expect((await runDo(none.deps)).privateReply).toBe(TEMPLATES.failed);
   });
 
   it('roleplay about someone who isn\'t here is still roleplay', async () => {
@@ -1477,12 +1488,16 @@ describe('a person named who isn\'t here (2026-12-21: "give <name> 100 credits" 
     createRoom(db, { threadId: 't-den', ownerId: 'wren', locationId: 'main-complex', name: 'The Den' });
     enterRoomPresence(db, 'wren', 't-den', NOW);
     deps.scene = buildDoScene(db, ACTOR, NOW)!;
-    const out = await runDo(deps);
-    expect(out.privateReply).toBe(reply('Wren'));
-    expect(out.privateReply).not.toContain('Den');
+    expect((await runDo(deps)).privateReply).toBe(notHere);
   });
 
-  it('a name that is only a word in the scene (a place, an item) is never a person', async () => {
+  it('a travelling character counts as not here (review)', async () => {
+    const { db, deps } = away({ text: 'give 5 credits to marrow', interpreter: interpreter('clarify', { action: 'steal', options: ['Vael', 'Doran'] }).c });
+    setPlayerLocation(db, 'marrow', null);
+    expect((await runDo(deps)).privateReply).toBe(notHere);
+  });
+
+  it('a name that is only a word in the scene (an item here) is never a person', async () => {
     // Ferrite Ore is carried here: "ferrite" is the item's word, not the character's name.
     const { db, deps, asked } = away({ text: 'steal some ferrite ore', interpreter: interpreter('clarify', { action: 'steal', options: ['Vael', 'Doran'] }).c });
     createPlayer(db, { userId: 'ferrite', characterName: 'Ferrite', species: 'human', locationId: 'abrogate-mine', now: 0 });
@@ -1497,12 +1512,12 @@ describe('a person named who isn\'t here (2026-12-21: "give <name> 100 credits" 
     expect(asked[0]).toContain('Vael | Doran');
   });
 
-  it('/rp turns a game action down as before', async () => {
+  it('/rp turns a game action down as before, before this check', async () => {
     const { deps } = away({ text: 'steal from marrow', mode: 'rp', interpreter: interpreter('steal', { person: 'Doran' }).c });
-    expect((await runDo(deps)).privateReply).not.toBe(reply('Marrow'));
+    expect(await runDo(deps)).toMatchObject({ stage: 'rp-game-action' });
   });
 
-  it('the name is shown as typed at registration, never as formatting', () => {
-    expect(TEMPLATES.notHere('*Kes_')).toBe('\\*Kes\\_ isn\'t here with you.');
+  it('never names anyone: the same words as /give, so no spelling turns up a name (review)', () => {
+    expect(TEMPLATES.notHere).toBe("They aren't here with you.");
   });
 });

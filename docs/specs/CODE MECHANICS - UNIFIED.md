@@ -1529,18 +1529,18 @@ the content-safety layer (§7c) before it is posted.
       `ROOM_NAMED_LINE` (that a room is named, never which; paid check: without
       it, "go into the back office" was refused or a look). The tool says to
       call enter even when no room is named, never clarify.
-      `namedAway(db, scene, text, mask, action, aimed)` (2026-12-21) runs
-      right after the `/rp` check, before any clarify is asked: when `aimed`
-      (the call's name, or a clarify's `action`) is in `AT_A_PERSON` (give,
-      give_credits, trade, steal, accuse, apprehend, look_at; rooms aren't),
-      it matches the typed text against `listActiveCharacters(db)` (every
-      active character but the actor) with `mentionedPeople` and the scene
-      mask; the first named who isn't in `scene.people` gives
-      `finish('not-here', TEMPLATES.notHere(name))`, unless the action's
-      `person` is one of those named. It also fires on any `invalid` action
-      (no tool, unreadable, an unusable clarify) whose call isn't `room` (a
-      room with no name still gets `TEMPLATES.roomName`). `TEMPLATES.notHere` escapes the name
-      (`plainName`). The paid script's `marrowAway` cases (m64–m71) cover it.
+      `namedAway(db, scene, text, mask, action, call)` (2026-12-21) runs
+      right after the `/rp` check, before any clarify is asked. `aimOf(call)`:
+      the tool, a clarify's `action`, or `room:key`; only those in
+      `AT_A_PERSON` (give, give_credits, trade, steal, accuse, apprehend,
+      look_at, room:key) are checked. `elsewhere` is `listActiveCharacters`
+      minus the actor and `scene.people`. True when the call's `person` arg
+      didn't resolve and `mentionedPeople` finds someone elsewhere in it, or
+      when `mentionedPeople(text, elsewhere)` finds someone and
+      `mayNamePeople(text, scene.people)` finds no one and `POINTERS`
+      (he/him/she/her/they/them/xe/ze/fae…) doesn't match. Then
+      `finish('not-here', TEMPLATES.notHere)` ("They aren't here with you.").
+      The paid script's `marrowAway` cases (m64–m71) cover it.
       `ownWords` matches whole words (`\p{L}\p{N}` lookarounds, `iu`) and
       returns the typed spelling. `/room create`'s option has `max_length`
       100 (`ROOM_NAME_MAX`). A loot's `keep` names the dead character. Loot, craft, pillage and charter are in clarify's `ACTIONS`.

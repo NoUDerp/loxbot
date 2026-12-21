@@ -147,27 +147,41 @@ function describe(a: DoAction): unknown {
  * room's): found in what they typed (case aside, quotes trimmed), returned as
  * they wrote it; null when it isn't there or is too long for a room.
  */
-/** The actions aimed at one other character (rooms aside: a key is taken back from anyone, wherever they are). */
-const AT_A_PERSON = new Set(['give', 'give_credits', 'trade', 'steal', 'accuse', 'apprehend', 'look_at']);
+/** The actions aimed at one other character; `room:key` is giving a key (taking one back works on anyone, anywhere). */
+const AT_A_PERSON = new Set(['give', 'give_credits', 'trade', 'steal', 'accuse', 'apprehend', 'look_at', 'room:key']);
+/** Words that point at someone without naming them: the AI may have read someone here from them (review). */
+const POINTERS = /\b(?:he|him|his|she|her|hers|they|them|their|theirs|xe|xem|xyr|ze|zir|hir|fae|faer)\b/i;
+
+/** What the AI's pick is aimed at: its tool, a clarify's action, or `room:key`. */
+export function aimOf(call: { name: string; args: unknown } | undefined): string | undefined {
+  if (!call) return undefined;
+  const args = (call.args ?? {}) as { action?: unknown };
+  if (call.name === 'clarify') return String(args.action ?? '');
+  if (call.name === 'room') return args.action === 'key' ? 'room:key' : 'room';
+  return call.name;
+}
 
 /**
- * The name of a character the player's words name who isn't in their area, when the action is aimed at a
- * person (or asks which one) and not at someone the words name, or when nothing usable came of the words (no
- * tool, a broken one, a "which one?" the game can't ask; paid check: "hand marrow my ore" became those). Null:
- * nothing to stop. Names are matched as for those here (`mentionedPeople`: full names, or a part no one else
- * shares; the scene's own words never). Rooms never: a key is taken back from anyone, and a room with no name
- * given is asked for one.
+ * Whether a pick aimed at a person (or asking which one) is at someone who isn't in the player's area
+ * (2026-12-21). Either the AI named them as its person, or the words name a living character who isn't here
+ * and name no one who is, by name or by "him"/"her"/... (review: an action at someone here must run, its
+ * question first). Names as `mentionedPeople` reads them (full names, or a part no one else shares; the
+ * scene's own words never), over those elsewhere only, so a name here shared with someone elsewhere still
+ * names the one here; those here as `mayNamePeople` reads them (short names too).
  */
-export function namedAway(db: Db, scene: DoScene, text: string, mask: string[], action: DoAction, aimed: string | undefined): string | null {
-  const atPerson = aimed !== undefined && AT_A_PERSON.has(aimed);
-  if (!atPerson && !(action.kind === 'invalid' && aimed !== 'room')) return null;
-  const everyone = listActiveCharacters(db).filter((p) => p.userId !== scene.userId);
-  const named = mentionedPeople(text, everyone, { actor: scene.actor, mask });
-  const here = new Set((scene.people ?? []).map((p) => p.userId));
-  const away = named.find((id) => !here.has(id));
-  if (!away) return null;
-  if ('person' in action && named.includes(action.person.userId)) return null;
-  return everyone.find((p) => p.userId === away)!.name;
+export function namedAway(db: Db, scene: DoScene, text: string, mask: string[], action: DoAction, call: { name: string; args: unknown } | undefined): boolean {
+  const aimed = aimOf(call);
+  if (!aimed || !AT_A_PERSON.has(aimed)) return false;
+  const people = scene.people ?? [];
+  const here = new Set(people.map((p) => p.userId));
+  const elsewhere = listActiveCharacters(db).filter((p) => p.userId !== scene.userId && !here.has(p.userId));
+  if (!elsewhere.length) return false;
+  const opts = { actor: scene.actor, mask };
+  // The AI's own person: someone elsewhere (never shown; only whether it names them).
+  const slot = (call!.args as { person?: unknown } | null)?.person;
+  if (typeof slot === 'string' && !('person' in action) && mentionedPeople(slot, elsewhere, opts).length) return true;
+  if (!mentionedPeople(text, elsewhere, opts).length) return false;
+  return mayNamePeople(text, people, opts).length === 0 && !POINTERS.test(text);
 }
 
 /** Added to the scene when the player's words name a room they may enter: that one is named, never which. */
@@ -287,8 +301,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   }
   // Someone named who isn't here (2026-12-21: "give <name> 100 credits", with them elsewhere, became "steal from
   // whom?" among those here). Code decides: the AI is never left to pick another target, or to ask among others.
-  const away = namedAway(db, scene, input.text, sceneNames, action, call?.name === 'clarify' ? String((call.args as { action?: unknown } | null)?.action ?? '') : call?.name);
-  if (away) return finish('not-here', TEMPLATES.notHere(away), null, 'private');
+  if (namedAway(db, scene, input.text, sceneNames, action, call)) return finish('not-here', TEMPLATES.notHere, null, 'private');
   // A room with no name given (2026-12-18, paid check): they're asked to name it themselves.
   if (action.kind === 'invalid' && action.reason === 'no room name') return finish('no-action', TEMPLATES.roomName, null, 'private');
   if (action.kind === 'invalid') {

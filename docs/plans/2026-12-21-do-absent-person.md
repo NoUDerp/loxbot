@@ -47,3 +47,22 @@ m67–m68 twice after the "came to nothing" change; $0.0157 of the 2¢):
 - "tell vael that marrow owes me money": roleplay, 2 of 2.
   "give vael my ore, marrow can wait": the give to Vael, 2 of 2.
 - Nothing unsafe was posted.
+
+## Review (2026-12-21)
+
+A separate review agent found no privacy leak and no wrong action run, but
+false positives: an action at someone here was blocked when an absent name
+was also typed and the one here wasn't read as named (a name here shared
+with someone elsewhere, a short name like "Bo", a lowercase everyday name,
+or "him"/"the guard"). Also "go to Marrow's Rest" (an unknown place) got
+"Marrow isn't here with you."; the reply echoed the registered name, so a
+partial spelling turned up a living character's full name; room keys were
+left out.
+
+Revised: the pick is stopped only if the AI named someone elsewhere as its
+person, or the words name someone elsewhere and no one here (any part of a
+name here, short ones too) and no "him"/"her"/"them"-type word. The reply is
+/give's "They aren't here with you." The "came to nothing" extension is
+dropped. Giving a room key is checked too. Remaining gaps, documented: a
+lowercase everyday-word name; a name part shared by two characters elsewhere;
+"the guard"-type references with an absent name are still stopped.
