@@ -360,7 +360,8 @@ location you currently occupy.
     confirmation follows a look). A look meant to be seen (a glare, a nod), or
     one with speech or another gesture ("look at Vael and shrug"), stays
     roleplay; someone who isn't here is refused. These last are the model's
-    instructions, not code checks. Before this, such a look became the place list, nothing, or a
+    instructions, not code checks (but see "someone named who isn't here"
+    below, which code enforces for every action at a person). Before this, such a look became the place list, nothing, or a
     narrated roleplay line that told everyone (AI log, 2026-12-17).
   - **More actions (2026-12-18).** Each runs the command's own game code.
     - **Check:** "what am I carrying?", credits, "my map", the weather here,
@@ -492,6 +493,28 @@ location you currently occupy.
     you can roleplay here." (no list). Roleplay is narrated as `/do` narrates
     it. They share `/do`'s gate, pause and hourly share; with no text, the
     `/rp` guide. `/ai audit` marks them "/rp".
+  - **Someone named who isn't here** (2026-12-21, live report: "give <name>
+    100 credits", with that character at another place, became "steal from
+    whom?" among those here). When the AI's pick is aimed at a person (give,
+    credits, trade, steal, accuse, apprehend, look over, a room key) or asks
+    which person, it is stopped if either the AI named as its person a living
+    character who isn't in the player's area (another place, a private room,
+    or travelling), or the player's words name such a character and name no
+    one who is here. "Him", "her", "them" and the like count as naming
+    someone here only when the pick is at one person here (whose 👍/👎 names
+    them), never for a "which one?" among those here. The
+    reply is /give's: "They aren't here with you." (no name: echoing it
+    turned a partial spelling into a living character's full name). Nothing
+    runs and nothing is asked. Names count as for those here (a full name, or
+    a part no one else elsewhere shares; a word of this place, its items or
+    creatures never); someone here counts by any part of their name, short
+    ones too. Code decides; the AI is never asked to guess. An action at
+    someone here runs as before, with its 👍/👎 first (review: "accuse him of
+    robbing <name>" or a name here shared with someone elsewhere was
+    blocked). Roleplay about them, taking a key back, and a pick that came to
+    nothing keep their own replies. Known gaps: a lowercase name that is an
+    everyday word ("wren") isn't read as a name; nor is a name part two
+    characters elsewhere share.
   - **A newer `/do` stops one waiting on an answer** (2026-12-21, the user:
     "new actions should cancel pending actions that are pending on a
     response"; a dismissed private question held `/do` for its 60 s). If the

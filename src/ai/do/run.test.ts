@@ -5,7 +5,7 @@ import { getNarrationUsage, othersNote, repeatNote, SCENE_RULE, sceneBlock, setA
 import { defineItem } from '../../db/repositories/itemDefs.js';
 import { setConsumableEffect } from '../../db/repositories/mood.js';
 import { addDiscovery } from '../../db/repositories/playerDiscoveries.js';
-import { createPlayer, setCharacterProfile, setPlayerLocation, setPlayerNarrationLanguage } from '../../db/repositories/players.js';
+import { createPlayer, retirePlayer, setCharacterProfile, setPlayerLocation, setPlayerNarrationLanguage } from '../../db/repositories/players.js';
 import { screenProfile } from '../profile.js';
 import { giveItem } from '../../world/inventory.js';
 import { ACTOR, NOW, buildWorld } from '../doEval/world.js';
@@ -23,7 +23,7 @@ import { PLAYER_PRONOUN_RULE, PRONOUN_RULE } from '../pronouns.js';
 import { TEMPLATES } from './prompts.js';
 import { runDo, type RunDoDeps } from './run.js';
 import { buildDoScene } from './scene.js';
-import { createRoom } from '../../db/repositories/rooms.js';
+import { addRoomKey, createRoom } from '../../db/repositories/rooms.js';
 import { enterRoomPresence } from '../../world/roomPresence.js';
 import { createCorpse } from '../../db/repositories/corpses.js';
 import { getCharacterProfile } from '../../db/repositories/players.js';
@@ -1396,3 +1396,148 @@ describe('runDo — the scene so far (2026-12-19)', () => {
   });
 });
 
+
+describe('a person named who isn\'t here (2026-12-21: "give <name> 100 credits" became "steal from whom?")', () => {
+  /** Marrow: a character somewhere else. */
+  function away(over: Partial<RunDoDeps> = {}) {
+    const s = setup(over);
+    createPlayer(s.db, { userId: 'marrow', characterName: 'Marrow', species: 'human', locationId: 'abrogate-mine', now: 0 });
+    return s;
+  }
+  const notHere = TEMPLATES.notHere;
+
+  it('a give of credits the AI could only answer with "which one?": says so, asks nothing', async () => {
+    const { deps, executed, asked, audit } = away({ text: 'give marrow 100 credits', interpreter: interpreter('clarify', { action: 'give_credits', options: ['Vael', 'Doran'] }).c });
+    expect(await runDo(deps)).toMatchObject({ stage: 'not-here', privateReply: notHere, publicPost: null });
+    expect(asked).toEqual([]);
+    expect(executed).toEqual([]);
+    expect(audit().outcome).toBe('private');
+    expect(JSON.parse(audit().verdict!)).toMatchObject({ stage: 'not-here' });
+  });
+
+  it('the reported case: a "steal from whom?" among those here is never asked', async () => {
+    const { deps, executed, asked } = away({ text: 'give 100 credits to marrow', interpreter: interpreter('clarify', { action: 'steal', options: ['Vael', 'Doran'] }).c });
+    expect((await runDo(deps)).privateReply).toBe(notHere);
+    expect(asked).toEqual([]);
+    expect(executed).toEqual([]);
+  });
+
+  it('an action at someone here, when the words name only someone elsewhere: nothing runs, nothing is asked', async () => {
+    const { deps, executed, asked } = away({ text: 'steal from marrow', interpreter: interpreter('steal', { person: 'Doran' }).c });
+    expect((await runDo(deps)).privateReply).toBe(notHere);
+    expect(executed).toEqual([]);
+    expect(asked).toEqual([]);
+  });
+
+  it('the AI naming someone elsewhere as the person: the same reply, not "that didn\'t come through"', async () => {
+    const { deps } = away({ text: 'look over the trader', interpreter: interpreter('look_at', { person: 'Marrow' }).c });
+    expect((await runDo(deps)).privateReply).toBe(notHere);
+  });
+
+  it('a key to the room for someone elsewhere: the same reply', async () => {
+    const { deps, executed } = away({ text: 'give marrow a key to my room', interpreter: interpreter('room', { action: 'key', person: 'Doran' }).c });
+    expect((await runDo(deps)).privateReply).toBe(notHere);
+    expect(executed).toEqual([]);
+  });
+
+  it('taking a key back works on anyone, wherever they are', async () => {
+    const { db, deps, executed } = away({ text: "take marrow's key back", interpreter: interpreter('room', { action: 'revoke', person: 'Marrow' }).c, outcome: drank });
+    createRoom(db, { threadId: 't-den', ownerId: ACTOR, locationId: 'main-complex', name: 'The Den' });
+    addRoomKey(db, 't-den', 'marrow');
+    deps.scene = buildDoScene(db, ACTOR, NOW)!;
+    await runDo(deps);
+    expect(executed).toMatchObject([{ kind: 'room', action: 'revoke', person: { userId: 'marrow' } }]);
+  });
+
+  it('someone here who is named runs as usual, whoever else the words name', async () => {
+    const { deps, executed } = away({ text: 'give vael my ore, the ore marrow sold me', interpreter: interpreter('give', { person: 'Vael', item: 'Ferrite Ore' }).c, outcome: drank });
+    await runDo(deps);
+    expect(executed).toMatchObject([{ kind: 'give', person: { userId: 'vael' } }]);
+  });
+
+  it("someone here is still named when another character elsewhere shares the name (review)", async () => {
+    const { db, deps, executed } = away({ text: 'give vael my ore, the ore marrow sold me', interpreter: interpreter('give', { person: 'Vael', item: 'Ferrite Ore' }).c, outcome: drank });
+    createPlayer(db, { userId: 'vael-dorn', characterName: 'Vael Dorn', species: 'human', locationId: 'abrogate-mine', now: 0 });
+    await runDo(deps);
+    expect(executed).toMatchObject([{ kind: 'give', person: { userId: 'vael' } }]);
+  });
+
+  it('a short name here counts (review): "bo"', async () => {
+    const { db, deps, executed } = away({ text: 'give bo the ore marrow sold me', interpreter: interpreter('give', { person: 'Bo', item: 'Ferrite Ore' }).c, outcome: drank });
+    createPlayer(db, { userId: 'bo', characterName: 'Bo', species: 'human', locationId: 'main-complex', now: 0 });
+    deps.scene = buildDoScene(db, ACTOR, NOW)!;
+    await runDo(deps);
+    expect(executed).toMatchObject([{ kind: 'give', person: { userId: 'bo' } }]);
+  });
+
+  it('"him", "her", "them" may be someone here (review): the AI\'s pick stands, and its question comes first', async () => {
+    const { deps, asked, executed } = away({ text: 'accuse him of robbing marrow', interpreter: interpreter('accuse', { person: 'Doran' }).c, outcome: drank });
+    await runDo(deps);
+    expect(asked.join(' ')).toContain('Doran');
+    expect(executed).toMatchObject([{ kind: 'accuse', person: { userId: 'doran' } }]);
+  });
+
+  it('"him", "his", "her" never let a "which one?" among those here through: the reported bug stays fixed', async () => {
+    const { deps, asked } = away({ text: 'give marrow his 100 credits back', interpreter: interpreter('clarify', { action: 'steal', options: ['Vael', 'Doran'] }).c });
+    expect((await runDo(deps)).privateReply).toBe(notHere);
+    expect(asked).toEqual([]);
+  });
+
+  it('a pick at someone here that fails for another reason (no such item) keeps its own reply', async () => {
+    const { deps } = away({ text: 'give vael a sword', interpreter: interpreter('give', { person: 'Vael', item: 'Sword' }).c });
+    expect((await runDo(deps)).privateReply).toBe(TEMPLATES.failed);
+  });
+
+  it('a pick that came to nothing keeps its own reply: an unknown place named after someone is no person (review)', async () => {
+    const { deps } = away({ text: "go to Marrow's Rest", interpreter: interpreter('move', { destination: "Marrow's Rest" }).c });
+    expect((await runDo(deps)).privateReply).not.toBe(notHere);
+    const none = away({ text: 'look marrow over', interpreter: interpreter(null).c });
+    expect((await runDo(none.deps)).privateReply).toBe(TEMPLATES.failed);
+  });
+
+  it('roleplay about someone who isn\'t here is still roleplay', async () => {
+    const { deps, executed } = away({ text: 'think about marrow', interpreter: interpreter('roleplay', { summary: 'Kestrel thinks about Marrow.' }).c, narrator: narrator('Kestrel thinks about Marrow.').c });
+    await runDo(deps);
+    expect(executed).toMatchObject([{ kind: 'roleplay' }]);
+  });
+
+  it('someone at this place but in a private room counts as not here, and the room is never named', async () => {
+    // A capital: "wren" alone is an everyday word (a bird), never a name.
+    const { db, deps } = away({ text: 'give Wren 5 credits', interpreter: interpreter('give_credits', { person: 'Wren', amount: 5 }).c });
+    createPlayer(db, { userId: 'wren', characterName: 'Wren', species: 'human', locationId: 'main-complex', now: 0 });
+    createRoom(db, { threadId: 't-den', ownerId: 'wren', locationId: 'main-complex', name: 'The Den' });
+    enterRoomPresence(db, 'wren', 't-den', NOW);
+    deps.scene = buildDoScene(db, ACTOR, NOW)!;
+    expect((await runDo(deps)).privateReply).toBe(notHere);
+  });
+
+  it('a travelling character counts as not here (review)', async () => {
+    const { db, deps } = away({ text: 'give 5 credits to marrow', interpreter: interpreter('clarify', { action: 'steal', options: ['Vael', 'Doran'] }).c });
+    setPlayerLocation(db, 'marrow', null);
+    expect((await runDo(deps)).privateReply).toBe(notHere);
+  });
+
+  it('a name that is only a word in the scene (an item here) is never a person', async () => {
+    // Ferrite Ore is carried here: "ferrite" is the item's word, not the character's name.
+    const { db, deps, asked } = away({ text: 'steal some ferrite ore', interpreter: interpreter('clarify', { action: 'steal', options: ['Vael', 'Doran'] }).c });
+    createPlayer(db, { userId: 'ferrite', characterName: 'Ferrite', species: 'human', locationId: 'abrogate-mine', now: 0 });
+    await runDo(deps);
+    expect(asked[0]).toContain('Vael | Doran');
+  });
+
+  it('a retired character is no one: the AI\'s question stands', async () => {
+    const { db, deps, asked } = away({ text: 'give marrow 100 credits', interpreter: interpreter('clarify', { action: 'steal', options: ['Vael', 'Doran'] }).c });
+    retirePlayer(db, 'marrow');
+    await runDo(deps);
+    expect(asked[0]).toContain('Vael | Doran');
+  });
+
+  it('/rp turns a game action down as before, before this check', async () => {
+    const { deps } = away({ text: 'steal from marrow', mode: 'rp', interpreter: interpreter('steal', { person: 'Doran' }).c });
+    expect(await runDo(deps)).toMatchObject({ stage: 'rp-game-action' });
+  });
+
+  it('never names anyone: the same words as /give, so no spelling turns up a name (review)', () => {
+    expect(TEMPLATES.notHere).toBe("They aren't here with you.");
+  });
+});

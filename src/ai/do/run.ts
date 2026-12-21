@@ -8,7 +8,7 @@
  * are injected; the caller has already passed the gate (limits, cooldown).
  */
 import { recordAudit, type AuditOutcome } from '../../db/repositories/aiAudit.js';
-import { getPlayer, listActivePlayersAt } from '../../db/repositories/players.js';
+import { getPlayer, listActiveCharacters, listActivePlayersAt } from '../../db/repositories/players.js';
 import { currentRoom } from '../../world/roomPresence.js';
 import type { Db } from '../../types.js';
 import { loreForPrompt } from '../lore.js';
@@ -23,7 +23,7 @@ import { classifiersReady, type SafetyClassifier } from '../safety/classifier.js
 import { checkAiOutput, onlyGore, screenPlayerText, type SafetyVerdict } from '../safety/guard.js';
 import { isAiPaused, recordFlag, recordStrike } from '../safety/strikes.js';
 import { romanceWord } from '../young.js';
-import { mayNamePeople } from '../../world/names.js';
+import { mayNamePeople, mentionedPeople } from '../../world/names.js';
 import type { DoAsk, DoOutcome, RunnableAction } from './execute.js';
 import type { LookSeen } from '../../world/look.js';
 import { confirmRisky } from './risky.js';
@@ -75,6 +75,8 @@ export type DoStage =
   | 'manner-blocked' | 'timed-out' | 'declined' | 'moved' | 'done' | 'narrated' | 'fallback' | 'silent'
   /** Romance involving a character whose profile says they are under 18, refused before any model (src/ai/young.ts). */
   | 'young-refused'
+  /** The words name a character who isn't in the player's area, and the action is aimed at someone else (2026-12-21). */
+  | 'not-here'
   /** `/rp` or `/roleplay` read as a game action (2026-12-19): turned down, nothing run. */
   | 'rp-game-action';
 
@@ -145,6 +147,46 @@ function describe(a: DoAction): unknown {
  * room's): found in what they typed (case aside, quotes trimmed), returned as
  * they wrote it; null when it isn't there or is too long for a room.
  */
+/** The actions aimed at one other character; `room:key` is giving a key (taking one back works on anyone, anywhere). */
+const AT_A_PERSON = new Set(['give', 'give_credits', 'trade', 'steal', 'accuse', 'apprehend', 'look_at', 'room:key']);
+/** Words that point at someone without naming them: the AI may have read someone here from them (review). */
+const POINTERS = /\b(?:he|him|his|she|her|hers|they|them|their|theirs|xe|xem|xyr|ze|zir|hir|fae|faer)\b/i;
+
+/** What the AI's pick is aimed at: its tool, a clarify's action, or `room:key`. */
+export function aimOf(call: { name: string; args: unknown } | undefined): string | undefined {
+  if (!call) return undefined;
+  const args = (call.args ?? {}) as { action?: unknown };
+  if (call.name === 'clarify') return String(args.action ?? '');
+  if (call.name === 'room') return args.action === 'key' ? 'room:key' : 'room';
+  return call.name;
+}
+
+/**
+ * Whether a pick aimed at a person (or asking which one) is at someone who isn't in the player's area
+ * (2026-12-21). Either the AI named them as its person, or the words name a living character who isn't here
+ * and name no one who is; for a pick at one person here, "him"/"her"/... counts as naming them (review: an
+ * action at someone here must run, its question first). Names as `mentionedPeople` reads them (full names, or a part no one else shares; the
+ * scene's own words never), over those elsewhere only, so a name here shared with someone elsewhere still
+ * names the one here; those here as `mayNamePeople` reads them (short names too).
+ */
+export function namedAway(db: Db, scene: DoScene, text: string, mask: string[], action: DoAction, call: { name: string; args: unknown } | undefined): boolean {
+  const aimed = aimOf(call);
+  if (!aimed || !AT_A_PERSON.has(aimed)) return false;
+  const people = scene.people ?? [];
+  const here = new Set(people.map((p) => p.userId));
+  const elsewhere = listActiveCharacters(db).filter((p) => p.userId !== scene.userId && !here.has(p.userId));
+  if (!elsewhere.length) return false;
+  const opts = { actor: scene.actor, mask };
+  // The AI's own person: someone elsewhere (never shown; only whether it names them).
+  const slot = (call!.args as { person?: unknown } | null)?.person;
+  if (typeof slot === 'string' && !('person' in action) && mentionedPeople(slot, elsewhere, opts).length) return true;
+  if (!mentionedPeople(text, elsewhere, opts).length) return false;
+  if (mayNamePeople(text, people, opts).length) return false;
+  // "him"/"her" may mean someone here, but only a pick at one person here (its 👍/👎 names them) can be
+  // that; a "which one?" among those here never is (advisor: "give marrow his credits back").
+  return !('person' in action && POINTERS.test(text));
+}
+
 /** Added to the scene when the player's words name a room they may enter: that one is named, never which. */
 export const ROOM_NAMED_LINE = "- The player's message names a private room here that they hold a key to (its name is not given): to go into it, call room with action enter";
 
@@ -260,6 +302,9 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     // The name may be the model's own (a clarify's action): only an own key of the table is read.
     return finish('rp-game-action', TEMPLATES.rpGameAction(Object.hasOwn(ABILITY_WORDS, name) ? ABILITY_WORDS[name] : null), null, 'private');
   }
+  // Someone named who isn't here (2026-12-21: "give <name> 100 credits", with them elsewhere, became "steal from
+  // whom?" among those here). Code decides: the AI is never left to pick another target, or to ask among others.
+  if (namedAway(db, scene, input.text, sceneNames, action, call)) return finish('not-here', TEMPLATES.notHere, null, 'private');
   // A room with no name given (2026-12-18, paid check): they're asked to name it themselves.
   if (action.kind === 'invalid' && action.reason === 'no room name') return finish('no-action', TEMPLATES.roomName, null, 'private');
   if (action.kind === 'invalid') {

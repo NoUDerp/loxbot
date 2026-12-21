@@ -132,6 +132,11 @@ export const TEMPLATES = {
   rpGameAction: (words: string | null) =>
     `That reads as a game action${words ? ` (${words})` : ''}, so \`/rp\` won't do it. Use \`/do\` or \`/i\` for that.`,
   ask: 'Could you say that more exactly — which place, item or creature?',
+  /**
+   * A /do aimed at a character the player named who isn't in their area (2026-12-21). /give's words, and no
+   * name (review: echoing the registered name turned a partial spelling into a living character's full name).
+   */
+  notHere: "They aren't here with you.",
   failed: "That didn't come through. Try saying it another way, or use the game's own commands.",
   unavailable: "The world can't take free-form actions right now — use the game's own commands.",
   noVehicle: (place: string) => `No vehicle runs to ${place} from here. Walk instead?`,

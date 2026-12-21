@@ -55,6 +55,12 @@ export function retirePlayer(db: Db, userId: string): void {
   db.prepare('DELETE FROM room_presence WHERE user_id = ?').run(userId);
 }
 
+/** Every living character in this world, wherever they are (2026-12-21: a /do naming someone who isn't here). */
+export function listActiveCharacters(db: Db): { userId: string; name: string }[] {
+  return (db.prepare("SELECT user_id, character_name FROM players WHERE state = 'active'").all() as { user_id: string; character_name: string }[])
+    .map((p) => ({ userId: p.user_id, name: p.character_name }));
+}
+
 export function listActivePlayersAt(db: Db, locationId: string): PlayerRow[] {
   return db
     .prepare(
