@@ -42,6 +42,8 @@ export interface DoOutcome {
   fallbackLine?: string;
   /** Code-written subtext under the public line (e.g. a hunt's loot). */
   subtext?: string;
+  /** Pinged with the public line, the only one who may be (2026-12-21): a gift's recipient. */
+  ping?: string;
   /** Posted as written, with no narration (a look's notice): only for an action with no narration. */
   publicLine?: string;
   /** The public line is a visible act's (2026-12-19): posted in small text, not kept for the scene, no gain. */
@@ -89,11 +91,6 @@ export interface DoHooks {
   };
   /** A fine paid (2026-12-18): the wanted role off and the mod feed, as /payfine. */
   paidFine(userId: string, res: { paidVictim?: number; paidSink?: number }): Promise<void>;
-  /**
-   * Credits given (2026-12-20): one code-written line in `channelId` (the room's thread in a room) pinging only
-   * the recipient, without the amount, as /give credits posts.
-   */
-  gaveCredits(giverId: string, recipientId: string, channelId: string): Promise<void>;
   /** Ask another player 👍/👎 in a location channel, pinging only them. 'unavailable': the bot couldn't post or react there. */
   askOther(userId: string, locationId: string, question: string, timeoutMs: number): Promise<'yes' | 'no' | 'timeout' | 'unavailable'>;
 }
@@ -397,15 +394,23 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
         narration: { facts: [`${actor} gives ${what} to ${action.person.name}.`], keep: [actor, action.person.name, shown(action.item)] },
         fallbackLine: `*${actor} gives ${what} to ${action.person.name}.*`,
         privateReply: `You give ${what} to ${action.person.name}.`,
+        ping: action.person.userId, // they know they got something (2026-12-21)
       };
     }
     case 'give_credits': {
-      // As /give credits (2026-12-20): the shared rule, re-checked now; never narrated, so the amount stays private.
+      // As /give credits (2026-12-20): the shared rule, re-checked now. Narrated without the amount (2026-12-21):
+      // the narrator is never told it, and a number it adds posts the plain line. The recipient is pinged.
       if (action.amount === null) return { ok: false, privateReply: 'No amount was named.' };
       const r = giveCredits(db, userId, action.person.userId, action.amount, ctx.now);
       if (!r.ok) return { ok: false, privateReply: `Cannot give: ${r.reason ?? 'not possible'}` };
-      await ctx.hooks.gaveCredits(userId, action.person.userId, scene.channelId);
-      return { ok: true, privateReply: `You give ${action.amount} credits to ${action.person.name}.` };
+      const line = `${actor} hands some credits to ${action.person.name}.`;
+      return {
+        ok: true,
+        narration: { facts: [line], keep: [actor, action.person.name] },
+        fallbackLine: `*${line}*`,
+        privateReply: `You give ${action.amount} credits to ${action.person.name}.`,
+        ping: action.person.userId,
+      };
     }
     case 'steal': {
       // As /steal: the roll first, then (on success) the thief picks, privately. Nothing public on success.

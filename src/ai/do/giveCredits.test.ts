@@ -7,10 +7,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { addBalance, getBalance, setPlayerLocation } from '../../db/repositories/players.js';
-import { addRoomKey, createRoom } from '../../db/repositories/rooms.js';
 import type { MovementDeps } from '../../types.js';
 import { getFamiliarity, noteActivity } from '../../world/familiarity.js';
-import { enterRoomPresence } from '../../world/roomPresence.js';
 import { ACTOR, NOW, buildWorld, evalHooks } from '../doEval/world.js';
 import type { Completer } from '../llmClient.js';
 import type { SafetyClassifier } from '../safety/classifier.js';
@@ -79,12 +77,35 @@ describe('give_credits: run', () => {
     return { db, log, run };
   }
 
-  it('moves the credits, pings the recipient where it happened, and narrates nothing', async () => {
+  function setupItem() {
+    const db = buildWorld();
+    const movement: MovementDeps = { db, now: () => NOW, grantView: async () => {}, revokeView: async () => {}, announce: async () => {}, schedule: () => {}, cancel: () => {} };
+    const run = () => {
+      const scene = buildDoScene(db, ACTOR, NOW)!;
+      const action = parseDoCall({ name: 'give', args: { person: 'Vael', item: 'Ferrite Ore', quantity: 1 }, raw: '' }, scene) as RunnableAction;
+      return executeDoAction(scene, action, { movement, now: NOW, rng: () => 0.5, hooks: evalHooks([]), ask: { choice: async () => null, yesNo: async () => true } });
+    };
+    return { db, run };
+  }
+
+  it('moves the credits, and is narrated without the amount, pinging the recipient (2026-12-21)', async () => {
     const { db, log, run } = setup();
     const out = await run({ person: 'Vael', amount: 30 });
-    expect(out).toEqual({ ok: true, privateReply: 'You give 30 credits to Vael.' });
+    expect(out).toEqual({
+      ok: true,
+      narration: { facts: ['Kestrel hands some credits to Vael.'], keep: ['Kestrel', 'Vael'] },
+      fallbackLine: '*Kestrel hands some credits to Vael.*',
+      privateReply: 'You give 30 credits to Vael.',
+      ping: 'vael',
+    });
+    expect(JSON.stringify([out.narration, out.fallbackLine])).not.toMatch(/\d/);
     expect([getBalance(db, ACTOR), getBalance(db, 'vael')]).toEqual([90, 30]);
-    expect(log).toEqual([`${ACTOR} gave vael credits in main-complex`]);
+    expect(log).toEqual([]);
+  });
+
+  it("an item gift pings the recipient with its narration too (2026-12-21)", async () => {
+    const { run } = setupItem();
+    expect(await run()).toMatchObject({ ok: true, ping: 'vael', fallbackLine: '*Kestrel gives Ferrite Ore to Vael.*' });
   });
 
   it('counts as doing something together, as an item gift does', async () => {
@@ -93,16 +114,6 @@ describe('give_credits: run', () => {
     const before = getFamiliarity(db, 'vael', ACTOR);
     await run({ person: 'Vael', amount: 1 });
     expect(getFamiliarity(db, 'vael', ACTOR)).toBeGreaterThan(before);
-  });
-
-  it("in a room, the ping goes to the room's thread", async () => {
-    const { db, log, run } = setup();
-    createRoom(db, { threadId: 't-den', locationId: 'main-complex', ownerId: ACTOR, name: 'The Den' });
-    addRoomKey(db, 't-den', 'vael');
-    enterRoomPresence(db, ACTOR, 't-den', NOW);
-    enterRoomPresence(db, 'vael', 't-den', NOW);
-    expect(await run({ person: 'Vael', amount: 5 })).toMatchObject({ ok: true });
-    expect(log).toEqual([`${ACTOR} gave vael credits in t-den`]);
   });
 
   it('more than they have: refused with the game\'s reason, nothing moves, nobody pinged', async () => {
@@ -128,7 +139,7 @@ describe('give_credits through runDo', () => {
     c.withTools = async () => ({ text: null, calls: [call(args)], moderated: false });
     return c;
   };
-  async function go(args: Record<string, unknown>, answer: boolean | null, mode?: 'rp') {
+  async function go(args: Record<string, unknown>, answer: boolean | null, mode?: 'rp', outcome?: DoOutcome) {
     const db = buildWorld();
     const executed: RunnableAction[] = [];
     const asked: string[] = [];
@@ -137,7 +148,7 @@ describe('give_credits through runDo', () => {
       db, scene: buildDoScene(db, ACTOR, NOW)!, now: NOW, text: 'give vael some money', voice: 'The Curious',
       interpreter: interp(args), narrator: (async () => null) as Completer, classifiers: [SAFE],
       ask: { choice: async () => 0, yesNo: async (q) => { asked.push(q); return answer; } },
-      execute: async (a) => { executed.push(a); return done; },
+      execute: async (a) => { executed.push(a); return outcome ?? done; },
       vehicleFare: () => null,
       ...(mode ? { mode } : {}),
     });
@@ -163,6 +174,17 @@ describe('give_credits through runDo', () => {
     expect(r.r).toMatchObject({ privateReply: TEMPLATES.rpGameAction('give credits') });
     expect(r.asked).toEqual([]);
     expect(r.executed).toEqual([]);
+  });
+
+  it("the recipient is pinged only with a post, and only after it ran (2026-12-21)", async () => {
+    const narrated: DoOutcome = { ok: true, privateReply: 'You give 30 credits to Vael.', narration: { facts: ['Kestrel hands some credits to Vael.'], keep: ['Kestrel', 'Vael'] }, fallbackLine: '*Kestrel hands some credits to Vael.*', ping: 'vael' };
+    const yes = await go({ person: 'Vael', amount: 30 }, true, undefined, narrated);
+    expect(yes.r.publicPost).toBe('*Kestrel hands some credits to Vael.*'); // the stub narrator writes nothing
+    expect(yes.r.ping).toBe('vael');
+    const no = await go({ person: 'Vael', amount: 30 }, false, undefined, narrated);
+    expect(no.r.ping).toBeUndefined();
+    const failed = await go({ person: 'Vael', amount: 30 }, true, undefined, { ok: false, privateReply: 'Cannot give: …', ping: 'vael' });
+    expect(failed.r.ping).toBeUndefined();
   });
 
   it('runs only on 👍', async () => {

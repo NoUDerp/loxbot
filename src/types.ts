@@ -101,7 +101,7 @@ export interface TransitRow {
   arrive_at: number;
 }
 
-export type NarrationKind = 'arrival' | 'departure' | 'weather' | 'encounter';
+export type NarrationKind = 'arrival' | 'departure' | 'weather' | 'encounter' | 'gift';
 
 /**
  * Marks a game line as eligible for AI narration. `keep` lists the facts the
@@ -113,6 +113,10 @@ export interface NarrationHint {
   keep: string[];
   /** The Discord user whose action caused the line: per-player AI limits, their profile and their narration language. None for weather. */
   actorId?: string;
+  /** Other characters the event involves (a gift's recipient, 2026-12-21): their profiles and pronouns are given too. */
+  with?: string[];
+  /** Where the line posts, when not the place's channel (a room's thread): its own earlier lines are the scene so far. */
+  sceneChannel?: string;
 }
 
 export interface MovementDeps {

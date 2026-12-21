@@ -93,6 +93,8 @@ export interface DoResult {
   profileEditor?: true;
   /** The post is a visible act's short line (2026-12-19): sent in small text, not kept for the scene, no time together. */
   quiet?: true;
+  /** Pinged with the post, the only one who may be (2026-12-21): a gift's recipient. Only with a post. */
+  ping?: string;
 }
 
 const reasonsOf = (v: SafetyVerdict) => ({
@@ -160,9 +162,11 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   if (d.mode === 'rp') log.mode = 'rp';
   let output: string | null = null;
   let others: string[] = [];
+  /** A gift's recipient, pinged with its line (2026-12-21); set once the action has run. */
+  let ping: string | null = null;
   const finish = (stage: DoStage, privateReply: string, publicPost: string | null, outcome: AuditOutcome): DoResult => {
     recordAudit(db, { at: now, kind: 'do', userId: scene.userId, locationId: scene.locationId, input: d.text, output, verdict: { stage, ...log }, outcome });
-    return { stage, privateReply, publicPost, ...(others.length ? { others } : {}) };
+    return { stage, privateReply, publicPost, ...(others.length ? { others } : {}), ...(ping && publicPost ? { ping } : {}) };
   };
   const at = `at <#${scene.locationId}>`;
   /** The player's own words were flagged: a strike once enabled; mods hear of it — unless it was only violence. */
@@ -387,6 +391,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   if ((currentRoom(db, scene.userId)?.thread_id ?? null) !== (scene.room?.threadId ?? null)) return finish('moved', TEMPLATES.moved, null, 'private');
   const outcome = await d.execute(run);
   log.ok = outcome.ok;
+  ping = outcome.ok ? outcome.ping ?? null : null;
   // Who comes to know the actor when the line posts (2026-12-17, review): not after a failed action; not
   // from a look (it has its own gain, as /look); not a give's or trade's other party (giveOne and executeTrade count it).
   const ownHook = run.kind === 'look_at' || run.kind === 'give' || run.kind === 'give_credits' || run.kind === 'trade' ? run.person.userId : null;

@@ -59,6 +59,18 @@ function setup(over: Partial<DoFlowDeps> = {}) {
 }
 
 describe('performDo', () => {
+  it("a gift's recipient is pinged with its line (2026-12-21)", async () => {
+    const pings: (string | undefined)[] = [];
+    const { deps } = setup({
+      text: 'give vael two ore',
+      ai: clients({ name: 'give', args: { person: 'Vael', item: 'Ferrite Ore', quantity: 2 }, raw: '' }, 'Kestrel hands Vael 2× Ferrite Ore.'),
+      post: async (_c, _t, _q, ping) => { pings.push(ping); return true; },
+    });
+    await performDo(deps);
+    expect(pings).toEqual(['vael']);
+  });
+
+
   it('roleplay: the posted line says it all, so there is no private reply (no "Done."); if it couldn\'t be posted, the player is told', async () => {
     const wave = { text: 'wave at vael', ai: clients({ name: 'roleplay', args: { summary: 'waves at Vael.' }, raw: '' }, 'Kestrel waves at Vael across the hall.') };
     const { deps, posts } = setup(wave);
@@ -308,6 +320,17 @@ describe('channelPoster: posting to the place (2026-12-19)', () => {
     expect(await post('main-complex', '*Kestrel looks around.*', true)).toBe(true);
     expect(sent[1]).toEqual({ content: '-# *Kestrel looks around.*', allowedMentions: { parse: [] } });
     expect(lines(db)).toEqual(['Kestrel waves.']);
+  });
+
+  it("a gift's line pings its recipient, and only them, on the card (2026-12-21)", async () => {
+    const db = buildWorld();
+    const { sent, ch } = channel();
+    const post = channelPoster({ fetch: async () => ch }, db);
+    expect(await post('main-complex', 'Kestrel gives Ferrite Ore to Vael.', false, 'vael')).toBe(true);
+    expect(sent[0]).toMatchObject({ content: '<@vael>', embeds: [{ description: 'Kestrel gives Ferrite Ore to Vael.' }], allowedMentions: { users: ['vael'] } });
+    expect(await post('main-complex', 'Kestrel waves.')).toBe(true);
+    expect(sent[1]).toMatchObject({ allowedMentions: { parse: [] } });
+    expect((sent[1] as { content?: string }).content).toBeUndefined();
   });
 
   it('a channel that is gone, or one the bot can\'t send in: not sent', async () => {
