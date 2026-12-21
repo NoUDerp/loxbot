@@ -23,7 +23,7 @@ import { PLAYER_PRONOUN_RULE, PRONOUN_RULE } from '../pronouns.js';
 import { TEMPLATES } from './prompts.js';
 import { runDo, type RunDoDeps } from './run.js';
 import { buildDoScene } from './scene.js';
-import { createRoom } from '../../db/repositories/rooms.js';
+import { addRoomKey, createRoom } from '../../db/repositories/rooms.js';
 import { enterRoomPresence } from '../../world/roomPresence.js';
 import { createCorpse } from '../../db/repositories/corpses.js';
 import { getCharacterProfile } from '../../db/repositories/players.js';
@@ -1438,6 +1438,15 @@ describe('a person named who isn\'t here (2026-12-21: "give <name> 100 credits" 
     const { deps, executed } = away({ text: 'give marrow a key to my room', interpreter: interpreter('room', { action: 'key', person: 'Doran' }).c });
     expect((await runDo(deps)).privateReply).toBe(notHere);
     expect(executed).toEqual([]);
+  });
+
+  it('taking a key back works on anyone, wherever they are', async () => {
+    const { db, deps, executed } = away({ text: "take marrow's key back", interpreter: interpreter('room', { action: 'revoke', person: 'Marrow' }).c, outcome: drank });
+    createRoom(db, { threadId: 't-den', ownerId: ACTOR, locationId: 'main-complex', name: 'The Den' });
+    addRoomKey(db, 't-den', 'marrow');
+    deps.scene = buildDoScene(db, ACTOR, NOW)!;
+    await runDo(deps);
+    expect(executed).toMatchObject([{ kind: 'room', action: 'revoke', person: { userId: 'marrow' } }]);
   });
 
   it('someone here who is named runs as usual, whoever else the words name', async () => {
