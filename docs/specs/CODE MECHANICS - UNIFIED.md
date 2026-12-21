@@ -1376,7 +1376,23 @@ the content-safety layer (§7c) before it is posted.
     counters (daily cap, daily share, the hourly quota now exported from
     `narrator.ts` as `hourlyQuota`). `withDoGate` releases the lock in `finally`.
     Two refusals carry `retryAt` (2026-12-17): the cooldown (last use +
-    `DO_COOLDOWN_MS`) and busy (`now`: try any time).
+    `DO_COOLDOWN_MS`) and busy (`now`: try any time). Busy also carries
+    `busy: true` (2026-12-21). The slot (`Slot {stop, freed, free}`) records,
+    while the `/do` waits on an answer, how to stop it (`Gate.waiting(stop)`,
+    which returns the call that unmarks it), and `freed` settles on release.
+    `supersedeWaitingDo(db, userId)`: if the slot is waiting, call its `stop`
+    once and return `freed`; else null. `performDoOutcome` on a busy refusal
+    tries it, waits up to `SUPERSEDE_WAIT_MS` (5 s) for `freed`, then opens
+    the gate again (the cooldown and budget apply). Inside, its `ask` and
+    `hooks.askOther` are wrapped (`waitFor`): each question gets an
+    `AbortController` registered as the slot's `stop`; stopped with no answer
+    (null, or 'timeout' for `askOther`) marks the reply with
+    `TEMPLATES.superseded`. The run itself is `runAndPost`. The questions
+    stop on `AskOptions.signal` / `runReactionPrompt(…, signal)`
+    (`{status: 'cancelled'}`; an answer collected first wins; the message is
+    deleted, a private reply cleared) and `DoHooks.askOther(…, signal)`
+    (cancelled reads as 'timeout'). The AI log records such a stop as
+    `timed-out`.
   - **`src/discord/doFlow.ts`** — `performDoOutcome(deps)` → `{reply, retryAt?, embeds?}`
     (gate → scene → `runDo` → post in the player's location channel);
     `performDo` returns just the reply. `deps.post` says whether the line was

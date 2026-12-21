@@ -1237,6 +1237,19 @@ narration`, except where a step says on.
 - [ ] Narration on → the narrated arrival and departure lines name the
   character as `*Kes_`, the "*" and "_" shown, the rest in italics.
 
+## 45. A new /do replaces a question left open (2026-12-21)
+
+- [ ] `/do give Vael 20 credits` (Vael here) → the 👍/👎 question. Dismiss
+  the private reply. After 15 s, `/do wave` → it runs at once; no credits
+  move. The first reply (if still open elsewhere) reads "You let it go (no
+  answer)." and "Stopped: you started another action."
+- [ ] Within 15 s of the first: `/do wave` → the usual wait, with Try again;
+  answering 👍 on the first still gives the credits.
+- [ ] `/do trade Vael my ore for her lamp` → the offer posts in the channel.
+  After 15 s, `/do wave` → the offer is deleted; Vael can no longer accept.
+- [ ] A list question ("take what?" after a steal, or "which room?") → after
+  15 s a new `/do` stops it; nothing is taken.
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

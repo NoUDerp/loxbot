@@ -492,6 +492,16 @@ location you currently occupy.
     you can roleplay here." (no list). Roleplay is narrated as `/do` narrates
     it. They share `/do`'s gate, pause and hourly share; with no text, the
     `/rp` guide. `/ai audit` marks them "/rp".
+  - **A newer `/do` stops one waiting on an answer** (2026-12-21, the user:
+    "new actions should cancel pending actions that are pending on a
+    response"; a dismissed private question held `/do` for its 60 s). If the
+    player's `/do` in flight is only waiting on their answer (a 👍/👎 or a
+    list) or on the other player's answer to a trade, a new `/do` that gets
+    past the 15-second pause stops that wait. It ends as no answer would:
+    nothing is done, a trade offer is withdrawn (its question deleted), and
+    the stopped `/do`'s reply adds "Stopped: you started another action." The
+    new one runs once the old lets go (up to 5 s). Still thinking or acting:
+    "still under way", as before. An answer that came first stands.
   - **Limits:** one `/do` at a time (an `/i`, `/rp` or `/roleplay` counts as a `/do`), then a 15-second pause; each `/do` uses one
     of the same narration allowances as above. Stopped only by the pause, or
     by your last `/do` still running, the reply (2026-12-17) quotes your words

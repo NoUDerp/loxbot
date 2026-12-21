@@ -511,6 +511,24 @@ describe('a newer /do stops one waiting on an answer (2026-12-21)', () => {
     expect(getBalance(db, 'vael')).toBe(before + 20);
   });
 
+  it('an answer that lands as the stop arrives stands: no "Stopped" note, the gift made', async () => {
+    let signal: AbortSignal | undefined;
+    // The answer is in as the stop comes: the question reports it, not "no answer".
+    const ask = { choice: async () => null, yesNo: (_q: string, s?: AbortSignal) => new Promise<boolean | null>((resolve) => {
+      signal = s;
+      s?.addEventListener('abort', () => resolve(true), { once: true });
+    }) };
+    const { db, deps, tick } = setup({ text: 'give vael 20 credits', ai: giveCredits, ask });
+    const before = getBalance(db, 'vael');
+    const first = performDoOutcome(deps);
+    await flush();
+    tick(DO_COOLDOWN_MS + 1);
+    await performDoOutcome({ ...deps, text: 'wave', ai: wave });
+    expect(signal?.aborted).toBe(true);
+    expect((await first).reply).not.toContain(TEMPLATES.superseded);
+    expect(getBalance(db, 'vael')).toBe(before + 20);
+  });
+
   it("a trade offer waiting on the other player is withdrawn, its question stopped", async () => {
     const signals: AbortSignal[] = [];
     const { deps, law, tick } = setup({
