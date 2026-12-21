@@ -72,19 +72,22 @@ location you currently occupy.
     role playing action's mechanical changes ... i.e. with emoji ... when
     specific amounts are visible those are specified"): a post about a change
     in the game starts with a bold line written by the game, the story below
-    it; where the plain line stands in (narration off or a failed check), the
-    bold line is posted alone, as it says what the plain line would. It is
+    it; where the plain line would stand in (narration off or a failed check),
+    the bold line is posted alone, as it says the same. It is
     there for `/do` and `/i` (pick up, drop, eat, drink, start mining or
     gathering, hunts and raids with their loot or the escape, buy and sell
     with the total, gambling with the bet, the roll and the result, gifts,
     trades, looting, crafting), `/give`, arrivals and departures (where to,
-    never where from), and on top of `/hunt`'s and `/pillage`'s private
-    replies (which had it as small text below). Never for roleplay, looks,
+    never where from; 🚀 by ship, else 🧭, on foot or by a paid ride alike),
+    and on top of the story in `/hunt`'s and `/pillage`'s private replies
+    (which had it as small text below; with no story they give the plain
+    result, as before). A win with nothing gained says "no loot". Never for roleplay, looks,
     checks or a failed action, and never what the post may not say: a credit
     gift is "some credits"; mood, fares, fines and a successful theft stay
-    private. Law, death, mining-finished and shuttle notices already say what
-    happened and have none. Names and items show as typed; at most 256
-    characters. The narrator is never given it, and the scene so far keeps
+    private. Law, death, mining-finished, shuttle and weather notices already
+    say what happened and have none. Names and items show as typed, on one
+    line, cut at 80 characters; the whole line is at most 256 (a longer loot
+    list ends in "…"; the private reply lists it all). The narrator is never given it, and the scene so far keeps
     the story or plain line, never the summary.
     The narrator is **never in the scene** (2026-12-17: a live `/do` ended "I
     note his unexpected joy with quiet curiosity"): no I, me, my, we, us or our
@@ -467,7 +470,7 @@ location you currently occupy.
       the same way; apprehending works only on someone wanted.
     - Buying, selling, giving, gambling and trades are narrated in the channel
       with the credits (a narration with any amount the event didn't have is
-      replaced by the plain line). A gift's recipient, of an item or credits, is
+      dropped, and the bold line posted alone). A gift's recipient, of an item or credits, is
       pinged with its line (2026-12-21), and only them. `/sell` and `/play` stay private;
       `/buy` asks in the channel but replies privately. Only whole items
       can be bought: a shop restocking shows what is fully back. Two characters with one name
@@ -1009,8 +1012,9 @@ room, or both out in the place's main area ([Ch. 19](#19-private-rooms)).
   - **Seen (2026-12-21):** narrated where you are (the room's thread in a
     room), like an arrival: the narrator gets "Kestrel hands some credits to
     Vael.", both characters' profiles (none for an AI-blocked player) and that
-    channel's earlier lines. The plain line is posted when narration is off or
-    the narration fails a check, a number it adds included. The same message
+    channel's earlier lines. The bold "some credits" line is on top, and is
+    posted alone when narration is off or the narration fails a check, a
+    number it adds included. The same message
     pings only the recipient. No amount is posted or told to the narrator.
     (Through `/do` the amount typed goes to the AI that reads the request and
     into the AI log, like any `/do` text.) A name on the blocklist (giver,

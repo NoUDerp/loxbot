@@ -41,9 +41,9 @@ describe('narrationMessage — narration as a card (2026-12-17)', () => {
     });
   });
 
-  it("moves a /do's subtext line into the card's footer", () => {
+  it('shows the text as it is: no line of it moves to a footer (since 2026-12-21)', () => {
     const msg = narrationMessage(freshDb(), 'Vael bests the Gravewolf.\n-# Victory · 2 hide');
-    expect(msg.embeds[0]).toMatchObject({ description: 'Vael bests the Gravewolf.', footer: { text: 'Victory · 2 hide' } });
+    expect(msg.embeds[0]).toEqual({ color: NARRATION_COLOR, description: 'Vael bests the Gravewolf.\n-# Victory · 2 hide' });
   });
 
   it('falls back to the signed line where the bot may not embed links', () => {
@@ -72,10 +72,10 @@ describe('sendQuietLine (2026-12-19): a visible act in small text', () => {
 describe('sendNarration records the scene so far (2026-12-19)', () => {
   const lines = (db: ReturnType<typeof freshDb>, channel = 'c1') => recentSceneLines(db, channel, Date.now() + 1000, 8);
 
-  it('records a sent line under the channel it went to, without italics or the subtext line', async () => {
+  it('records a sent line under the channel it went to, without italics', async () => {
     const db = freshDb();
     const ch = { send: vi.fn(async () => ({ id: 'm1', channelId: 'c1' })) };
-    await sendNarration(ch, db, '*Vael bests the Gravewolf.*\n-# Victory · 2 hide');
+    await sendNarration(ch, db, '*Vael bests the Gravewolf.*');
     await sendNarration({ send: vi.fn(async () => ({ id: 'm2', channelId: 'c1' })) }, db, 'Vael arrives.');
     expect(lines(db)).toEqual(['Vael bests the Gravewolf.', 'Vael arrives.']);
     expect(lines(db, 'c2')).toEqual([]);

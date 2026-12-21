@@ -974,7 +974,13 @@ the content-safety layer (§7c) before it is posted.
   `emoji first part · part · …`, names through `plainName`, counts as `2×`.
   At most `SUMMARY_MAX` (256) characters: later parts whole or left out, a
   list (loot, craft inputs) cut after an item with "…", the first part cut at
-  a space, never leaving a lone `\` (it would escape the closing `**`). Used
+  a space, never leaving a lone `\` (it would escape the closing `**`). Each
+  name goes on one line and is cut at `NAME_MAX` (80). `fightWon`/`raidWon`
+  take a `max`; `encounterFlow` passes `PRIVATE_SUMMARY_MAX` (1500), as its
+  reply is the only place the loot is listed. `craft` with one side only says
+  just that side. `plainName` escapes every backslash, `*`, `_`, `~`,
+  backtick, `|` and `[` itself: discord.js's
+  `escapeMarkdown` leaves some of a run ("****") bare. Used
   by `execute.ts` (`DoOutcome.summary`), `giftPost.ts` (qty 1: `/give` hands
   over one at a time), `encounterFlow.ts`, and `NarrationHint.summary`, set by
   `movement.ts` (departures, arrivals) and `/gm player move`, posted by
@@ -989,8 +995,8 @@ the content-safety layer (§7c) before it is posted.
   `src/discord/aiIdentity.ts` `sendNarration` records a line once it is sent (card
   or signed fallback; never a refused card) through `rememberSceneLine`, which
   never throws and skips when `getSceneLineCount` is 0 or narration is off;
-  `sceneLineText` strips a `-#` subtext line and the italics; a post's
-  summary is never part of what's kept. `messageDelete`,
+  `sceneLineText` strips the italics; a post's summary is never part of
+  what's kept. `messageDelete`,
   `messageDeleteBulk` and `handleReportReaction` forget the message's line.
   `src/ai/recentLines.ts`: `recentLinesFor(db, channelId, now)` reads up to
   `max(count, 50)` rows (no upper time bound: a line posted while a `/do` waited
@@ -2233,9 +2239,8 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `aiWrittenMessage(db,text)` (`{ content: signAsAI(…), allowedMentions: NO_PINGS }`
   — a card's plain fallback), `narrationMessage(db,text,embed=true)`
   (2026-12-17: narration as a card — `{ embeds: [{ color: NARRATION_COLOR
-  (0x9b87f5), description, footer? }]` (no author since 2026-12-17),
-  allowedMentions: NO_PINGS }`, a trailing `\n-# subtext` moved to the footer;
-  `embed` false → `aiWrittenMessage`), `canEmbed(channel)` (the bot's Embed
+  (0x9b87f5), description }]` (no author since 2026-12-17; no footer since
+  2026-12-21), allowedMentions: NO_PINGS }`; `embed` false → `aiWrittenMessage`), `canEmbed(channel)` (the bot's Embed
   Links there; unknown → true) and `sendNarration(channel,db,text,{ping?,
   summary?, summaryOnly?})` (the card where `canEmbed`, else the signed line;
   if Discord refuses the card, the signed line after all; the sent message or

@@ -339,8 +339,9 @@ the story.
 **Narration.** On servers with AI narration turned on, The Curious describes
 arrivals, departures, weather changes and hunt results in a line of prose. The
 game still decides everything. The narrator only describes what already
-happened, and if it can't write a safe line, the plain game line is posted
-instead. It narrates from outside the scene and doesn't speak as itself: no
+happened, and if it can't write a safe line, a plain line from the game is
+posted instead (for arrivals and departures, the bold line alone: see *What
+changed, at a glance*). It narrates from outside the scene and doesn't speak as itself: no
 "I" or "we" of its own (a character may say them in quoted speech). It
 describes where you are rather than naming it, since you already know where
 you are. A place you set off for is still named.
@@ -478,25 +479,26 @@ detail of a long `/do` makes it into the line.
   read the story to know:
   - items and money: "🎁 Kestrel → Vael · 2× Ration Bar", "🛒 Kestrel buys 2×
     Ration Bar · 12 credits", "🎲 Kestrel bets 10 credits on a dice roll ·
-    rolls 4 · wins 10 credits", "🛠️ Kestrel crafts 1× Lamp Kit · uses 2×
+    rolls 6 · wins 47 credits", "🛠️ Kestrel crafts 1× Lamp Kit · uses 2×
     Ferrite Ore";
   - harvests, fights and raids: "⛏️ Kestrel starts mining Ferrite Ore", "⚔️
     Kestrel defeats a Rock Mite · 🎒 2× Mite Carapace", "🩸 Kestrel loses to a
     Rock Mite · escapes alive";
-  - travel: "🚶 Kestrel → Abrogate Mine" (🚀 for your ship), "📍 Kestrel
+  - travel: "🧭 Kestrel → Abrogate Mine" (🚀 for your ship), "📍 Kestrel
     arrives".
 
   The story is below. When there's none (the narration failed a check, or
-  narration is off), the bold line is all there is. `/give`, `/hunt`
-  and `/pillage` have it too (the last two on your private reply). Roleplay,
-  looks and checks change nothing, so they have none. Credits you give are
-  "some credits", never how much; your mood, fares and fines are never shown.
+  narration is off), the bold line is posted alone. `/give` has it too, and so
+  do `/hunt` and `/pillage` on the private reply only you see; with no story,
+  those two just tell you the result. Roleplay, looks and checks change
+  nothing, so they have none. The bold line says "some credits" for credits
+  you give, never how much, and never mentions your mood, a fare or a fine.
 - **What others see.** Buying, selling, giving items, gambling and trades are
   narrated in the channel, credits included. Giving credits is narrated
   without the amount. The one you give to, items or credits, is pinged with
   the line. Saying *how* you do something can't add money: if the narration
   of another action mentions credits, even ones your *how* brought up, the
-  plain line is posted instead. Plain roleplay ("I count my credits") may
+  bold line is posted alone. Plain roleplay ("I count my credits") may
   still mention them. `/sell` and `/play` answer only you (`/buy` shows its
   list in the channel, but the purchase itself stays private). A successful theft is never posted: you pick
   what to take from a private list. Getting caught, an accusation and an

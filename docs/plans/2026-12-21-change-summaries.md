@@ -19,8 +19,8 @@ happen, not just role-playing actions."
 
 ## Rules
 
-- **Only real changes.** Roleplay, a look, a check, a glance: no summary. A
-  failed action posts nothing, so no summary either.
+- **Only real changes.** Roleplay, a look, a check, a glance: no summary. Nor
+  a failed action, even one that posts a line (a refused move).
 - **Only what's already public.** The summary says nothing the posted plain
   line, or the facts the narrator was given for that public line, doesn't.
   A credit gift stays "some credits"; mood from eating, fares, fines and a
@@ -29,7 +29,7 @@ happen, not just role-playing actions."
   where the public line has them (buying, selling, gambling).
 - **Code-written:** never the AI's words; names and item names escaped, so
   they show as typed; at most 256 characters, cut only between its " · "
-  parts (never mid-name, never after a lone backslash).
+  parts or list items, never after a lone backslash; a name over 80 is shortened.
 - **No repetition:** with narration off or failing, the summary stands in for
   the plain sentence instead of sitting above it ("📍 Kestrel arrives" over
   "*Kestrel arrives.*" would say it twice). The plain sentence is still kept
@@ -46,16 +46,16 @@ happen, not just role-playing actions."
 | Pick up / drop | 📦 Kestrel picks up 2× Ration Bar · 📦 Kestrel drops 1× Hand Lamp |
 | Eat / drink | 🍽️ Kestrel eats 1× Ration Bar · 🥤 Kestrel drinks 1× Water Flask |
 | Start mining / gathering | ⛏️ Kestrel starts mining Ferrite Ore · 🌿 Kestrel starts gathering Glowcap |
-| Hunt won / lost | ⚔️ Kestrel defeats a Rock Mite · 🎒 2× Mite Carapace (or "nothing of value") · 🩸 Kestrel loses to a Rock Mite · escapes alive |
+| Hunt won / lost | ⚔️ Kestrel defeats a Rock Mite · 🎒 2× Mite Carapace (or "no loot") · 🩸 Kestrel loses to a Rock Mite · escapes alive |
 | Raid won / lost | 🏚️ Kestrel raids the Old Ruin · 🎒 1× Relic · 🩸 Kestrel is driven off from the Old Ruin · escapes alive |
 | Buy / sell | 🛒 Kestrel buys 2× Ration Bar · 12 credits · 💰 Kestrel sells 4× Ferrite Ore · 20 credits |
-| Gamble | 🎲 Kestrel bets 10 credits on a dice roll · rolls 4 · wins 10 credits |
+| Gamble | 🎲 Kestrel bets 10 credits on a dice roll · rolls 6 · wins 47 credits |
 | Give item | 🎁 Kestrel → Vael · 2× Ration Bar |
 | Give credits | 💳 Kestrel → Vael · some credits |
 | Trade | 🔄 Kestrel ⇄ Vael · 2× Ferrite Ore for 1× Data Shard |
 | Loot | 🪦 Kestrel takes 1× Sword from the remains of Doran (💀 already marks a death) |
 | Craft | 🛠️ Kestrel crafts 1× Lamp Kit · uses 2× Ferrite Ore + 1× Glass |
-| Depart | 🚶 Kestrel → Abrogate Mine · 🚀 Kestrel → Abrogate Mine · by ship |
+| Depart | 🧭 Kestrel → Abrogate Mine · 🚀 Kestrel → Abrogate Mine · by ship |
 | Arrive | 📍 Kestrel arrives |
 
 `/hunt` and `/pillage` reply privately; their reply gets the same bold line
@@ -99,3 +99,31 @@ As planned, with these details settled while building:
   kept whole or left out.
 - `/hunt` and `/pillage`: the static reply ("You best the …! Loot: …") is
   unchanged when there's no story, as it already says it.
+
+## Checks and review (2026-12-21)
+
+25 deliberate breakages, all caught, before the review. A separate review
+agent found no privacy leak and no wrong total. Fixed from its findings:
+- `/hunt`'s and `/pillage`'s private reply could cut a long loot list the
+  player sees nowhere else: it now has room for 1,500 characters.
+- A recipe with only inputs or only outputs left a dangling part.
+- 🚶 on a paid ride was wrong: 🧭 for both, since the plain line never said how.
+- A name over 80 characters is shortened, so the count, total or owner after
+  it isn't lost; a line break in a name can't start a line of its own.
+- `plainName` left some of a run of asterisks bare, which could end the bold.
+- "nothing of value" became "no loot": loot that didn't fit is discarded.
+- Nothing makes a card footer any more, so that code is gone.
+- Wrong or stale lines in the guide, the rule documents and `tests.md`.
+
+Always public now, where before only the narrator was told and could leave it
+out: buy and sell totals, the dice roll, and what a craft used.
+
+Older problems it found, left alone (not part of this change):
+- A refused paid ride tells the narrator why, fare included ("You cannot
+  afford the fare (777)."), so a posted story can name the fare.
+- 🚩 on a narrated arrival of a character with "*" or "_" in the name reads as
+  "a bot message", as the posted text has the name escaped.
+- Loot that doesn't fit in the pack is discarded without telling the player.
+- A refused paid ride still ends a mining session, without saying so.
+- `/do` and `/give` stories don't escape names (the bold line does).
+- A 1-credit coin-flip win pays 0.

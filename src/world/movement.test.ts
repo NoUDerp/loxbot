@@ -127,7 +127,7 @@ describe('narration hints', () => {
     const hints = vi.mocked(deps.announce).mock.calls.map(([channel, , hint]) => [channel, hint]);
     expect(hints).toEqual([
       // What changed goes with each line (2026-12-21): where to, never where from.
-      ['1', { kind: 'departure', keep: ['Doran', 'abrogate-mine'], actorId: 'u1', plain: '*Doran departs for abrogate-mine.*', summary: '🚶 Doran → abrogate-mine' }],
+      ['1', { kind: 'departure', keep: ['Doran', 'abrogate-mine'], actorId: 'u1', plain: '*Doran departs for abrogate-mine.*', summary: '🧭 Doran → abrogate-mine' }],
       ['2', { kind: 'arrival', keep: ['Doran'], actorId: 'u1', plain: '*Doran arrives.*', summary: '📍 Doran arrives' }],
     ]);
   });
@@ -141,9 +141,9 @@ describe('narration hints', () => {
     await beginTransit(deps, 'u1', '9');
     const sent = vi.mocked(deps.announce).mock.calls.map(([, message, hint]) => [message, hint?.plain, hint?.keep, hint?.summary]);
     expect(sent).toEqual([
-      ['***Kes** [x] departs for abrogate-mine.*', '*\\*\\*Kes\\*\\* \\[x] departs for abrogate-mine.*', ['**Kes** [x]', 'abrogate-mine'], '🚶 \\*\\*Kes\\*\\* \\[x] → abrogate-mine'],
+      ['***Kes** [x] departs for abrogate-mine.*', '*\\*\\*Kes\\*\\* \\[x] departs for abrogate-mine.*', ['**Kes** [x]', 'abrogate-mine'], '🧭 \\*\\*Kes\\*\\* \\[x] → abrogate-mine'],
       ['***Kes** [x] arrives.*', '*\\*\\*Kes\\*\\* \\[x] arrives.*', ['**Kes** [x]'], '📍 \\*\\*Kes\\*\\* \\[x] arrives'],
-      ['***Kes** [x] departs, heading to kepler-dock.*', '*\\*\\*Kes\\*\\* \\[x] departs, heading to kepler-dock.*', ['**Kes** [x]', 'kepler-dock'], '🚶 \\*\\*Kes\\*\\* \\[x] → kepler-dock'],
+      ['***Kes** [x] departs, heading to kepler-dock.*', '*\\*\\*Kes\\*\\* \\[x] departs, heading to kepler-dock.*', ['**Kes** [x]', 'kepler-dock'], '🧭 \\*\\*Kes\\*\\* \\[x] → kepler-dock'],
     ]);
   });
 });

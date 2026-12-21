@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ACTOR, buildWorld } from '../ai/doEval/world.js';
+import { setEncounterLoot } from '../db/repositories/encounterLoot.js';
+import { defineItem } from '../db/repositories/itemDefs.js';
 import { setPlayerLocation } from '../db/repositories/players.js';
 import type { Db } from '../types.js';
 
@@ -10,8 +12,9 @@ const flavor = vi.fn<(...args: unknown[]) => Promise<string | null>>(async () =>
 vi.mock('./narratedLine.js', async (original) => ({ ...(await original<typeof import('./narratedLine.js')>()), narrationFor: (...a: unknown[]) => flavor(...a) }));
 const { runEncounter } = await import('./encounterFlow.js');
 
-async function hunt(roll: number) {
+async function hunt(roll: number, prepare: (d: Db) => void = () => {}) {
   db = buildWorld();
+  prepare(db);
   setPlayerLocation(db, ACTOR, 'abrogate-mine');
   const rolls = vi.spyOn(Math, 'random').mockReturnValue(roll);
   const replies: string[] = [];
@@ -30,6 +33,17 @@ describe('/hunt’s private reply', () => {
     expect(won).not.toContain('-#');
     const lost = await hunt(0.99);
     expect(lost).toBe('**🩸 Kestrel loses to a Rock Mite · escapes alive**\n*Kestrel fells the mite with one clean blow.*');
+  });
+
+  it('lists every drop, however long: the reply is the only place it is said (review)', async () => {
+    flavor.mockResolvedValue('A clean win.');
+    const won = await hunt(0, (d) => {
+      for (let i = 0; i < 16; i++) {
+        defineItem(d, { id: `trophy-${i}`, name: `A Rather Long Trophy Name ${i}`, description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
+        setEncounterLoot(d, 'rock-mite', `trophy-${i}`, 1, 1);
+      }
+    });
+    for (let i = 0; i < 16; i++) expect(won).toContain(`1× A Rather Long Trophy Name ${i}`);
   });
 
   it('not narrated: the plain line, which already says it', async () => {

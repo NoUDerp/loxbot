@@ -25,3 +25,11 @@ describe('escapeNamesIn (2026-12-21)', () => {
     expect(escapeNamesIn('K.*+ waves at Kxx.', ['K.*+'])).toBe('K.\\*+ waves at Kxx.');
   });
 });
+
+describe('runs of formatting characters (review, 2026-12-21)', () => {
+  it('escapes every one, so none is left to close the bold or italics around the name', () => {
+    for (const c of ['*', '_', '~', '`', '|', '\\', '[']) {
+      for (let k = 1; k <= 9; k++) expect(plainName(c.repeat(k))).toBe(`\\${c}`.repeat(k));
+    }
+  });
+});

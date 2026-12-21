@@ -45,19 +45,15 @@ export function aiWrittenMessage(db: Db, text: string): { content: string; allow
 /** The colour of the bar down the left of a narration card. */
 export const NARRATION_COLOR = 0x9b87f5;
 
-const SUBTEXT = '\n-# ';
-
 /** A narration card: what Discord gets for an embed. */
 export interface NarrationCard {
   color: number;
   description: string;
-  footer?: { text: string };
 }
 
 /**
  * A narrated line, as a card that stands apart from players' chat
- * (2026-12-17): a coloured bar, the line inside, and a `/do`'s subtext line
- * ("Victory · 2 hide") as the card's small footer. No narrator's name on top:
+ * (2026-12-17): a coloured bar and the text inside. No narrator's name on top:
  * the bar marks it as narration, and the bot's own name is on the post (the
  * user, 2026-12-17: "there is no need for The Curious in that"). A
  * mention in a card never notifies, and Discord is told to ping nobody anyway.
@@ -67,10 +63,7 @@ export function narrationMessage(db: Db, text: string, embed = true):
   | { embeds: NarrationCard[]; allowedMentions: typeof NO_PINGS }
   | ReturnType<typeof aiWrittenMessage> {
   if (!embed) return aiWrittenMessage(db, text);
-  const cut = text.lastIndexOf(SUBTEXT);
-  const card: NarrationCard = cut === -1
-    ? { color: NARRATION_COLOR, description: text }
-    : { color: NARRATION_COLOR, description: text.slice(0, cut), footer: { text: text.slice(cut + SUBTEXT.length) } };
+  const card: NarrationCard = { color: NARRATION_COLOR, description: text };
   return { embeds: [card], allowedMentions: NO_PINGS };
 }
 
@@ -137,10 +130,9 @@ export async function sendQuietLine<C extends { send(options: never): Promise<un
   return (channel.send as (o: unknown) => Promise<Awaited<ReturnType<C['send']>>>).call(channel, { content, allowedMentions: NO_PINGS }).catch(() => null);
 }
 
-/** What a posted narration keeps as a scene line: the line itself, without its subtext or italics. */
+/** What a posted narration keeps as a scene line: the line itself, without its italics. */
 export function sceneLineText(text: string): string {
-  const cut = text.indexOf(SUBTEXT);
-  return (cut === -1 ? text : text.slice(0, cut)).trim().replace(/^\*+|\*+$/g, '').trim();
+  return text.trim().replace(/^\*+|\*+$/g, '').trim();
 }
 
 /** The scene so far: a posted line under the channel it went to (nothing while the setting is 0 or narration is off). Never throws. */

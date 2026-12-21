@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SUMMARY_MAX, summarize } from './changeSummary.js';
+import { NAME_MAX, PRIVATE_SUMMARY_MAX, SUMMARY_MAX, summarize } from './changeSummary.js';
 
 describe('what changed, at a glance (2026-12-21)', () => {
   it('items and money, with the counts always shown', () => {
@@ -9,7 +9,7 @@ describe('what changed, at a glance (2026-12-21)', () => {
     expect(summarize.consume('Kestrel', 'drink', 'Water Flask')).toBe('🥤 Kestrel drinks 1× Water Flask');
     expect(summarize.buy('Kestrel', 2, 'Ration Bar', 12)).toBe('🛒 Kestrel buys 2× Ration Bar · 12 credits');
     expect(summarize.sell('Kestrel', 4, 'Ferrite Ore', 20)).toBe('💰 Kestrel sells 4× Ferrite Ore · 20 credits');
-    expect(summarize.gamble('Kestrel', 10, 'dice', 4, 'wins', 10)).toBe('🎲 Kestrel bets 10 credits on dice · rolls 4 · wins 10 credits');
+    expect(summarize.gamble('Kestrel', 10, 'a dice roll', 6, 'wins', 47)).toBe('🎲 Kestrel bets 10 credits on a dice roll · rolls 6 · wins 47 credits');
     expect(summarize.gamble('Kestrel', 10, 'the wheel', null, 'loses', 10)).toBe('🎲 Kestrel bets 10 credits on the wheel · loses 10 credits');
     expect(summarize.giveItem('Kestrel', 'Vael', 2, 'Ration Bar')).toBe('🎁 Kestrel → Vael · 2× Ration Bar');
     expect(summarize.trade('Kestrel', 'Vael', [2, 'Ferrite Ore'], [1, 'Data Shard'])).toBe('🔄 Kestrel ⇄ Vael · 2× Ferrite Ore for 1× Data Shard');
@@ -26,15 +26,15 @@ describe('what changed, at a glance (2026-12-21)', () => {
     expect(summarize.harvest('Kestrel', 'mining', 'Ferrite Ore')).toBe('⛏️ Kestrel starts mining Ferrite Ore');
     expect(summarize.harvest('Kestrel', 'gathering', 'Glowcap')).toBe('🌿 Kestrel starts gathering Glowcap');
     expect(summarize.fightWon('Kestrel', 'Rock Mite', [[2, 'Mite Carapace'], [1, 'Glow Gland']])).toBe('⚔️ Kestrel defeats a Rock Mite · 🎒 2× Mite Carapace, 1× Glow Gland');
-    expect(summarize.fightWon('Kestrel', 'Ice Wolf', [])).toBe('⚔️ Kestrel defeats an Ice Wolf · 🎒 nothing of value');
+    expect(summarize.fightWon('Kestrel', 'Ice Wolf', [])).toBe('⚔️ Kestrel defeats an Ice Wolf · 🎒 no loot');
     expect(summarize.fightLost('Kestrel', 'Rock Mite')).toBe('🩸 Kestrel loses to a Rock Mite · escapes alive');
     expect(summarize.raidWon('Kestrel', 'Old Vault', [[1, 'Relic']])).toBe('🏚️ Kestrel raids the Old Vault · 🎒 1× Relic');
-    expect(summarize.raidWon('Kestrel', 'The Pit', [])).toBe('🏚️ Kestrel raids The Pit · 🎒 nothing of value');
+    expect(summarize.raidWon('Kestrel', 'The Pit', [])).toBe('🏚️ Kestrel raids The Pit · 🎒 no loot');
     expect(summarize.raidLost('Kestrel', 'Old Vault')).toBe('🩸 Kestrel is driven off from the Old Vault · escapes alive');
   });
 
   it('travel: where to, never where from', () => {
-    expect(summarize.depart('Kestrel', 'Abrogate Mine', false)).toBe('🚶 Kestrel → Abrogate Mine');
+    expect(summarize.depart('Kestrel', 'Abrogate Mine', false)).toBe('🧭 Kestrel → Abrogate Mine');
     expect(summarize.depart('Kestrel', 'Abrogate Mine', true)).toBe('🚀 Kestrel → Abrogate Mine · by ship');
     expect(summarize.arrive('Kestrel')).toBe('📍 Kestrel arrives');
   });
@@ -58,8 +58,33 @@ describe('what changed, at a glance (2026-12-21)', () => {
   });
 
   it('a part that would not fit at all is left out, not cut to nothing', () => {
-    const s = summarize.trade('K'.repeat(120), 'V'.repeat(120), [1, 'Ore'], [1, 'Shard']);
+    const s = summarize.trade('*'.repeat(60), '_'.repeat(60), [1, 'Ore'], [1, 'Shard']);
     expect([...s].length).toBeLessThanOrEqual(SUMMARY_MAX);
-    expect(s).toBe(`🔄 ${'K'.repeat(120)} ⇄ ${'V'.repeat(120)}`);
+    expect(s).toBe(`🔄 ${'\\*'.repeat(60)} ⇄ ${'\\_'.repeat(60)}`);
+  });
+
+  it('a very long name is shortened, so the rest of the line is still there (review)', () => {
+    const long = 'x'.repeat(300);
+    const short = `${'x'.repeat(NAME_MAX - 1)}…`;
+    expect(summarize.giveItem('Kestrel', 'Vael', 2, long)).toBe(`🎁 Kestrel → Vael · 2× ${short}`);
+    expect(summarize.buy('Kestrel', 2, long, 12)).toBe(`🛒 Kestrel buys 2× ${short} · 12 credits`);
+    expect(summarize.loot('Kestrel', 1, long, 'Doran')).toBe(`🪦 Kestrel takes 1× ${short} from the remains of Doran`);
+  });
+
+  it('a recipe with one side only: what it made, or what it used (review)', () => {
+    expect(summarize.craft('Kestrel', [[1, 'Hand Lamp']], [])).toBe('🛠️ Kestrel crafts 1× Hand Lamp');
+    expect(summarize.craft('Kestrel', [], [[1, 'Ferrite Ore'], [2, 'Glass']])).toBe('🛠️ Kestrel uses 1× Ferrite Ore + 2× Glass');
+  });
+
+  it('a name on several lines stays on one: it can add no line of its own (review)', () => {
+    expect(summarize.arrive('K\n🎁 Vael → K · 9× Gold\n-# x')).toBe('📍 K 🎁 Vael → K · 9× Gold -# x arrives');
+  });
+
+  it('a private reply may list more loot than a post (review)', () => {
+    const loot = Array.from({ length: 16 }, (_, i): [number, string] => [1, `A Rather Long Item Name ${i}`]);
+    expect(summarize.fightWon('Kestrel', 'Rock Mite', loot)).toMatch(/…$/);
+    for (const s of [summarize.fightWon('Kestrel', 'Rock Mite', loot, PRIVATE_SUMMARY_MAX), summarize.raidWon('Kestrel', 'Old Vault', loot, PRIVATE_SUMMARY_MAX)]) {
+      expect(s).toMatch(/1× A Rather Long Item Name 15$/);
+    }
   });
 });

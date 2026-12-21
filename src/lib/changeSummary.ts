@@ -7,16 +7,24 @@ import { plainName } from './plainName.js';
  * fares and fines never appear. Names and item names are escaped, so they show as typed.
  */
 
-/** The most characters a summary has: cut only at a break, never mid-name. */
+/** The most characters a post's summary has: cut only at a break. */
 export const SUMMARY_MAX = 256;
+/** For a private reply that is the only place the loot is listed (/hunt, /pillage): room for a long list, within Discord's 2,000. */
+export const PRIVATE_SUMMARY_MAX = 1500;
+/** The most characters of one name: longer (only a GM can set one) is shortened, so the rest of the line still fits. */
+export const NAME_MAX = 80;
 
 type Count = readonly [qty: number, name: string];
 /** A list part: kept whole, or as many items as fit and "…". */
 interface List { prefix: string; items: string[]; sep: string }
 type Part = string | List;
 
-const n = plainName;
 const len = (s: string) => [...s].length;
+/** A name as typed, on one line (a line break in it could start a line of its own), shortened if very long. */
+const n = (name: string) => {
+  const one = name.replace(/\s+/g, ' ').trim();
+  return plainName(len(one) > NAME_MAX ? `${[...one].slice(0, NAME_MAX - 1).join('')}…` : one);
+};
 const counted = ([qty, name]: Count) => `${qty}× ${n(name)}`;
 const article = (name: string) => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${n(name)}`;
 const the = (name: string) => (/^the\s/i.test(name) ? n(name) : `the ${n(name)}`);
@@ -46,26 +54,29 @@ function fitPart(p: Part, room: number): string | null {
   return kept ? p.prefix + p.items.slice(0, kept).join(p.sep) + tail : null;
 }
 
-function line(emoji: string, first: string, ...rest: Part[]): string {
-  let out = cutHead(`${emoji} ${first}`, SUMMARY_MAX);
+const line = (emoji: string, first: string, ...rest: Part[]) => lineWithin(SUMMARY_MAX, emoji, first, ...rest);
+
+function lineWithin(max: number, emoji: string, first: string, ...rest: Part[]): string {
+  let out = cutHead(`${emoji} ${first}`, max);
   for (const p of rest) {
-    const fitted = fitPart(p, SUMMARY_MAX - len(out) - 3);
+    const fitted = fitPart(p, max - len(out) - 3);
     if (fitted === null) break;
     out += ` · ${fitted}`;
   }
   return out;
 }
 
-const loot = (drops: readonly Count[]): Part => (drops.length ? { prefix: '🎒 ', items: drops.map(counted), sep: ', ' } : '🎒 nothing of value');
+/** "no loot", not "nothing of value": something may have dropped that the player had no room for. */
+const loot = (drops: readonly Count[]): Part => (drops.length ? { prefix: '🎒 ', items: drops.map(counted), sep: ', ' } : '🎒 no loot');
 
 export const summarize = {
   pickUp: (actor: string, qty: number, item: string) => line('📦', `${n(actor)} picks up ${counted([qty, item])}`),
   drop: (actor: string, qty: number, item: string) => line('📦', `${n(actor)} drops ${counted([qty, item])}`),
   consume: (actor: string, verb: 'eat' | 'drink', item: string) => line(verb === 'drink' ? '🥤' : '🍽️', `${n(actor)} ${verb}s ${counted([1, item])}`),
   harvest: (actor: string, doing: 'mining' | 'gathering', resource: string) => line(doing === 'mining' ? '⛏️' : '🌿', `${n(actor)} starts ${doing} ${n(resource)}`),
-  fightWon: (actor: string, creature: string, drops: readonly Count[]) => line('⚔️', `${n(actor)} defeats ${article(creature)}`, loot(drops)),
+  fightWon: (actor: string, creature: string, drops: readonly Count[], max = SUMMARY_MAX) => lineWithin(max, '⚔️', `${n(actor)} defeats ${article(creature)}`, loot(drops)),
   fightLost: (actor: string, creature: string) => line('🩸', `${n(actor)} loses to ${article(creature)}`, 'escapes alive'),
-  raidWon: (actor: string, ruin: string, drops: readonly Count[]) => line('🏚️', `${n(actor)} raids ${the(ruin)}`, loot(drops)),
+  raidWon: (actor: string, ruin: string, drops: readonly Count[], max = SUMMARY_MAX) => lineWithin(max, '🏚️', `${n(actor)} raids ${the(ruin)}`, loot(drops)),
   raidLost: (actor: string, ruin: string) => line('🩸', `${n(actor)} is driven off from ${the(ruin)}`, 'escapes alive'),
   buy: (actor: string, qty: number, item: string, total: number) => line('🛒', `${n(actor)} buys ${counted([qty, item])}`, `${total} credits`),
   sell: (actor: string, qty: number, item: string, total: number) => line('💰', `${n(actor)} sells ${counted([qty, item])}`, `${total} credits`),
@@ -78,9 +89,11 @@ export const summarize = {
   /** `owner` null: the actor's own remains. */
   loot: (actor: string, qty: number, item: string, owner: string | null) =>
     line('🪦', `${n(actor)} takes ${counted([qty, item])} from ${owner === null ? 'their own remains' : `the remains of ${n(owner)}`}`),
-  craft: (actor: string, outputs: readonly Count[], inputs: readonly Count[]) =>
-    line('🛠️', `${n(actor)} crafts ${outputs.map(counted).join(' + ')}`, { prefix: 'uses ', items: inputs.map(counted), sep: ' + ' }),
-  /** Where to, never where from (a departure never says where someone came from). */
-  depart: (actor: string, where: string, byShip: boolean) => line(byShip ? '🚀' : '🚶', `${n(actor)} → ${n(where)}`, ...(byShip ? ['by ship'] : [])),
+  /** A recipe may have one side only (a GM's `/gm recipe set`): then just that side. */
+  craft: (actor: string, outputs: readonly Count[], inputs: readonly Count[]) => (outputs.length
+    ? line('🛠️', `${n(actor)} crafts ${outputs.map(counted).join(' + ')}`, ...(inputs.length ? [{ prefix: 'uses ', items: inputs.map(counted), sep: ' + ' }] : []))
+    : line('🛠️', `${n(actor)} uses ${inputs.map(counted).join(' + ')}`)),
+  /** Where to, never where from. Only a ship is told apart, as the plain line does: 🧭 is on foot or a paid ride. */
+  depart: (actor: string, where: string, byShip: boolean) => line(byShip ? '🚀' : '🧭', `${n(actor)} → ${n(where)}`, ...(byShip ? ['by ship'] : [])),
   arrive: (actor: string) => line('📍', `${n(actor)} arrives`),
 };
