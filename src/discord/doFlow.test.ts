@@ -59,6 +59,22 @@ function setup(over: Partial<DoFlowDeps> = {}) {
 }
 
 describe('performDo', () => {
+  it("a ride the player can't pay for: the fare is in no prompt for the story, and a story with it isn't posted (2026-12-21)", async () => {
+    const prompts: string[] = [];
+    const ai = clients({ name: 'move', args: { destination: 'Refinery', method: 'vehicle' }, raw: '' }, null);
+    ai.narrator!.detailed = async (system, user) => {
+      prompts.push(system, user);
+      return { text: 'Kestrel turns back from the Refinery ride, short of the 777 fare.', moderated: false };
+    };
+    const { db, deps, posts } = setup({ text: 'take a ride to the refinery', ai });
+    upsertEdge(db, 'main-complex', 'refinery', { methods: 'walk,vehicle', vehicleSeconds: 10, vehicleFare: 777 });
+    const reply = await performDo(deps);
+    expect(reply).toContain('You cannot afford the fare (777).');
+    expect(prompts.length).toBeGreaterThan(0);
+    expect(prompts.join('\n')).not.toMatch(/777|cannot afford/);
+    expect(posts).toEqual(["main-complex: *Kestrel can't set off for Refinery.*"]);
+  });
+
   it("a gift's recipient is pinged with its line (2026-12-21)", async () => {
     const pings: (string | undefined)[] = [];
     const { deps } = setup({

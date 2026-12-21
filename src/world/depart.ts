@@ -15,6 +15,8 @@ import { reachableForPlayer } from './prison.js';
 export interface DepartResult {
   ok: boolean;
   reason?: string;
+  /** Refused for want of the fare: `reason` names it, so it's for the player alone. */
+  cantPay?: true;
   instant?: boolean;
   arriveAt?: number;
   fare?: number;

@@ -278,9 +278,11 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       }
       const r = await departFor(ctx.movement, userId, action.placeId, action.method);
       if (!r.ok) {
+        // Neither the fare nor being short of it is for the others to read, so the narrator isn't told (2026-12-21).
+        const why = r.cantPay ? "the ride doesn't work out." : r.reason ?? 'the way is closed';
         return {
           ok: false,
-          narration: { facts: [`${actor} tries to set off for ${action.place} but cannot go.`, `Why: ${r.reason ?? 'the way is closed'}`, `${actor} stays put.`], keep: [actor, action.place] },
+          narration: { facts: [`${actor} tries to set off for ${action.place} but cannot go.`, `Why: ${why}`, `${actor} stays put.`], keep: [actor, action.place] },
           fallbackLine: `*${actor} can't set off for ${action.place}.*`,
           privateReply: `Cannot move: ${r.reason ?? 'the way is closed'}.${shuttleHint(db, scene, action.placeId)}`,
         };

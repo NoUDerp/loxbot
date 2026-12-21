@@ -493,6 +493,8 @@ detail of a long `/do` makes it into the line.
   those two just tell you the result. Roleplay, looks and checks change
   nothing, so they have none. The bold line says "some credits" for credits
   you give, never how much, and never mentions your mood, a fare or a fine.
+  If you can't pay for a ride, only you are told why: the public line just
+  says you couldn't set off.
 - **What others see.** Buying, selling, giving items, gambling and trades are
   narrated in the channel, credits included. Giving credits is narrated
   without the amount. The one you give to, items or credits, is pinged with

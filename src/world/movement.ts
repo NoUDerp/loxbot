@@ -68,7 +68,7 @@ export async function beginTransit(
   userId: string,
   toId: string,
   method = 'walk',
-): Promise<{ ok: boolean; reason?: string; arriveAt?: number; instant?: boolean; fare?: number }> {
+): Promise<{ ok: boolean; reason?: string; cantPay?: true; arriveAt?: number; instant?: boolean; fare?: number }> {
   const { db } = deps;
   const player = getPlayer(db, userId);
   if (!player || player.state !== 'active') {
@@ -94,7 +94,7 @@ export async function beginTransit(
     }
     fare = edge?.vehicle_fare ?? getVehicleFareDefault(db);
     if (getBalance(db, userId) < fare) {
-      return { ok: false, reason: `You cannot afford the fare (${fare}).` };
+      return { ok: false, reason: `You cannot afford the fare (${fare}).`, cantPay: true };
     }
   }
 

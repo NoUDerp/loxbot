@@ -119,8 +119,10 @@ Always public now, where before only the narrator was told and could leave it
 out: buy and sell totals, the dice roll, and what a craft used.
 
 Older problems it found, left alone (not part of this change):
-- A refused paid ride tells the narrator why, fare included ("You cannot
-  afford the fare (777)."), so a posted story can name the fare.
+- A refused paid ride told the narrator why, fare included ("You cannot
+  afford the fare (777)."), so a posted story could name the fare. *Fixed
+  the same day on `fix/do-fare-private`: the narrator gets "the ride doesn't
+  work out", the player the real reason.*
 - 🚩 on a narrated arrival of a character with "*" or "_" in the name reads as
   "a bot message", as the posted text has the name escaped.
 - Loot that doesn't fit in the pack is discarded without telling the player.

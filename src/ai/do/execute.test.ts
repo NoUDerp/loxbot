@@ -5,6 +5,7 @@ import { setRespawnLocationId } from '../../db/repositories/config.js';
 import { setConsumableEffect } from '../../db/repositories/mood.js';
 import { addDiscovery } from '../../db/repositories/playerDiscoveries.js';
 import { getPlayer, setPlayerLocation } from '../../db/repositories/players.js';
+import { upsertEdge } from '../../db/repositories/routes.js';
 import type { Db, MovementDeps } from '../../types.js';
 import { giveItem, holderContents } from '../../world/inventory.js';
 import { ACTOR, NOW, buildWorld, evalHooks } from '../doEval/world.js';
@@ -65,6 +66,17 @@ describe('executeDoAction', () => {
     // Where they are goes unnamed: the line is posted in its channel (2026-12-17).
     expect(out.narration?.facts).toEqual(['Kestrel tries to set off for Abrogate Tavern but cannot go.', expect.stringMatching(/^Why: /), 'Kestrel stays put.']);
     expect(out.fallbackLine).toContain('Abrogate Tavern');
+    expect(getPlayer(db, ACTOR)!.current_location_id).toBe('main-complex');
+  });
+
+  it("a ride the player can't pay for: only they learn why, and the fare (2026-12-21)", async () => {
+    const { db, run } = setup();
+    upsertEdge(db, 'main-complex', 'refinery', { methods: 'walk,vehicle', vehicleSeconds: 10, vehicleFare: 777 });
+    const out = await run('move', { destination: 'Refinery', method: 'vehicle' });
+    expect(out.ok).toBe(false);
+    expect(out.privateReply).toContain('You cannot afford the fare (777).');
+    expect(out.narration?.facts).toEqual(['Kestrel tries to set off for Refinery but cannot go.', "Why: the ride doesn't work out.", 'Kestrel stays put.']);
+    expect(out.fallbackLine).toBe("*Kestrel can't set off for Refinery.*");
     expect(getPlayer(db, ACTOR)!.current_location_id).toBe('main-complex');
   });
 
