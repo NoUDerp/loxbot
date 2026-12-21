@@ -164,8 +164,8 @@ export function aimOf(call: { name: string; args: unknown } | undefined): string
 /**
  * Whether a pick aimed at a person (or asking which one) is at someone who isn't in the player's area
  * (2026-12-21). Either the AI named them as its person, or the words name a living character who isn't here
- * and name no one who is, by name or by "him"/"her"/... (review: an action at someone here must run, its
- * question first). Names as `mentionedPeople` reads them (full names, or a part no one else shares; the
+ * and name no one who is; for a pick at one person here, "him"/"her"/... counts as naming them (review: an
+ * action at someone here must run, its question first). Names as `mentionedPeople` reads them (full names, or a part no one else shares; the
  * scene's own words never), over those elsewhere only, so a name here shared with someone elsewhere still
  * names the one here; those here as `mayNamePeople` reads them (short names too).
  */
@@ -181,7 +181,10 @@ export function namedAway(db: Db, scene: DoScene, text: string, mask: string[], 
   const slot = (call!.args as { person?: unknown } | null)?.person;
   if (typeof slot === 'string' && !('person' in action) && mentionedPeople(slot, elsewhere, opts).length) return true;
   if (!mentionedPeople(text, elsewhere, opts).length) return false;
-  return mayNamePeople(text, people, opts).length === 0 && !POINTERS.test(text);
+  if (mayNamePeople(text, people, opts).length) return false;
+  // "him"/"her" may mean someone here, but only a pick at one person here (its 👍/👎 names them) can be
+  // that; a "which one?" among those here never is (advisor: "give marrow his credits back").
+  return !('person' in action && POINTERS.test(text));
 }
 
 /** Added to the scene when the player's words name a room they may enter: that one is named, never which. */

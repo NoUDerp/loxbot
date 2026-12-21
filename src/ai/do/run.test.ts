@@ -1477,6 +1477,17 @@ describe('a person named who isn\'t here (2026-12-21: "give <name> 100 credits" 
     expect(executed).toMatchObject([{ kind: 'accuse', person: { userId: 'doran' } }]);
   });
 
+  it('"him", "his", "her" never let a "which one?" among those here through: the reported bug stays fixed', async () => {
+    const { deps, asked } = away({ text: 'give marrow his 100 credits back', interpreter: interpreter('clarify', { action: 'steal', options: ['Vael', 'Doran'] }).c });
+    expect((await runDo(deps)).privateReply).toBe(notHere);
+    expect(asked).toEqual([]);
+  });
+
+  it('a pick at someone here that fails for another reason (no such item) keeps its own reply', async () => {
+    const { deps } = away({ text: 'give vael a sword', interpreter: interpreter('give', { person: 'Vael', item: 'Sword' }).c });
+    expect((await runDo(deps)).privateReply).toBe(TEMPLATES.failed);
+  });
+
   it('a pick that came to nothing keeps its own reply: an unknown place named after someone is no person (review)', async () => {
     const { deps } = away({ text: "go to Marrow's Rest", interpreter: interpreter('move', { destination: "Marrow's Rest" }).c });
     expect((await runDo(deps)).privateReply).not.toBe(notHere);
