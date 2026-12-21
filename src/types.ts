@@ -29,8 +29,9 @@ export interface Command {
   /**
    * An action in the world (2026-12-21): typed in a place's channel, or a thread under it, where the
    * character isn't, the router refuses it privately and it doesn't run. Operators see every place.
+   * A function when only some of the command does (`/cargo view` is a look, 2026-12-21).
    */
-  actsInWorld?: true;
+  actsInWorld?: true | ((interaction: ChatInputCommandInteraction) => boolean);
   execute: (interaction: ChatInputCommandInteraction) => Promise<void> | void;
 }
 
@@ -258,11 +259,13 @@ export interface ItemDefRow {
   value: number;
   kind: string;
   is_unique: 0 | 1;
-  max_stack: number;
+  /** What one weighs, in grams (2026-12-21); a ship's is ignored (`unitWeight`). */
+  weight_g: number;
 }
 export interface StackRow { holder_type: string; holder_id: string; item_id: string; quantity: number; }
 export interface InstanceRow { instance_id: number; item_id: string; holder_type: string; holder_id: string; history: string; }
-export interface Holder { type: 'player' | 'location' | 'corpse'; id: string; }
+/** `ship`: a ship's hold (2026-12-21), by the ship's instance id, so its cargo goes wherever the ship does. */
+export interface Holder { type: 'player' | 'location' | 'corpse' | 'ship'; id: string; }
 export interface CorpseRow { id: number; location_id: string; owner_id: string; died_at: number; }
 
 export interface BiomeResourceRow {
@@ -321,7 +324,8 @@ export interface ShopItemRow {
   last_update_at: number;
 }
 
-export interface ShipSpecRow { item_id: string; fuel_multiplier: number; speed_multiplier: number; }
+/** `hold_g`: what its hold takes, in grams (2026-12-21). */
+export interface ShipSpecRow { item_id: string; fuel_multiplier: number; speed_multiplier: number; hold_g: number; }
 
 export interface BiomeEncounterRow {
   id: string;
@@ -336,10 +340,13 @@ export interface BiomeEncounterRow {
 export interface EncounterLootRow { encounter_id: string; item_id: string; drop_chance: number; qty: number; }
 export interface EncounterSpawnRow { location_id: string; encounter_id: string; count: number; last_update_at: number; }
 
+/** So many of an item, from a win. */
+export interface Loot { itemId: string; qty: number }
 export type EncounterOutcome =
   | { outcome: 'rejected'; reason: string }
   | { outcome: 'escaped' }
-  | { outcome: 'won'; drops: { itemId: string; qty: number }[] }
+  /** `left`: loot too heavy to carry, on the ground there (2026-12-21). */
+  | { outcome: 'won'; drops: Loot[]; left: Loot[] }
   | { outcome: 'died'; corpseId: number; fromLocationId: string; respawnLocationId: string };
 
 export interface WantedRow {

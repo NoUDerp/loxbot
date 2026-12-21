@@ -86,7 +86,7 @@ describe('boardFlight mining session', () => {
     // set up the hub location with a biome and a mineable resource
     upsertLocation(db, { id: 'hub', planet: 'terra', place: 'hub', name: 'terra-hub', now: 1 });
     setLocationBiome(db, 'hub', 'forest');
-    defineItem(db, { id: 'wood', name: 'Wood', description: 'Raw wood', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 999 });
+    defineItem(db, { id: 'wood', name: 'Wood', description: 'Raw wood', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
     setBiomeResource(db, {
       biome: 'forest', item_id: 'wood', method: 'gather',
       max_amount: 100, regen_rate: 1, extraction_rate: 10, session_seconds: 60,

@@ -28,6 +28,9 @@ describe('what changed, at a glance (2026-12-21)', () => {
     expect(summarize.fightWon('Kestrel', 'Rock Mite', [[2, 'Mite Carapace'], [1, 'Glow Gland']])).toBe('⚔️ Kestrel defeats a Rock Mite · 🎒 2× Mite Carapace, 1× Glow Gland');
     expect(summarize.fightWon('Kestrel', 'Ice Wolf', [])).toBe('⚔️ Kestrel defeats an Ice Wolf · 🎒 no loot');
     expect(summarize.fightLost('Kestrel', 'Rock Mite')).toBe('🩸 Kestrel loses to a Rock Mite · escapes alive');
+    // What was too heavy to take lies there for anyone (2026-12-21).
+    expect(summarize.fightWon('Kestrel', 'Ice Wolf', [[2, 'Pelt']], [[1, 'Pelt'], [1, 'Fang']])).toBe('⚔️ Kestrel defeats an Ice Wolf · 🎒 2× Pelt · ⬇️ left on the ground: 1× Pelt, 1× Fang');
+    expect(summarize.raidWon('Kestrel', 'Old Vault', [], [[1, 'Relic']])).toBe('🏚️ Kestrel raids the Old Vault · ⬇️ left on the ground: 1× Relic');
     expect(summarize.raidWon('Kestrel', 'Old Vault', [[1, 'Relic']])).toBe('🏚️ Kestrel raids the Old Vault · 🎒 1× Relic');
     expect(summarize.raidWon('Kestrel', 'The Pit', [])).toBe('🏚️ Kestrel raids The Pit · 🎒 no loot');
     expect(summarize.raidLost('Kestrel', 'Old Vault')).toBe('🩸 Kestrel is driven off from the Old Vault · escapes alive');
@@ -80,10 +83,19 @@ describe('what changed, at a glance (2026-12-21)', () => {
     expect(summarize.arrive('K\n🎁 Vael → K · 9× Gold\n-# x')).toBe('📍 K 🎁 Vael → K · 9× Gold -# x arrives');
   });
 
+  it('a long list of loot never hides that some was left (review)', () => {
+    const loot = Array.from({ length: 16 }, (_, i): [number, string] => [1, `A Rather Long Item Name ${i}`]);
+    for (const s of [summarize.fightWon('Kestrel', 'Rock Mite', loot, loot), summarize.raidWon('Kestrel', 'Old Vault', loot, loot)]) {
+      expect(s).toMatch(/ · 🎒 1× A Rather Long Item Name 0, .*, … · ⬇️ some left on the ground$/);
+      expect([...s].length).toBeLessThanOrEqual(SUMMARY_MAX);
+    }
+    expect(summarize.fightWon('Kestrel', 'Rock Mite', [[1, 'Pelt']], loot)).toMatch(/ · 🎒 1× Pelt · ⬇️ left on the ground: 1× A Rather Long Item Name 0, .*…$/);
+  });
+
   it('a private reply may list more loot than a post (review)', () => {
     const loot = Array.from({ length: 16 }, (_, i): [number, string] => [1, `A Rather Long Item Name ${i}`]);
     expect(summarize.fightWon('Kestrel', 'Rock Mite', loot)).toMatch(/…$/);
-    for (const s of [summarize.fightWon('Kestrel', 'Rock Mite', loot, PRIVATE_SUMMARY_MAX), summarize.raidWon('Kestrel', 'Old Vault', loot, PRIVATE_SUMMARY_MAX)]) {
+    for (const s of [summarize.fightWon('Kestrel', 'Rock Mite', loot, [], PRIVATE_SUMMARY_MAX), summarize.raidWon('Kestrel', 'Old Vault', loot, [], PRIVATE_SUMMARY_MAX)]) {
       expect(s).toMatch(/1× A Rather Long Item Name 15$/);
     }
   });

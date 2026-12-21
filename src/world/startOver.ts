@@ -1,4 +1,5 @@
 import type { Db } from '../types.js';
+import { listInstances } from '../db/repositories/itemInstances.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { getTransit } from '../db/repositories/transits.js';
 import { aboardFlight } from './transit.js';
@@ -16,7 +17,7 @@ import { forgetFamiliarity } from './familiarity.js';
 /** Tables a fresh start clears for the player. */
 export const WIPED_TABLES = [
   'players', // deleted and made again: name, species, profile, money, place, screen record
-  'inventory_stacks', 'item_instances', // what the character carries (holder 'player')
+  'inventory_stacks', 'item_instances', // what the character carries (holder 'player'), and what's in their ships' holds
   'player_discoveries', 'mining_sessions', 'player_mood',
   'rooms', 'room_keys', // rooms the character owns (with everyone's keys to them), and keys it holds
   'room_presence', // the private room the character was in (2026-12-20): cleared by createPlayer, and for its own rooms
@@ -75,6 +76,10 @@ export function startOver(db: Db, input: Parameters<typeof registerCharacter>[1]
       for (const t of oldRoomThreads) db.prepare('DELETE FROM room_presence WHERE thread_id = ?').run(t);
       db.prepare('DELETE FROM rooms WHERE owner_id = ?').run(u);
       db.prepare('DELETE FROM room_keys WHERE user_id = ?').run(u);
+      // Their ships' holds first, while the ships still say whose they are (2026-12-21).
+      for (const s of listInstances(db, 'player', u)) {
+        for (const table of ['inventory_stacks', 'item_instances']) db.prepare(`DELETE FROM ${table} WHERE holder_type = 'ship' AND holder_id = ?`).run(String(s.instance_id));
+      }
       db.prepare("DELETE FROM inventory_stacks WHERE holder_type = 'player' AND holder_id = ?").run(u);
       db.prepare("DELETE FROM item_instances WHERE holder_type = 'player' AND holder_id = ?").run(u);
       db.prepare('DELETE FROM player_discoveries WHERE user_id = ?').run(u);

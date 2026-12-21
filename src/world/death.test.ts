@@ -5,7 +5,7 @@ import { setBiomeResource } from '../db/repositories/biomeResources.js';
 import { setLocationBiome, upsertLocation } from '../db/repositories/locations.js';
 import { getSession } from '../db/repositories/miningSessions.js';
 import { createPlayer, getPlayer, setPlayerLocation } from '../db/repositories/players.js';
-import { setRespawnLocationId } from '../db/repositories/config.js';
+import { setRespawnLocationId, setCarryLimitKg } from '../db/repositories/config.js';
 import { setSpawnLocationId } from '../db/repositories/config.js';
 import { defineItem } from '../db/repositories/itemDefs.js';
 import { giveItem } from './inventory.js';
@@ -20,8 +20,8 @@ function world() {
   applySchema(db);
   upsertLocation(db, { id: 'field', planet: 'P', place: 'field', name: 'Field', now: 0 });
   upsertLocation(db, { id: 'medbay', planet: 'P', place: 'medbay', name: 'Medbay', now: 0 });
-  defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
-  defineItem(db, { id: 'sword', name: 'Sword', description: '', rarity: 'rare', value: 50, kind: 'gear', is_unique: 1, max_stack: 0 });
+  defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
+  defineItem(db, { id: 'sword', name: 'Sword', description: '', rarity: 'rare', value: 50, kind: 'gear', is_unique: 1 });
   setRespawnLocationId(db, 'medbay');
   createPlayer(db, { userId: 'u1', characterName: 'U', species: 's', locationId: 'field', now: 0 });
   return db;
@@ -48,9 +48,9 @@ describe('killPlayer', () => {
   });
   describe('while harvesting (2026-12-21)', () => {
     /** A minute's gathering, 10 ore, by someone already carrying 5. */
-    function harvesting(max = 0) {
+    function harvesting(max = 300) {
       const db = world();
-      defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: max });
+      setCarryLimitKg(db, { base: max, perEnergy: 0 });
       setLocationBiome(db, 'field', 'plain');
       setBiomeResource(db, { biome: 'plain', item_id: 'ore', method: 'mine', max_amount: 100, regen_rate: 1, extraction_rate: 10, session_seconds: 600 });
       giveItem(db, { type: 'player', id: 'u1' }, 'ore', 5, 0);
@@ -64,10 +64,11 @@ describe('killPlayer', () => {
       expect(getStack(db, 'corpse', String(r.corpseId), 'ore')?.quantity).toBe(15);
       expect(getStack(db, 'player', 'u1', 'ore')).toBeUndefined();
     });
-    it('only as much of it as they could have carried', () => {
+    it('only as much of it as they could have carried; the rest lies beside them', () => {
       const db = harvesting(12);
       const r = killPlayer(db, 'u1', 60_000);
       expect(getStack(db, 'corpse', String(r.corpseId), 'ore')?.quantity).toBe(12);
+      expect(getStack(db, 'location', 'field', 'ore')?.quantity).toBe(3);
     });
     it('a death that is refused leaves it running', () => {
       const db = harvesting();

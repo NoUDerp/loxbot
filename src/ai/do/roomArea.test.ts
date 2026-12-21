@@ -204,7 +204,7 @@ describe('/do inside a room: what the breakage checks asked for (2026-12-20)', (
     const port = (id: string) => ({ id, hub_location_id: id, dest_location_id: '', vehicle_channel_id: `${id}-veh`, flight_duration: 120_000, departure_interval: 300_000, boarding_window: 60_000, next_departure_at: NOW + 300_000, rotation: 0 });
     createRoute(db, port('landing-port-36'));
     createRoute(db, port('abrogate-tavern'));
-    defineItem(db, { id: 'scout', name: 'Scout', description: '', rarity: 'rare', value: 100, kind: 'ship', is_unique: 1, max_stack: 0 });
+    defineItem(db, { id: 'scout', name: 'Scout', description: '', rarity: 'rare', value: 100, kind: 'ship', is_unique: 1 });
     setShipSpec(db, { item_id: 'scout', fuel_multiplier: 1, speed_multiplier: 1 });
     createInstance(db, 'scout', 'player', ACTOR, '[]');
     addDiscovery(db, ACTOR, 'abrogate-tavern', NOW);

@@ -16,16 +16,16 @@ function world() {
   applySchema(db);
   upsertLocation(db, { id: 'loc1', planet: 'P', place: 'forge', name: 'Forge', now: 0 });
   setLocationBiome(db, 'loc1', 'foundry');
-  defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
-  defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
-  defineItem(db, { id: 'sword', name: 'Sword', description: '', rarity: 'rare', value: 50, kind: 'gear', is_unique: 1, max_stack: 0 });
-  defineItem(db, { id: 'plank', name: 'Plank', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 5 });
+  defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
+  defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
+  defineItem(db, { id: 'sword', name: 'Sword', description: '', rarity: 'rare', value: 50, kind: 'gear', is_unique: 1 });
+  defineItem(db, { id: 'plank', name: 'Plank', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, weight_g: 31_000 });
   // sword: 3 ore + 1 wood -> 1 unique sword (foundry)
   setRecipe(db, { id: 'sword', name: 'Iron Sword', required_biome: 'foundry' });
   setRecipeItem(db, 'sword', 'input', 'ore', 3);
   setRecipeItem(db, 'sword', 'input', 'wood', 1);
   setRecipeItem(db, 'sword', 'output', 'sword', 1);
-  // planks: 1 wood -> 10 plank (overflows max_stack 5) — anywhere
+  // planks: 1 wood -> 10 plank (310 kg, over the 300 kg limit) — anywhere
   setRecipe(db, { id: 'planks', name: 'Planks', required_biome: null });
   setRecipeItem(db, 'planks', 'input', 'wood', 1);
   setRecipeItem(db, 'planks', 'output', 'plank', 10);
@@ -69,18 +69,26 @@ describe('craft', () => {
     const db = world();
     expect(craft(db, 'u1', 'nope', 7).ok).toBe(false);
   });
-  it('rolls back (consumes nothing) when an output exceeds max_stack', () => {
+  it('rolls back (consumes nothing) when what it makes is too heavy', () => {
     const db = world();
     giveItem(db, { type: 'player', id: 'u1' }, 'wood', 1, 0);
-    expect(craft(db, 'u1', 'planks', 7).ok).toBe(false); // 10 planks > max_stack 5
+    // 310 kg of planks, less the 1 kg of wood they're made from.
+    expect(craft(db, 'u1', 'planks', 7)).toEqual({ ok: false, reason: 'That would add 309 kg, and you have room for 299 kg.' });
     expect(getStack(db, 'player', 'u1', 'wood')?.quantity).toBe(1); // input NOT consumed
     expect(getStack(db, 'player', 'u1', 'plank')).toBeUndefined();
+  });
+  it('counts what it uses up as gone: a full pack can still make something no heavier', () => {
+    const db = world();
+    giveItem(db, { type: 'player', id: 'u1' }, 'wood', 1, 0);
+    defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, weight_g: 310_000 });
+    expect(craft(db, 'u1', 'planks', 7).ok).toBe(true);
+    expect(getStack(db, 'player', 'u1', 'plank')?.quantity).toBe(10);
   });
   it('consumes a unique item as an input and produces the output', () => {
     const db = world();
     // Define a unique input item and a recipe that uses it
-    defineItem(db, { id: 'gem', name: 'Gem', description: '', rarity: 'rare', value: 100, kind: 'material', is_unique: 1, max_stack: 0 });
-    defineItem(db, { id: 'ring', name: 'Ring', description: '', rarity: 'rare', value: 200, kind: 'gear', is_unique: 1, max_stack: 0 });
+    defineItem(db, { id: 'gem', name: 'Gem', description: '', rarity: 'rare', value: 100, kind: 'material', is_unique: 1 });
+    defineItem(db, { id: 'ring', name: 'Ring', description: '', rarity: 'rare', value: 200, kind: 'gear', is_unique: 1 });
     setRecipe(db, { id: 'ring', name: 'Ring', required_biome: null });
     setRecipeItem(db, 'ring', 'input', 'gem', 1);
     setRecipeItem(db, 'ring', 'output', 'ring', 1);

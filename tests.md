@@ -46,10 +46,11 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 - [ ] `/mine` or `/gather` at a starport, then `/charter` (or `/do fly my ship to
   …`) → the reply says what you pocketed; no "finishes mining" line comes later.
   With too little fuel → refused, and the session is still running.
-- [ ] Give the harvested item a max stack just above what you carry → at the end,
-  "finishes mining and collects 5 Ore, but can't carry the other 15.";
-  `/inventory` shows a full stack. Again with it full → "can't carry any more
-  Ore: … lost". Walking off early says the same in the `/move` reply.
+- [ ] Give the harvested item a weight that lets you carry only a few more
+  (`/gm item define … weight:`) → at the end, "finishes mining and collects 5
+  Ore. 15 more are left on the ground."; `/pickup` lists them. Again with a full
+  pack → you're told before it starts, and at the end "can't carry any more: …
+  left on the ground." Walking off early says the same in the `/move` reply.
 - [ ] `/mine` or `/gather`, then get killed (`/gm player kill`) → no "finishes
   mining" line comes later; `/loot` on the corpse lists what was gathered.
 - [ ] Book a seat, and once boarding opens `/gather` at the starport → it ends
@@ -1311,6 +1312,49 @@ narration`, except where a step says on.
 - [ ] `/hunt` and `/pillage` (only you see them): the bold line on top, no
   small text below. With narration off: the plain result, no bold line.
 - [ ] A character named `****`: the bold line stays bold to its end.
+
+## 48. Carry weight and ship cargo (2026-12-21)
+
+- [ ] After the update, `/inventory` shows a weight per item and "… of 300 kg" (at
+  Energy 50); `/gm item list` shows 1 kg for items from before.
+- [ ] `/gm item define id:ore name:Ore weight:5`, again without `weight` → still 5
+  kg; with only a new weight, its price, rarity and description stay. The same with a
+  ship: its kind and uniqueness stay.
+- [ ] `/gm item carry-limit base:50 per-energy:1` → `/inventory` says 100 kg at
+  Energy 50. `/play rest` raises Energy → the limit rises with it. Set it back.
+- [ ] Over the limit (`/gm item give`: works, and says they're over): `/buy`,
+  `/craft`, `/pickup` → refused with the kg, nothing spent. Someone gives you
+  something → they read "<name> can't carry that." and no number.
+- [ ] `/trade` something heavy for something light while over the limit → works.
+- [ ] `/drop` a stack → asked one, half or all, privately; `/drop amount:3` → no
+  question. Another player `/pickup`s them: "As many as you can carry (…)" when
+  not all fit, and the reply says how many stay.
+- [ ] `/loot` a corpse the same way.
+- [ ] `/hunt` with a nearly full pack → the reply lists what was left on the ground.
+- [ ] `/gm ship spec item:scout fuel-mult:1 speed-mult:1 hold:500` on an item that
+  isn't unique → refused, saying why. Unique → "its hold takes 500 kg".
+- [ ] At a starport: `/cargo load` → **Everything** first; pick it → the reply lists
+  what went in and what didn't fit. `/cargo unload item:` suggests what's in the
+  ship. `/cargo view` from elsewhere shows it; `/inventory` shows the ship as
+  "hold … of 500 kg".
+- [ ] `/cargo load` away from a starport, travelling, or in prison → refused. While
+  wanted → works.
+- [ ] Two ships of one type → asked "Scout" or "Scout #2".
+- [ ] Put fuel only in the hold → `/charter` works and burns it from there. Land: the
+  rest of the cargo came along.
+- [ ] Give a loaded ship away → the other player's `/cargo view` shows the cargo.
+  Die with one → whoever loots the ship has the cargo.
+- [ ] `/craft` something that uses up a ship, with yours loaded → "Empty the Scout's
+  hold first."
+- [ ] `/gm item take` a loaded ship → its cargo is in their pack.
+- [ ] `/do load my ore onto the ship` → "📦 A loads 40× Ore · onto their Scout", a
+  story under it, and only you're told what didn't fit. `/do stow everything` → "their
+  whole pack", no list. `/do take 10 fuel out of the hold` → 10 fuel.
+- [ ] `/do what's in my hold?` → the `/cargo view` text, privately; others see "A looks
+  over a cargo manifest."
+- [ ] `/do load my ore` away from a starport, or in a private room → nothing is loaded.
+  Refused, with what you can do there (loading isn't in the list), or read as going to
+  the starport (known).
 
 ## Regression smoke (any release)
 

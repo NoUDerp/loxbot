@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3';
 import { describe, expect, it, vi } from 'vitest';
+import { setCarryLimitKg } from '../db/repositories/config.js';
 import { applySchema } from '../db/schema.js';
 import { setLocationBiome, upsertLocation } from '../db/repositories/locations.js';
 import { addBalance, createPlayer, getBalance, getPlayer, listActivePlayersAt } from '../db/repositories/players.js';
@@ -20,7 +21,7 @@ function setup() {
   upsertLocation(db, { id: 'camp', planet: 'P', place: 'camp', name: 'Camp', now: 0 });
   upsertLocation(db, { id: 'far', planet: 'Q', place: 'far', name: 'Far Away', now: 0 });
   upsertEdge(db, 'forest', 'camp', { walkSeconds: 0 });
-  defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
+  defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
   setLocationBiome(db, 'forest', 'forest');
   setBiomeResource(db, { biome: 'forest', item_id: 'wood', method: 'gather', max_amount: 100, regen_rate: 1, extraction_rate: 10, session_seconds: 600 });
   createPlayer(db, { userId: 'u1', characterName: 'Vael', species: 's', locationId: 'forest', now: 0 });
@@ -87,11 +88,11 @@ describe('departFor', () => {
     expect(getStack(db, 'player', 'u1', 'wood')?.quantity).toBe(r.harvested);
   });
 
-  it("reports what you couldn't carry as lost, not as pocketed (2026-12-21)", async () => {
+  it("reports what you couldn't carry as left, not as pocketed (2026-12-21)", async () => {
     const { db, deps } = setup();
-    defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 5 });
+    setCarryLimitKg(db, { base: 5, perEnergy: 0 });
     startSession(db, 'u1', 'gather', 'wood', 0);
-    expect(await departFor(deps, 'u1', 'camp')).toMatchObject({ ok: true, harvested: 5, lost: 15 });
+    expect(await departFor(deps, 'u1', 'camp')).toMatchObject({ ok: true, harvested: 5, left: 15 });
     expect(getStack(db, 'player', 'u1', 'wood')?.quantity).toBe(5);
   });
 

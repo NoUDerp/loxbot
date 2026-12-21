@@ -14,8 +14,8 @@ function world() {
   const db = new Database(':memory:');
   applySchema(db);
   upsertLocation(db, { id: 'hub', planet: 'P', place: 'port', name: 'Port', now: 0 });
-  defineItem(db, { id: 'scout', name: 'Scout', description: '', rarity: 'rare', value: 100, kind: 'ship', is_unique: 1, max_stack: 0 });
-  defineItem(db, { id: 'sword', name: 'Sword', description: '', rarity: 'rare', value: 50, kind: 'gear', is_unique: 1, max_stack: 0 });
+  defineItem(db, { id: 'scout', name: 'Scout', description: '', rarity: 'rare', value: 100, kind: 'ship', is_unique: 1 });
+  defineItem(db, { id: 'sword', name: 'Sword', description: '', rarity: 'rare', value: 50, kind: 'gear', is_unique: 1 });
   setShipSpec(db, { item_id: 'scout', fuel_multiplier: 0.5, speed_multiplier: 0.5 });
   createPlayer(db, { userId: 'u1', characterName: 'U', species: 's', locationId: 'hub', now: 0 });
   return db;
@@ -33,7 +33,7 @@ describe('ownedShips', () => {
   });
   it('excludes a kind=ship item with no ship_specs row', () => {
     const db = world();
-    defineItem(db, { id: 'wreck', name: 'Wreck', description: '', rarity: 'common', value: 0, kind: 'ship', is_unique: 1, max_stack: 0 });
+    defineItem(db, { id: 'wreck', name: 'Wreck', description: '', rarity: 'common', value: 0, kind: 'ship', is_unique: 1 });
     createInstance(db, 'wreck', 'player', 'u1', '[]'); // ship kind but no specs
     expect(ownedShips(db, 'u1')).toHaveLength(0);
   });

@@ -15,8 +15,8 @@ export const PRIVATE_SUMMARY_MAX = 1500;
 export const NAME_MAX = 80;
 
 type Count = readonly [qty: number, name: string];
-/** A list part: kept whole, or as many items as fit and "…". */
-interface List { prefix: string; items: string[]; sep: string }
+/** A list part: kept whole, or as many items as fit and "…". `short` is said if not one fits, and room is kept for it. */
+interface List { prefix: string; items: string[]; sep: string; short?: string }
 type Part = string | List;
 
 const len = (s: string) => [...s].length;
@@ -51,32 +51,39 @@ function fitPart(p: Part, room: number): string | null {
   const tail = `${p.sep}…`;
   let kept = 0;
   while (kept < p.items.length && len(p.prefix + p.items.slice(0, kept + 1).join(p.sep) + tail) <= room) kept++;
-  return kept ? p.prefix + p.items.slice(0, kept).join(p.sep) + tail : null;
+  if (kept) return p.prefix + p.items.slice(0, kept).join(p.sep) + tail;
+  return p.short && len(p.short) <= room ? p.short : null;
 }
 
 const line = (emoji: string, first: string, ...rest: Part[]) => lineWithin(SUMMARY_MAX, emoji, first, ...rest);
 
 function lineWithin(max: number, emoji: string, first: string, ...rest: Part[]): string {
   let out = cutHead(`${emoji} ${first}`, max);
-  for (const p of rest) {
-    const fitted = fitPart(p, max - len(out) - 3);
+  const reserved = (p: Part) => (typeof p === 'string' || !p.short ? 0 : Math.min(len(p.short), len(p.prefix + p.items.join(p.sep))) + 3);
+  for (const [i, p] of rest.entries()) {
+    const later = rest.slice(i + 1).reduce((sum, q) => sum + reserved(q), 0);
+    const fitted = fitPart(p, max - len(out) - 3 - later);
     if (fitted === null) break;
     out += ` · ${fitted}`;
   }
   return out;
 }
 
-/** "no loot", not "nothing of value": something may have dropped that the player had no room for. */
-const loot = (drops: readonly Count[]): Part => (drops.length ? { prefix: '🎒 ', items: drops.map(counted), sep: ', ' } : '🎒 no loot');
+/** What was taken, and what was too heavy to take (2026-12-21), which lies there for anyone. */
+const loot = (drops: readonly Count[], left: readonly Count[]): Part[] => {
+  const list = (prefix: string, items: readonly Count[], short?: string): Part[] => (items.length ? [{ prefix, items: items.map(counted), sep: ', ', short }] : []);
+  const parts = [...list('🎒 ', drops), ...list('⬇️ left on the ground: ', left, '⬇️ some left on the ground')];
+  return parts.length ? parts : ['🎒 no loot'];
+};
 
 export const summarize = {
   pickUp: (actor: string, qty: number, item: string) => line('📦', `${n(actor)} picks up ${counted([qty, item])}`),
   drop: (actor: string, qty: number, item: string) => line('📦', `${n(actor)} drops ${counted([qty, item])}`),
   consume: (actor: string, verb: 'eat' | 'drink', item: string) => line(verb === 'drink' ? '🥤' : '🍽️', `${n(actor)} ${verb}s ${counted([1, item])}`),
   harvest: (actor: string, doing: 'mining' | 'gathering', resource: string) => line(doing === 'mining' ? '⛏️' : '🌿', `${n(actor)} starts ${doing} ${n(resource)}`),
-  fightWon: (actor: string, creature: string, drops: readonly Count[], max = SUMMARY_MAX) => lineWithin(max, '⚔️', `${n(actor)} defeats ${article(creature)}`, loot(drops)),
+  fightWon: (actor: string, creature: string, drops: readonly Count[], left: readonly Count[] = [], max = SUMMARY_MAX) => lineWithin(max, '⚔️', `${n(actor)} defeats ${article(creature)}`, ...loot(drops, left)),
   fightLost: (actor: string, creature: string) => line('🩸', `${n(actor)} loses to ${article(creature)}`, 'escapes alive'),
-  raidWon: (actor: string, ruin: string, drops: readonly Count[], max = SUMMARY_MAX) => lineWithin(max, '🏚️', `${n(actor)} raids ${the(ruin)}`, loot(drops)),
+  raidWon: (actor: string, ruin: string, drops: readonly Count[], left: readonly Count[] = [], max = SUMMARY_MAX) => lineWithin(max, '🏚️', `${n(actor)} raids ${the(ruin)}`, ...loot(drops, left)),
   raidLost: (actor: string, ruin: string) => line('🩸', `${n(actor)} is driven off from ${the(ruin)}`, 'escapes alive'),
   buy: (actor: string, qty: number, item: string, total: number) => line('🛒', `${n(actor)} buys ${counted([qty, item])}`, `${total} credits`),
   sell: (actor: string, qty: number, item: string, total: number) => line('💰', `${n(actor)} sells ${counted([qty, item])}`, `${total} credits`),
@@ -93,6 +100,9 @@ export const summarize = {
   craft: (actor: string, outputs: readonly Count[], inputs: readonly Count[]) => (outputs.length
     ? line('🛠️', `${n(actor)} crafts ${outputs.map(counted).join(' + ')}`, ...(inputs.length ? [{ prefix: 'uses ', items: inputs.map(counted), sep: ' + ' }] : []))
     : line('🛠️', `${n(actor)} uses ${inputs.map(counted).join(' + ')}`)),
+  /** `what`: one item, or words for the lot, whose list is the player's own to know (2026-12-21). */
+  loadShip: (actor: string, what: Count | string, ship: string) => line('📦', `${n(actor)} loads ${typeof what === 'string' ? what : counted(what)}`, `onto their ${n(ship)}`),
+  unloadShip: (actor: string, what: Count | string, ship: string) => line('📦', `${n(actor)} unloads ${typeof what === 'string' ? what : counted(what)}`, `from their ${n(ship)}`),
   /** Where to, never where from. Only a ship is told apart, as the plain line does: 🧭 is on foot or a paid ride. */
   depart: (actor: string, where: string, byShip: boolean) => line(byShip ? '🚀' : '🧭', `${n(actor)} → ${n(where)}`, ...(byShip ? ['by ship'] : [])),
   arrive: (actor: string) => line('📍', `${n(actor)} arrives`),

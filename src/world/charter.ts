@@ -6,28 +6,32 @@ import { getRoute, listStarports } from '../db/repositories/transitRoutes.js';
 import { getTransit } from '../db/repositories/transits.js';
 import { getStack } from '../db/repositories/inventoryStacks.js';
 import { getFuelItemId } from '../db/repositories/config.js';
-import { takeItem } from './inventory.js';
+import { cargoShips } from './cargo.js';
+import { holdOf, takeItem } from './inventory.js';
 import { canBoardTransit } from './prison.js';
 import { cancelSession, haulOf, type Haul } from './mining.js';
 import { startTransit } from './movement.js';
-import type { Db, MovementDeps, TransitRouteRow } from '../types.js';
+import type { Db, Holder, MovementDeps, TransitRouteRow } from '../types.js';
 
 export interface OwnedShip {
   instanceId: number;
   itemId: string;
   name: string;
+  /** "Scout", "Scout #2": as /cargo names them, so one name is one ship everywhere. */
+  label: string;
   fuelMultiplier: number;
   speedMultiplier: number;
 }
 
 export function ownedShips(db: Db, userId: string): OwnedShip[] {
+  const labels = new Map(cargoShips(db, userId).map((s) => [s.instanceId, s.label]));
   const ships: OwnedShip[] = [];
   for (const inst of listInstances(db, 'player', userId)) {
     const def = getItemDef(db, inst.item_id);
     if (!def || def.kind !== 'ship') continue;
     const spec = getShipSpec(db, inst.item_id);
     if (!spec) continue;
-    ships.push({ instanceId: inst.instance_id, itemId: inst.item_id, name: def.name, fuelMultiplier: spec.fuel_multiplier, speedMultiplier: spec.speed_multiplier });
+    ships.push({ instanceId: inst.instance_id, itemId: inst.item_id, name: def.name, label: labels.get(inst.instance_id) ?? def.name, fuelMultiplier: spec.fuel_multiplier, speedMultiplier: spec.speed_multiplier });
   }
   return ships;
 }
@@ -46,6 +50,13 @@ export function charterCost(source: TransitRouteRow, ship: OwnedShip): { fuel: n
     fuel: Math.ceil((source.charter_fuel_cost ?? 0) * ship.fuelMultiplier),
     durationMs: Math.round(source.flight_duration * ship.speedMultiplier),
   };
+}
+
+/** What a flight can burn: the fuel in that ship's hold, and what they carry (2026-12-21). */
+export function charterFuel(db: Db, userId: string, shipInstanceId: number): { inHold: number; carried: number } {
+  const fuelItem = getFuelItemId(db);
+  const of = (h: Holder) => (fuelItem ? getStack(db, h.type, h.id, fuelItem)?.quantity ?? 0 : 0);
+  return { inHold: of(holdOf(shipInstanceId)), carried: of({ type: 'player', id: userId }) };
 }
 
 export async function beginCharter(
@@ -74,10 +85,15 @@ export async function beginCharter(
   if (cost.fuel > 0) {
     const fuelItem = getFuelItemId(db);
     if (!fuelItem) return { ok: false, reason: 'Charter fuel is not configured.' };
-    const held = getStack(db, 'player', userId, fuelItem)?.quantity ?? 0;
-    if (held < cost.fuel) return { ok: false, reason: `Not enough fuel (need ${cost.fuel}).` };
-    const taken = takeItem(db, { type: 'player', id: userId }, fuelItem, cost.fuel);
-    if (!taken.ok) return { ok: false, reason: taken.reason ?? 'Could not consume fuel.' };
+    const { inHold, carried } = charterFuel(db, userId, ship.instanceId);
+    if (inHold + carried < cost.fuel) return { ok: false, reason: `Not enough fuel (need ${cost.fuel}).` };
+    const fromHold = Math.min(inHold, cost.fuel);
+    db.transaction(() => {
+      for (const [holder, qty] of [[holdOf(ship.instanceId), fromHold], [{ type: 'player', id: userId }, cost.fuel - fromHold]] as [Holder, number][]) {
+        const taken = qty > 0 ? takeItem(db, holder, fuelItem, qty) : { ok: true };
+        if (!taken.ok) throw new Error(`charter fuel: ${taken.reason}`); // counted just above
+      }
+    })();
   }
 
   // Nothing can refuse them now: a harvest at the starport ends, as it does for a move or a shuttle. It ran on

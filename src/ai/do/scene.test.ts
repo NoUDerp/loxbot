@@ -32,7 +32,7 @@ describe('buildDoScene', () => {
 
   it('maps carried, ground and consumable items to the game ids, naming uniques apart', () => {
     const db = buildWorld();
-    defineItem(db, { id: 'water-flask', name: 'Water Flask', description: '', rarity: 'common', value: 2, kind: 'consumable', is_unique: 0, max_stack: 0 });
+    defineItem(db, { id: 'water-flask', name: 'Water Flask', description: '', rarity: 'common', value: 2, kind: 'consumable', is_unique: 0 });
     setConsumableEffect(db, 'water-flask', { d_happiness: 1, d_energy: 2, d_comfort: 0, d_sociability: 0 });
     giveItem(db, { type: 'player', id: ACTOR }, 'water-flask', 2, NOW);
     giveItem(db, { type: 'location', id: 'main-complex' }, 'ferrite-ore', 3, NOW);

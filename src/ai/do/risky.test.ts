@@ -70,8 +70,8 @@ describe('the scene for risky actions — review fixes', () => {
 
   it("never shows a game id to players: two items with one name keep it in what's posted; a trade can't ask for a unique item", () => {
     const db = buildWorld();
-    defineItem(db, { id: 'iron-ore', name: 'Ferrite Ore', description: '', rarity: 'common', value: 3, kind: 'material', is_unique: 0, max_stack: 0 });
-    defineItem(db, { id: 'old-sword', name: 'Old Sword', description: '', rarity: 'rare', value: 90, kind: 'weapon', is_unique: 1, max_stack: 0 });
+    defineItem(db, { id: 'iron-ore', name: 'Ferrite Ore', description: '', rarity: 'common', value: 3, kind: 'material', is_unique: 0 });
+    defineItem(db, { id: 'old-sword', name: 'Old Sword', description: '', rarity: 'rare', value: 90, kind: 'weapon', is_unique: 1 });
     const s = buildDoScene(db, ACTOR, NOW)!;
     const labels = s.allItems.map((i) => i.name);
     expect(labels).toEqual(expect.arrayContaining(['Ferrite Ore (ferrite-ore)', 'Ferrite Ore (iron-ore)']));

@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
+import { setCarryLimitKg } from '../db/repositories/config.js';
 import { applySchema } from '../db/schema.js';
 import { upsertLocation, setLocationBiome } from '../db/repositories/locations.js';
 import { createPlayer } from '../db/repositories/players.js';
@@ -18,7 +19,7 @@ function world() {
   applySchema(db);
   upsertLocation(db, { id: 'loc1', planet: 'P', place: 'forest', name: 'Loc', now: 0 });
   setLocationBiome(db, 'loc1', 'forest');
-  defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
+  defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
   setBiomeResource(db, { biome: 'forest', item_id: 'wood', method: 'gather', max_amount: 100, regen_rate: 1, extraction_rate: 10, session_seconds: 600 });
   createPlayer(db, { userId: 'u1', characterName: 'P', species: 's', locationId: 'loc1', now: 0 });
   createPlayer(db, { userId: 'u2', characterName: 'Q', species: 's', locationId: 'loc1', now: 0 });
@@ -47,18 +48,20 @@ describe('tickMining', () => {
     expect(announces.some((a) => a.channelId === 'loc1')).toBe(true);
   });
   it.each([
-    [15, "<@u1> finishes gathering and collects 15 Wood, but can't carry the other 5."],
-    [0, "<@u1> finishes gathering, but can't carry any more Wood: 20 lost."],
-  ])('with room for %i of 20, says what was lost (2026-12-21)', async (room, line) => {
+    [15, '<@u1> finishes gathering and collects 15 Wood. 5 more are left on the ground.'],
+    [19, '<@u1> finishes gathering and collects 19 Wood. 1 more is left on the ground.'],
+    [0, "<@u1> finishes gathering, but can't carry any more: 20 Wood are left on the ground."],
+  ])('with room for %i of 20, says what was left, and there it lies (2026-12-21)', async (room, line) => {
     const db = world();
     giveItem(db, { type: 'player', id: 'u1' }, 'wood', 30 - room, 0);
-    defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 30 });
+    setCarryLimitKg(db, { base: 30, perEnergy: 0 });
     upsertNode(db, 'loc1', 'wood', 100, 0);
     insertSession(db, sess('u1', 2 * MIN));
     const { deps, announces } = stubDeps(db, 2 * MIN); // 20 gathered
     await tickMining(deps);
     expect(announces).toEqual([{ channelId: 'loc1', message: line }]);
     expect(getStack(db, 'player', 'u1', 'wood')?.quantity).toBe(30);
+    expect(getStack(db, 'location', 'loc1', 'wood')?.quantity).toBe(20 - room);
   });
   it('pays for the session, not for how late it is settled: the bot was down for hours (2026-12-21)', async () => {
     const db = world();

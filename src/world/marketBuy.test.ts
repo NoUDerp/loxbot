@@ -15,8 +15,8 @@ function world() {
   const db = new Database(':memory:');
   applySchema(db);
   upsertLocation(db, { id: 'loc1', planet: 'P', place: 'mkt', name: 'Market', now: 0 });
-  defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 10, kind: 'material', is_unique: 0, max_stack: 0 });
-  defineItem(db, { id: 'cap', name: 'Cap', description: '', rarity: 'common', value: 10, kind: 'material', is_unique: 0, max_stack: 5 });
+  defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 10, kind: 'material', is_unique: 0 });
+  defineItem(db, { id: 'cap', name: 'Cap', description: '', rarity: 'common', value: 10, kind: 'material', is_unique: 0, weight_g: 40_000 });
   createPlayer(db, { userId: 'u1', characterName: 'U', species: 's', locationId: 'loc1', now: 0 });
   return db;
 }
@@ -57,11 +57,12 @@ describe('buy', () => {
     expect(buy(db, 'u1', 'ore', 1, 1000).ok).toBe(false); // buy disabled
     expect(buy(db, 'u1', 'missing', 1, 1000).ok).toBe(false); // not listed
   });
-  it('rolls back when the granted item would exceed max_stack', () => {
+  it('refuses more than they can carry, and spends nothing (2026-12-21)', () => {
     const db = world();
     upsertShopItem(db, shopRow({ item_id: 'cap', stock: 20 }));
     addBalance(db, 'u1', 1000);
-    expect(buy(db, 'u1', 'cap', 10, 1000).ok).toBe(false); // cap max_stack 5
+    expect(buy(db, 'u1', 'cap', 10, 1000)).toEqual({ ok: false, reason: "That's 400 kg, and you have room for 300 kg." });
+    expect(getStack(db, 'player', 'u1', 'cap')).toBeUndefined();
     expect(getBalance(db, 'u1')).toBe(1000);
     expect(getShopItem(db, 'loc1', 'cap')?.stock).toBe(20);
   });

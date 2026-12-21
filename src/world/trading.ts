@@ -1,6 +1,8 @@
 import { addBalance, getBalance, getPlayer } from '../db/repositories/players.js';
 import { getStack } from '../db/repositories/inventoryStacks.js';
 import { getInstance } from '../db/repositories/itemInstances.js';
+import { plainName } from '../lib/plainName.js';
+import { ifCarried } from './carry.js';
 import { holderContents, moveInstanceBetween, moveStack } from './inventory.js';
 import { insertTheftAttempt, lastStealAt } from '../db/repositories/theftLog.js';
 import { getStealChance, getStealCooldownSeconds, getWantedFine } from '../db/repositories/config.js';
@@ -34,9 +36,15 @@ export function moveOne(db: Db, from: Holder, to: Holder, ref: TradeItem, event:
   return moveInstanceBetween(db, ref.instanceId, from, to, event, now);
 }
 
+/**
+ * Why a gift or trade was refused for its weight (2026-12-21): who can't carry it and no numbers, for they'd give away
+ * how much someone carries. The name is escaped: /trade posts it.
+ */
+const cantCarry = (db: Db) => (userId: string): { ok: boolean; reason?: string } => ({ ok: false, reason: `${plainName(getPlayer(db, userId)?.character_name ?? 'They')} can't carry that.` });
+
 export function giveOne(db: Db, fromUserId: string, toUserId: string, ref: TradeItem, now: number): { ok: boolean; reason?: string } {
   if (!sharedLocation(db, fromUserId, toUserId)) return { ok: false, reason: NOT_TOGETHER };
-  const res = moveOne(db, { type: 'player', id: fromUserId }, { type: 'player', id: toUserId }, ref, 'given', now);
+  const res = ifCarried(db, [toUserId], () => moveOne(db, { type: 'player', id: fromUserId }, { type: 'player', id: toUserId }, ref, 'given', now), cantCarry(db));
   // Something done together: they come to know each other a little, if the other was around lately (2026-12-17).
   if (res.ok) noteInteraction(db, fromUserId, toUserId, now);
   return res;
@@ -98,10 +106,12 @@ export function executeTrade(
   const t: Holder = { type: 'player', id: targetId };
   for (const g of give) if (!holderHas(db, p, g)) return { ok: false, reason: 'You no longer have what you offered.' };
   for (const w of want) if (!holderHas(db, t, w)) return { ok: false, reason: 'They no longer have what you asked for.' };
-  db.transaction(() => {
+  const done = ifCarried(db, [proposerId, targetId], (): { ok: boolean; reason?: string } => {
     for (const g of give) moveOne(db, p, t, g, 'traded', now);
     for (const w of want) moveOne(db, t, p, w, 'traded', now);
-  })();
+    return { ok: true };
+  }, cantCarry(db));
+  if (!done.ok) return done;
   // Both agreed to it: they come to know each other a little (2026-12-17); after the trade is done.
   noteInteraction(db, proposerId, targetId, now, { agreed: true });
   return { ok: true };
@@ -109,7 +119,7 @@ export function executeTrade(
 
 export function stealItem(db: Db, thiefId: string, victimId: string, ref: TradeItem, now: number): { ok: boolean; reason?: string } {
   if (!sharedLocation(db, thiefId, victimId)) return { ok: false, reason: 'They slipped away before you could.' };
-  return moveOne(db, { type: 'player', id: victimId }, { type: 'player', id: thiefId }, ref, 'stolen', now);
+  return ifCarried(db, [thiefId], () => moveOne(db, { type: 'player', id: victimId }, { type: 'player', id: thiefId }, ref, 'stolen', now), () => ({ ok: false, reason: "it's too heavy to carry off." }));
 }
 
 export function attemptSteal(db: Db, thiefId: string, victimId: string, now: number, rng: () => number): StealOutcome {

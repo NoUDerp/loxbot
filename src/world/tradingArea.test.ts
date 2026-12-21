@@ -18,7 +18,7 @@ function world() {
   applySchema(db);
   upsertLocation(db, { id: 'dock', planet: 'P', place: 'dock', name: 'Dock', now: 0 });
   upsertLocation(db, { id: 'pier', planet: 'P', place: 'pier', name: 'Pier', now: 0 });
-  defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
+  defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
   for (const [id, name] of [['a', 'A'], ['b', 'B']]) {
     createPlayer(db, { userId: id, characterName: name, species: 's', locationId: 'dock', now: 0 });
     giveItem(db, { type: 'player', id }, 'ore', 5, 0);

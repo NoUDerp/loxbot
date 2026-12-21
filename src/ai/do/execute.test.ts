@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { getStack } from '../../db/repositories/inventoryStacks.js';
+import { weightOf } from '../../world/carry.js';
 import { setBiomeResource } from '../../db/repositories/biomeResources.js';
 import { defineItem } from '../../db/repositories/itemDefs.js';
-import { setRespawnLocationId } from '../../db/repositories/config.js';
+import { setRespawnLocationId, setCarryLimitKg } from '../../db/repositories/config.js';
 import { setConsumableEffect } from '../../db/repositories/mood.js';
 import { addDiscovery } from '../../db/repositories/playerDiscoveries.js';
 import { getPlayer, setPlayerLocation } from '../../db/repositories/players.js';
@@ -28,7 +30,7 @@ const ASK: DoAsk = { choice: async () => 0, yesNo: async () => true };
 function setup(at = 'main-complex') {
   const db = buildWorld();
   setPlayerLocation(db, ACTOR, at);
-  defineItem(db, { id: 'water-flask', name: 'Water Flask', description: '', rarity: 'common', value: 2, kind: 'consumable', is_unique: 0, max_stack: 0 });
+  defineItem(db, { id: 'water-flask', name: 'Water Flask', description: '', rarity: 'common', value: 2, kind: 'consumable', is_unique: 0 });
   setConsumableEffect(db, 'water-flask', { d_happiness: 1, d_energy: 2, d_comfort: 0, d_sociability: 0 });
   giveItem(db, { type: 'player', id: ACTOR }, 'water-flask', 2, NOW);
   const announced: string[] = [];
@@ -70,21 +72,49 @@ describe('executeDoAction', () => {
     expect(getPlayer(db, ACTOR)!.current_location_id).toBe('main-complex');
   });
 
+  it('looting all there is of something takes what they can carry; only they read what was left (2026-12-21)', async () => {
+    const { db, run } = setup();
+    const corpse = createCorpse(db, { location_id: 'main-complex', owner_id: 'doran', died_at: 0 });
+    giveItem(db, { type: 'corpse', id: String(corpse) }, 'data-shard', 5, 0);
+    setCarryLimitKg(db, { base: weightOf(db, { type: 'player', id: ACTOR }) / 1000 + 2, perEnergy: 0 });
+    const out = await run('loot', { remains: 'remains of Doran', item: 'Data Shard', quantity: 5 });
+    expect(out.privateReply).toBe("You take 2× Data Shard from the remains of Doran. You can't carry the other 3.");
+    expect(out.summary).toContain('2× Data Shard');
+    expect(`${out.summary} ${out.fallbackLine} ${out.narration!.facts.join(' ')}`).not.toMatch(/carry|other 3/);
+    expect(corpseContents(db, corpse).stacks).toMatchObject([{ itemId: 'data-shard', quantity: 3 }]);
+  });
+
+  it('loot with nothing named asks how many, up to what they can carry, and says what stays (review)', async () => {
+    const { db } = setup();
+    const corpse = createCorpse(db, { location_id: 'main-complex', owner_id: 'doran', died_at: 0 });
+    giveItem(db, { type: 'corpse', id: String(corpse) }, 'data-shard', 9, 0);
+    setCarryLimitKg(db, { base: weightOf(db, { type: 'player', id: ACTOR }) / 1000 + 2, perEnergy: 0 });
+    const here = buildDoScene(db, ACTOR, NOW)!;
+    const action = parseDoCall({ name: 'loot', args: { remains: 'remains of Doran' }, raw: '' }, here) as RunnableAction;
+    const asked: string[] = [];
+    const ask: DoAsk = { choice: async (q, labels) => { asked.push(`${q} ${labels.join(' | ')}`); return labels.length - 1; }, yesNo: async () => true };
+    const movement: MovementDeps = { db, now: () => NOW, grantView: async () => {}, revokeView: async () => {}, announce: async () => {}, schedule: () => {}, cancel: () => {} };
+    const out = await executeDoAction(here, action, { movement, now: NOW, rng: () => 0.5, ask, hooks: evalHooks() });
+    expect(asked).toEqual(['Take what? Data Shard (×9)', 'How many Data Shard? One | As many as you can carry (2)']);
+    expect(out.privateReply).toBe("You take 2× Data Shard from the remains of Doran. You can't carry the other 7.");
+  });
+
   it('a move that ends a harvest says what was pocketed, and what could not be carried (2026-12-21)', async () => {
     const { db, run } = setup();
-    defineItem(db, { id: 'reed', name: 'Reed', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 4 });
+    defineItem(db, { id: 'reed', name: 'Reed', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
+    setCarryLimitKg(db, { base: weightOf(db, { type: 'player', id: ACTOR }) / 1000 + 4, perEnergy: 0 });
     setLocationBiome(db, 'main-complex', 'marsh');
     setBiomeResource(db, { biome: 'marsh', item_id: 'reed', method: 'gather', max_amount: 100, regen_rate: 1, extraction_rate: 10, session_seconds: 600 });
     expect(startSession(db, ACTOR, 'gather', 'reed', NOW - 60_000).ok).toBe(true);
     const out = await run('move', { destination: 'Refinery' });
-    expect(out.privateReply).toBe("You arrive at Refinery. You stop harvesting and pocket 4; you can't carry the other 6.");
+    expect(out.privateReply).toBe('You arrive at Refinery. You stop harvesting and pocket 4. The other 6 are left on the ground.');
     expect(carried(db, 'reed')).toBe(4);
   });
 
   it('a move that takes time says the same, after when they arrive', async () => {
     const { db, run } = setup();
     upsertEdge(db, 'main-complex', 'refinery', { walkSeconds: 30 });
-    defineItem(db, { id: 'reed', name: 'Reed', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
+    defineItem(db, { id: 'reed', name: 'Reed', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
     setLocationBiome(db, 'main-complex', 'marsh');
     setBiomeResource(db, { biome: 'marsh', item_id: 'reed', method: 'gather', max_amount: 100, regen_rate: 1, extraction_rate: 10, session_seconds: 600 });
     expect(startSession(db, ACTOR, 'gather', 'reed', NOW - 60_000).ok).toBe(true);
@@ -138,6 +168,27 @@ describe('executeDoAction', () => {
     expect(escaped.narration?.facts).toEqual(['Kestrel hunts a Rock Mite, loses the fight, and barely escapes alive.']);
   });
 
+  it('a win with loot too heavy to take leaves it on the ground, and says so (2026-12-21)', async () => {
+    const { db, run } = setup('abrogate-mine');
+    setCarryLimitKg(db, { base: 0, perEnergy: 0 });
+    const won = await run('hunt', { creature: 'Rock Mite' }, [0, 0]);
+    expect(won.summary).toMatch(/^⚔️ Kestrel defeats a Rock Mite · ⬇️ left on the ground: .*1× Glow Gland/);
+    expect(won.privateReply).toMatch(/^You best the Rock Mite! Too heavy to carry, so left on the ground: .*1× Glow Gland.*\.$/);
+    expect(won.narration?.facts[1]).toBe('What it left behind is too heavy for Kestrel to carry, and stays on the ground.');
+    expect(getStack(db, 'location', 'abrogate-mine', 'glow-gland')?.quantity).toBe(1);
+  });
+
+  it('picks up as many as fit of all there are; everyone reads what was taken, only they read the rest (2026-12-21)', async () => {
+    const { db, run } = setup();
+    giveItem(db, { type: 'location', id: 'main-complex' }, 'ferrite-ore', 9, 0);
+    setCarryLimitKg(db, { base: weightOf(db, { type: 'player', id: ACTOR }) / 1000 + 4, perEnergy: 0 });
+    const out = await run('pick_up', { item: 'Ferrite Ore', quantity: 9 });
+    expect(out.privateReply).toBe("Picked up 4× Ferrite Ore. You can't carry the other 5.");
+    expect(out.summary).toBe('📦 Kestrel picks up 4× Ferrite Ore');
+    expect(out.narration?.facts).toEqual(['Kestrel picks up 4× Ferrite Ore from the ground.']);
+    expect(out.fallbackLine).toBe('*Kestrel picks up 4× Ferrite Ore.*');
+  });
+
   it('a death posts the 💀 line instead of a narration', async () => {
     const { db, announced, run } = setup('abrogate-mine');
     setRespawnLocationId(db, 'main-complex');
@@ -162,6 +213,16 @@ describe('executeDoAction', () => {
     expect(look).toMatchObject({ publicLine: '*Kestrel looks around.*', quiet: true });
     expect(look.privateReply).toContain('**Abrogate Mine**');
     expect(look.privateReply).toContain('Creatures: Rock Mite');
+  });
+
+  it('starting a harvest with no room says where it will go (2026-12-21)', async () => {
+    const { db, run } = setup('abrogate-mine');
+    setBiomeResource(db, { biome: 'tunnels', item_id: 'ferrite-ore', method: 'mine', max_amount: 50, regen_rate: 1, extraction_rate: 5, session_seconds: 300 });
+    setCarryLimitKg(db, { base: 0, perEnergy: 0 });
+    const mined = await run('mine', { resource: 'Ferrite Ore' });
+    expect(mined.ok).toBe(true);
+    expect(mined.privateReply).toMatch(/^Your pack is full, so what you gather will be left on the ground\. /);
+    expect(mined.narration?.facts).toEqual(['Kestrel starts mining Ferrite Ore. It will take a while.']); // theirs alone to know
   });
 
   it('revalidates: an item gone since the scene was built is refused, privately', async () => {
@@ -242,7 +303,7 @@ describe('executeDoAction', () => {
       expect(corpseContents(db, corpseId).stacks.map((x) => x.itemId)).toEqual(['ration-bar']);
     });
 
-    it('loot: no item named, the player picks privately (as /loot), one at a time; the empty remains go', async () => {
+    it('loot: no item named, the player picks privately what and how many (as /loot); the empty remains go', async () => {
       const { db, corpseId } = world();
       const asked: string[] = [];
       const scene = buildDoScene(db, ACTOR, NOW)!;
@@ -259,9 +320,15 @@ describe('executeDoAction', () => {
       const again = parseDoCall({ name: 'loot', args: { remains: 'remains of Doran' }, raw: '' }, buildDoScene(db, ACTOR, NOW)!) as RunnableAction;
       expect((await executeDoAction(buildDoScene(db, ACTOR, NOW)!, again, { movement, now: NOW, rng: () => 0.5, ask: none, hooks: evalHooks() })).privateReply).toBe('You leave the remains be (no answer).');
       expect(carried(db, 'data-shard')).toBe(0);
-      // One of a stack at a time (as /loot); emptied, the remains are gone.
-      const first: DoAsk = { choice: async () => 0, yesNo: async () => true };
+      // Two of them: how many is asked too (2026-12-21), and no answer to it takes none.
+      const half: DoAsk = { choice: async (q) => (q === 'Take what?' ? 0 : null), yesNo: async () => true };
+      expect((await executeDoAction(buildDoScene(db, ACTOR, NOW)!, again, { movement, now: NOW, rng: () => 0.5, ask: half, hooks: evalHooks() })).privateReply).toBe('You leave the remains be (no answer).');
+      expect(carried(db, 'data-shard')).toBe(0);
+      // Emptied, the remains are gone.
+      asked.length = 0;
+      const first: DoAsk = { choice: async (q, labels) => { asked.push(`${q} ${labels.join(' | ')}`); return 0; }, yesNo: async () => true };
       await executeDoAction(buildDoScene(db, ACTOR, NOW)!, again, { movement, now: NOW, rng: () => 0.5, ask: first, hooks: evalHooks() });
+      expect(asked).toEqual(['Take what? Data Shard (×2)', 'How many Data Shard? One | All (2)']);
       expect(carried(db, 'data-shard')).toBe(1);
       expect(getCorpse(db, corpseId)).toBeDefined();
       await executeDoAction(buildDoScene(db, ACTOR, NOW)!, again, { movement, now: NOW, rng: () => 0.5, ask: first, hooks: evalHooks() });
@@ -321,6 +388,14 @@ describe('executeDoAction', () => {
       });
       const escaped = await world('abrogate-mine').run('pillage', { ruin: 'Old Vault' }, [0.99, 0.99]);
       expect(escaped).toMatchObject({ ok: true, narration: { facts: ['Kestrel raids the Old Vault, is driven off, and barely escapes alive.'] }, summary: '🩸 Kestrel is driven off from the Old Vault · escapes alive' });
+    });
+
+    it('pillage: loot too heavy to take is left on the ground, and the summary says so (review)', async () => {
+      const { db, run } = world('abrogate-mine');
+      setCarryLimitKg(db, { base: 0, perEnergy: 0 });
+      const won = await run('pillage', { ruin: 'Old Vault' }, [0, 0]);
+      expect(won.summary).toBe('🏚️ Kestrel raids the Old Vault · ⬇️ left on the ground: 1× Glow Gland');
+      expect(getStack(db, 'location', 'abrogate-mine', 'glow-gland')?.quantity).toBe(1);
     });
 
     it('pillage: a death is handled as a hunt death, with nothing narrated', async () => {

@@ -1,7 +1,8 @@
 import { getPlayer, setPlayerLocation } from '../db/repositories/players.js';
 import { getRespawnLocationId, getSpawnLocationId } from '../db/repositories/config.js';
 import { createCorpse, getCorpse, deleteCorpse } from '../db/repositories/corpses.js';
-import { holderContents, moveInstanceBetween, moveStack } from './inventory.js';
+import { ifCarried, refuseTooHeavy } from './carry.js';
+import { holderContents, moveInstanceBetween, moveStack, takeStack, type Taken } from './inventory.js';
 import { cancelSession } from './mining.js';
 import type { Db, Holder, TradeItem } from '../types.js';
 
@@ -38,7 +39,7 @@ export function corpseContents(db: Db, corpseId: number) {
   return holderContents(db, { type: 'corpse', id: String(corpseId) });
 }
 
-export function lootItem(db: Db, userId: string, corpseId: number, ref: TradeItem, now: number): { ok: boolean; reason?: string } {
+export function lootItem(db: Db, userId: string, corpseId: number, ref: TradeItem, now: number): Taken {
   const player = getPlayer(db, userId);
   if (!player || player.state !== 'active' || !player.current_location_id) {
     return { ok: false, reason: 'You must be at a location to loot.' };
@@ -49,11 +50,11 @@ export function lootItem(db: Db, userId: string, corpseId: number, ref: TradeIte
   }
   const corpseHolder: Holder = { type: 'corpse', id: String(corpseId) };
   const playerHolder: Holder = { type: 'player', id: userId };
-  const result = ref.kind === 'stack'
-    ? moveStack(db, corpseHolder, playerHolder, ref.itemId, ref.qty)
-    : moveInstanceBetween(db, ref.instanceId, corpseHolder, playerHolder, 'looted', now);
+  const result: Taken = ref.kind === 'stack'
+    ? takeStack(db, corpseHolder, userId, ref.itemId, ref.qty)
+    : ifCarried(db, [userId], () => moveInstanceBetween(db, ref.instanceId, corpseHolder, playerHolder, 'looted', now), refuseTooHeavy);
   if (!result.ok) return result;
   const left = holderContents(db, corpseHolder);
   if (left.stacks.length === 0 && left.instances.length === 0) deleteCorpse(db, corpseId);
-  return { ok: true };
+  return result;
 }

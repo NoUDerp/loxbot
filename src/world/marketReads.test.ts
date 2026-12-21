@@ -10,7 +10,7 @@ const MIN = 60000;
 function world() {
   const db = new Database(':memory:');
   applySchema(db);
-  defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 10, kind: 'material', is_unique: 0, max_stack: 0 });
+  defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 10, kind: 'material', is_unique: 0 });
   return db;
 }
 function row(over: Partial<ShopItemRow> = {}): ShopItemRow {

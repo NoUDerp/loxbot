@@ -27,7 +27,7 @@ beforeEach(() => {
   db = new Database(':memory:');
   applySchema(db);
   upsertLocation(db, { id: 'dock', planet: 'P', place: 'dock', name: 'Dock', now: 0 });
-  defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
+  defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
   for (const [id, name] of [['u1', 'Kestrel'], ['u2', 'Vael'], ['u3', 'Doran']]) {
     createPlayer(db, { userId: id, characterName: name, species: 's', locationId: 'dock', now: 0 });
     giveItem(db, { type: 'player', id }, 'ore', 5, 0);

@@ -1,14 +1,15 @@
 import type { Db, ItemDefRow } from '../../types.js';
 
-export function defineItem(db: Db, row: ItemDefRow): void {
+/** `max_stack`, a limit per item, went on 2026-12-21: an older world keeps the column, unread. Without a weight, an item keeps the one it has; a new one weighs 1 kg. */
+export function defineItem(db: Db, row: Omit<ItemDefRow, 'weight_g'> & { weight_g?: number }): void {
   db.prepare(
-    `INSERT INTO item_defs (id, name, description, rarity, value, kind, is_unique, max_stack)
-     VALUES (@id, @name, @description, @rarity, @value, @kind, @is_unique, @max_stack)
+    `INSERT INTO item_defs (id, name, description, rarity, value, kind, is_unique, weight_g)
+     VALUES (@id, @name, @description, @rarity, @value, @kind, @is_unique, COALESCE(@weight_g, 1000))
      ON CONFLICT(id) DO UPDATE SET
        name = excluded.name, description = excluded.description, rarity = excluded.rarity,
        value = excluded.value, kind = excluded.kind, is_unique = excluded.is_unique,
-       max_stack = excluded.max_stack`,
-  ).run(row);
+       weight_g = COALESCE(@weight_g, weight_g)`,
+  ).run({ ...row, weight_g: row.weight_g ?? null });
 }
 
 export function getItemDef(db: Db, id: string): ItemDefRow | undefined {

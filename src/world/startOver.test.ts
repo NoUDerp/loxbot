@@ -5,6 +5,7 @@ import { addSpecies } from '../db/repositories/species.js';
 import { setSpawnLocationId, setPrisonPlanet, addPrisonCell } from '../db/repositories/config.js';
 import { upsertLocation } from '../db/repositories/locations.js';
 import { getPlayer, getBalance, addBalance, setImprisoned } from '../db/repositories/players.js';
+import { createInstance } from '../db/repositories/itemInstances.js';
 import { createTransit } from '../db/repositories/transits.js';
 import { addPassenger, createFlight } from '../db/repositories/flights.js';
 import { createRoute } from '../db/repositories/transitRoutes.js';
@@ -40,6 +41,20 @@ describe('startOver — what a fresh start clears', () => {
   it('names every table that holds a player as either wiped or kept', () => {
     const db = world();
     expect([...WIPED_TABLES, ...KEPT_TABLES].sort()).toEqual(playerTables(db));
+  });
+
+  it("their ships' holds go too, and no one else's (2026-12-21)", () => {
+    const db = world();
+    const ship = createInstance(db, 'scout', 'player', 'u1', '[]');
+    const other = createInstance(db, 'scout', 'player', 'u2', '[]');
+    const dropped = createInstance(db, 'scout', 'location', 'far', '[]');
+    for (const s of [ship, other, dropped]) {
+      db.prepare("INSERT INTO inventory_stacks VALUES ('ship', ?, 'ore', 3)").run(String(s));
+      createInstance(db, 'blade', 'ship', String(s), '[]');
+    }
+    expect(startOver(db, fresh, () => 0)).toMatchObject({ ok: true });
+    expect(db.prepare("SELECT holder_id FROM inventory_stacks WHERE holder_type = 'ship' ORDER BY holder_id").pluck().all()).toEqual([String(other), String(dropped)]);
+    expect(db.prepare("SELECT holder_id FROM item_instances WHERE holder_type = 'ship' ORDER BY holder_id").pluck().all()).toEqual([String(other), String(dropped)]);
   });
 
   it('keeps a player\'s "off" for character posts: a new character does not switch it back on', () => {

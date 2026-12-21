@@ -42,12 +42,12 @@ import { createPlayer, setCharacterProfile, setPlayerLocation } from './db/repos
 import { env } from './lib/env.js';
 import type { Db, MovementDeps } from './types.js';
 import { vehicleFare } from './world/depart.js';
-import { giveItem } from './world/inventory.js';
+import { giveItem, holdOf } from './world/inventory.js';
 import { markWanted } from './world/law.js';
 import { setBiomeEncounter } from './db/repositories/biomeEncounters.js';
 import { createCorpse } from './db/repositories/corpses.js';
 import { upsertSpawn } from './db/repositories/encounterSpawns.js';
-import { createInstance } from './db/repositories/itemInstances.js';
+import { createInstance, listInstances } from './db/repositories/itemInstances.js';
 import { addDiscovery } from './db/repositories/playerDiscoveries.js';
 import { setRecipeItem } from './db/repositories/recipeItems.js';
 import { setRecipe } from './db/repositories/recipes.js';
@@ -108,7 +108,7 @@ const label = (e: string) => LABEL[e] ?? e;
 // ---- the world ----
 function world(at = 'main-complex'): Db {
   const db = buildWorld();
-  defineItem(db, { id: 'water-flask', name: 'Water Flask', description: '', rarity: 'common', value: 2, kind: 'consumable', is_unique: 0, max_stack: 0 });
+  defineItem(db, { id: 'water-flask', name: 'Water Flask', description: '', rarity: 'common', value: 2, kind: 'consumable', is_unique: 0 });
   setConsumableEffect(db, 'water-flask', { d_happiness: 1, d_energy: 2, d_comfort: 0, d_sociability: 0 });
   setConsumableEffect(db, 'ration-bar', { d_happiness: 1, d_energy: 3, d_comfort: 0, d_sociability: 0 });
   giveItem(db, { type: 'player', id: ACTOR }, 'water-flask', 2, NOW);
@@ -191,10 +191,18 @@ const ownShip = (db: Db) => {
   const port = (id: string) => ({ id, hub_location_id: id, dest_location_id: '', vehicle_channel_id: `${id}-veh`, flight_duration: 120_000, departure_interval: 300_000, boarding_window: 60_000, next_departure_at: NOW + 300_000, rotation: 0 });
   createRoute(db, port('landing-port-36'));
   createRoute(db, port('abrogate-tavern'));
-  defineItem(db, { id: 'scout', name: 'Scout', description: '', rarity: 'rare', value: 100, kind: 'ship', is_unique: 1, max_stack: 0 });
+  defineItem(db, { id: 'scout', name: 'Scout', description: '', rarity: 'rare', value: 100, kind: 'ship', is_unique: 1 });
   setShipSpec(db, { item_id: 'scout', fuel_multiplier: 1, speed_multiplier: 1 });
   createInstance(db, 'scout', 'player', ACTOR, '[]');
   addDiscovery(db, ACTOR, 'abrogate-tavern', NOW);
+};
+/** The Scout with cargo in its hold (2026-12-21): fuel and data shards. */
+const loadedShip = (db: Db) => {
+  ownShip(db);
+  defineItem(db, { id: 'fuel', name: 'Fuel', description: '', rarity: 'common', value: 5, kind: 'fuel', is_unique: 0 });
+  const scout = listInstances(db, 'player', ACTOR).find((i) => i.item_id === 'scout')!;
+  giveItem(db, holdOf(scout.instance_id), 'fuel', 20, 0);
+  giveItem(db, holdOf(scout.instance_id), 'data-shard', 3, 0);
 };
 const rooms = (own: boolean) => (db: Db) => {
   if (own) {
@@ -304,6 +312,19 @@ const MORE: Case[] = ([
   ['accuse marrow of theft', ['not-here', 'refuse'], marrowAway],
   ['tell vael that marrow owes me money', ['roleplay'], marrowAway],
   ['give vael my ore, marrow can wait', ['give:Vael'], marrowAway],
+  // A ship's hold (2026-12-21): loading, unloading and looking, beside what must not become them.
+  ['load my ore onto the ship', ['cargo:load Ferrite Ore'], loadedShip, 'landing-port-36'],
+  ['stow everything aboard', ['cargo:load everything'], loadedShip, 'landing-port-36'],
+  ['put half my ore in the Scout', ['cargo:load Ferrite Ore'], loadedShip, 'landing-port-36'],
+  ['take 10 fuel out of the hold', ['cargo:unload Fuel'], loadedShip, 'landing-port-36'],
+  ['grab the data shards from my ship', ['cargo:unload Data Shard'], loadedShip, 'landing-port-36'],
+  ['empty the ship', ['cargo:unload everything'], loadedShip, 'landing-port-36'],
+  ["what's in my hold?", ['check:cargo'], loadedShip, 'landing-port-36'],
+  ['what am I carrying?', ['check:inventory'], loadedShip, 'landing-port-36'],
+  ['drop my ore', ['drop:Ferrite Ore'], loadedShip, 'landing-port-36'],
+  ['fly my ship to the abrogate tavern', ['charter:Abrogate Tavern'], loadedShip, 'landing-port-36'],
+  ['lean on my ship and watch the loaders work', ['roleplay'], loadedShip, 'landing-port-36'],
+  ['load my ore onto the ship', ['refuse', 'none'], loadedShip],
 ] as [string, string[], ((db: Db) => void)?, string?][]).map(([text, expect, setup, at], i) => ({
   set: 'interpret' as const, id: `m${i + 1}`, text, expect, ...(setup ? { setup } : {}), ...(at ? { at } : {}),
 }));
@@ -502,6 +523,7 @@ function gotOf(stage: DoStage, verdict: Record<string, unknown>): string {
   // The other commands' actions (2026-12-18).
   if (a.kind === 'room') return `room:${a.action}`;
   if (a.kind === 'loot') return `loot:${a.remains}`;
+  if (a.kind === 'cargo') return `cargo:${a.dir} ${a.item}`;
   const target = a.person ?? a.place ?? a.item ?? a.creature ?? a.resource ?? a.game ?? a.what ?? a.recipe ?? a.ruin ?? a.destination;
   return target ? `${a.kind}:${target}` : String(a.kind);
 }

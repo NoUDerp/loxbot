@@ -9,13 +9,13 @@ function freshDb() {
   applySchema(db);
   return db;
 }
-const ore: ItemDefRow = { id: 'iron_ore', name: 'Iron Ore', description: 'Raw iron.', rarity: 'common', value: 5, kind: 'material', is_unique: 0, max_stack: 99 };
+const ore: ItemDefRow = { id: 'iron_ore', name: 'Iron Ore', description: 'Raw iron.', rarity: 'common', value: 5, kind: 'material', is_unique: 0 };
 
 describe('itemDefs repo', () => {
   it('defines, reads, and lists item defs', () => {
     const db = freshDb();
     defineItem(db, ore);
-    expect(getItemDef(db, 'iron_ore')).toMatchObject({ name: 'Iron Ore', value: 5, is_unique: 0, max_stack: 99 });
+    expect(getItemDef(db, 'iron_ore')).toMatchObject({ name: 'Iron Ore', value: 5, is_unique: 0 });
     expect(listItemDefs(db)).toHaveLength(1);
   });
   it('upserts on redefine', () => {

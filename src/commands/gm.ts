@@ -4,6 +4,7 @@ import {
   ChannelType,
   type GuildChannel,
   type GuildMember,
+  MessageFlags,
   PermissionFlagsBits,
   SlashCommandBuilder,
 } from 'discord.js';
@@ -50,8 +51,7 @@ import {
   setMudAiName,
   setModFeedChannelId,
   isCharacterPostsEnabled,
-  setCharacterPostsEnabled,
-} from '../db/repositories/config.js';
+  setCharacterPostsEnabled, getCarryLimitKg, setCarryLimitKg } from '../db/repositories/config.js';
 import { getShopItem, listShopItems, removeShopItem, upsertShopItem } from '../db/repositories/shopItems.js';
 import { releasePlayer } from '../world/prison.js';
 import { postOrientationButton } from '../discord/orientation.js';
@@ -89,8 +89,10 @@ import { upsertSpawn } from '../db/repositories/encounterSpawns.js';
 import { listRecipes, removeRecipe, setRecipe } from '../db/repositories/recipes.js';
 import { removeRecipeItems, setRecipeItem } from '../db/repositories/recipeItems.js';
 import { upsertNode } from '../db/repositories/resourceNodes.js';
+import { settleItemType } from '../world/cargo.js';
+import { carryLimit, kg, toGrams, weightOf } from '../world/carry.js';
 import { giveItem, takeItem } from '../world/inventory.js';
-import { listShipSpecs, setShipSpec } from '../db/repositories/shipSpecs.js';
+import { getShipSpec, listShipSpecs, setShipSpec } from '../db/repositories/shipSpecs.js';
 import { cancelSession } from '../world/mining.js';
 import { setConsumableEffect } from '../db/repositories/mood.js';
 import { feedWho, postModFeed, syncBotNickname } from '../discord/aiIdentity.js';
@@ -103,6 +105,7 @@ import {
 } from '../ai/narration.js';
 import { formatUsd } from '../ai/spend.js';
 import { readsMessages } from '../lib/intents.js';
+import { splitForDiscord } from '../world/mapView.js';
 import type { Command, Db } from '../types.js';
 import { removeBoard } from '../discord/departuresBoard.js';
 import { arrivalLine } from '../world/movement.js';
@@ -159,7 +162,7 @@ const gm: Command = {
         .setName('world')
         .setDescription('Planets & locations')
         .addSubcommand((s) =>
-          s.setName('add-planet').setDescription('Register a planet (a Discord category) and its channels')
+          s.setName('add-planet').setDescription('Make a Discord category a planet')
             .addChannelOption((o) => o.setName('planet').setDescription('The category that is this planet').setRequired(true).addChannelTypes(ChannelType.GuildCategory)))
         .addSubcommand((s) =>
           s.setName('remove-planet').setDescription('Unregister a planet')
@@ -190,12 +193,12 @@ const gm: Command = {
           .addIntegerOption((o) => o.setName('credits').setDescription('Fine in credits').setRequired(true).setMinValue(0)))
         .addSubcommand((s) => s.setName('restitution-pct').setDescription('Percent of a fine paid to the victim')
           .addIntegerOption((o) => o.setName('pct').setDescription('0-100').setRequired(true).setMinValue(0).setMaxValue(100)))
-        .addSubcommand((s) => s.setName('orientation-channel').setDescription('Set the #orientation channel and post the Begin Orientation button there')
+        .addSubcommand((s) => s.setName('orientation-channel').setDescription('Set the channel with the Begin Orientation button, and post it')
           .addChannelOption((o) => o.setName('channel').setDescription('Orientation channel').setRequired(true).addChannelTypes(ChannelType.GuildText)))
         .addSubcommand((s) => s.setName('ai-name').setDescription("Set the bot's in-story AI name")
           .addStringOption((o) => o.setName('name').setDescription('AI name').setRequired(true)))
-        .addSubcommand((s) => s.setName('bot-name').setDescription("Set the bot's own display name; the narrator keeps its in-story name")
-          .addStringOption((o) => o.setName('name').setDescription("The bot's name here; leave out to wear the narrator's name again").setMaxLength(32)))
+        .addSubcommand((s) => s.setName('bot-name').setDescription("Set the bot's display name; the narrator keeps its own")
+          .addStringOption((o) => o.setName('name').setDescription("The bot's name here; leave out for the narrator's").setMaxLength(32)))
         .addSubcommand((s) => s.setName('mud-ai-name').setDescription('Set the reserved MUD voice name')
           .addStringOption((o) => o.setName('name').setDescription('MUD AI name').setRequired(true)))
         .addSubcommand((s) => s.setName('mod-feed-channel').setDescription('Set the private mod-feed channel')
@@ -205,8 +208,8 @@ const gm: Command = {
           .addIntegerOption((o) => o.setName('daily-cap').setDescription('Max AI calls per day for this server').setMinValue(0))
           .addIntegerOption((o) => o.setName('player-hourly').setDescription("Max narrated lines per hour from one player's actions").setMinValue(0))
           .addIntegerOption((o) => o.setName('scene-lines').setDescription('Earlier lines from the same place the narrator sees (0 = none)').setMinValue(0).setMaxValue(SCENE_LINES_MAX)))
-        .addSubcommand((s) => s.setName('character-posts').setDescription("Repost players' messages as their characters: on/off, or show status")
-          .addBooleanOption((o) => o.setName('enabled').setDescription('Players post as their characters in game channels (on by default; each can turn it off)'))),
+        .addSubcommand((s) => s.setName('character-posts').setDescription("Repost messages as characters: on/off, or show status")
+          .addBooleanOption((o) => o.setName('enabled').setDescription('Players post as their characters (on by default; each can turn it off)'))),
     )
     .addSubcommandGroup((g) =>
       g
@@ -264,7 +267,7 @@ const gm: Command = {
         .setName('travel')
         .setDescription('Travel tuning')
         .addSubcommand((s) =>
-          s.setName('seconds').setDescription('Set the cross-planet travel time (same-planet hops are instant)')
+          s.setName('seconds').setDescription('Set the time between planets (same planet: instant)')
             .addIntegerOption((o) => o.setName('seconds').setDescription('Seconds').setRequired(true).setMinValue(0))),
     )
     .addSubcommandGroup((g) =>
@@ -311,16 +314,16 @@ const gm: Command = {
           .addStringOption((o) => o.setName('planet').setDescription('Planet').setRequired(true))
           .addStringOption((o) => o.setName('biome').setDescription('Biome').setRequired(true)))
         .addSubcommand((s) => s.setName('seed-defaults').setDescription('Seed a starter weather catalog'))
-        .addSubcommand((s) => s.setName('interval').setDescription('Set the weather tick interval (seconds; applies on restart)')
+        .addSubcommand((s) => s.setName('interval').setDescription('Set weather tick seconds (applies on restart)')
           .addIntegerOption((o) => o.setName('seconds').setDescription('Seconds').setRequired(true)))
-        .addSubcommand((s) => s.setName('announce-ttl').setDescription('Set how long weather announcements stay before auto-delete (seconds)')
+        .addSubcommand((s) => s.setName('announce-ttl').setDescription('Seconds before a weather announcement is deleted')
           .addIntegerOption((o) => o.setName('seconds').setDescription('Seconds').setRequired(true))))
     .addSubcommandGroup((g) =>
       g.setName('map').setDescription('Map settings')
         .addSubcommand((s) => s.setName('detail-threshold').setDescription('Set the weather detail threshold (0..1)')
           .addNumberOption((o) => o.setName('value').setDescription('0..1').setRequired(true))))
     .addSubcommandGroup((g) =>
-      g.setName('starport').setDescription('Starports (shuttle service between all starports)')
+      g.setName('starport').setDescription('Starports (shuttles between them all)')
         .addSubcommand((s) => s.setName('add').setDescription('Make a location a starport (shuttles to all other starports)')
           .addChannelOption((o) => o.setName('location').setDescription('The starport location').setRequired(true))
           .addChannelOption((o) => o.setName('vehicle').setDescription('Shuttle (in-flight) channel').setRequired(true))
@@ -353,7 +356,7 @@ const gm: Command = {
           .addIntegerOption((o) => o.setName('value').setDescription('Nominal value'))
           .addStringOption((o) => o.setName('kind').setDescription('Kind/tag (material, fuel, gear, key, ...)'))
           .addBooleanOption((o) => o.setName('unique').setDescription('Unique instanced item?'))
-          .addIntegerOption((o) => o.setName('max-stack').setDescription('Max stack (0 = unlimited)'))
+          .addNumberOption((o) => o.setName('weight').setDescription('kg (1 if new)').setMinValue(0).setMaxValue(100_000))
           .addStringOption((o) => o.setName('description').setDescription('Description')))
         .addSubcommand((s) => s.setName('remove').setDescription('Remove an item type')
           .addStringOption((o) => o.setName('item').setDescription('Item id').setRequired(true)))
@@ -366,6 +369,9 @@ const gm: Command = {
           .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true))
           .addStringOption((o) => o.setName('item').setDescription('Item id').setRequired(true))
           .addIntegerOption((o) => o.setName('qty').setDescription('Quantity (default 1)')))
+        .addSubcommand((s) => s.setName('carry-limit').setDescription('What a character can carry')
+          .addNumberOption((o) => o.setName('base').setDescription('kg').setMinValue(0).setMaxValue(100_000))
+          .addNumberOption((o) => o.setName('per-energy').setDescription('kg per point of Energy').setMinValue(0).setMaxValue(100_000)))
         .addSubcommand((s) => s.setName('consumable').setDescription("Set an item's food/drink mood effect")
           .addStringOption((o) => o.setName('item').setDescription('Item id').setRequired(true))
           .addIntegerOption((o) => o.setName('happiness').setDescription('Δ happiness'))
@@ -440,7 +446,8 @@ const gm: Command = {
         .addSubcommand((s) => s.setName('spec').setDescription('Define a ship type\'s stats')
           .addStringOption((o) => o.setName('item').setDescription('Item id (kind=ship)').setRequired(true))
           .addNumberOption((o) => o.setName('fuel-mult').setDescription('Fuel multiplier').setRequired(true))
-          .addNumberOption((o) => o.setName('speed-mult').setDescription('Speed multiplier').setRequired(true)))
+          .addNumberOption((o) => o.setName('speed-mult').setDescription('Speed multiplier').setRequired(true))
+          .addNumberOption((o) => o.setName('hold').setDescription('kg it takes (10,000 if new)').setMinValue(0).setMaxValue(1_000_000_000)))
         .addSubcommand((s) => s.setName('list').setDescription('List ship types')))
     .addSubcommandGroup((g) =>
       g.setName('charter').setDescription('Charter fuel')
@@ -495,7 +502,7 @@ const gm: Command = {
           .addIntegerOption((o) => o.setName('fine').setDescription('Fine credits (default: config)')))
         .addSubcommand((s) => s.setName('clear-wanted').setDescription("Clear a player's wanted status")
           .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true)))
-        .addSubcommand((s) => s.setName('clear-portrait').setDescription("Remove a player's portrait (it shows publicly on character posts)")
+        .addSubcommand((s) => s.setName('clear-portrait').setDescription("Remove a player's portrait (shown on character posts)")
           .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true)))
         .addSubcommand((s) => s.setName('ai-block').setDescription("Stop (or allow) the AI narrating a player's actions")
           .addUserOption((o) => o.setName('player').setDescription('Player').setRequired(true))
@@ -976,29 +983,46 @@ const gm: Command = {
       }
     } else if (group === 'item') {
       if (sub === 'define') {
+        // What's left out stays as it was (2026-12-21): a ship stays a ship, and giving an item a weight leaves its price.
+        const id = interaction.options.getString('id', true);
+        const name = interaction.options.getString('name', true);
+        const was = getItemDef(db, id);
+        const weight = interaction.options.getNumber('weight');
         defineItem(db, {
-          id: interaction.options.getString('id', true),
-          name: interaction.options.getString('name', true),
-          description: interaction.options.getString('description') ?? '',
-          rarity: interaction.options.getString('rarity') ?? 'common',
-          value: interaction.options.getInteger('value') ?? 0,
-          kind: interaction.options.getString('kind') ?? 'material',
-          is_unique: interaction.options.getBoolean('unique') ? 1 : 0,
-          max_stack: interaction.options.getInteger('max-stack') ?? 0,
+          id,
+          name,
+          description: interaction.options.getString('description') ?? was?.description ?? '',
+          rarity: interaction.options.getString('rarity') ?? was?.rarity ?? 'common',
+          value: interaction.options.getInteger('value') ?? was?.value ?? 0,
+          kind: interaction.options.getString('kind') ?? was?.kind ?? 'material',
+          is_unique: (interaction.options.getBoolean('unique') ?? was?.is_unique === 1) ? 1 : 0,
+          weight_g: weight === null ? undefined : toGrams(weight),
         });
-        message = 'Item defined.';
+        settleItemType(db, id); // no longer a ship: its cargo comes out
+        const now = getItemDef(db, id)!;
+        message = `Item defined: ${name}, ${now.kind === 'ship' ? 'a ship (weighs nothing)' : kg(now.weight_g)}.`;
       } else if (sub === 'remove') {
-        removeItemDef(db, interaction.options.getString('item', true));
+        const id = interaction.options.getString('item', true);
+        removeItemDef(db, id);
+        settleItemType(db, id);
         message = 'Item removed.';
       } else if (sub === 'list') {
         const defs = listItemDefs(db);
         message = defs.length
-          ? defs.map((d) => `${d.id} — ${d.name} (${d.rarity}${d.is_unique ? ', unique' : ''})`).join('\n')
+          ? defs.map((d) => `${d.id} — ${d.name} (${d.rarity}${d.is_unique ? ', unique' : ''}) · ${d.kind === 'ship' ? 'ship' : kg(d.weight_g)}`).join('\n')
           : 'No items defined.';
       } else if (sub === 'give') {
-        const result = giveItem(db, { type: 'player', id: interaction.options.getUser('player', true).id },
-          interaction.options.getString('item', true), interaction.options.getInteger('qty') ?? 1, Date.now());
-        message = result.ok ? 'Item given.' : `Cannot give: ${result.reason}`;
+        // Whatever it weighs (2026-12-21); told if they're over, but not by how much: that's the player's to know.
+        const to = { type: 'player', id: interaction.options.getUser('player', true).id } as const;
+        const result = giveItem(db, to, interaction.options.getString('item', true), interaction.options.getInteger('qty') ?? 1, Date.now());
+        const over = result.ok && weightOf(db, to) > carryLimit(db, to.id);
+        message = result.ok ? `Item given.${over ? " They now carry more than they can, so they can't take anything more until they're under their limit." : ''}` : `Cannot give: ${result.reason}`;
+      } else if (sub === 'carry-limit') {
+        const base = interaction.options.getNumber('base') ?? undefined;
+        const perEnergy = interaction.options.getNumber('per-energy') ?? undefined;
+        setCarryLimitKg(db, { base, perEnergy });
+        const set = getCarryLimitKg(db);
+        message = `Characters can carry ${kg(set.base * 1000)}, plus ${kg(set.perEnergy * 1000)} per point of Energy (${kg((set.base + set.perEnergy * 50) * 1000)} at 50).`;
       } else if (sub === 'consumable') {
         const itemId = interaction.options.getString('item', true);
         setConsumableEffect(db, itemId, {
@@ -1133,13 +1157,16 @@ const gm: Command = {
         const def = getItemDef(db, itemId);
         if (!def) message = `No such item "${itemId}".`;
         else if (def.kind !== 'ship') message = 'That item is not kind=ship.';
+        // Ships are flown and loaded one by one, each its own thing (2026-12-21).
+        else if (def.is_unique !== 1) message = "That item isn't unique, so nobody could fly it or load it. Set unique: True with /gm item define first.";
         else {
-          setShipSpec(db, { item_id: itemId, fuel_multiplier: interaction.options.getNumber('fuel-mult', true), speed_multiplier: interaction.options.getNumber('speed-mult', true) });
-          message = 'Ship spec set.';
+          const hold = interaction.options.getNumber('hold');
+          setShipSpec(db, { item_id: itemId, fuel_multiplier: interaction.options.getNumber('fuel-mult', true), speed_multiplier: interaction.options.getNumber('speed-mult', true), hold_g: hold === null ? undefined : toGrams(hold) });
+          message = `Ship spec set: its hold takes ${kg(getShipSpec(db, itemId)!.hold_g)}.`;
         }
       } else {
         const rows = listShipSpecs(db);
-        message = rows.length ? rows.map((r) => `${r.item_id} — fuel ×${r.fuel_multiplier}, speed ×${r.speed_multiplier}`).join('\n') : 'No ship types defined.';
+        message = rows.length ? rows.map((r) => `${r.item_id} — fuel ×${r.fuel_multiplier}, speed ×${r.speed_multiplier}, hold ${kg(r.hold_g)}`).join('\n') : 'No ship types defined.';
       }
     } else if (group === 'charter') {
       // fuel-item only; per-starport cost lives under /gm starport cost.
@@ -1181,7 +1208,10 @@ const gm: Command = {
       message = 'Spawn pool set.';
     }
 
-    await interaction.editReply({ content: message });
+    // A long list goes on in more messages, for the GM alone.
+    const [first, ...rest] = splitForDiscord(message);
+    await interaction.editReply({ content: first });
+    for (const content of rest) await interaction.followUp({ content, flags: MessageFlags.Ephemeral });
   },
 };
 

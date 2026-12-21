@@ -1,14 +1,17 @@
 /**
  * The private look-ups a player makes about themselves and the world —
- * inventory, credits, map, weather, who is wanted — as text. Shared by the
- * slash commands (/inventory, /balance, /map, /weather, /wanted) and `/do`'s
+ * inventory, a ship's hold, credits, map, weather, who is wanted — as text. Shared by the
+ * slash commands (/inventory, /cargo view, /balance, /map, /weather, /wanted) and `/do`'s
  * `check` (2026-12-18), so both say the same thing.
  */
 import { listWanted } from '../db/repositories/wanted.js';
 import { getBalance, getPlayer } from '../db/repositories/players.js';
-import type { Db } from '../types.js';
+import { countedItem } from '../lib/amountChoices.js';
+import type { Db, Holder } from '../types.js';
+import { cargoShips, type CargoResult, type Moved } from './cargo.js';
+import { carryLimit, kg, kgOf, unitWeight, weightOf } from './carry.js';
 import { recordDiscovery } from './discovery.js';
-import { holderContents } from './inventory.js';
+import { holderContents, holdOf } from './inventory.js';
 import { getWantedStatus } from './law.js';
 import { buildMapModel, renderMapText, splitForDiscord } from './mapView.js';
 import { conditionFor } from './weatherEffects.js';
@@ -20,12 +23,61 @@ const active = (db: Db, userId: string) => {
 
 export function inventoryText(db: Db, userId: string): string {
   if (!active(db, userId)) return 'You need to /register a character first.';
-  const { stacks, instances } = holderContents(db, { type: 'player', id: userId });
-  if (stacks.length === 0 && instances.length === 0) return 'Your pack is empty.';
-  const lines: string[] = ['🎒 **Inventory**'];
-  for (const s of stacks) lines.push(`• ${s.name} ×${s.quantity} _(${s.rarity})_`);
-  for (const i of instances) lines.push(`• ${i.name} _(${i.rarity}, unique)_`);
-  return lines.join('\n');
+  const pack = { type: 'player', id: userId } as const;
+  const limit = carryLimit(db, userId);
+  const lines = contentLines(db, pack);
+  if (lines.length === 0) return `Your pack is empty. You can carry ${kg(limit)}.`;
+  return withinLines(`🎒 **Inventory**: ${kgOf(weightOf(db, pack), limit)}`, lines, MESSAGE_MAX);
+}
+
+/** Room for what a reply adds around it (Discord allows 2,000). */
+const MESSAGE_MAX = 1_900;
+
+/** What a pack or a hold has, a line each, with its weight (2026-12-21); a ship shows how full its hold is. */
+function contentLines(db: Db, holder: Holder): string[] {
+  const { stacks, instances } = holderContents(db, holder);
+  const holds = new Map((holder.type === 'player' ? cargoShips(db, holder.id) : []).map((s) => [s.instanceId, s.holdG]));
+  return [
+    ...stacks.map((s) => `• ${s.name} ×${s.quantity} _(${s.rarity})_ · ${kg(unitWeight(db, s.itemId) * s.quantity)}`),
+    ...instances.map((i) => {
+      const hold = holds.get(i.instanceId);
+      return `• ${i.name} _(${i.rarity}, unique)_ · ${hold === undefined ? kg(unitWeight(db, i.itemId)) : `hold ${kgOf(weightOf(db, holdOf(i.instanceId)), hold)}`}`;
+    }),
+  ];
+}
+
+/** A heading and as many of the lines as fit, then how many were left out. */
+function withinLines(head: string, lines: readonly string[], max: number, sep = '\n'): string {
+  let out = head;
+  for (const [i, line] of lines.entries()) {
+    const more = `…and ${lines.length - i} more`;
+    const next = `${out}${i === 0 && sep !== '\n' ? '' : sep}${line}`;
+    // The last line needs no room for "more" after it.
+    if (next.length + (i === lines.length - 1 ? 0 : sep.length + more.length) > max) return `${out}${sep}${more}`;
+    out = next;
+  }
+  return out;
+}
+
+/** `/cargo view`: each ship and what's in it. Every ship gets its share of the message. */
+export function cargoText(db: Db, userId: string): string {
+  if (!active(db, userId)) return 'You need to /register a character first.';
+  const ships = cargoShips(db, userId);
+  if (ships.length === 0) return 'You do not own a ship.';
+  const share = Math.floor(MESSAGE_MAX / ships.length) - 1;
+  const parts = ships.map((s) => {
+    const hold = holdOf(s.instanceId);
+    const lines = contentLines(db, hold);
+    return withinLines(`🚀 **${s.label}**: ${kgOf(weightOf(db, hold), s.holdG)}`, lines.length ? lines : ['• Nothing in the hold'], share);
+  });
+  return withinLines(parts[0], parts.slice(1), MESSAGE_MAX);
+}
+
+/** What loading or unloading did, and what stayed where it was. */
+export function movedText(dir: 'load' | 'unload', ship: string, { moved, left }: CargoResult): string {
+  const list = (head: string, items: readonly Moved[]) => `${withinLines(head, items.map((i) => countedItem(i.qty, i.name)), MESSAGE_MAX / 2, ', ')}.`;
+  const stays = dir === 'load' ? 'No room in the hold for the rest: ' : 'Too heavy to carry, so still in the hold: ';
+  return [list(dir === 'load' ? `Loaded onto your ${ship}: ` : `Unloaded from your ${ship}: `, moved), ...(left.length ? [list(stays, left)] : [])].join(' ');
 }
 
 export function balanceText(db: Db, userId: string): string {

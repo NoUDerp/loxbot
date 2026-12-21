@@ -115,7 +115,7 @@ describe('/give credits', () => {
   });
 
   it('an item gift is seen too (2026-12-21): by its name, where they are, pinging the recipient', async () => {
-    defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
+    defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
     giveItem(db, { type: 'player', id: 'u1' }, 'ore', 2, 0);
     prompt.askChoice.mockResolvedValueOnce('stack:ore');
     const { go, last } = run(null, 'off-topic');
@@ -127,7 +127,7 @@ describe('/give credits', () => {
   });
 
   it("an item gift in a room is seen in the room's thread", async () => {
-    defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
+    defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
     giveItem(db, { type: 'player', id: 'u1' }, 'ore', 2, 0);
     enterRoomPresence(db, 'u1', 'den', 0);
     enterRoomPresence(db, 'u2', 'den', 0);
@@ -143,7 +143,7 @@ describe('/give credits', () => {
   });
 
   it('an item gift that failed is not seen', async () => {
-    defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
+    defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
     giveItem(db, { type: 'player', id: 'u1' }, 'ore', 2, 0);
     prompt.askChoice.mockImplementationOnce(async () => { setPlayerLocation(db, 'u2', 'pier'); return 'stack:ore'; });
     const { go, last } = run(null);

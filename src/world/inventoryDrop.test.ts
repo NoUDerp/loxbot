@@ -10,8 +10,8 @@ import { dropInstance, dropStack, giveItem, pickUpInstance, pickUpStack } from '
 function world() {
   const db = new Database(':memory:');
   applySchema(db);
-  defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
-  defineItem(db, { id: 'sword', name: 'Sword', description: '', rarity: 'rare', value: 50, kind: 'gear', is_unique: 1, max_stack: 0 });
+  defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
+  defineItem(db, { id: 'sword', name: 'Sword', description: '', rarity: 'rare', value: 50, kind: 'gear', is_unique: 1 });
   createPlayer(db, { userId: 'u1', characterName: 'P', species: 's', locationId: 'loc1', now: 1 });
   return db;
 }

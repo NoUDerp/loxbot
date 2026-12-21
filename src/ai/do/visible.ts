@@ -21,6 +21,7 @@ const CHECK_LINES: Record<CheckWhat, string> = {
   map: 'studies a map',
   weather: 'glances at the sky',
   wanted: 'scans the wanted notices',
+  cargo: 'looks over a cargo manifest',
 };
 
 /** A name as written, never as formatting: no italics broken by a "*", no masked link from "[x](…)". */

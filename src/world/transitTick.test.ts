@@ -69,7 +69,7 @@ describe('tickTransit (starports)', () => {
         upsertLocation(db, { id, planet: 'P', place: id, name: id, now: 0 });
         setLocationBiome(db, id, 'forest');
       }
-      defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
+      defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
       setBiomeResource(db, { biome: 'forest', item_id: 'wood', method: 'gather', max_amount: 100, regen_rate: 1, extraction_rate: 60_000, session_seconds: 600 }); // one a ms
       return deps as typeof deps & { _set(t: number): void };
     }

@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { setCarryLimitKg } from '../db/repositories/config.js';
 import { applySchema } from '../db/schema.js';
 import { setBiomeResource } from '../db/repositories/biomeResources.js';
 import { defineItem } from '../db/repositories/itemDefs.js';
@@ -45,8 +46,9 @@ beforeEach(() => {
     createRoute(db, { id, hub_location_id: id, dest_location_id: '', vehicle_channel_id: `${id}-veh`, flight_duration: 60_000, departure_interval: 600_000, boarding_window: 60_000, next_departure_at: NOW + 600_000 });
   }
   upsertEdge(db, 'dock', 'pier', { walkSeconds: 0 });
-  defineItem(db, { id: 'reed', name: 'Reed', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 4 });
-  defineItem(db, { id: 'scout', name: 'Scout', description: '', rarity: 'rare', value: 100, kind: 'ship', is_unique: 1, max_stack: 0 });
+  defineItem(db, { id: 'reed', name: 'Reed', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
+  defineItem(db, { id: 'scout', name: 'Scout', description: '', rarity: 'rare', value: 100, kind: 'ship', is_unique: 1 });
+  setCarryLimitKg(db, { base: 4, perEnergy: 0 });
   setShipSpec(db, { item_id: 'scout', fuel_multiplier: 1, speed_multiplier: 1 });
   createPlayer(db, { userId: 'u1', characterName: 'Kes', species: 's', locationId: 'dock', now: 0 });
   setLocationBiome(db, 'dock', 'marsh');
@@ -57,18 +59,18 @@ beforeEach(() => {
 describe('leaving in the middle of a harvest', () => {
   it('/move says what was pocketed and what was not', async () => {
     answers = ['pier'];
-    expect(await lastReply(move)).toBe("You arrive at pier. You stop harvesting and pocket 4; you can't carry the other 6.");
+    expect(await lastReply(move)).toBe('You arrive at pier. You stop harvesting and pocket 4. The other 6 are left on the ground.');
   });
 
   it('/move says it for a trip that takes time too', async () => {
     upsertEdge(db, 'dock', 'pier', { walkSeconds: 30 });
     answers = ['pier'];
-    expect(await lastReply(move)).toMatch(/^You set off for pier by walk\. .*You stop harvesting and pocket 4; you can't carry the other 6\.$/);
+    expect(await lastReply(move)).toMatch(/^You set off for pier by walk\. .*You stop harvesting and pocket 4\. The other 6 are left on the ground\.$/);
   });
 
   it('/charter says it too', async () => {
     createInstance(db, 'scout', 'player', 'u1', '[]');
     answers = ['pier'];
-    expect(await lastReply(charter)).toMatch(/^Chartered to pier — 0 fuel, arriving in ~-?\d+s\. You stop harvesting and pocket 4; you can't carry the other 6\.$/);
+    expect(await lastReply(charter)).toMatch(/^Chartered to pier — 0 fuel, arriving in ~-?\d+s\. You stop harvesting and pocket 4\. The other 6 are left on the ground\.$/);
   });
 });

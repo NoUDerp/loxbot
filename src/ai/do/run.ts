@@ -34,7 +34,7 @@ import { creditGiftProblem } from '../../world/trading.js';
 import { ABILITY_WORDS, refusedReply, type DoMode } from './guide.js';
 import { clarifyQuestion, confirmCraft, confirmDrop, confirmVehicle, interpreterPrompt, narratorPrompt, optionLabel, TEMPLATES } from './prompts.js';
 import { sceneText, type DoScene } from './scene.js';
-import { doTools, parseDoCall, type DoAction } from './tools.js';
+import { cargoShipsFor, doTools, parseDoCall, type DoAction } from './tools.js';
 import { characterNames, FRESH_DETAIL_DEFAULT, placeNames, recentLinesFor, repeatedPhrase } from '../recentLines.js';
 
 /**
@@ -132,6 +132,7 @@ function describe(a: DoAction): unknown {
     case 'pillage': return { kind: a.kind, ruin: a.ruin, manner: a.manner };
     case 'pay_fine': return { kind: a.kind };
     case 'charter': return { kind: a.kind, destination: a.destination, ship: a.ship?.label ?? null };
+    case 'cargo': return { kind: a.kind, dir: a.dir, item: a.item?.name ?? 'everything', quantity: a.quantity, ship: a.ship?.label ?? null, manner: a.manner };
     case 'room':
       switch (a.action) {
         case 'create': return { kind: a.kind, action: a.action, name: a.name };
@@ -248,7 +249,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   // Characters here the player names: in what they typed (past the input
   // screen) and, later, the interpreter's reading of it — never the game's
   // sentences; the scene's own names are never a person.
-  const sceneNames = [scene.place, scene.planet, ...scene.places.map((p) => p.name), ...[...scene.carrying, ...scene.ground].map((i) => i.name),
+  const sceneNames = [scene.place, scene.planet, ...scene.places.map((p) => p.name), ...[...scene.carrying, ...scene.ground, ...(scene.cargo?.stowed ?? [])].map((i) => i.name),
     ...scene.creatures.map((c) => c.name), ...scene.resources.map((r) => r.name)];
   // Young characters (src/ai/young.ts): every model is told about everyone
   // here who is under 18, named or not ("tell her she looks lovely"), so no
@@ -402,6 +403,14 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   // Several ships and none named (2026-12-18): which one, before the fuel question (as /charter asks).
   if (run.kind === 'charter' && !run.ship) {
     const ships = scene.charter?.ships ?? [];
+    const picked = ships.length ? await d.ask.choice('Which ship?', ships.map((sh) => sh.label)) : null;
+    const ship = picked === null ? undefined : ships[picked];
+    if (!ship) return finish('timed-out', TEMPLATES.timedOut, null, 'private');
+    run = { ...run, ship };
+  }
+  // The same for a load or unload (2026-12-21): asked among the ships it could mean. Nothing else is asked: it can be undone.
+  if (run.kind === 'cargo' && !run.ship) {
+    const ships = cargoShipsFor(scene, run.dir, run.item);
     const picked = ships.length ? await d.ask.choice('Which ship?', ships.map((sh) => sh.label)) : null;
     const ship = picked === null ? undefined : ships[picked];
     if (!ship) return finish('timed-out', TEMPLATES.timedOut, null, 'private');
