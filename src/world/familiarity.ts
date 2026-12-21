@@ -70,8 +70,9 @@ export const lookGain = (points: number): number => Math.max(0, Math.ceil((100 -
 export const exchangeGain = (worth: number): number => Math.min(EXCHANGE_MAX, Math.max(1, Math.floor(worth / EXCHANGE_PER)));
 
 /**
- * One gain, one way, unless this source and key counted already or today's share for the pair is spent. With no key
- * (a message, an exchange), every one counts: its key is made from the time and the count so far, never a message's.
+ * One gain, one way, unless this source and key counted already or today's share for the pair is spent, or, with an
+ * `hourly` cap (exchanges), the last 60 minutes' share. With no key (a message, an exchange), every one counts: its key
+ * is made from the time and the count so far, never a message's.
  */
 function grant(db: Db, userId: string, otherId: string, source: string, key: string | null, points: number, daily: number, now: number, hourly?: number): number {
   const day = utcDay(now);

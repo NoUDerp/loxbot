@@ -153,9 +153,9 @@ sheet. The welcome says when this applies to you.
     count.
   - **Exchanging things:** a gift of credits or of an item, or a trade, brings
     you both closer by what it's worth: 1 for every 50 credits, at least 1 and
-    at most 12 each time. That's up to 12 in any hour and 20 a day for each of
-    you, with each other; past that, gifts and trades still happen but bring you
-    no closer. An item counts at the value a GM gave it; a trade counts what
+    at most 12 each time. Between the two of you that's up to 12 in any hour
+    and 20 a day, whichever of you gives; past that, gifts and trades still
+    happen but bring you no closer. An item counts at the value a GM gave it; a trade counts what
     went both ways.
   - **Looking:** your first `/look` at them each day: up to +4, less the
     better you know them. Only you learn from it.
@@ -667,7 +667,7 @@ and each player can turn it off for themselves.
   about your mood, a rough idea of your wealth and up to three pieces of gear.
   Never your exact money or mood.
 - **Who knows whom:** the bot keeps how well each character knows each other
-  one, until either starts over or leaves. To apply the daily limits, it keeps
+  one, until either starts over or leaves. To apply the daily and hourly limits, it keeps
   what was counted (whom, with whom, when, how much) for two days; never what
   you wrote.
 - **Which room you're in:** the bot keeps which private room your character is
