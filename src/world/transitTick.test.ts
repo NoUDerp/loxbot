@@ -92,14 +92,14 @@ describe('tickTransit (starports)', () => {
 
   it("the shuttle's arrival line escapes passengers' names, so none shows as formatting (2026-12-21)", async () => {
     const deps = makeDeps(970);
-    deps.db.prepare("UPDATE players SET character_name = '*Lox_' WHERE user_id = 'u1'").run();
+    deps.db.prepare("UPDATE players SET character_name = '*Kes_' WHERE user_id = 'u1'").run();
     await tickTransit(deps);
     boardFlight(deps.db, 'u1', 'hub', 1000);
     (deps as never as { _set: (t: number) => void })._set(1000);
     await tickTransit(deps);
     (deps as never as { _set: (t: number) => void })._set(1060);
     await tickTransit(deps);
-    expect(deps.calls).toContain('announce:dest:A shuttle arrives, carrying \\*Lox\\_.');
+    expect(deps.calls).toContain('announce:dest:A shuttle arrives, carrying \\*Kes\\_.');
   });
 
   it('arrives passengers at the destination starport and revokes the vehicle', async () => {
