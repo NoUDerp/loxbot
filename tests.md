@@ -1218,8 +1218,8 @@ Another place, the Pier, has a channel and a thread under it.
 
 - [ ] `/register` with the name `[Kes](https://example.com)` → "That name looks
   like a link or a mention. Please choose another."; no character is made.
-- [ ] The same for `https://example.com`, `www.example.com`, `discord.gg/abc`
-  and `<@123>`.
+- [ ] The same for `https://example.com`, `www.example.com`, `discord.gg/abc`,
+  `<@123>` and `Kes @everyone`.
 - [ ] `/character` → Edit Character → the same names → refused, the old name
   kept.
 - [ ] `Kes (the Red)`, `Dr. Mara Voss` and `Mara <3` → accepted.

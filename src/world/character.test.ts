@@ -91,14 +91,15 @@ describe('characterNameProblem — link-shaped names (2026-12-21)', () => {
   it('refuses a masked link, a web address, an invite or a Discord mention', () => {
     const db = setup();
     for (const n of ['[Kes](https://x.io)', 'Kes](x)', 'https://evil.example', 'steam://run/1', 'www.evil.example',
-      'Kes discord.gg/abc', 'discord.com/invite/abc', 'DISCORD.GG/abc', '<@123>', '<@!123>', '<@&123>', '<#123>', '</help:123>']) {
+      'Kes discord.gg/abc', 'discord.com/invite/abc', 'DISCORD.GG/abc', '<@123>', '<@!123>', '<@&123>', '<#123>', '</help:123>',
+      'Kes @everyone', '@here', '@Everyone!']) {
       expect(characterNameProblem(db, n), n).toBe('looks like a link or a mention');
     }
   });
 
   it('still takes names with brackets, parentheses, dots, colons or a heart', () => {
     const db = setup();
-    for (const n of ['Vael [Ret]', 'Kes (the Red)', 'Dr. Mara Voss', 'K:7', 'Mara <3', "O'Brien", 'Ana-Lee', 'J.R.R.']) {
+    for (const n of ['Vael [Ret]', 'Kes (the Red)', 'Dr. Mara Voss', 'K:7', 'Mara <3', "O'Brien", 'Ana-Lee', 'J.R.R.', 'Kes@heresy', 'Everyone']) {
       expect(characterNameProblem(db, n), n).toBeNull();
     }
   });

@@ -1677,8 +1677,9 @@ counts as a failed check.
   a slur that `matchTokens`, which joins neighbouring words, can't tell from
   "he/she"; names get no classifier), not `LINK_SHAPED` ("looks like a link
   or a mention": `](`, `://`, `www.`, a discord.gg or discord.com/invite
-  link, `<@…>`/`<@!…>`/`<@&…>`/`<#…>`/`</…>`; 2026-12-21, since arrival and
-  other plain lines post names unescaped), and `profileTextProblem`. The name inputs (`/register`, the orientation and
+  link, `<@…>`/`<@!…>`/`<@&…>`/`<#…>`/`</…>`, `@everyone`/`@here`;
+  2026-12-21, since arrival and other plain lines post names unescaped, and
+  not every send sets `allowedMentions`), and `profileTextProblem`. The name inputs (`/register`, the orientation and
   `/character` forms) are capped at 32 too, and `profileLine` cuts a name saved
   before the cap.
 - **`/ai` (GM):** `status` (client, classifiers, pause, strikes, lore), `audit [player]

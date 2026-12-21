@@ -14,9 +14,10 @@ export const CHARACTER_NAME_MAX = 32;
 
 /**
  * A masked link ("[x](…)"), a web address (any "://", or "www."), an invite, or a Discord mention or channel
- * link ("<@…>", "<#…>", "</…>"): a name is posted in lines and cards, where it would show as a link (2026-12-21).
+ * link ("<@…>", "<#…>", "</…>"), or "@everyone"/"@here": a name is posted in lines and cards, where it would show
+ * as a link or ping (2026-12-21).
  */
-const LINK_SHAPED = /\]\(|:\/\/|\bwww\.|discord(?:app)?\.(?:gg|com\/invite)\/|<[@#/][^>]*>/i;
+const LINK_SHAPED = /\]\(|:\/\/|\bwww\.|discord(?:app)?\.(?:gg|com\/invite)\/|<[@#/][^>]*>|@(?:everyone|here)\b/i;
 
 /** Why a player-chosen character name can't be used (in words after "That name"), or null. Free. */
 export function characterNameProblem(db: Db, name: string): string | null {
