@@ -39,8 +39,8 @@ The steps are private, so only you see them:
 - pick a species and your traits (pronouns, origin, demeanor). Pronouns are
   optional: the list is a quick pick, and the next step has a box where you
   can type any pronouns you like, or leave it empty for none;
-- give a name (up to 32 characters), your pronouns, a bio and a portrait
-  image link.
+- give a name (up to 32 characters; not a link, web address, invite or
+  Discord mention), your pronouns, a bio and a portrait image link.
 
 The bio and portrait are optional, and both can be shown publicly. Your server
 nickname becomes your character's name, and you start with **1,000 credits**.
