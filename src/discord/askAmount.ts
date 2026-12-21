@@ -7,9 +7,9 @@ import { askChoice } from './reactionPrompt.js';
  * when the question before it was in the channel: "as many as you can carry" gives away how much they carry.
  * Null when they didn't answer.
  */
-export async function askAmount(interaction: ChatInputCommandInteraction, name: string, have: number, fit?: number): Promise<number | null> {
+export async function askAmount(interaction: ChatInputCommandInteraction, name: string, have: number, fit?: number, room?: 'you can carry' | 'fit'): Promise<number | null> {
   const given = interaction.options.getInteger('amount');
   if (given !== null) return given;
-  const choices = amountChoices(have, fit);
+  const choices = amountChoices(have, fit, room);
   return choices.length ? askChoice(interaction, `How many ${name}?`, choices, { private: true }) : 1;
 }

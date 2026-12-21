@@ -665,6 +665,7 @@ Full details: [Privacy Policy](PRIVACY_POLICY.md) and
 | `/weather` | Weather where you are |
 | **🚀 Book a seat** (starport's Departures board) | Book a seat on the next shuttle, any time; press again to cancel |
 | `/charter` | Fly your own ship to another starport (uses fuel) |
+| `/cargo` | Load or unload your ship at a starport, or see what's in it |
 | `/inventory` | What you carry |
 | `/drop`, `/pickup` | Put down or take up an item here |
 | `/mine`, `/gather` | Start a harvesting session |

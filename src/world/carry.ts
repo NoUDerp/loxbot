@@ -43,8 +43,11 @@ export function howManyFit(db: Db, userId: string, itemId: string, want: number)
   return fitting(carryLimit(db, userId) - packWeight(db, userId), unitWeight(db, itemId), want);
 }
 
+const inKg = (grams: number): string => (grams / 1000).toLocaleString('en-US', { maximumFractionDigits: 2 });
 /** "12 kg", "0.05 kg", "1,240 kg". */
-export const kg = (grams: number): string => `${(grams / 1000).toLocaleString('en-US', { maximumFractionDigits: 2 })} kg`;
+export const kg = (grams: number): string => `${inKg(grams)} kg`;
+/** "212 of 300 kg". */
+export const kgOf = (used: number, limit: number): string => `${inKg(used)} of ${kg(limit)}`;
 
 /** Said to the player alone: it gives away how much they carry. */
 export const tooHeavy = (adds: number, room: number): string => `That's ${kg(adds)}, and you have room for ${kg(Math.max(0, room))}.`;

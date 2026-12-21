@@ -16,13 +16,43 @@ import { canBoardTransit } from './prison.js';
 /** What a hold takes when a GM set nothing for the ship's type. */
 const DEFAULT_HOLD_G = 10_000_000;
 
-export interface CargoShip { instanceId: number; name: string; holdG: number }
+/** `label` tells ships of one name apart: "Scout", "Scout #2", as `/do` does. */
+export interface CargoShip { instanceId: number; label: string; holdG: number }
 /** Every ship on them. One whose type has no spec can't fly, but its hold is still theirs to open. */
 export function cargoShips(db: Db, userId: string): CargoShip[] {
+  const named = new Map<string, number>();
   return listInstances(db, 'player', userId).flatMap((i) => {
     const def = getItemDef(db, i.item_id);
-    return def?.kind === 'ship' ? [{ instanceId: i.instance_id, name: def.name, holdG: getShipSpec(db, i.item_id)?.hold_g ?? DEFAULT_HOLD_G }] : [];
+    if (def?.kind !== 'ship') return [];
+    const n = (named.get(def.name) ?? 0) + 1;
+    named.set(def.name, n);
+    return [{ instanceId: i.instance_id, label: n > 1 ? `${def.name} #${n}` : def.name, holdG: getShipSpec(db, i.item_id)?.hold_g ?? DEFAULT_HOLD_G }];
   });
+}
+
+/** One thing in a pack or a hold that can be moved: `value` is what a menu or `item:` sends back. */
+export interface CargoItem { value: string; label: string; name: string; itemId: string; have: number; ref: TradeItem }
+/** What there is to move from a pack or a hold; never a ship out of a pack. */
+export function cargoItems(db: Db, from: Holder): CargoItem[] {
+  const { stacks, instances } = holderContents(db, from);
+  return [
+    ...stacks.map((s): CargoItem => ({ value: `stack:${s.itemId}`, label: `${s.name} (×${s.quantity})`, name: s.name, itemId: s.itemId, have: s.quantity, ref: { kind: 'stack', itemId: s.itemId, qty: s.quantity } })),
+    ...instances.filter((i) => from.type === 'ship' || getItemDef(db, i.itemId)?.kind !== 'ship')
+      .map((i): CargoItem => ({ value: `instance:${i.instanceId}`, label: `${i.name} (unique)`, name: i.name, itemId: i.itemId, have: 1, ref: { kind: 'instance', instanceId: i.instanceId } })),
+  ];
+}
+
+/** Suggestions for `/cargo`'s `item:`: their pack, or what's in all their ships together. */
+export function cargoItemChoices(db: Db, userId: string, dir: string, typed: string): { name: string; value: string }[] {
+  const from: Holder[] = dir === 'load' ? [{ type: 'player', id: userId }] : cargoShips(db, userId).map((s) => holdOf(s.instanceId));
+  const found = new Map<string, CargoItem>();
+  for (const i of from.flatMap((h) => cargoItems(db, h))) {
+    const have = i.have + (found.get(i.value)?.have ?? 0);
+    found.set(i.value, { ...i, have, label: i.ref.kind === 'stack' ? `${i.name} (×${have})` : i.label });
+  }
+  return [...found.values()]
+    .filter((i) => i.name.toLowerCase().includes(typed.trim().toLowerCase()) && i.value.length <= 100) // Discord's limit
+    .slice(0, 25).map((i) => ({ name: i.label.slice(0, 100), value: i.value }));
 }
 
 /** Why they can't reach any hold now, or null. Being wanted doesn't matter, as for /charter. */
@@ -61,19 +91,12 @@ export function moveCargo(db: Db, userId: string, shipId: number, dir: 'load' | 
       if (!r.ok) throw new Error(r.reason); // read just above, in the same transaction
     };
 
-    const { stacks, instances } = holderContents(db, from);
-    const items = [
-      ...stacks.map((s) => ({ ref: { kind: 'stack', itemId: s.itemId, qty: s.quantity } as TradeItem, itemId: s.itemId, name: s.name, have: s.quantity })),
-      ...instances.map((i) => ({ ref: { kind: 'instance', instanceId: i.instanceId } as TradeItem, itemId: i.itemId, name: i.name, have: 1 })),
-    ];
-    const isShip = (itemId: string) => getItemDef(db, itemId)?.kind === 'ship';
-
+    const items = cargoItems(db, from);
     if (what === 'everything') {
-      const movable = items.filter((i) => !load || !isShip(i.itemId));
-      if (movable.length === 0) return refused(load ? 'You have nothing to load.' : `The ${ship.name}'s hold is empty.`);
+      if (items.length === 0) return refused(load ? 'You have nothing to load.' : `The ${ship.label}'s hold is empty.`);
       const moved: Moved[] = [];
       const left: Moved[] = [];
-      for (const item of movable) {
+      for (const item of items) {
         const n = fitting(room(), unitWeight(db, item.itemId), item.have);
         if (n > 0) { move(item, n); moved.push({ name: item.name, qty: n }); }
         if (n < item.have) left.push({ name: item.name, qty: item.have - n });
@@ -82,8 +105,10 @@ export function moveCargo(db: Db, userId: string, shipId: number, dir: 'load' | 
     }
 
     const item = items.find((i) => (what.kind === 'stack' ? i.ref.kind === 'stack' && i.itemId === what.itemId : i.ref.kind === 'instance' && i.ref.instanceId === what.instanceId));
-    if (!item) return refused(load ? "You don't have that with you." : "That isn't in the hold.");
-    if (load && isShip(item.itemId)) return refused("A ship can't be loaded into a ship.");
+    if (!item) {
+      if (load && what.kind === 'instance' && cargoShips(db, userId).some((s) => s.instanceId === what.instanceId)) return refused("A ship can't be loaded into a ship.");
+      return refused(load ? "You don't have that with you." : "That isn't in the hold.");
+    }
     const want = what.kind === 'stack' ? what.qty : 1;
     if (want > item.have) return refused(load ? `You only have ${item.have}.` : `There ${item.have === 1 ? 'is' : 'are'} only ${item.have} in the hold.`);
     const unit = unitWeight(db, item.itemId);

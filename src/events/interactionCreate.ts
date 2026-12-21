@@ -7,6 +7,7 @@ import { getConsumableEffect } from '../db/repositories/mood.js';
 import { holderContents } from '../world/inventory.js';
 import { BEGIN_BUTTON_ID, runOrientation } from '../discord/orientation.js';
 import { languageChoices } from '../discord/languageChoice.js';
+import { cargoItemChoices } from '../world/cargo.js';
 import { charactersHere } from '../world/look.js';
 import { noteWhereActed } from '../world/roomPresence.js';
 import { notHereReason } from '../world/notHere.js';
@@ -37,6 +38,9 @@ const interactionCreate: BotEvent = {
         // The other characters in your place (2026-12-17).
         // In a private room, those in it (2026-12-20): judged by the channel it's typed in, as the command will be.
         await interaction.respond(charactersHere(getDb(interaction.guildId), interaction.user.id, String(interaction.options.getFocused()), interaction.channelId));
+      } else if (interaction.commandName === 'cargo' && interaction.guildId) {
+        // What they carry, or what's in their ships (2026-12-21).
+        await interaction.respond(cargoItemChoices(getDb(interaction.guildId), interaction.user.id, interaction.options.getSubcommand(), String(interaction.options.getFocused())));
       } else if ((interaction.commandName === 'ai' || interaction.commandName === 'character') && interaction.options.getFocused(true).name === 'language') {
         // The narration language: the fixed list (and, for a player, "server default").
         await interaction.respond(languageChoices(String(interaction.options.getFocused()), { withDefault: interaction.commandName === 'character' }));
@@ -95,7 +99,7 @@ const interactionCreate: BotEvent = {
 
     // Acting where the character is (2026-12-21): operators see every place's channel, so an action typed in a
     // place (or a thread under it) where their character isn't is refused, privately, before anything runs.
-    if (command.actsInWorld) {
+    if (typeof command.actsInWorld === 'function' ? command.actsInWorld(interaction) : command.actsInWorld) {
       let away: string | null = null;
       try {
         const channel = interaction.channel;

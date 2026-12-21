@@ -82,7 +82,7 @@ describe('the router: an action where the character is not', () => {
 
 describe('which commands act in the world', () => {
   // A new command must be put on one side: add it here.
-  const ACTIONS = ['accuse', 'apprehend', 'buy', 'charter', 'craft', 'do', 'drink', 'drop', 'eat', 'gather', 'give', 'hunt', 'look',
+  const ACTIONS = ['accuse', 'apprehend', 'buy', 'cargo', 'charter', 'craft', 'do', 'drink', 'drop', 'eat', 'gather', 'give', 'hunt', 'look',
     'i', 'loot', 'mine', 'move', 'payfine', 'pickup', 'pillage', 'play', 'roleplay', 'room', 'rp', 'sell', 'steal', 'trade'];
   const NOT_ACTIONS = ['ai', 'balance', 'character', 'edit', 'gm', 'help', 'inventory', 'map', 'ping', 'profile', 'register', 'wanted', 'weather'];
 

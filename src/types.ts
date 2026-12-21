@@ -29,8 +29,9 @@ export interface Command {
   /**
    * An action in the world (2026-12-21): typed in a place's channel, or a thread under it, where the
    * character isn't, the router refuses it privately and it doesn't run. Operators see every place.
+   * A function when only some of the command does (`/cargo view` is a look, 2026-12-21).
    */
-  actsInWorld?: true;
+  actsInWorld?: true | ((interaction: ChatInputCommandInteraction) => boolean);
   execute: (interaction: ChatInputCommandInteraction) => Promise<void> | void;
 }
 

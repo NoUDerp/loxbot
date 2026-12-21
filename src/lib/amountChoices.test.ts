@@ -16,6 +16,9 @@ describe('amountChoices: how many, when there is more than one (2026-12-21)', ()
   ])('of %i, with room for %s', (have, fit, expected) => {
     expect(labels(have, fit)).toEqual(expected);
   });
+  it('a hold has room, not someone who carries', () => {
+    expect(amountChoices(40, 37, 'fit').at(-1)).toEqual({ label: 'As many as fit (37)', value: 37 });
+  });
   it.each([[1, undefined], [0, undefined], [40, 1], [40, 0]])('asks nothing of %i with room for %s: one is all it could be', (have, fit) => {
     expect(amountChoices(have, fit)).toEqual([]);
   });
