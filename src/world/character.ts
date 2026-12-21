@@ -12,11 +12,19 @@ import { knownBest } from './familiarity.js';
 /** Character names are server nicknames, which Discord caps at 32 characters. */
 export const CHARACTER_NAME_MAX = 32;
 
+/**
+ * A masked link ("[x](…)"), a web address (any "://", or "www."), an invite, or a Discord mention or channel
+ * link ("<@…>", "<#…>", "</…>"), or "@everyone"/"@here": a name is posted in lines and cards, where it would show
+ * as a link or ping (2026-12-21).
+ */
+const LINK_SHAPED = /\]\(|:\/\/|\bwww\.|discord(?:app)?\.(?:gg|com\/invite)\/|<[@#/][^>]*>|@(?:everyone|here)\b/i;
+
 /** Why a player-chosen character name can't be used (in words after "That name"), or null. Free. */
 export function characterNameProblem(db: Db, name: string): string | null {
   const n = name.trim();
   if (!n) return 'is empty';
   if (Array.from(n).length > CHARACTER_NAME_MAX) return `is longer than ${CHARACTER_NAME_MAX} characters`;
+  if (LINK_SHAPED.test(n)) return 'looks like a link or a mention';
   // Names get no classifier; the blocklist joins neighbouring words, so it can't tell this slur from "he/she" (third review).
   if (joinsHeAndShe(n)) return 'contains a word that is not allowed here';
   return profileTextProblem(db, n);

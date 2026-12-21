@@ -200,7 +200,11 @@ location you currently occupy.
   doesn't count toward the pause.
   - **Names and bios** can't contain blocklisted words (registration and the
     `/character` Edit refuse them). A name is at most 32 characters (it is
-    also your server nickname).
+    also your server nickname), and can't look like a link or a mention: a
+    masked link ("[x](…)"), a web address ("://" or "www."), a Discord invite,
+    a mention or channel link ("<@…>", "<#…>"), or "@everyone"/"@here".
+    Names are posted in lines and cards, where these would show as links or
+    ping people (2026-12-21).
   - **🚩 Report:** react 🚩 to any message the bot wrote and the mods get a link to
     it in the mod-feed (the 🚩 is removed again, so reporting stays discreet).
   - **The log:** every AI exchange is kept for 30 days, readable by GMs, as the

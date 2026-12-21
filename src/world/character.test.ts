@@ -86,6 +86,32 @@ describe('characterNameProblem — he and she joined by a hyphen (third review: 
   });
 });
 
+describe('characterNameProblem — link-shaped names (2026-12-21)', () => {
+  // A name is posted in lines and cards; one shaped like a link or a mention would show as one.
+  it('refuses a masked link, a web address, an invite or a Discord mention', () => {
+    const db = setup();
+    for (const n of ['[Kes](https://x.io)', 'Kes](x)', 'https://evil.example', 'steam://run/1', 'www.evil.example',
+      'Kes discord.gg/abc', 'discord.com/invite/abc', 'DISCORD.GG/abc', '<@123>', '<@!123>', '<@&123>', '<#123>', '</help:123>',
+      'Kes @everyone', '@here', '@Everyone!']) {
+      expect(characterNameProblem(db, n), n).toBe('looks like a link or a mention');
+    }
+  });
+
+  it('still takes names with brackets, parentheses, dots, colons or a heart', () => {
+    const db = setup();
+    for (const n of ['Vael [Ret]', 'Kes (the Red)', 'Dr. Mara Voss', 'K:7', 'Mara <3', "O'Brien", 'Ana-Lee', 'J.R.R.', 'Kes@heresy', 'Everyone']) {
+      expect(characterNameProblem(db, n), n).toBeNull();
+    }
+  });
+
+  it('refuses it when registering and when renaming, changing nothing', () => {
+    const db = setup();
+    const r = editCharacter(db, 'u1', { name: '[Kes](https://x.io)' });
+    expect(r).toEqual({ ok: false, reason: 'That name looks like a link or a mention. Nothing was changed.' });
+    expect(buildCharacterSheet(db, 'u1')).toMatchObject({ name: 'Vael' });
+  });
+});
+
 describe('editCharacter — GM-listed pronouns stay valid (review)', () => {
   it("never refuses pronouns a player already has, or one the GM lists, though they break the typed rules", () => {
     const db = setup();

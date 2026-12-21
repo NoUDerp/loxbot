@@ -25,6 +25,8 @@ describe('registerCharacter', () => {
     expect(registerCharacter(db, { userId: 'u1', name: 'Adolf Hitler', species: 'vulpine', now: 1 }, () => 0)).toMatchObject({ ok: false });
     expect(registerCharacter(db, { userId: 'u1', name: 'K'.repeat(33), species: 'vulpine', now: 1 }, () => 0))
       .toMatchObject({ ok: false, message: 'That name is longer than 32 characters. Please choose another.' });
+    expect(registerCharacter(db, { userId: 'u1', name: '[Kes](https://x.io)', species: 'vulpine', now: 1 }, () => 0))
+      .toMatchObject({ ok: false, message: 'That name looks like a link or a mention. Please choose another.' });
     const res = registerCharacter(db, { userId: 'u1', name: 'Loxen', species: 'vulpine', now: 1, profile: { bio: 'k1ll y0urself' } }, () => 0);
     expect(res).toMatchObject({ ok: false, message: expect.stringMatching(/bio/) });
     expect(getPlayer(db, 'u1')).toBeUndefined();

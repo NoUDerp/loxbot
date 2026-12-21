@@ -39,8 +39,9 @@ The steps are private, so only you see them:
 - pick a species and your traits (pronouns, origin, demeanor). Pronouns are
   optional: the list is a quick pick, and the next step has a box where you
   can type any pronouns you like, or leave it empty for none;
-- give a name (up to 32 characters), your pronouns, a bio and a portrait
-  image link.
+- give a name (up to 32 characters; not a link, web address, invite,
+  Discord mention or @everyone), your pronouns, a bio and a portrait image
+  link.
 
 The bio and portrait are optional, and both can be shown publicly. Your server
 nickname becomes your character's name, and you start with **1,000 credits**.
@@ -48,8 +49,8 @@ On some servers you start in a prison cell. The last reply links the channel
 you start in: click it to go there.
 
 **2. Check your sheet.** `/character` shows your portrait, traits, bio, mood,
-credits and location. **Edit Character** changes your name, pronouns, bio or
-portrait. `/profile` changes those and your species, origin and demeanor.
+credits and location. **Edit Character** changes your name (the same rules
+as when you register), pronouns, bio or portrait. `/profile` changes those and your species, origin and demeanor.
 You get one character per server.
 
 **3. Look around.** Of the world's place channels, you see only the one you're in.
