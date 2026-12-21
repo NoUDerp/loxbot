@@ -8,10 +8,11 @@ import { getVehicleFareDefault } from '../db/repositories/config.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { edgeAllows, getRoute } from '../db/repositories/routes.js';
 import type { Db, MovementDeps } from '../types.js';
+import type { Haul } from './mining.js';
 import { beginTransit } from './movement.js';
 import { reachableForPlayer } from './prison.js';
 
-export interface DepartResult {
+export interface DepartResult extends Haul {
   ok: boolean;
   reason?: string;
   /** Refused for want of the fare: `reason` names it, so it's for the player alone. */
@@ -19,8 +20,6 @@ export interface DepartResult {
   instant?: boolean;
   arriveAt?: number;
   fare?: number;
-  /** How much an ended harvest session put in the pack, if one was running. */
-  harvested?: number;
 }
 
 export async function departFor(deps: MovementDeps, userId: string, destId: string, method = 'walk'): Promise<DepartResult> {

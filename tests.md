@@ -43,6 +43,13 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
   again: the time left), and nothing was added to `/inventory`. The same with
   `/do take a ride to <place>`. Then walk → it ends, and the reply says what you
   pocketed.
+- [ ] `/mine` or `/gather` at a starport, then `/charter` (or `/do fly my ship to
+  …`) → the reply says what you pocketed; no "finishes mining" line comes later.
+  With too little fuel → refused, and the session is still running.
+- [ ] Give the harvested item a max stack just above what you carry → at the end,
+  "finishes mining and collects 5 Ore, but can't carry the other 15.";
+  `/inventory` shows a full stack. Again with it full → "can't carry any more
+  Ore: … lost". Walking off early says the same in the `/move` reply.
 - [ ] Departure notice in the origin channel, arrival notice + roster refresh in
   the destination; a timed hop's `/move` reply gives the ETA (no DM); `/move` is refused mid-transit.
 - [ ] Blocking weather (blizzard) refuses departure/arrival; adverse weather adds

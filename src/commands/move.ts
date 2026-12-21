@@ -7,6 +7,7 @@ import { getPlayer } from '../db/repositories/players.js';
 import { edgeAllows, getRoute } from '../db/repositories/routes.js';
 import { buildMovementDeps } from '../discord/movementDeps.js';
 import { departFor } from '../world/depart.js';
+import { haulNote } from '../world/mining.js';
 import { reachableForPlayer } from '../world/prison.js';
 import { aboardFlight } from '../world/transit.js';
 import type { Command } from '../types.js';
@@ -71,7 +72,7 @@ const move: Command = {
       const deps = buildMovementDeps(interaction.client, db);
       // departFor revalidates the destination, and ends any harvest once they really set off.
       const result = await departFor(deps, interaction.user.id, destId, method);
-      const harvestNote = result.harvested ? ` You stop harvesting and pocket ${result.harvested}.` : '';
+      const harvestNote = haulNote(result);
       let content: string;
       if (!result.ok) content = `Cannot move: ${result.reason}`;
       else if (result.instant) content = `You arrive at ${destName}.${harvestNote}`;

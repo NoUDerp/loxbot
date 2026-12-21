@@ -22,7 +22,7 @@ reported (instant), haul not reported (timed). The last was missed at first,
 so it got the paid-ride test. The fixture never defined the item it harvests,
 so "the pack is empty" could not fail; it does now.
 
-**Found on the way, not changed:**
+**Found on the way, both fixed next** (`2026-12-21-harvest-endings.md`):
 - Chartering a ship never ends a session, so it goes on after take-off.
 - A haul that would go over an item's stack limit is lost whole, while the
   reply says it was pocketed (20 told, 0 received): `settleAndDeposit`

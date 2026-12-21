@@ -938,10 +938,17 @@ exist is for **wanted** players — see [Ch. 17](#17-law--policing).)
   ends up with more.
 - **Weather:** your final haul is `floor(accrued × loot_modifier)`, so bad
   weather means a smaller haul.
-- **Moving or boarding a flight cancels** the session and deposits the partial
-  haul, but only once they really go: a refused move or ride (no credits for
-  the fare, no vehicle on that route) leaves it running (2026-12-21).
-  Crash-safe across restarts.
+- **Moving, boarding a flight or chartering your ship cancels** the session and
+  deposits the partial haul, but only once they really go: a refused move, ride
+  (no credits for the fare, no vehicle on that route) or charter (no fuel)
+  leaves it running (2026-12-21; before, a charter never ended it). Crash-safe
+  across restarts.
+- **Over the max stack** (2026-12-21): what fits is kept and the rest is lost
+  (not on the ground). The finish line says so ("finishes mining and collects
+  5 Ore, but can't carry the other 15." / "finishes mining, but can't carry any
+  more Ore: 20 lost."), as do the replies to `/move`, `/charter` and
+  their `/do`. Boarding a shuttle and `/gm player move` say nothing of the haul, as before. Before,
+  such a haul was lost whole and reported as collected.
 
 ▸ **Spec/code note:** earlier specs described the shared-node split as
 "proportional to mining time." The code splits each window's extraction **equally

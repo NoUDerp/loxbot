@@ -735,9 +735,9 @@ Pure; `now`/`rng` injected; no discord.js.
   generic label), `beginTransit(deps,userId,toId,method='walk')` (graph-validate;
   for `'vehicle'` reject if the edge disallows it or the player can't afford
   `edge.vehicle_fare ?? getVehicleFareDefault`; only after all checks pass, end
-  any harvest (`cancelSession`; its partial haul → `harvested`) and charge the
+  any harvest (`cancelSession`; `haulOf` it → the result) and charge the
   fare via `addBalance`; compute per-method duration; returns
-  `{ok,reason?,cantPay?,instant?,arriveAt?,fare?,harvested?}`, `cantPay` set when the fare is
+  `{ok,reason?,cantPay?,instant?,arriveAt?,fare?,harvested?,lost?}`, `cantPay` set when the fare is
   what stops them (its `reason` names the fare, so `execute.ts` gives the narrator
   "the ride doesn't work out." instead); duration 0 ⇒ **instant** arrival with no
   transit row/timer, else `startTransit`; there is no DM — `MovementDeps` has no
@@ -749,14 +749,19 @@ Pure; `now`/`rng` injected; no discord.js.
   (prison-planet-only filter when imprisoned), `canBoardTransit` (false while
   imprisoned).
 - **inventory.ts** — `appendHistory`, `giveItem` (stack up to `max_stack` /
-  create instances), `takeItem` (decrement, delete at 0 / remove instance),
-  `holderContents`, `moveStack`, `dropStack`, `pickUpStack`,
+  create instances; all or nothing, so check its answer), `roomFor` (how many
+  more fit: `Infinity` without a limit, 0 of an unknown item), `takeItem`
+  (decrement, delete at 0 / remove instance), `holderContents`, `moveStack`, `dropStack`, `pickUpStack`,
   `moveInstanceBetween` (with history event), `dropInstance`, `pickUpInstance`.
 - **mining.ts** — `biomeResourceFor`, `settleNode(db,locationId,itemId,now)`
   (idle: `amount = min(max, amount + regen·Δt)`; mined: `extracted = min(amount,
   extraction·Δt)`, then each active session gets `extracted / sessions.length`),
   `availableResources`, `startSession`, `completeSession` (deposit
-  `floor(accrued × loot_modifier)` via `giveItem`), `cancelSession`,
+  `floor(accrued × loot_modifier)`, as far as `roomFor` allows, via `giveItem`;
+  `HarvestResult.deposited`/`lost`), `cancelSession` (the same, without the
+  drip), `haulOf(result)` → `{harvested?,lost?}` (returned by
+  `beginTransit` and `beginCharter`), `haulNote(haul)` (the sentence `/move`,
+  `/charter` and `/do` add to their reply),
   `tickMining(deps)`, `reconcileMining(deps)`.
 - **crafting.ts** — `recipeValidHere`, `heldQty`, `missingInputs`,
   `availableRecipes`, `craft(db,userId,recipeId,now)` (validate location/biome/
@@ -802,7 +807,7 @@ Pure; `now`/`rng` injected; no discord.js.
   fuelMult), durationMs: round(flight × speedMult) }` (from the source starport),
   `beginCharter(deps,userId,destLocationId,shipInstanceId)` (validate at a
   starport / not travelling / dest is another starport / owns ship / fuel; atomic
-  `takeItem` fuel + `startTransit`).
+  `takeItem` fuel, then end any harvest, then `startTransit`).
 - **transit.ts** — every `transit_routes` row is a **starport**.
   `otherStarports`, `nextDestination(db,starport)` (rotation),
   `boardingFlightForRoute`, `aboardFlight`, `shuttleRefusal` (present / active /

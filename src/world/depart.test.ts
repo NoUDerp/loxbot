@@ -86,6 +86,14 @@ describe('departFor', () => {
     expect(getStack(db, 'player', 'u1', 'wood')?.quantity).toBe(r.harvested);
   });
 
+  it("reports what you couldn't carry as lost, not as pocketed (2026-12-21)", async () => {
+    const { db, deps } = setup();
+    defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 5 });
+    startSession(db, 'u1', 'gather', 'wood', 0);
+    expect(await departFor(deps, 'u1', 'camp')).toMatchObject({ ok: true, harvested: 5, lost: 15 });
+    expect(getStack(db, 'player', 'u1', 'wood')?.quantity).toBe(5);
+  });
+
   it('reports the vehicle fare only where a vehicle runs', () => {
     const { db } = setup();
     expect(vehicleFare(db, 'u1', 'camp')).toBeNull();

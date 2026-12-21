@@ -29,6 +29,14 @@ export function giveItem(db: Db, holder: Holder, itemId: string, qty: number, no
   return { ok: true };
 }
 
+/** How many more of an item a holder can take: no end without a stack limit, none of an item that doesn't exist. */
+export function roomFor(db: Db, holder: Holder, itemId: string): number {
+  const def = getItemDef(db, itemId);
+  if (!def) return 0;
+  if (def.is_unique === 1 || def.max_stack <= 0) return Infinity;
+  return Math.max(0, def.max_stack - (getStack(db, holder.type, holder.id, itemId)?.quantity ?? 0));
+}
+
 export function takeItem(db: Db, holder: Holder, itemId: string, qty: number): { ok: boolean; reason?: string } {
   const def = getItemDef(db, itemId);
   if (!def) return { ok: false, reason: `No such item "${itemId}".` };

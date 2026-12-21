@@ -128,7 +128,6 @@ Older problems it found, left alone (not part of this change):
 - Loot that doesn't fit in the pack is discarded without telling the player.
 - A refused paid ride ended a mining session, without saying so. *Fixed the
   same day on `fix/refused-move-mining`: `beginTransit` ends it only once
-  nothing can refuse the move.* Found while fixing it, not fixed: chartering a
-  ship never ends a session, so it goes on after take-off.
+  nothing can refuse the move.*
 - `/do` and `/give` stories don't escape names (the bold line does).
 - A 1-credit coin-flip win pays 0.
