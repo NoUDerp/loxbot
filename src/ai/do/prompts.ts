@@ -158,6 +158,7 @@ const VERB: Record<ActionName, string> = {
   hunt: 'Hunt which?', gather: 'Gather which?', mine: 'Mine which?',
   buy: 'Buy which?', sell: 'Sell which?', steal: 'Steal from whom?', accuse: 'Accuse whom?', apprehend: 'Apprehend whom?', look_at: 'Look at whom?',
   loot: 'Loot which remains?', craft: 'Craft which?', pillage: 'Pillage which?', charter: 'Fly to which starport?',
+  load_ship: 'Load which?', unload_ship: 'Unload which?',
   // Never asked (more than one target each), but named for completeness.
   give: 'Give to whom?', give_credits: 'Give credits to whom?', trade: 'Trade with whom?', gamble: 'Which game?',
 };
@@ -191,6 +192,7 @@ export function optionLabel(a: DoAction): string {
     case 'craft': return a.recipe;
     case 'pillage': return a.ruin;
     case 'charter': return a.destination;
+    case 'cargo': return a.item ? itemLabel(a.item) : 'Everything';
     default: return a.kind;
   }
 }

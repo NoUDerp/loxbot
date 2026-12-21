@@ -16,8 +16,8 @@ import { canBoardTransit } from './prison.js';
 /** What a hold takes when a GM set nothing for the ship's type. */
 const DEFAULT_HOLD_G = 10_000_000;
 
-/** `label` tells ships of one name apart: "Scout", "Scout #2", as `/do` does. */
-export interface CargoShip { instanceId: number; label: string; holdG: number }
+/** `label` tells ships of one name apart: "Scout", "Scout #2", as `/do` does; `name` is the game's own. */
+export interface CargoShip { instanceId: number; name: string; label: string; holdG: number }
 /** Every ship on them. One whose type has no spec can't fly, but its hold is still theirs to open. */
 export function cargoShips(db: Db, userId: string): CargoShip[] {
   const named = new Map<string, number>();
@@ -26,7 +26,7 @@ export function cargoShips(db: Db, userId: string): CargoShip[] {
     if (def?.kind !== 'ship') return [];
     const n = (named.get(def.name) ?? 0) + 1;
     named.set(def.name, n);
-    return [{ instanceId: i.instance_id, label: n > 1 ? `${def.name} #${n}` : def.name, holdG: getShipSpec(db, i.item_id)?.hold_g ?? DEFAULT_HOLD_G }];
+    return [{ instanceId: i.instance_id, name: def.name, label: n > 1 ? `${def.name} #${n}` : def.name, holdG: getShipSpec(db, i.item_id)?.hold_g ?? DEFAULT_HOLD_G }];
   });
 }
 

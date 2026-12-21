@@ -97,6 +97,9 @@ export const summarize = {
   craft: (actor: string, outputs: readonly Count[], inputs: readonly Count[]) => (outputs.length
     ? line('🛠️', `${n(actor)} crafts ${outputs.map(counted).join(' + ')}`, ...(inputs.length ? [{ prefix: 'uses ', items: inputs.map(counted), sep: ' + ' }] : []))
     : line('🛠️', `${n(actor)} uses ${inputs.map(counted).join(' + ')}`)),
+  /** `what`: one item, or words for the lot, whose list is the player's own to know (2026-12-21). */
+  loadShip: (actor: string, what: Count | string, ship: string) => line('📦', `${n(actor)} loads ${typeof what === 'string' ? what : counted(what)}`, `onto their ${n(ship)}`),
+  unloadShip: (actor: string, what: Count | string, ship: string) => line('📦', `${n(actor)} unloads ${typeof what === 'string' ? what : counted(what)}`, `from their ${n(ship)}`),
   /** Where to, never where from. Only a ship is told apart, as the plain line does: 🧭 is on foot or a paid ride. */
   depart: (actor: string, where: string, byShip: boolean) => line(byShip ? '🚀' : '🧭', `${n(actor)} → ${n(where)}`, ...(byShip ? ['by ship'] : [])),
   arrive: (actor: string) => line('📍', `${n(actor)} arrives`),

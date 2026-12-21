@@ -131,7 +131,7 @@ describe('moving cargo', () => {
     giveItem(db, me, 'ore', 4, 0);
     moveCargo(db, 'u1', ship, 'load', stack(4), 1);
     removeShipSpec(db, 'scout');
-    expect(cargoShips(db, 'u1')).toEqual([{ instanceId: ship, label: 'Scout', holdG: 10_000_000 }]);
+    expect(cargoShips(db, 'u1')).toEqual([{ instanceId: ship, name: 'Scout', label: 'Scout', holdG: 10_000_000 }]);
     expect(moveCargo(db, 'u1', ship, 'unload', stack(4), 1).ok).toBe(true);
   });
 });

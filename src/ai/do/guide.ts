@@ -24,6 +24,8 @@ export const ABILITY_WORDS: Record<string, string | null> = {
   move: 'move to another place',
   book_shuttle: 'book a shuttle seat',
   charter: 'fly your own ship',
+  load_ship: 'load your ship',
+  unload_ship: 'unload your ship',
   pick_up: 'pick things up',
   drop: 'drop things',
   consume: 'eat or drink',

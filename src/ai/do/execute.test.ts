@@ -72,6 +72,18 @@ describe('executeDoAction', () => {
     expect(getPlayer(db, ACTOR)!.current_location_id).toBe('main-complex');
   });
 
+  it('looting all there is of something takes what they can carry; only they read what was left (2026-12-21)', async () => {
+    const { db, run } = setup();
+    const corpse = createCorpse(db, { location_id: 'main-complex', owner_id: 'doran', died_at: 0 });
+    giveItem(db, { type: 'corpse', id: String(corpse) }, 'data-shard', 5, 0);
+    setCarryLimitKg(db, { base: weightOf(db, { type: 'player', id: ACTOR }) / 1000 + 2, perEnergy: 0 });
+    const out = await run('loot', { remains: 'remains of Doran', item: 'Data Shard', quantity: 5 });
+    expect(out.privateReply).toBe("You take 2× Data Shard from the remains of Doran. You can't carry the other 3.");
+    expect(out.summary).toContain('2× Data Shard');
+    expect(`${out.summary} ${out.fallbackLine} ${out.narration!.facts.join(' ')}`).not.toMatch(/carry|other 3/);
+    expect(corpseContents(db, corpse).stacks).toMatchObject([{ itemId: 'data-shard', quantity: 3 }]);
+  });
+
   it('a move that ends a harvest says what was pocketed, and what could not be carried (2026-12-21)', async () => {
     const { db, run } = setup();
     defineItem(db, { id: 'reed', name: 'Reed', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });

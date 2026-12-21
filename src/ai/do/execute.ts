@@ -14,22 +14,23 @@ import type { Db, Loot, MovementDeps, TradeItem } from '../../types.js';
 import { bookSeat, cancelSeat, seatDestination, seatMessage, starportName } from '../../world/departures.js';
 import { formatDeltas } from '../../discord/moodFormat.js';
 import { departFor } from '../../world/depart.js';
+import { cargoItems, moveCargo } from '../../world/cargo.js';
 import { beginCharter, charterCost } from '../../world/charter.js';
 import { craft, recipeParts } from '../../world/crafting.js';
 import { corpseContents, lootItem } from '../../world/death.js';
 import { applyEncounterDeath, lootLine, resolveEncounter } from '../../world/encounters.js';
 import { resolveGamble } from '../../world/gambling.js';
-import { dropInstance, dropStack, holderContents, pickUpInstance, pickUpStack, type Taken } from '../../world/inventory.js';
+import { dropInstance, dropStack, holderContents, holdOf, pickUpInstance, pickUpStack, type Taken } from '../../world/inventory.js';
 import { accuse, apprehend, getWantedStatus, paidFineText, payFine } from '../../world/law.js';
 import { lookAt, noticedYou, noticeLine, shouldPostNotice, type LookSeen } from '../../world/look.js';
 import { buy, sell, shopListing } from '../../world/market.js';
 import { FULL_PACK, haulNote, startSession } from '../../world/mining.js';
-import { balanceText, inventoryText, mapParts, wantedList, weatherSummary } from '../../world/playerInfo.js';
+import { balanceText, cargoText, inventoryText, mapParts, movedText, wantedList, weatherSummary } from '../../world/playerInfo.js';
 import { consumeForMood } from '../../world/mood.js';
 import { currentRoom, leaveRoomPresence, sameArea } from '../../world/roomPresence.js';
 import { attemptSteal, executeTrade, giveCredits, giveOne, stealItem } from '../../world/trading.js';
 import { GAME_NAME, TRADE_ANSWER_MS } from './risky.js';
-import type { DoScene, SceneItem } from './scene.js';
+import { sameItem, type DoScene, type SceneItem } from './scene.js';
 import type { CheckWhat, DoAction } from './tools.js';
 import { mayShowAct, plainName, visibleLine, type VisibleAct } from './visible.js';
 import { amountChoices, cantCarryRest, countedItem as counted } from '../../lib/amountChoices.js';
@@ -199,6 +200,7 @@ function shuttleTarget(db: Db, scene: DoScene, placeId: string): boolean {
 function checkReply(db: Db, userId: string, what: CheckWhat, now: number): DoOutcome {
   switch (what) {
     case 'inventory': return { ok: true, privateReply: inventoryText(db, userId) };
+    case 'cargo': return { ok: true, privateReply: cargoText(db, userId) };
     case 'credits': return { ok: true, privateReply: balanceText(db, userId) };
     case 'weather': return { ok: true, privateReply: weatherSummary(db, userId).message };
     case 'wanted': return { ok: true, privateReply: wantedList(db, now) };
@@ -583,6 +585,30 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       const fuel = source ? charterCost(source, action.ship).fuel : 0;
       const eta = r.arriveAt ? Math.round((r.arriveAt - ctx.movement.now()) / 1000) : 0;
       return { ok: true, privateReply: `Chartered to ${action.destination} — ${fuel} fuel, arriving in ~${eta}s.${haulNote(r)}` };
+    }
+    case 'cargo': {
+      // As /cargo (2026-12-21). Others read what one item was and how many moved; for everything, never the list.
+      const { dir, item, ship } = action;
+      if (!ship) return { ok: false, privateReply: 'No ship was chosen.' };
+      const load = dir === 'load';
+      // Counted now, not when they typed: all of it is all there is, and never more is asked for than that.
+      const have = item ? cargoItems(db, load ? { type: 'player', id: userId } : holdOf(ship.instanceId)).find((i) => sameItem(i.ref, item.ref))?.have ?? 1 : 0;
+      const r = moveCargo(db, userId, ship.instanceId, dir, item ? tradeItem(item, Math.min(action.quantity ?? have, have)) : 'everything', ctx.movement.now());
+      if (!r.ok) return { ok: false, privateReply: `Cannot ${dir}: ${r.reason ?? 'not possible'}` };
+      const all = r.left.length === 0;
+      const lot = load ? (all ? 'their whole pack' : 'part of their pack') : all ? 'all the cargo' : 'part of the cargo';
+      const qty = r.moved[0].qty;
+      const did = load ? 'loads' : 'unloads';
+      const way = load ? 'onto' : 'from';
+      return {
+        ok: true,
+        narration: item
+          ? { facts: [`${actor} ${did} ${counted(qty, shown(item))} ${way} their own ship, ${article(ship.name)}.`], keep: [actor, shown(item)] }
+          : { facts: [`${actor} ${did} ${lot} ${way} their own ship, ${article(ship.name)}.`, 'What was moved is not said.'], keep: [actor] },
+        fallbackLine: `*${plainName(actor)} ${did} ${item ? plainName(counted(qty, shown(item))) : lot} ${way} their ${plainName(ship.name)}.*`,
+        summary: summarize[load ? 'loadShip' : 'unloadShip'](actor, item ? [qty, shown(item)] : lot, ship.name),
+        privateReply: movedText(dir, ship.label, r),
+      };
     }
     case 'room':
       return roomReply(scene, action, ctx);

@@ -5,7 +5,7 @@
  * call back into a game action — or `invalid` — trusting nothing in it.
  */
 import type { ToolCall, ToolSpec } from '../llmClient.js';
-import type { DoScene, SceneItem, ScenePerson, SceneRemains, SceneShip } from './scene.js';
+import { sameItem, type DoScene, type SceneCargoShip, type SceneItem, type ScenePerson, type SceneRemains, type SceneShip } from './scene.js';
 
 /** The short "how or why" every action may carry; screened before the narrator sees it. */
 export const MANNER_WORDS = 30;
@@ -18,11 +18,13 @@ const choice = (names: string[], description: string) => ({ type: 'string', enum
 
 export type ActionName = 'move' | 'pick_up' | 'drop' | 'consume' | 'hunt' | 'gather' | 'mine'
   | 'buy' | 'sell' | 'give' | 'give_credits' | 'gamble' | 'steal' | 'trade' | 'accuse' | 'apprehend' | 'look_at'
-  | 'loot' | 'craft' | 'pillage' | 'charter';
+  | 'loot' | 'craft' | 'pillage' | 'charter' | 'load_ship' | 'unload_ship';
 export type Game = 'coinflip' | 'dice';
 /** What `check` looks up (2026-12-18): the private commands /inventory, /balance, /map, /weather and /wanted. */
 export const CHECKS = ['inventory', 'credits', 'map', 'weather', 'wanted'] as const;
-export type CheckWhat = typeof CHECKS[number];
+/** `cargo` (2026-12-21, /cargo view) is offered only to someone with a ship. */
+export type CheckWhat = typeof CHECKS[number] | 'cargo';
+const checksFor = (scene: DoScene): readonly CheckWhat[] => (scene.ownsShip ? [...CHECKS, 'cargo'] : CHECKS);
 
 export type DoAction =
   | { kind: 'move'; placeId: string; place: string; label: string; reachable: boolean; method: 'walk' | 'vehicle'; manner?: string }
@@ -65,6 +67,11 @@ export type DoAction =
   | { kind: 'pay_fine'; fine?: number }
   /** Their own ship flown to another starport (2026-12-18, as /charter); ship null: asked when they have several. */
   | { kind: 'charter'; destId: string; destination: string; ship: SceneShip | null }
+  /**
+   * Things moved between their pack and their own ship's hold (2026-12-21, as /cargo). `item` null: everything;
+   * `quantity` null: all of it; `ship` null: asked, as more than one could be meant.
+   */
+  | { kind: 'cargo'; dir: 'load' | 'unload'; item: SceneItem | null; quantity: number | null; ship: SceneCargoShip | null; manner?: string }
   /** A private look-up (2026-12-18): the command's own text, never narrated. */
   | { kind: 'check'; what: CheckWhat }
   /** Another character here, looked over as `/look` does (2026-12-17). Private, so never narrated: no "how or why". */
@@ -102,7 +109,19 @@ function namesFor(scene: DoScene, action: ActionName): string[] {
     case 'craft': return scene.recipes.map((r) => r.name);
     case 'pillage': return scene.ruins.map((r) => r.name);
     case 'charter': return scene.charter?.destinations.map((d) => d.name) ?? [];
+    case 'load_ship': return withEverything(scene.cargo?.loadable);
+    case 'unload_ship': return withEverything(scene.cargo?.stowed);
   }
+}
+
+/** Said outright, never by leaving the item out: a forgotten name must not move the whole pack. */
+const EVERYTHING = 'everything';
+const withEverything = (items: SceneItem[] = []) => (items.length ? [EVERYTHING, ...items.map((i) => i.name)] : []);
+
+/** The ships a load or unload could mean: any to load; to unload, those with the item (or anything) in them. */
+export function cargoShipsFor(scene: DoScene, dir: 'load' | 'unload', item: SceneItem | null): SceneCargoShip[] {
+  const ships = scene.cargo?.ships ?? [];
+  return dir === 'load' ? ships : ships.filter((s) => s.hold.some((i) => !item || sameItem(i.ref, item.ref)));
 }
 
 const obj = (properties: Record<string, unknown>, required: string[]) => ({ type: 'object', properties, required });
@@ -158,6 +177,15 @@ export function doTools(scene: DoScene): ToolSpec[] {
       destination: choice(n, 'The starport'),
       ...(scene.charter && scene.charter.ships.length > 1 ? { ship: choice(scene.charter.ships.map((sh) => sh.label), 'Which of their ships, if they named one') } : {}),
     }, ['destination']));
+  // Their own ship's hold (2026-12-21), at any starport. Free, and undone by the other, so nothing is asked first.
+  const cargoArgs = (n: string[], whose: string) => obj({
+    item: choice(n, `The item, or "${EVERYTHING}" for all ${whose}`),
+    quantity: { type: 'integer', minimum: 1, description: 'How many, only if they said; leave it out for all of it' },
+    ...(scene.cargo && scene.cargo.ships.length > 1 ? { ship: choice(scene.cargo.ships.map((s) => s.label), 'Which of their ships, if they named one') } : {}),
+    manner,
+  }, ['item']);
+  add('load_ship', "Put things the character carries into the hold of their own ship, docked here (load, stow or store them aboard).", (n) => cargoArgs(n, 'they carry'));
+  add('unload_ship', "Take things out of the hold of the character's own ship, docked here, to carry them (unload or fetch them).", (n) => cargoArgs(n, "that's in the hold"));
   // Risky actions: each is confirmed with the player, in code-written words, before the game runs it.
   const carried = scene.carrying.map((i) => i.name);
   add('buy', 'Buy something from the shop here.', (n) => obj({ item: choice(n, 'The item'), quantity, manner }, ['item']));
@@ -220,8 +248,9 @@ export function doTools(scene: DoScene): ToolSpec[] {
     { name: 'look', description: 'Look around: who and what is here, and where paths lead.', parameters: { type: 'object', properties: {} } },
     {
       name: 'check',
-      description: 'Look up what the character carries, their credits, their map of the places they know, the weather here, or who is wanted. Only the player sees the answer; others see the character check.',
-      parameters: obj({ what: { type: 'string', enum: [...CHECKS], description: 'inventory (what they carry), credits (their money), map, weather, or wanted (who is wanted)' } }, ['what']),
+      // A ship's hold only for someone with a ship (2026-12-21): the words are as before for everyone else.
+      description: `Look up what the character carries, ${scene.ownsShip ? "what is in their ship's hold, " : ''}their credits, their map of the places they know, the weather here, or who is wanted. Only the player sees the answer; others see the character check.`,
+      parameters: obj({ what: { type: 'string', enum: [...checksFor(scene)], description: `inventory (what they carry), credits (their money), map, weather, ${scene.ownsShip ? "wanted (who is wanted), or cargo (what is in their ship's hold)" : 'or wanted (who is wanted)'}` } }, ['what']),
     },
     {
       name: 'edit_profile',
@@ -381,6 +410,21 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
       const ship = pick(c.ships.map((sh) => ({ ...sh, name: sh.label })), a.ship);
       return ship ? { kind: 'charter', destId: d.id, destination: d.name, ship: c.ships.find((sh) => sh.instanceId === ship.instanceId)! } : { kind: 'invalid', reason: 'unknown ship' };
     }
+    case 'load_ship':
+    case 'unload_ship': {
+      const c = scene.cargo;
+      if (!c) return { kind: 'invalid', reason: 'no ship here' };
+      const dir = name === 'load_ship' ? 'load' as const : 'unload' as const;
+      const item = norm(a.item) === EVERYTHING ? null : pick(dir === 'load' ? c.loadable : c.stowed, a.item);
+      if (item === undefined) return { kind: 'invalid', reason: 'unknown item' };
+      const able = cargoShipsFor(scene, dir, item);
+      const cargo = (ship: SceneCargoShip | null): DoAction => withManner({ kind: 'cargo', dir, item, quantity: item ? amount(a.quantity) : null, ship });
+      if (c.ships.length > 1 && text(a.ship)) {
+        const label = pick(c.ships.map((s) => ({ name: s.label })), a.ship)?.name;
+        return label ? cargo(c.ships.find((s) => s.label === label)!) : { kind: 'invalid', reason: 'unknown ship' };
+      }
+      return cargo(able.length === 1 ? able[0] : null);
+    }
     case 'room': {
       const action = a.action;
       if (typeof action !== 'string' || !(roomActions(scene) as string[]).includes(action)) return { kind: 'invalid', reason: 'unknown room action' };
@@ -407,7 +451,7 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
     case 'pay_fine':
       return scene.wanted ? { kind: 'pay_fine' } : { kind: 'invalid', reason: 'not wanted' };
     case 'check':
-      return (CHECKS as readonly unknown[]).includes(a.what) ? { kind: 'check', what: a.what as CheckWhat } : { kind: 'invalid', reason: 'unknown check' };
+      return (checksFor(scene) as readonly unknown[]).includes(a.what) ? { kind: 'check', what: a.what as CheckWhat } : { kind: 'invalid', reason: 'unknown check' };
     case 'edit_profile':
       return { kind: 'edit_profile' };
     case 'look_at': {
@@ -434,11 +478,11 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
 }
 
 /** The actions clarify can ask about: one target each. Give, trade and gamble carry more than one, so the model must name them all. */
-const ACTIONS: ActionName[] = ['move', 'pick_up', 'drop', 'consume', 'hunt', 'gather', 'mine', 'buy', 'sell', 'steal', 'accuse', 'apprehend', 'look_at', 'loot', 'craft', 'pillage', 'charter'];
+const ACTIONS: ActionName[] = ['move', 'pick_up', 'drop', 'consume', 'hunt', 'gather', 'mine', 'buy', 'sell', 'steal', 'accuse', 'apprehend', 'look_at', 'loot', 'craft', 'pillage', 'charter', 'load_ship', 'unload_ship'];
 const ARG: Partial<Record<ActionName, string>> = {
   move: 'destination', pick_up: 'item', drop: 'item', consume: 'item', hunt: 'creature', gather: 'resource', mine: 'resource',
   buy: 'item', sell: 'item', steal: 'person', accuse: 'person', apprehend: 'person', look_at: 'person',
-  loot: 'remains', craft: 'recipe', pillage: 'ruin', charter: 'destination',
+  loot: 'remains', craft: 'recipe', pillage: 'ruin', charter: 'destination', load_ship: 'item', unload_ship: 'item',
 };
 
 /** The model's first tool call as a checked game action. */
