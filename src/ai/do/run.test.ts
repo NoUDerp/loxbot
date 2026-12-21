@@ -167,15 +167,14 @@ describe('runDo', () => {
     expect(JSON.parse(row.verdict!).stage).toBe('narrated');
   });
 
-  it('what changed goes with the post: above the story, alone where the plain line stands in (2026-12-21)', async () => {
+  it('what changed goes with the post: above the story, or above the plain line standing in (2026-12-21)', async () => {
     const S = '🥤 Kestrel drinks 1× Water Flask';
     const story = await runDo(setup({ outcome: { ...drank, summary: S } }).deps);
     expect(story).toMatchObject({ stage: 'narrated', summary: S });
     expect(story.publicPost).not.toContain('🥤');
-    expect(story.summaryOnly).toBeUndefined();
-    // Narration that fails a check: the plain line, shown as the summary alone.
+    // Narration that fails a check: the plain line.
     const plain = await runDo(setup({ outcome: { ...drank, summary: S }, narrator: narrator('Kestrel drinks a Water Flask and finds 900 credits.').c }).deps);
-    expect(plain).toMatchObject({ stage: 'fallback', publicPost: drank.fallbackLine, summary: S, summaryOnly: true });
+    expect(plain).toMatchObject({ stage: 'fallback', publicPost: drank.fallbackLine, summary: S });
     // Nothing posted: no summary either.
     const silent = await runDo(setup({ outcome: { ...drank, fallbackLine: undefined, summary: S }, narrator: narrator('Kestrel drinks a Water Flask and finds 900 credits.').c }).deps);
     expect(silent).toMatchObject({ stage: 'silent', publicPost: null });

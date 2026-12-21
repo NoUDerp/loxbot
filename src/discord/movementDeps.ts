@@ -34,8 +34,8 @@ export function buildMovementDeps(client: Client, db: Db): MovementDeps {
       // name it had to keep is escaped (inside the italics it's wrapped in).
       await postNarrated(db, channelId, message, hint, async (text) => {
         const plain = text === message;
-        // What changed on top (2026-12-21); alone when the plain line stands in.
-        await sendNarration(channel, db, plain ? hint.plain ?? text : namesShown(text, hint.keep ?? []), hint.summary ? { summary: hint.summary, summaryOnly: plain } : {});
+        // What changed on top (2026-12-21).
+        await sendNarration(channel, db, plain ? hint.plain ?? text : namesShown(text, hint.keep ?? []), hint.summary ? { summary: hint.summary } : {});
       });
     },
     schedule(userId, delayMs, run) {

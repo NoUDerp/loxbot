@@ -85,11 +85,11 @@ describe('buildMovementDeps announce', () => {
     expect(send.mock.calls.map(([p]) => (p as { embeds: { description: string }[] }).embeds[0].description)).toEqual(['*\\*Kes arrives.*', '*Vael arrives.*']);
   });
 
-  it('what changed goes on top of a narrated line, or alone when the plain line stands in (2026-12-21)', async () => {
+  it('what changed goes on top of a narrated line, or of the plain line standing in (2026-12-21)', async () => {
     const { deps, send, db } = setup();
     setConfig(db, 'narration_enabled', '0');
     await deps.announce('c5', '*Vael arrives.*', { kind: 'arrival', keep: ['Vael'], plain: '*Vael arrives.*', summary: '📍 Vael arrives' });
-    expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ embeds: [{ color: NARRATION_COLOR, description: '**📍 Vael arrives**' }] }));
+    expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ embeds: [{ color: NARRATION_COLOR, description: '**📍 Vael arrives**\n*Vael arrives.*' }] }));
     // Narrated: the resolver's line, under the summary.
     setConfig(db, 'narration_enabled', '1');
     vi.mocked(postNarrated).mockImplementationOnce(async (_d, _c, _m, _h, post) => { await post('*Vael strides in out of the rain.*'); });

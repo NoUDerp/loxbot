@@ -39,13 +39,13 @@ describe('gift lines', () => {
 });
 
 describe('postGift', () => {
-  it('narration off: what changed as a card, alone (it says what the plain line would), pinging only the recipient', async () => {
+  it('narration off: what changed and the plain line as a card, pinging only the recipient', async () => {
     const { send, c } = client();
     const d = db(false);
     setSceneLineCount(d, 5);
     await postGift(c, d, gift);
     expect(send).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls[0][0]).toMatchObject({ content: '<@u2>', embeds: [{ description: '**🎁 Kestrel → Vael · 1× Ore**' }] });
+    expect(send.mock.calls[0][0]).toMatchObject({ content: '<@u2>', embeds: [{ description: '**🎁 Kestrel → Vael · 1× Ore**\n*Kestrel gives Ore to Vael.*' }] });
     expect((send.mock.calls[0][0] as { allowedMentions: unknown }).allowedMentions).toEqual({ users: ['u2'] });
   });
 
@@ -54,7 +54,7 @@ describe('postGift', () => {
     const d = db(false);
     leaveRoomPresence(d, 'u2');
     await postGift(c, d, gift);
-    expect(send.mock.calls[0][0]).toEqual({ embeds: [expect.objectContaining({ description: '**🎁 Kestrel → Vael · 1× Ore**' })], allowedMentions: { parse: [] } });
+    expect(send.mock.calls[0][0]).toEqual({ embeds: [expect.objectContaining({ description: '**🎁 Kestrel → Vael · 1× Ore**\n*Kestrel gives Ore to Vael.*' })], allowedMentions: { parse: [] } });
     setPlayerLocation(d, 'u2', null);
     await postGift(c, d, { ...gift, channelId: 't-den' });
     expect((send.mock.calls[1][0] as { content?: string }).content).toBeUndefined();
@@ -75,7 +75,7 @@ describe('postGift', () => {
     const d = db(false);
     const send = vi.fn(async (o: { embeds?: unknown }) => { if (o.embeds) throw new Error('Invalid Form Body'); return { id: 'm2', channelId: 't-den' }; });
     await postGift(client(send as never).c, d, gift);
-    expect(send).toHaveBeenLastCalledWith({ content: `<@u2> ${signAsAI(d, '**🎁 Kestrel → Vael · 1× Ore**')}`, allowedMentions: { users: ['u2'] } });
+    expect(send).toHaveBeenLastCalledWith({ content: `<@u2> ${signAsAI(d, '**🎁 Kestrel → Vael · 1× Ore**\n*Kestrel gives Ore to Vael.*')}`, allowedMentions: { users: ['u2'] } });
   });
 
   it('a credit gift: no amount, and the names it keeps are the two characters', async () => {
@@ -85,17 +85,17 @@ describe('postGift', () => {
     await postGift(c, d, { ...gift, item: undefined }, resolve);
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
     expect(resolve).toHaveBeenCalledWith(d, 'dock', '*Kestrel hands some credits to Vael.*', expect.objectContaining({ keep: ['Kestrel', 'Vael'] }));
-    expect(send.mock.calls[0][0]).toMatchObject({ embeds: [{ description: '**💳 Kestrel → Vael · some credits**' }] });
+    expect(send.mock.calls[0][0]).toMatchObject({ embeds: [{ description: '**💳 Kestrel → Vael · some credits**\n*Kestrel hands some credits to Vael.*' }] });
   });
 
-  it('a name with markdown: the narrator reads it as it is; the summary, when posted, escapes it', async () => {
+  it('a name with markdown: the narrator reads it as it is; the summary and the plain line, when posted, escape it', async () => {
     const { send, c } = client();
     const resolve = vi.fn(async (_d: unknown, _l: string, canonical: string) => canonical);
     const d = db(true);
     await postGift(c, d, { ...gift, giver: '*Bold* [x](y)' }, resolve);
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
     expect(resolve).toHaveBeenCalledWith(d, 'dock', '**Bold* [x](y) gives Ore to Vael.*', expect.anything());
-    expect(send.mock.calls[0][0]).toMatchObject({ embeds: [{ description: '**🎁 \\*Bold\\* \\[x](y) → Vael · 1× Ore**' }] });
+    expect(send.mock.calls[0][0]).toMatchObject({ embeds: [{ description: '**🎁 \\*Bold\\* \\[x](y) → Vael · 1× Ore**\n*\\*Bold\\* \\[x](y) gives Ore to Vael.*' }] });
   });
 
   it('a name on the blocklist, the giver, the recipient or the item: nothing is posted, as with /do', async () => {
@@ -117,7 +117,7 @@ describe('postGift', () => {
     setNarrationEnabled(d, true);
     await postGift(c, d, { ...gift, giver: '_K_', item: '**Ore**', recipient: '[V](x)' }, async (_d, _l, canonical) => canonical);
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
-    expect(send.mock.calls[0][0]).toMatchObject({ embeds: [{ description: '**🎁 \\_K\\_ → \\[V](x) · 1× \\*\\*Ore\\*\\***' }] });
+    expect(send.mock.calls[0][0]).toMatchObject({ embeds: [{ description: '**🎁 \\_K\\_ → \\[V](x) · 1× \\*\\*Ore\\*\\***\n*\\_K\\_ gives \\*\\*Ore\\*\\* to \\[V](x).*' }] });
     expect(recentSceneLines(d, 't-den', Date.now() + 1000, 8)).toEqual(['\\_K\\_ gives \\*\\*Ore\\*\\* to \\[V](x).']);
   });
 

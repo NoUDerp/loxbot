@@ -49,7 +49,7 @@ export async function postGift(client: Client, db: Db, g: GiftPost, resolve: typ
     // The narrator reads the names as they are; the plain line, when posted, has them escaped.
     const canonical = `*${lineOf(g)}*`;
     const fallback = `*${lineOf(g, plainName)}*`;
-    // What changed, on top (2026-12-21); alone when the plain line stands in. /give hands over one at a time.
+    // What changed, on top (2026-12-21). /give hands over one at a time.
     const summary = g.item === undefined ? summarize.giveCredits(g.giver, g.recipient) : summarize.giveItem(g.giver, g.recipient, 1, g.item);
     await postNarrated(
       db, g.channelId, canonical, { kind: 'gift', keep, actorId: g.actorId, with: [g.recipientId], sceneChannel: g.channelId },
@@ -57,7 +57,7 @@ export async function postGift(client: Client, db: Db, g: GiftPost, resolve: typ
       // someone whose key was taken while the narrator wrote.
       async (text) => {
         const plain = text === canonical;
-        await sendNarration(channel, db, plain ? fallback : text, { ...(stillIn(db, g.recipientId, g.channelId) ? { ping: g.recipientId } : {}), summary, summaryOnly: plain });
+        await sendNarration(channel, db, plain ? fallback : text, { ...(stillIn(db, g.recipientId, g.channelId) ? { ping: g.recipientId } : {}), summary });
       },
       (d, _channel, c, hint) => resolve(d, g.locationId, c, hint),
     );

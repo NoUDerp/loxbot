@@ -991,7 +991,7 @@ the content-safety layer (§7c) before it is posted.
   by `execute.ts` (`DoOutcome.summary`), `giftPost.ts` (qty 1: `/give` hands
   over one at a time), `encounterFlow.ts`, and `NarrationHint.summary`, set by
   `movement.ts` (departures, arrivals) and `/gm player move`, posted by
-  `movementDeps.announce` (`summaryOnly` when the plain line goes out).
+  `movementDeps.announce`.
   `narrationFor` deletes it from the hint before `narrate`: the narrator never
   sees it. `recipeParts` also returns `inputList`/`outputList` (`[qty, name][]`).
 - **The scene so far (2026-12-19).** `src/db/repositories/sceneLines.ts`:
@@ -1377,10 +1377,9 @@ the content-safety layer (§7c) before it is posted.
     went on"); `log.setting` = `{named, retried, stillNamed | kept,
     replaced?}`, `replaced` holding the first line for the operator
     (2026-12-17) → `checkAiOutput` (≤ 600 chars) →
-    `{stage, privateReply, publicPost, summary?, summaryOnly?, card?}`; the public
+    `{stage, privateReply, publicPost, summary?, card?}`; the public
     post is the narration or the plain line; `summary` is the outcome's, given
-    only with a post, `summaryOnly` when the plain line stood in (stage
-    `fallback`). `performDoOutcome` hands both to `post(channelId, text, quiet?,
+    only with a post. `performDoOutcome` hands both to `post(channelId, text, quiet?,
     ping?, summary?)` (`channelPoster` → `sendNarration`). With no `narration`, stage `done` posts
     `publicLine` as written (audit `posted`, else `private`) and passes `card`
     on; the narrator isn't called (2026-12-17). The audit logs `look_at` by the
@@ -2249,10 +2248,10 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   (0x9b87f5), description }]` (no author since 2026-12-17; no footer since
   2026-12-21), allowedMentions: NO_PINGS }`; `embed` false → `aiWrittenMessage`), `canEmbed(channel)` (the bot's Embed
   Links there; unknown → true) and `sendNarration(channel,db,text,{ping?,
-  summary?, summaryOnly?})` (the card where `canEmbed`, else the signed line;
+  summary?})` (the card where `canEmbed`, else the signed line;
   if Discord refuses the card, the signed line after all; the sent message or
-  null; never throws; `summary` goes first as `**summary**`, alone with
-  `summaryOnly`, and the scene line recorded is `text` either way). Every
+  null; never throws; `summary` goes first as `**summary**`, above
+  the narration or the plain line, and the scene line recorded is `text`). Every
   narration send goes through `sendNarration`: the hinted
   `MovementDeps.announce` (the AI line or its static stand-in; `/gm move`'s
   arrival is hinted too, without an actor), the weather-change line, the
