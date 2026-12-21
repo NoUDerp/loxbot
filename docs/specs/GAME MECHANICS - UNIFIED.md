@@ -416,8 +416,10 @@ location you currently occupy.
       private rooms and not imprisoned; loading only with something to load,
       unloading only with something in a hold. "Everything", or one item; no
       number is all of it. With several ships and none named, asked which
-      (unloading: only those that have it). Nothing else is asked: it's free
-      and can be undone. Narrated: "Kestrel loads 3× Ferrite Ore onto their
+      (unloading: only those that have it). "How many?" is asked only if the AI
+      gives a number that makes no sense; nothing else is: it's free and can be
+      undone. Away from a starport the AI often reads "load my ore onto the ship"
+      as going to the starport (paid check: 4 of 5); nothing is loaded. Narrated: "Kestrel loads 3× Ferrite Ore onto their
       Scout"; for everything "their whole pack" or "all the cargo" ("part of"
       when some didn't fit), never the list or a weight. What moved and what
       stayed is told privately.

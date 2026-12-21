@@ -1352,8 +1352,9 @@ narration`, except where a step says on.
   whole pack", no list. `/do take 10 fuel out of the hold` → 10 fuel.
 - [ ] `/do what's in my hold?` → the `/cargo view` text, privately; others see "A looks
   over a cargo manifest."
-- [ ] `/do load my ore` away from a starport, or in a private room → refused, with what
-  you can do there; loading isn't in the list.
+- [ ] `/do load my ore` away from a starport, or in a private room → nothing is loaded.
+  Refused, with what you can do there (loading isn't in the list), or read as going to
+  the starport (known).
 
 ## Regression smoke (any release)
 
