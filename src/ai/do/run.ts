@@ -27,6 +27,7 @@ import { mayNamePeople, mentionedPeople } from '../../world/names.js';
 import type { DoAsk, DoOutcome, RunnableAction } from './execute.js';
 import type { LookSeen } from '../../world/look.js';
 import { confirmRisky } from './risky.js';
+import { cargoProblem } from '../../world/cargo.js';
 import { missingInputs, recipeParts } from '../../world/crafting.js';
 import { getWantedStatus } from '../../world/law.js';
 import { ROOM_NAME_MAX } from '../../world/rooms.js';
@@ -314,7 +315,10 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     const clarify = call?.name === 'clarify';
     return finish(clarify ? 'ask' : 'no-action', clarify ? TEMPLATES.ask : TEMPLATES.failed, null, 'private');
   }
-  if (action.kind === 'refuse') return finish('refused', refusedReply(scene), null, 'private');
+  if (action.kind === 'refuse') {
+    // Their ship's hold, where it can't be reached: why, as /cargo says it.
+    return finish('refused', action.hold ? cargoProblem(db, scene.userId) ?? TEMPLATES.holdFromRoom : refusedReply(scene), null, 'private');
+  }
   // The sheet itself, not the story (2026-12-17): never changed from what was typed. The command opens the
   // /profile editor on the reply (2026-12-18), once the gate's lock is released; TEMPLATES.profile if it can't.
   if (action.kind === 'edit_profile') return { ...finish('done', TEMPLATES.profile, null, 'private'), profileEditor: true };

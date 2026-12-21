@@ -149,6 +149,7 @@ export const TEMPLATES = {
   /** Added to the reply of a /do whose question a newer /do stopped (2026-12-21). */
   superseded: '-# Stopped: you started another action.',
   cooldown: (seconds: number) => `Give it a moment — you can act again in ${seconds}s.`,
+  holdFromRoom: "You're in a private room. Step out of it to reach your ship's hold.",
   roomName: 'Name the room in your own words, e.g. `/do make a room called The Den`.',
   profile: 'To change your character — species, origin, demeanor, name, pronouns, bio or portrait — use `/profile`.',
 };

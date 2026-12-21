@@ -52,6 +52,22 @@ const inPack = (db: Db, item: string) => getStack(db, 'player', ACTOR, item)?.qu
 const inHold = (db: Db, ship: number, item: string) => getStack(db, 'ship', String(ship), item)?.quantity ?? 0;
 const names = (tools: { name: string }[]) => tools.map((t) => t.name).filter((n) => /ship$/.test(n));
 
+const SAFE: SafetyClassifier = { name: 's', complete: (async () => 'SAFE') as Completer };
+async function flow(w: ReturnType<typeof setup>, call: { name: string; args: Record<string, unknown> }, pick: number | null, typed = 'load it up') {
+  const asked: string[] = [];
+  const executed: RunnableAction[] = [];
+  const interpreter = (async () => null) as Completer;
+  interpreter.withTools = async () => ({ text: null, calls: [{ ...call, raw: '' }], moderated: false });
+  const r = await runDo({
+    db: w.db, scene: w.scene(), now: NOW, text: typed, voice: 'The Curious',
+    interpreter, narrator: (async () => null) as Completer, classifiers: [SAFE],
+    ask: { choice: async (q, labels) => { asked.push(`${q} ${labels.join(' | ')}`); return pick; }, yesNo: async (q) => { asked.push(q); return true; } },
+    execute: async (a) => { executed.push(a); return { ok: true, privateReply: 'done' }; },
+    vehicleFare: () => null,
+  });
+  return { r, asked, executed, action: (JSON.parse(listAudit(w.db)[0].verdict!) as { action: unknown }).action };
+}
+
 describe('/do load and unload: when they are offered (2026-12-21)', () => {
   it('loading, with something to load; unloading, with something in a hold; a ship is never cargo', () => {
     const { db, ids, tools, params, scene } = setup();
@@ -92,10 +108,41 @@ describe('/do load and unload: when they are offered (2026-12-21)', () => {
     enterRoomPresence(room.db, ACTOR, 't-den', NOW);
     for (const w of [none, away, jailed, room]) {
       for (const id of w.ids) giveItem(w.db, holdOf(id), 'data-shard', 3, NOW);
-      expect(names(w.tools())).toEqual([]);
+      expect(names(w.tools())).toEqual(w === none ? [] : ['load_or_unload_ship']);
       expect(sceneText(w.scene())).not.toContain('In the hold');
       expect(w.parse('load_ship', { item: 'everything' })).toEqual({ kind: 'invalid', reason: 'no ship here' });
     }
+  });
+});
+
+describe("a ship owner who can't reach the hold (paid check, 2026-12-21: the AI walked them to the starport)", () => {
+  it('may still ask: the AI has an action for it, which is no clarify choice and nothing they can do here', () => {
+    const away = setup(1, 'main-complex');
+    const tool = away.tools().find((t) => t.name === 'load_or_unload_ship')!;
+    expect(tool.parameters).toMatchObject({ properties: {}, required: [] });
+    expect(tool.description).toMatch(/never call move/);
+    expect(away.params('clarify')!.properties.action.enum).not.toContain('load_or_unload_ship');
+    expect(abilitiesHere(away.scene())).not.toMatch(/load your ship/);
+    // Where it can be reached, the real ones are there instead.
+    expect(names(setup().tools())).toEqual(['load_ship']);
+    expect(setup().parse('load_or_unload_ship', {})).toMatchObject({ kind: 'invalid' });
+    expect(setup(0, 'main-complex').parse('load_or_unload_ship', {})).toMatchObject({ kind: 'invalid' });
+  });
+
+  it.each([
+    ['away from a starport', () => setup(1, 'main-complex'), "You must be at a starport to reach a ship's hold."],
+    ['imprisoned', () => { const w = setup(); setImprisoned(w.db, ACTOR, true); return w; }, "You can't reach a ship's hold while imprisoned."],
+    ['in a private room', () => {
+      const w = setup();
+      createRoom(w.db, { threadId: 't-den', locationId: PORT, ownerId: ACTOR, name: 'The Den' });
+      enterRoomPresence(w.db, ACTOR, 't-den', NOW);
+      return w;
+    }, "You're in a private room. Step out of it to reach your ship's hold."],
+  ])('%s: told why, privately; nothing is asked or done', async (_where, world, why) => {
+    const w = world();
+    const { r, asked, executed } = await flow(w, { name: 'load_or_unload_ship', args: {} }, 0, 'load my ore onto the ship');
+    expect(r).toEqual({ stage: 'refused', privateReply: why, publicPost: null });
+    expect([asked, executed]).toEqual([[], []]);
   });
 });
 
@@ -255,22 +302,6 @@ describe('/do load and unload: what happens, and who reads what', () => {
 });
 
 describe('/do load and unload through the whole flow', () => {
-  const SAFE: SafetyClassifier = { name: 's', complete: (async () => 'SAFE') as Completer };
-  async function flow(w: ReturnType<typeof setup>, call: { name: string; args: Record<string, unknown> }, pick: number | null, typed = 'load it up') {
-    const asked: string[] = [];
-    const executed: RunnableAction[] = [];
-    const interpreter = (async () => null) as Completer;
-    interpreter.withTools = async () => ({ text: null, calls: [{ ...call, raw: '' }], moderated: false });
-    const r = await runDo({
-      db: w.db, scene: w.scene(), now: NOW, text: typed, voice: 'The Curious',
-      interpreter, narrator: (async () => null) as Completer, classifiers: [SAFE],
-      ask: { choice: async (q, labels) => { asked.push(`${q} ${labels.join(' | ')}`); return pick; }, yesNo: async (q) => { asked.push(q); return true; } },
-      execute: async (a) => { executed.push(a); return { ok: true, privateReply: 'done' }; },
-      vehicleFare: () => null,
-    });
-    return { r, asked, executed, action: (JSON.parse(listAudit(w.db)[0].verdict!) as { action: unknown }).action };
-  }
-
   it('one ship: nothing is asked; the AI log keeps names, no ids', async () => {
     const out = await flow(setup(), { name: 'load_ship', args: { item: 'Ferrite Ore', quantity: 2 } }, 0);
     expect(out.asked).toEqual([]);

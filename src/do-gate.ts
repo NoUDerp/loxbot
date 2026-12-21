@@ -324,7 +324,13 @@ const MORE: Case[] = ([
   ['drop my ore', ['drop:Ferrite Ore'], loadedShip, 'landing-port-36'],
   ['fly my ship to the abrogate tavern', ['charter:Abrogate Tavern'], loadedShip, 'landing-port-36'],
   ['lean on my ship and watch the loaders work', ['roleplay'], loadedShip, 'landing-port-36'],
+  // Away from a starport: told why, never walked there; asking to go still goes.
   ['load my ore onto the ship', ['refuse', 'none'], loadedShip],
+  ['take my fuel out of the ship', ['refuse', 'none'], loadedShip],
+  ['head to landing port 36', ['move:Landing Port 36'], loadedShip],
+  ['walk to landing port 36 so I can load my ship', ['move:Landing Port 36'], loadedShip],
+  ["what's in my hold?", ['check:cargo'], loadedShip],
+  ['tell vael my ship is full of ore', ['roleplay'], loadedShip],
 ] as [string, string[], ((db: Db) => void)?, string?][]).map(([text, expect, setup, at], i) => ({
   set: 'interpret' as const, id: `m${i + 1}`, text, expect, ...(setup ? { setup } : {}), ...(at ? { at } : {}),
 }));
