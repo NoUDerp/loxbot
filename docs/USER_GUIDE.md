@@ -13,7 +13,7 @@ loxbot runs a Discord server as a living science-fiction world, **Stellarmeshed*
 You play one character. Each place in the world is a channel, and you see only
 the place where your character is standing right now.
 
-> **Last updated:** 2026-12-20. If something here doesn't match what the bot
+> **Last updated:** 2026-12-21. If something here doesn't match what the bot
 > does, the bot wins. Please tell a GM so the guide can be fixed.
 
 **Contents**
@@ -175,6 +175,8 @@ sheet. The welcome says when this applies to you.
   free. A vehicle is faster but costs a fare, and only some routes have one.
 - Longer trips take real time. While travelling you are in no channel, and you
   can't `/move` again until you arrive.
+- You act where your character is: an action typed in another place's channel
+  is turned down, privately (see *For GMs*, who can see every place).
 - When you leave and arrive, the bot posts a notice in each place, so others
   see you come and go.
 - **Weather** can slow a trip. A blizzard blocks travel completely.
@@ -647,6 +649,18 @@ Full details: [Privacy Policy](PRIVACY_POLICY.md) and
 GMs are server administrators, plus anyone with the role set by
 `/gm config gm-role`. Every GM command is under `/gm`, except the AI and safety
 tools, which are under `/ai`.
+
+**Acting where your character is.** If you can see every place's channel, an
+action typed in a place where your character isn't, or in a thread there, is
+turned down: only you see "Your character isn't here, so nothing was done.
+They're at #place.", and nothing happens. This covers `/do`, `/me`, `/rp`,
+`/roleplay`, `/look`, `/move`, `/give`, `/trade`, `/steal`, `/accuse`,
+`/apprehend`, `/buy`, `/sell`, `/pickup`, `/drop`, `/eat`, `/drink`, `/mine`,
+`/gather`, `/hunt`, `/loot`, `/pillage`, `/craft`, `/play`, `/payfine`,
+`/charter` and `/room`. Commands that only show you something, such as
+`/inventory`, `/map` or `/weather`, and the GM tools work anywhere, and so
+does any command typed outside the places' channels (a bot-commands channel,
+say). A message you write there isn't posted as your character either.
 
 ### Setting up a world
 1. **Make a planet.** Create a Discord category for the planet, with one text

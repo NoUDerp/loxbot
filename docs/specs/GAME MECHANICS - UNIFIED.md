@@ -670,6 +670,20 @@ location you currently occupy.
 - A location is **visible only to the characters currently in it** (plus GMs),
   enforced by per-user channel permissions. Move away and the channel disappears
   from your view.
+- **You act where your character is (2026-12-21).** GMs see every place, so an
+  action typed in a place's channel, or any thread under it, where their
+  character isn't is refused before it runs: only they see "Your character
+  isn't here, so nothing was done. They're at #place." ("They're travelling."
+  in transit). Nothing changes, not even which room they're in. The actions:
+  `/do`, `/me`, `/rp`, `/roleplay`, `/look`, `/move`, `/give`, `/trade`,
+  `/steal`, `/accuse`, `/apprehend`, `/buy`, `/sell`, `/pickup`, `/drop`,
+  `/eat`, `/drink`, `/mine`, `/gather`, `/hunt`, `/loot`, `/pillage`,
+  `/craft`, `/play`, `/payfine`, `/charter`, `/room`. The rest (`/inventory`,
+  `/balance`, `/map`, `/weather`, `/wanted`, `/profile`, `/edit`,
+  `/character`, `/register`, `/help`, `/ping`, `/gm`, `/ai`) work anywhere. A
+  channel that is no place (a bot channel) is unchanged: actions there happen
+  where the character is. A message there isn't posted as the character
+  (character posts already required the character to be there).
 - **One world per server.** Each Discord server the bot is in has its own
   independent world and database — characters, items, and progress don't cross
   between servers.

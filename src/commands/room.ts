@@ -4,6 +4,7 @@ import type { Command } from '../types.js';
 import { ROOM_NAME_MAX } from '../world/rooms.js';
 
 const room: Command = {
+  actsInWorld: true,
   data: new SlashCommandBuilder()
     .setName('room')
     .setDescription('Manage your private room at your current location.')

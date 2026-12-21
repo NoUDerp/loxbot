@@ -12,6 +12,7 @@ import { aboardFlight } from '../world/transit.js';
 import type { Command } from '../types.js';
 
 const move: Command = {
+  actsInWorld: true,
   data: new SlashCommandBuilder()
     .setName('move')
     .setDescription('Travel to a connected location.'),

@@ -9,6 +9,7 @@ import { notInRoomReason } from '../world/roomPresence.js';
 import type { Command } from '../types.js';
 
 const apprehendCmd: Command = {
+  actsInWorld: true,
   data: new SlashCommandBuilder()
     .setName('apprehend')
     .setDescription('Take down a wanted character present with you.')

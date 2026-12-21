@@ -42,6 +42,7 @@ export async function runLook(interaction: ChatInputCommandInteraction, db: Db, 
 }
 
 const look: Command = {
+  actsInWorld: true,
   data: new SlashCommandBuilder()
     .setName('look')
     .setDescription('Look another character here over: their profile, and more the better you know them.')

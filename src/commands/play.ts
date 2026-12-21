@@ -4,6 +4,7 @@ import { runPlay } from '../discord/playFlow.js';
 import type { Command } from '../types.js';
 
 const play: Command = {
+  actsInWorld: true,
   data: new SlashCommandBuilder()
     .setName('play')
     .setDescription('Pass the time — or take a gamble on Orass.')

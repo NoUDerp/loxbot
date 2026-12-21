@@ -30,6 +30,7 @@ export function doCommandData(name: string, description: string) {
 }
 
 const doCommand: Command = {
+  actsInWorld: true,
   data: doCommandData('do', 'Say what your character does, in your own words.'),
   async execute(interaction) {
     const db = getDb(interaction.guildId!);

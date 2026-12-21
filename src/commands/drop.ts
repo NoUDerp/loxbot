@@ -6,6 +6,7 @@ import { dropInstance, dropStack, holderContents } from '../world/inventory.js';
 import type { Command } from '../types.js';
 
 const drop: Command = {
+  actsInWorld: true,
   data: new SlashCommandBuilder().setName('drop').setDescription('Drop an item at your current location.'),
   async execute(interaction) {
     const db = getDb(interaction.guildId!);

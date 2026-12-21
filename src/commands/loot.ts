@@ -7,6 +7,7 @@ import { corpseContents, lootItem } from '../world/death.js';
 import type { Command } from '../types.js';
 
 const loot: Command = {
+  actsInWorld: true,
   data: new SlashCommandBuilder().setName('loot').setDescription('Loot a corpse at your location.'),
   async execute(interaction) {
     const db = getDb(interaction.guildId!);

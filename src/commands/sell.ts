@@ -7,6 +7,7 @@ import { sell, shopListing } from '../world/market.js';
 import type { Command } from '../types.js';
 
 const sellCommand: Command = {
+  actsInWorld: true,
   data: new SlashCommandBuilder().setName('sell').setDescription('Sell an item to the shop at your location.'),
   async execute(interaction) {
     const db = getDb(interaction.guildId!);

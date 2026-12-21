@@ -9,6 +9,7 @@ import { beginCharter, charterCost, charterableDestinations, ownedShips } from '
 import type { Command } from '../types.js';
 
 const charter: Command = {
+  actsInWorld: true,
   data: new SlashCommandBuilder().setName('charter').setDescription('Charter your own ship to fly to another starport on demand.'),
   async execute(interaction) {
     const db = getDb(interaction.guildId!);
