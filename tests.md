@@ -1192,6 +1192,27 @@ Narration on, unless a step says off.
 - [ ] On a phone: the ping shows above the card, and the notification opens
   the channel.
 
+## 42. Acting where your character is (2026-12-21)
+
+G is a GM who can see every place's channel; G's character is at the Dock.
+Another place, the Pier, has a channel and a thread under it.
+
+- [ ] In the Pier's channel, `/do wave` → only G sees "Your character isn't
+  here, so nothing was done. They're at #dock."; nothing is posted and no AI
+  call shows in `/ai audit`.
+- [ ] The same for `/give`, `/move`, `/look`, `/buy` and `/room create` in the
+  Pier's channel, and for `/do` in the thread under it.
+- [ ] `/inventory`, `/map`, `/weather`, `/gm …` in the Pier's channel → work
+  as before.
+- [ ] `/do wave` in the Dock's channel, and in a bot-commands channel → work
+  (the line posts in the Dock).
+- [ ] G's character in a room at the Dock: `/do wave` in the Pier's channel is
+  refused, and G is still in the room afterwards.
+- [ ] While G's character is travelling: `/do wave` in any place's channel →
+  "… They're travelling."
+- [ ] With character posts on, a message G writes in the Pier's channel stays
+  as typed.
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

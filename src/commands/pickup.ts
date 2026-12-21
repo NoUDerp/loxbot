@@ -6,6 +6,7 @@ import { holderContents, pickUpInstance, pickUpStack } from '../world/inventory.
 import type { Command } from '../types.js';
 
 const pickup: Command = {
+  actsInWorld: true,
   data: new SlashCommandBuilder().setName('pickup').setDescription('Pick up an item at your current location.'),
   async execute(interaction) {
     const db = getDb(interaction.guildId!);

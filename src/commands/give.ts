@@ -10,6 +10,7 @@ import { areaChannel, notInRoomReason } from '../world/roomPresence.js';
 import type { Command, Db } from '../types.js';
 
 const give: Command = {
+  actsInWorld: true,
   data: new SlashCommandBuilder().setName('give').setDescription('Give an item or credits to someone here with you.')
     .addUserOption((o) => o.setName('to').setDescription('Who to give to').setRequired(true))
     .addIntegerOption((o) => o.setName('credits').setDescription('Give this many credits instead of an item').setMinValue(1)),

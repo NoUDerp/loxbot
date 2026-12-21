@@ -10,6 +10,7 @@ import { afterCaughtStealing, discordLawSinks } from '../discord/lawEffects.js';
 import type { Command } from '../types.js';
 
 const steal: Command = {
+  actsInWorld: true,
   data: new SlashCommandBuilder().setName('steal').setDescription('Attempt to steal from someone here with you.')
     .addUserOption((o) => o.setName('from').setDescription('Who to steal from').setRequired(true)),
   async execute(interaction) {

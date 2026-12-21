@@ -8,6 +8,7 @@ import { notInRoomReason } from '../world/roomPresence.js';
 import type { Command } from '../types.js';
 
 const accuseCmd: Command = {
+  actsInWorld: true,
   data: new SlashCommandBuilder()
     .setName('accuse')
     .setDescription('Accuse a character present with you of a crime.')

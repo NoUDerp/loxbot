@@ -342,6 +342,21 @@ room_presence(user_id TEXT PK, thread_id TEXT, since INTEGER)
 Where `noteWhereActed` is called:
 - `interactionCreate`, for every chat command before it runs. It is
   best-effort and wrapped in try/catch.
+
+**Acting where the character is (2026-12-21).** `Command.actsInWorld?: true`
+marks an action. `src/world/notHere.ts`: `placeOfChannel(db, channelId,
+parentId?)` is the active location the channel is (its own channel, a room's
+thread there by `getRoom`, or any thread whose parent is a location), else
+null; `notHereReason(db, userId, channelId, parentId?)` is the refusal when
+the channel is a place and an active character's `current_location_id` isn't
+it (null: "They're travelling."), else null (no place, no character).
+`interactionCreate` checks a flagged command first, before `noteWhereActed`
+and before deferring: a reason is sent with `interaction.reply` (ephemeral)
+and the command doesn't run. The parent comes from `interaction.channel`
+when it is a thread. A check that throws is logged and the command runs.
+`src/events/notHere.test.ts` lists every command on one side or the other, so
+a new command fails it until it is placed. `/me`, `/rp`, `/roleplay` spread
+`/do`'s command and inherit the flag.
 - `handleCharacterPost`, under the same conditions as `noteActivity`. It is
   wrapped in try/catch.
 

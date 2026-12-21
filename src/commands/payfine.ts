@@ -6,6 +6,7 @@ import { afterPayFine, discordLawSinks } from '../discord/lawEffects.js';
 import type { Command } from '../types.js';
 
 const payfine: Command = {
+  actsInWorld: true,
   data: new SlashCommandBuilder().setName('payfine').setDescription('Pay off your wanted status for a lower crime.'),
   async execute(interaction) {
     const db = getDb(interaction.guildId!);

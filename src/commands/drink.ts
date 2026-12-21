@@ -3,6 +3,7 @@ import { runConsume } from '../discord/consumeFlow.js';
 import type { Command } from '../types.js';
 
 const drink: Command = {
+  actsInWorld: true,
   data: new SlashCommandBuilder()
     .setName('drink')
     .setDescription('Drink an item for a mood effect.')

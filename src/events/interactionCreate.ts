@@ -9,6 +9,7 @@ import { BEGIN_BUTTON_ID, runOrientation } from '../discord/orientation.js';
 import { languageChoices } from '../discord/languageChoice.js';
 import { charactersHere } from '../world/look.js';
 import { noteWhereActed } from '../world/roomPresence.js';
+import { notHereReason } from '../world/notHere.js';
 import { handleSeatButton, SEAT_PREFIX } from '../discord/departuresBoard.js';
 
 const interactionCreate: BotEvent = {
@@ -90,6 +91,23 @@ const interactionCreate: BotEvent = {
     if (!command) {
       console.warn(`Received unknown command: ${interaction.commandName}`);
       return;
+    }
+
+    // Acting where the character is (2026-12-21): operators see every place's channel, so an action typed in a
+    // place (or a thread under it) where their character isn't is refused, privately, before anything runs.
+    if (command.actsInWorld) {
+      let away: string | null = null;
+      try {
+        const channel = interaction.channel;
+        const parentId = channel && 'isThread' in channel && channel.isThread() ? channel.parentId : null;
+        away = notHereReason(getDb(interaction.guildId), interaction.user.id, interaction.channelId, parentId);
+      } catch (err) {
+        console.warn('Could not check where the character is:', err);
+      }
+      if (away) {
+        await interaction.reply({ content: away, flags: MessageFlags.Ephemeral }).catch(() => {});
+        return;
+      }
     }
 
     // Where the character is (2026-12-20): a command in a private room's thread puts them in it, one in the place's

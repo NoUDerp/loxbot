@@ -10,6 +10,7 @@ import type { TradeItem } from '../types.js';
 import type { Command } from '../types.js';
 
 const trade: Command = {
+  actsInWorld: true,
   data: new SlashCommandBuilder().setName('trade').setDescription('Propose a barter to someone here with you.')
     .addUserOption((o) => o.setName('with').setDescription('Who to trade with').setRequired(true))
     .addStringOption((o) => o.setName('want-item').setDescription('Item id you want in return').setRequired(true))
