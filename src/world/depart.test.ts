@@ -2,10 +2,11 @@ import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { setLocationBiome, upsertLocation } from '../db/repositories/locations.js';
-import { createPlayer, getPlayer } from '../db/repositories/players.js';
+import { addBalance, createPlayer, getPlayer } from '../db/repositories/players.js';
 import { upsertEdge } from '../db/repositories/routes.js';
 import { setBiomeResource } from '../db/repositories/biomeResources.js';
 import { getStack } from '../db/repositories/inventoryStacks.js';
+import { defineItem } from '../db/repositories/itemDefs.js';
 import { getSession } from '../db/repositories/miningSessions.js';
 import type { MovementDeps } from '../types.js';
 import { departFor, vehicleFare } from './depart.js';
@@ -18,6 +19,7 @@ function setup() {
   upsertLocation(db, { id: 'camp', planet: 'P', place: 'camp', name: 'Camp', now: 0 });
   upsertLocation(db, { id: 'far', planet: 'Q', place: 'far', name: 'Far Away', now: 0 });
   upsertEdge(db, 'forest', 'camp', { walkSeconds: 0 });
+  defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
   setLocationBiome(db, 'forest', 'forest');
   setBiomeResource(db, { biome: 'forest', item_id: 'wood', method: 'gather', max_amount: 100, regen_rate: 1, extraction_rate: 10, session_seconds: 600 });
   createPlayer(db, { userId: 'u1', characterName: 'Vael', species: 's', locationId: 'forest', now: 0 });
@@ -70,6 +72,18 @@ describe('departFor', () => {
     expect(r.ok).toBe(true);
     expect(getSession(db, 'u1')).toBeUndefined();
     expect(r.harvested).toBeGreaterThan(0);
+  });
+
+  it('a ride that takes time and is paid for: the harvest ends, its haul reported beside the fare', async () => {
+    const { db, deps } = setup();
+    upsertEdge(db, 'forest', 'camp', { methods: 'walk,vehicle', vehicleSeconds: 30, vehicleFare: 40 });
+    addBalance(db, 'u1', 100);
+    startSession(db, 'u1', 'gather', 'wood', 0);
+    const r = await departFor(deps, 'u1', 'camp', 'vehicle');
+    expect(r).toMatchObject({ ok: true, instant: false, fare: 40 });
+    expect(getSession(db, 'u1')).toBeUndefined();
+    expect(r.harvested).toBeGreaterThan(0);
+    expect(getStack(db, 'player', 'u1', 'wood')?.quantity).toBe(r.harvested);
   });
 
   it('reports the vehicle fare only where a vehicle runs', () => {
