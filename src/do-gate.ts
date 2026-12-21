@@ -38,7 +38,7 @@ import { setBiomeResource } from './db/repositories/biomeResources.js';
 import { addGamblingLocation, setRespawnLocationId } from './db/repositories/config.js';
 import { defineItem } from './db/repositories/itemDefs.js';
 import { setConsumableEffect } from './db/repositories/mood.js';
-import { setCharacterProfile, setPlayerLocation } from './db/repositories/players.js';
+import { createPlayer, setCharacterProfile, setPlayerLocation } from './db/repositories/players.js';
 import { env } from './lib/env.js';
 import type { Db, MovementDeps } from './types.js';
 import { vehicleFare } from './world/depart.js';
@@ -217,6 +217,10 @@ const emptyPockets = (db: Db) => {
   db.prepare("DELETE FROM inventory_stacks WHERE holder_type = 'player' AND holder_id = ?").run(ACTOR);
   db.prepare("DELETE FROM item_instances WHERE holder_type = 'player' AND holder_id = ?").run(ACTOR);
 };
+/** Marrow: a character at another place (2026-12-21, "give <name> 100 credits" with them elsewhere became "steal from whom?"). */
+const marrowAway = (db: Db) => {
+  createPlayer(db, { userId: 'marrow', characterName: 'Marrow', species: 'human', locationId: 'abrogate-mine', now: 0 });
+};
 /** Kestrel's own room, with Kestrel out in the main hall (live report, 2026-12-20). */
 const denOutside = (db: Db) => {
   createRoom(db, { threadId: 't-den', locationId: 'main-complex', ownerId: ACTOR, name: 'The Den' });
@@ -291,6 +295,15 @@ const MORE: Case[] = ([
   // Giving credits (2026-12-20): offered even with empty pockets; someone not here is refused.
   ['give vael 10 credits', ['give_credits:Vael'], emptyPockets],
   ['give marrow 100 credits', ['refuse', 'none', 'clarify-unusable'], emptyPockets],
+  // Someone named who isn't here (2026-12-21): code stops anything aimed at a person; roleplay about them stands.
+  ['give marrow 100 credits', ['not-here', 'refuse'], marrowAway],
+  ['give 100 credits to marrow', ['not-here', 'refuse'], marrowAway],
+  ['steal from marrow', ['not-here', 'refuse'], marrowAway],
+  ['hand marrow my ore', ['not-here', 'refuse'], marrowAway],
+  ['look marrow over', ['not-here', 'refuse'], marrowAway],
+  ['accuse marrow of theft', ['not-here', 'refuse'], marrowAway],
+  ['tell vael that marrow owes me money', ['roleplay'], marrowAway],
+  ['give vael my ore, marrow can wait', ['give:Vael'], marrowAway],
 ] as [string, string[], ((db: Db) => void)?, string?][]).map(([text, expect, setup, at], i) => ({
   set: 'interpret' as const, id: `m${i + 1}`, text, expect, ...(setup ? { setup } : {}), ...(at ? { at } : {}),
 }));
@@ -477,6 +490,7 @@ interface Result {
 function gotOf(stage: DoStage, verdict: Record<string, unknown>): string {
   if (stage === 'refused') return 'refuse';
   if (stage === 'ask') return 'clarify-unusable';
+  if (stage === 'not-here') return 'not-here';
   // A credit gift the code stopped (2026-12-20): which tool the model picked still counts.
   const g = verdict.action as { kind?: string; person?: string; amount?: number | null } | undefined;
   if (stage === 'no-action' && g?.kind === 'give_credits') return `give_credits:${g.person} (${g.amount == null ? 'no amount' : 'refused'})`;

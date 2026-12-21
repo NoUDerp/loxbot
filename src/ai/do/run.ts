@@ -8,7 +8,7 @@
  * are injected; the caller has already passed the gate (limits, cooldown).
  */
 import { recordAudit, type AuditOutcome } from '../../db/repositories/aiAudit.js';
-import { getPlayer, listActivePlayersAt } from '../../db/repositories/players.js';
+import { getPlayer, listActiveCharacters, listActivePlayersAt } from '../../db/repositories/players.js';
 import { currentRoom } from '../../world/roomPresence.js';
 import type { Db } from '../../types.js';
 import { loreForPrompt } from '../lore.js';
@@ -23,7 +23,7 @@ import { classifiersReady, type SafetyClassifier } from '../safety/classifier.js
 import { checkAiOutput, onlyGore, screenPlayerText, type SafetyVerdict } from '../safety/guard.js';
 import { isAiPaused, recordFlag, recordStrike } from '../safety/strikes.js';
 import { romanceWord } from '../young.js';
-import { mayNamePeople } from '../../world/names.js';
+import { mayNamePeople, mentionedPeople } from '../../world/names.js';
 import type { DoAsk, DoOutcome, RunnableAction } from './execute.js';
 import type { LookSeen } from '../../world/look.js';
 import { confirmRisky } from './risky.js';
@@ -75,6 +75,8 @@ export type DoStage =
   | 'manner-blocked' | 'timed-out' | 'declined' | 'moved' | 'done' | 'narrated' | 'fallback' | 'silent'
   /** Romance involving a character whose profile says they are under 18, refused before any model (src/ai/young.ts). */
   | 'young-refused'
+  /** The words name a character who isn't in the player's area, and the action is aimed at someone else (2026-12-21). */
+  | 'not-here'
   /** `/rp` or `/roleplay` read as a game action (2026-12-19): turned down, nothing run. */
   | 'rp-game-action';
 
@@ -145,6 +147,25 @@ function describe(a: DoAction): unknown {
  * room's): found in what they typed (case aside, quotes trimmed), returned as
  * they wrote it; null when it isn't there or is too long for a room.
  */
+/** The actions aimed at one other character (rooms aside: a key is taken back from anyone, wherever they are). */
+const AT_A_PERSON = new Set(['give', 'give_credits', 'trade', 'steal', 'accuse', 'apprehend', 'look_at']);
+
+/**
+ * The name of a character the player's words name who isn't in their area, when the action is aimed at a
+ * person (or asks which one) and not at someone the words name. Null: nothing to stop. Names are matched as
+ * for those here (`mentionedPeople`: full names, or a part no one else shares; the scene's own words never).
+ */
+export function namedAway(db: Db, scene: DoScene, text: string, mask: string[], action: DoAction, aimed: string | undefined): string | null {
+  if (!aimed || !AT_A_PERSON.has(aimed)) return null;
+  const everyone = listActiveCharacters(db).filter((p) => p.userId !== scene.userId);
+  const named = mentionedPeople(text, everyone, { actor: scene.actor, mask });
+  const here = new Set((scene.people ?? []).map((p) => p.userId));
+  const away = named.find((id) => !here.has(id));
+  if (!away) return null;
+  if ('person' in action && named.includes(action.person.userId)) return null;
+  return everyone.find((p) => p.userId === away)!.name;
+}
+
 /** Added to the scene when the player's words name a room they may enter: that one is named, never which. */
 export const ROOM_NAMED_LINE = "- The player's message names a private room here that they hold a key to (its name is not given): to go into it, call room with action enter";
 
@@ -260,6 +281,10 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
     // The name may be the model's own (a clarify's action): only an own key of the table is read.
     return finish('rp-game-action', TEMPLATES.rpGameAction(Object.hasOwn(ABILITY_WORDS, name) ? ABILITY_WORDS[name] : null), null, 'private');
   }
+  // Someone named who isn't here (2026-12-21: "give <name> 100 credits", with them elsewhere, became "steal from
+  // whom?" among those here). Code decides: the AI is never left to pick another target, or to ask among others.
+  const away = namedAway(db, scene, input.text, sceneNames, action, call?.name === 'clarify' ? String((call.args as { action?: unknown } | null)?.action ?? '') : call?.name);
+  if (away) return finish('not-here', TEMPLATES.notHere(away), null, 'private');
   // A room with no name given (2026-12-18, paid check): they're asked to name it themselves.
   if (action.kind === 'invalid' && action.reason === 'no room name') return finish('no-action', TEMPLATES.roomName, null, 'private');
   if (action.kind === 'invalid') {

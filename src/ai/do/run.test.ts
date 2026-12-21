@@ -5,7 +5,7 @@ import { getNarrationUsage, othersNote, repeatNote, SCENE_RULE, sceneBlock, setA
 import { defineItem } from '../../db/repositories/itemDefs.js';
 import { setConsumableEffect } from '../../db/repositories/mood.js';
 import { addDiscovery } from '../../db/repositories/playerDiscoveries.js';
-import { createPlayer, setCharacterProfile, setPlayerLocation, setPlayerNarrationLanguage } from '../../db/repositories/players.js';
+import { createPlayer, retirePlayer, setCharacterProfile, setPlayerLocation, setPlayerNarrationLanguage } from '../../db/repositories/players.js';
 import { screenProfile } from '../profile.js';
 import { giveItem } from '../../world/inventory.js';
 import { ACTOR, NOW, buildWorld } from '../doEval/world.js';
@@ -1396,3 +1396,87 @@ describe('runDo — the scene so far (2026-12-19)', () => {
   });
 });
 
+
+describe('a person named who isn\'t here (2026-12-21: "give <name> 100 credits" became "steal from whom?")', () => {
+  /** Marrow: a character somewhere else. */
+  function away(over: Partial<RunDoDeps> = {}) {
+    const s = setup(over);
+    createPlayer(s.db, { userId: 'marrow', characterName: 'Marrow', species: 'human', locationId: 'abrogate-mine', now: 0 });
+    return s;
+  }
+  const reply = (name: string) => TEMPLATES.notHere(name);
+
+  it('a give of credits the AI could only answer with "which one?": says so, asks nothing', async () => {
+    const { deps, executed, asked, audit } = away({ text: 'give marrow 100 credits', interpreter: interpreter('clarify', { action: 'give_credits', options: ['Vael', 'Doran'] }).c });
+    expect(await runDo(deps)).toMatchObject({ stage: 'not-here', privateReply: reply('Marrow'), publicPost: null });
+    expect(asked).toEqual([]);
+    expect(executed).toEqual([]);
+    expect(audit().outcome).toBe('private');
+    expect(JSON.parse(audit().verdict!)).toMatchObject({ stage: 'not-here' });
+  });
+
+  it('the reported case: a "steal from whom?" among those here is never asked', async () => {
+    const { deps, executed, asked } = away({ text: 'give 100 credits to marrow', interpreter: interpreter('clarify', { action: 'steal', options: ['Vael', 'Doran'] }).c });
+    expect((await runDo(deps)).privateReply).toBe(reply('Marrow'));
+    expect(asked).toEqual([]);
+    expect(executed).toEqual([]);
+  });
+
+  it('an action aimed at someone else here instead: nothing runs', async () => {
+    const { deps, executed } = away({ text: 'steal from marrow', interpreter: interpreter('steal', { person: 'Doran' }).c });
+    expect((await runDo(deps)).privateReply).toBe(reply('Marrow'));
+    expect(executed).toEqual([]);
+  });
+
+  it('a person the AI couldn\'t find here: the same reply, not "that didn\'t come through"', async () => {
+    const { deps } = away({ text: 'look marrow over', interpreter: interpreter('look_at', { person: 'Marrow' }).c });
+    expect((await runDo(deps)).privateReply).toBe(reply('Marrow'));
+  });
+
+  it('someone here who is named runs as usual, whoever else the words name', async () => {
+    const { deps, executed } = away({ text: 'give vael my ore, the ore marrow sold me', interpreter: interpreter('give', { person: 'Vael', item: 'Ferrite Ore' }).c, outcome: drank });
+    await runDo(deps);
+    expect(executed).toMatchObject([{ kind: 'give', person: { userId: 'vael' } }]);
+  });
+
+  it('roleplay about someone who isn\'t here is still roleplay', async () => {
+    const { deps, executed } = away({ text: 'think about marrow', interpreter: interpreter('roleplay', { summary: 'Kestrel thinks about Marrow.' }).c, narrator: narrator('Kestrel thinks about Marrow.').c });
+    await runDo(deps);
+    expect(executed).toMatchObject([{ kind: 'roleplay' }]);
+  });
+
+  it('someone at this place but in a private room counts as not here, and the room is never named', async () => {
+    // A capital: "wren" alone is an everyday word (a bird), never a name.
+    const { db, deps } = away({ text: 'give Wren 5 credits', interpreter: interpreter('give_credits', { person: 'Wren', amount: 5 }).c });
+    createPlayer(db, { userId: 'wren', characterName: 'Wren', species: 'human', locationId: 'main-complex', now: 0 });
+    createRoom(db, { threadId: 't-den', ownerId: 'wren', locationId: 'main-complex', name: 'The Den' });
+    enterRoomPresence(db, 'wren', 't-den', NOW);
+    deps.scene = buildDoScene(db, ACTOR, NOW)!;
+    const out = await runDo(deps);
+    expect(out.privateReply).toBe(reply('Wren'));
+    expect(out.privateReply).not.toContain('Den');
+  });
+
+  it('a name that is only a word in the scene (a place, an item) is never a person', async () => {
+    const { db, deps, asked } = away({ text: 'steal from the mine', interpreter: interpreter('clarify', { action: 'steal', options: ['Vael', 'Doran'] }).c });
+    createPlayer(db, { userId: 'mine', characterName: 'Abrogate', species: 'human', locationId: 'abrogate-mine', now: 0 });
+    await runDo(deps);
+    expect(asked[0]).toContain('Vael | Doran');
+  });
+
+  it('a retired character is no one: the AI\'s question stands', async () => {
+    const { db, deps, asked } = away({ text: 'give marrow 100 credits', interpreter: interpreter('clarify', { action: 'steal', options: ['Vael', 'Doran'] }).c });
+    retirePlayer(db, 'marrow');
+    await runDo(deps);
+    expect(asked[0]).toContain('Vael | Doran');
+  });
+
+  it('/rp turns a game action down as before', async () => {
+    const { deps } = away({ text: 'steal from marrow', mode: 'rp', interpreter: interpreter('steal', { person: 'Doran' }).c });
+    expect((await runDo(deps)).privateReply).not.toBe(reply('Marrow'));
+  });
+
+  it('the name is shown as typed at registration, never as formatting', () => {
+    expect(TEMPLATES.notHere('*Kes_')).toBe('\\*Kes\\_ isn\'t here with you.');
+  });
+});
