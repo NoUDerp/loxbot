@@ -1245,7 +1245,7 @@ narration`, except where a step says on.
   answer)." and "Stopped: you started another action."
 - [ ] Within 15 s of the first: `/do wave` → the usual wait, with Try again;
   answering 👍 on the first still gives the credits.
-- [ ] `/do trade Vael my ore for her lamp` → the offer posts in the channel.
+- [ ] `/do trade Vael my ore for Vael's lamp` → the offer posts in the channel.
   After 15 s, `/do wave` → the offer is deleted; Vael can no longer accept.
 - [ ] A list question ("take what?" after a steal, or "which room?") → after
   15 s a new `/do` stops it; nothing is taken.
