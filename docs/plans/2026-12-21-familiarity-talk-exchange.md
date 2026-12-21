@@ -139,7 +139,7 @@
   - **characterPostActivity:**
     - `it('an in-character line counts toward everyone in the area, whether or not they wrote or it is reposted')`: u1 posts and u1→u2 is 1. u2→u1 is 0.
     - Out-of-character, pins and forwards: 0.
-    - The room test: u2 in `den` and u1 posting in the dock gives 0. u1 with a key posting in `den` gives 1. Rename Derpy to Marrow.
+    - The room test: u2 in `den` and u1 posting in the dock gives 0. u1 with a key posting in `den` gives 1. Rename the first character to Marrow.
   - **doFlow:**
     - `it('a /do others saw counts as talk toward those in the area; one not posted counts for nothing')`: actor→vael is `TALK_GAIN` and vael→actor is 0.
     - The in-room test expects `TALK_GAIN`. Remove the `noteActivity` setup lines.
