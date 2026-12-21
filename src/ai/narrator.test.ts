@@ -18,6 +18,7 @@ import {
 } from './narration.js';
 import { narrate, settingFor } from './narrator.js';
 import { recordSceneLine } from '../db/repositories/sceneLines.js';
+import { createRoom } from '../db/repositories/rooms.js';
 import { createSharedClient, type AiClients, type Completer } from './llmClient.js';
 import type { SafetyClassifier } from './safety/classifier.js';
 import { setSafetyAlertSink } from './safety/alerts.js';
@@ -732,6 +733,26 @@ describe('narrate — a gift (2026-12-21)', () => {
     await narrate(db, { ...gift, locationId: 'L', sceneChannel: 't-den' }, ai(c), NOW);
     expect(c.calls[0].user).toContain('A lamp gutters in the den.');
     expect(c.calls[0].user).not.toContain('a crowd gathers');
+  });
+
+  it("in a room's thread, the narrator is told it's a private room at the place, as /do's is", async () => {
+    const db = both();
+    createRoom(db, { threadId: 't-den', locationId: 'L', ownerId: 'u1', name: 'Den' });
+    const c = stub('Kestrel gives Ore to Vael.');
+    await narrate(db, { ...gift, locationId: 'L', sceneChannel: 't-den', setting: { place: 'Dock', planet: 'Retaw' } }, ai(c), NOW);
+    expect(c.calls[0].user).toContain('Setting: a private room at Dock on Retaw');
+    const out = stub('Kestrel gives Ore to Vael.');
+    await narrate(db, { ...gift, locationId: 'L', sceneChannel: 'L', setting: { place: 'Dock', planet: 'Retaw' } }, ai(out), NOW + 1);
+    expect(out.calls[0].user).toContain('Setting: Dock on Retaw');
+  });
+
+  it("the recipient's unchecked bio is screened for next time, as the giver's is (review)", async () => {
+    const db = both();
+    setCharacterProfile(db, 'u2', { bio: 'Wears a coat stitched from sailcloth.' });
+    const j = judge('SAFE');
+    await narrate(db, gift, ai(stub('Kestrel gives Ore to Vael.'), [j]), NOW);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(profileStatus(db, 'u2').state).toBe('approved');
   });
 
   it("a credit gift's line can't bring in an amount", async () => {

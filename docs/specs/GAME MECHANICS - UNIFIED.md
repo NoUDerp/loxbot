@@ -936,8 +936,12 @@ room, or both out in the place's main area ([Ch. 19](#19-private-rooms)).
     the narration fails a check, a number it adds included. The same message
     pings only the recipient. No amount is posted or told to the narrator.
     (Through `/do` the amount typed goes to the AI that reads the request and
-    into the AI log, like any `/do` text.) A name on the blocklist: the line
-    isn't narrated, and the plain line is posted.
+    into the AI log, like any `/do` text.) A name on the blocklist (giver,
+    recipient or item): nothing is posted, as with `/do`. In a room the
+    narrator is told it's a private room at the place. The recipient is
+    pinged only if still there (in that room, or at that place) when the line
+    is posted: a mention in a room's thread could otherwise add someone whose
+    key was just taken.
   - **Not earning:** a gift doesn't touch the hourly earning cap.
   - **Knowing each other:** like an item gift, it counts as doing something
     together.

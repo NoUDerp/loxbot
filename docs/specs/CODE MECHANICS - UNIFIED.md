@@ -926,11 +926,19 @@ the content-safety layer (§7c) before it is posted.
   name hits `profileTextProblem` or the channel can't be sent to; else
   `postNarrated` with `*itemGiftLine*` or `*creditGiftLine*` (no amount) as the
   canonical and `narratedOrStatic` resolved against the place. The plain line
-  is sent with the names escaped (`escapeMarkdown` plus `[`). Never throws.
-  `/give` calls it after a successful gift, with where the giver is
+  is sent with the names escaped (`plainName` from `src/ai/do/visible.ts`:
+  `escapeMarkdown` plus `[`); `/do`'s gift `fallbackLine`s use it too. Never
+  throws. `/give` calls it after a successful gift, with where the giver is
   (`areaChannel`, read before the reply's await). `sendNarration(channel, db,
   text, {ping?})` puts `<@ping>` in the message's content (above the card, or
-  before the signed line) with `allowedMentions: {users: [ping]}`.
+  before the signed line) with `allowedMentions: {users: [ping]}`. The ping is
+  given only if `stillIn(db, recipient, channelId)` (`roomPresence.ts`: in that
+  room for a room's thread, else at that place) when the line is sent, in
+  `postGift` and in `performDoOutcome`: a mention in a private thread can add
+  the user to it, and the key may have been taken while the narrator wrote.
+  `narrate` sets `setting.room` when `sceneChannel` is a room's thread, so the
+  prompt says "Setting: a private room at <place>", and `screenLater` covers
+  `with` as well as the actor.
 - **The scene so far (2026-12-19).** `src/db/repositories/sceneLines.ts`:
   `recordSceneLine(db, {channelId, messageId, text, at})` (prunes, then INSERT OR
   REPLACE; text capped at 1,000), `recentSceneLines(db, channelId, now, limit)` (rows
@@ -2263,12 +2271,8 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `playAction`, and reply with the mood change (or the cooldown / reject reason).
 - **gambleFlow.ts** — `runGamble(interaction, 'coinflip'|'dice')`: reads the `bet`,
   calls `resolveGamble(...Math.random)`, replies with the win/loss/reject outcome.
-- **creditGift.ts** (2026-12-20) — `creditGiftLine(db, giver, recipient)`:
-  "<@recipient>, <name> hands you some credits.", with the name escaped as
-  seen-act lines do and "someone" if `profileTextProblem`.
-  `postCreditGift(client, db, channelId, giver, recipient)` sends it with
-  `allowedMentions: { users: [recipient] }`; false if it can't, never throws.
-  Used by `/give credits` (channel `areaChannel(giver)`) and `doHooks`.
+- **giftPost.ts** (2026-12-21; it replaced creditGift.ts, 2026-12-20) —
+  `postGift`, see *Gifts* in §7 (the AI layer).
 - **roomFlow.ts** — `runRoomCreate`/`runRoomEnter`/`runRoomDisband`/`runRoomKey(
   interaction, 'grant'|'revoke')`: create/delete private threads, add/remove thread
   members, and enforce co-location + lock via `canEnterRoom`. `/room enter`'s

@@ -14,7 +14,7 @@ import { getWorldAiName } from '../db/repositories/config.js';
 import type { Db, MovementDeps } from '../types.js';
 import { vehicleFare } from '../world/depart.js';
 import { noteActivity, noteInteraction } from '../world/familiarity.js';
-import { noteWhereActed, notInRoomReason } from '../world/roomPresence.js';
+import { noteWhereActed, notInRoomReason, stillIn } from '../world/roomPresence.js';
 import { sendNarration, sendQuietLine } from './aiIdentity.js';
 import { lookEmbed } from './lookCard.js';
 
@@ -125,7 +125,9 @@ export async function performDoOutcome(d: DoFlowDeps): Promise<DoOutcome> {
       ...(d.mode ? { mode: d.mode } : {}),
     });
     // In a private room, its thread (2026-12-20).
-    const posted = result.publicPost ? await d.post(scene.channelId, result.publicPost, result.quiet, result.ping) : false;
+    // A gift's recipient, pinged only if still there now the line is written (review, 2026-12-21).
+    const ping = result.ping && stillIn(db, result.ping, scene.channelId) ? result.ping : undefined;
+    const posted = result.publicPost ? await d.post(scene.channelId, result.publicPost, result.quiet, ping) : false;
     // A visible act's short line is a glance, not time spent together (2026-12-19).
     if (posted && !result.card && !result.quiet) {
       // A /do others saw is time together, and doing something with those it names (2026-12-17).

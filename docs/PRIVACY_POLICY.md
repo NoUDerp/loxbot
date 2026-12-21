@@ -51,7 +51,9 @@ controlled by the Server operator:
 - **Gifts** — when you give an item or credits (`/give`, or `/do`), a line
   is narrated where you are ("Kestrel hands some credits to Vael."), and the
   player you give to is pinged with it. A credit gift's amount is never posted
-  or sent to the narrator.
+  or sent to the narrator; through `/do`, what you typed (amount included) is
+  read by the AI that works out what you meant and kept in the AI log, like
+  any `/do` text.
 - **Law-system records** — "wanted" status (crime, fine, expiry) and logs used to
   enforce gameplay rules, specifically theft attempts (thief, victim, location,
   outcome, time) and accusations (accuser, target, time).

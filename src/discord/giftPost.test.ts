@@ -2,15 +2,26 @@ import Database from 'better-sqlite3';
 import { describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { setConfig } from '../db/repositories/config.js';
+import { upsertLocation } from '../db/repositories/locations.js';
+import { createPlayer, setPlayerLocation } from '../db/repositories/players.js';
+import { addRoomKey, createRoom } from '../db/repositories/rooms.js';
+import { enterRoomPresence, leaveRoomPresence } from '../world/roomPresence.js';
 import { addServerTerm } from '../ai/safety/blocklist.js';
 import { signAsAI } from './aiIdentity.js';
 import { creditGiftLine, itemGiftLine, postGift } from './giftPost.js';
 
 // A gift others see (2026-12-21): narrated where the giver is, the recipient pinged, and only them.
+// Both are in the Den, a room at the Dock, where the line posts.
 function db(narration: boolean) {
   const d = new Database(':memory:');
   applySchema(d);
   if (!narration) setConfig(d, 'narration_enabled', '0');
+  upsertLocation(d, { id: 'dock', planet: 'P', place: 'dock', name: 'Dock', now: 0 });
+  for (const [id, name] of [['u1', 'Kestrel'], ['u2', 'Vael']]) createPlayer(d, { userId: id, characterName: name, species: 's', locationId: 'dock', now: 0 });
+  createRoom(d, { threadId: 't-den', locationId: 'dock', ownerId: 'u1', name: 'Den' });
+  addRoomKey(d, 't-den', 'u2');
+  enterRoomPresence(d, 'u1', 't-den', 0);
+  enterRoomPresence(d, 'u2', 't-den', 0);
   return d;
 }
 const gift = { channelId: 't-den', locationId: 'dock', giver: 'Kestrel', recipient: 'Vael', item: 'Ore', actorId: 'u1', recipientId: 'u2' };
@@ -30,7 +41,19 @@ describe('postGift', () => {
     const { send, c } = client();
     await postGift(c, db(false), gift);
     expect(send).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls[0][0]).toMatchObject({ content: '<@u2>', embeds: [{ description: '*Kestrel gives Ore to Vael.*' }], allowedMentions: { users: ['u2'] } });
+    expect(send.mock.calls[0][0]).toMatchObject({ content: '<@u2>', embeds: [{ description: '*Kestrel gives Ore to Vael.*' }] });
+    expect((send.mock.calls[0][0] as { allowedMentions: unknown }).allowedMentions).toEqual({ users: ['u2'] });
+  });
+
+  it('the recipient gone from the room, or from the place, by the time it posts: the line, with nobody pinged (review)', async () => {
+    const { send, c } = client();
+    const d = db(false);
+    leaveRoomPresence(d, 'u2');
+    await postGift(c, d, gift);
+    expect(send.mock.calls[0][0]).toEqual({ embeds: [expect.objectContaining({ description: '*Kestrel gives Ore to Vael.*' })], allowedMentions: { parse: [] } });
+    setPlayerLocation(d, 'u2', null);
+    await postGift(c, d, { ...gift, channelId: 't-den' });
+    expect((send.mock.calls[1][0] as { content?: string }).content).toBeUndefined();
   });
 
   it("narration on: the narrator is asked about the place, not the room's thread, and its line is posted with the ping", async () => {
@@ -70,14 +93,23 @@ describe('postGift', () => {
     expect(send.mock.calls[0][0]).toMatchObject({ embeds: [{ description: '*\\*Bold\\* \\[x](y) gives Ore to Vael.*' }] });
   });
 
-  it('a name on the blocklist: nothing is posted, as with /do', async () => {
+  it('a name on the blocklist, the giver, the recipient or the item: nothing is posted, as with /do', async () => {
     const { send, c } = client();
     const d = db(false);
-    addServerTerm(d, 'Vael');
+    addServerTerm(d, 'Kestrel');
     await postGift(c, d, gift);
+    await postGift(c, d, { ...gift, item: undefined });
+    addServerTerm(d, 'Vael');
+    await postGift(c, d, { ...gift, giver: 'Mara' });
     addServerTerm(d, 'Ore');
-    await postGift(c, d, { ...gift, recipient: 'Mara' });
+    await postGift(c, d, { ...gift, giver: 'Mara', recipient: 'Doran' });
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it('the plain line escapes every name: the giver, the item and the recipient', async () => {
+    const { send, c } = client();
+    await postGift(c, db(false), { ...gift, giver: '_K_', item: '**Ore**', recipient: '[V](x)' });
+    expect(send.mock.calls[0][0]).toMatchObject({ embeds: [{ description: '*\\_K\\_ gives \\*\\*Ore\\*\\* to \\[V](x).*' }] });
   });
 
   it("can't send, or no client channels: nothing, never a throw", async () => {

@@ -7,8 +7,10 @@
  * the amount: the narrator isn't told it, and a number it adds posts the plain
  * line instead. A name on the blocklist: nothing is posted, as with `/do`.
  */
-import { escapeMarkdown, type Client } from 'discord.js';
+import type { Client } from 'discord.js';
+import { plainName } from '../ai/do/visible.js';
 import { profileTextProblem } from '../ai/safety/blocklist.js';
+import { stillIn } from '../world/roomPresence.js';
 import type { Db } from '../types.js';
 import { sendNarration } from './aiIdentity.js';
 import { narratedOrStatic, postNarrated } from './narratedLine.js';
@@ -17,9 +19,6 @@ import { narratedOrStatic, postNarrated } from './narratedLine.js';
 export const itemGiftLine = (giver: string, what: string, recipient: string) => `${giver} gives ${what} to ${recipient}.`;
 /** No amount, ever. */
 export const creditGiftLine = (giver: string, recipient: string) => `${giver} hands some credits to ${recipient}.`;
-
-/** A name as plain text: no bold, no link (as the seen-act lines). */
-const plain = (name: string): string => escapeMarkdown(name).replace(/\[/g, '\\[');
 
 export interface GiftPost {
   /** Where it's posted: the room's thread in a room, else the place's channel. */
@@ -46,10 +45,12 @@ export async function postGift(client: Client, db: Db, g: GiftPost, resolve: typ
     if (!channel || typeof channel.isSendable !== 'function' || !channel.isSendable()) return;
     // The narrator reads the names as they are; the plain line, when posted, has them escaped.
     const canonical = `*${lineOf(g)}*`;
-    const fallback = `*${lineOf(g, plain)}*`;
+    const fallback = `*${lineOf(g, plainName)}*`;
     await postNarrated(
       db, g.channelId, canonical, { kind: 'gift', keep, actorId: g.actorId, with: [g.recipientId], sceneChannel: g.channelId },
-      async (text) => { await sendNarration(channel, db, text === canonical ? fallback : text, { ping: g.recipientId }); },
+      // Pinged only if still there when it posts (review): a mention in a private room's thread can add
+      // someone whose key was taken while the narrator wrote.
+      async (text) => { await sendNarration(channel, db, text === canonical ? fallback : text, stillIn(db, g.recipientId, g.channelId) ? { ping: g.recipientId } : {}); },
       (d, _channel, c, hint) => resolve(d, g.locationId, c, hint),
     );
   } catch (err) {

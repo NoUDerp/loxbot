@@ -70,6 +70,16 @@ describe('performDo', () => {
     expect(pings).toEqual(['vael']);
   });
 
+  it("a recipient gone by the time the line is written: posted, nobody pinged (review, 2026-12-21)", async () => {
+    const pings: (string | undefined)[] = [];
+    const ai = clients({ name: 'give', args: { person: 'Vael', item: 'Ferrite Ore', quantity: 2 }, raw: '' }, 'Kestrel hands Vael 2× Ferrite Ore.');
+    const write = ai.narrator.detailed!;
+    const { deps, db } = setup({ text: 'give vael two ore', ai, post: async (_c, _t, _q, ping) => { pings.push(ping); return true; } });
+    ai.narrator.detailed = async (system, user) => { setPlayerLocation(db, 'vael', null); return write(system, user); };
+    await performDo(deps);
+    expect(pings).toEqual([undefined]);
+  });
+
 
   it('roleplay: the posted line says it all, so there is no private reply (no "Done."); if it couldn\'t be posted, the player is told', async () => {
     const wave = { text: 'wave at vael', ai: clients({ name: 'roleplay', args: { summary: 'waves at Vael.' }, raw: '' }, 'Kestrel waves at Vael across the hall.') };

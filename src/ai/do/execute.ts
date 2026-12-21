@@ -31,7 +31,7 @@ import { attemptSteal, executeTrade, giveCredits, giveOne, stealItem } from '../
 import { GAME_NAME, TRADE_ANSWER_MS } from './risky.js';
 import type { DoScene, SceneItem } from './scene.js';
 import type { CheckWhat, DoAction } from './tools.js';
-import { mayShowAct, visibleLine, type VisibleAct } from './visible.js';
+import { mayShowAct, plainName, visibleLine, type VisibleAct } from './visible.js';
 
 export interface DoOutcome {
   /** Whether the game carried the action out. */
@@ -392,7 +392,8 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       return {
         ok: true,
         narration: { facts: [`${actor} gives ${what} to ${action.person.name}.`], keep: [actor, action.person.name, shown(action.item)] },
-        fallbackLine: `*${actor} gives ${what} to ${action.person.name}.*`,
+        // The plain line escapes the names (review, 2026-12-21): "[x](…)" stays text, never a link.
+        fallbackLine: `*${plainName(actor)} gives ${plainName(what)} to ${plainName(action.person.name)}.*`,
         privateReply: `You give ${what} to ${action.person.name}.`,
         ping: action.person.userId, // they know they got something (2026-12-21)
       };
@@ -407,7 +408,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       return {
         ok: true,
         narration: { facts: [line], keep: [actor, action.person.name] },
-        fallbackLine: `*${line}*`,
+        fallbackLine: `*${plainName(actor)} hands some credits to ${plainName(action.person.name)}.*`,
         privateReply: `You give ${action.amount} credits to ${action.person.name}.`,
         ping: action.person.userId,
       };

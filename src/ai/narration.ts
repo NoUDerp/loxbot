@@ -10,7 +10,8 @@ import { DEFAULT_STYLE, describeRule, voiceBlock, type NarrationStyle } from './
 export interface NarrationRequest extends NarrationHint {
   /** The static line the game would post anyway; also the fallback. */
   canonical: string;
-  setting?: { place?: string; planet?: string; weather?: string };
+  /** `room`: the line posts in a private room's thread there (2026-12-21), told as `/do`'s narrator is. */
+  setting?: { place?: string; planet?: string; weather?: string; room?: boolean };
   /** Where the line will be posted, for the audit trail. */
   locationId?: string;
 }
@@ -275,7 +276,7 @@ export function buildNarrationPrompt(
   ].join('\n');
 
   const s = req.setting ?? {};
-  const where = [s.place, s.planet && `on ${s.planet}`].filter(Boolean).join(' ');
+  const where = [s.room && s.place ? `a private room at ${s.place}` : s.place, s.planet && `on ${s.planet}`].filter(Boolean).join(' ');
   const lines = [
     `Event type: ${req.kind}`,
     where && `Setting: ${where}`,

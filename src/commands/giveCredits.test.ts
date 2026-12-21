@@ -33,12 +33,12 @@ beforeEach(() => {
   gift.postGift.mockClear();
 });
 
-function run(credits: number | null, channelId = 'dock', to = 'u2') {
+function run(credits: number | null, channelId = 'dock', to = 'u2', onReply?: (content: string) => void) {
   const user = (id: string) => ({ id, username: id, toString: () => `<@${id}>` });
   const interaction = {
     guildId: 'g1', channelId, user: user('u1'), client: { fake: true }, guild: null,
     options: { getUser: () => user(to), getInteger: (k: string) => (k === 'credits' ? credits : null) },
-    editReply: vi.fn(async () => {}),
+    editReply: vi.fn(async (o: { content: string }) => { onReply?.(o.content); }),
   };
   const last = () => (interaction.editReply.mock.calls.at(-1) as unknown as [{ content: string }])[0].content;
   return { go: () => give.execute(interaction as never), last };
@@ -124,6 +124,22 @@ describe('/give credits', () => {
     expect(gift.postGift).toHaveBeenCalledWith({ fake: true }, db, {
       channelId: 'dock', locationId: 'dock', giver: 'Kestrel', recipient: 'Vael', item: 'Ore', actorId: 'u1', recipientId: 'u2',
     });
+  });
+
+  it("an item gift in a room is seen in the room's thread", async () => {
+    defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
+    giveItem(db, { type: 'player', id: 'u1' }, 'ore', 2, 0);
+    enterRoomPresence(db, 'u1', 'den', 0);
+    enterRoomPresence(db, 'u2', 'den', 0);
+    prompt.askChoice.mockResolvedValueOnce('stack:ore');
+    await run(null, 'den').go();
+    expect(gift.postGift).toHaveBeenCalledWith({ fake: true }, db, expect.objectContaining({ channelId: 'den', locationId: 'dock', item: 'Ore' }));
+  });
+
+  it('where the giver is, read as it is given: moving during the reply changes nothing (review)', async () => {
+    const { go } = run(30, 'dock', 'u2', (content) => { if (content.startsWith('You give')) setPlayerLocation(db, 'u1', 'pier'); });
+    await go();
+    expect(gift.postGift).toHaveBeenCalledWith({ fake: true }, db, expect.objectContaining({ channelId: 'dock', locationId: 'dock' }));
   });
 
   it('an item gift that failed is not seen', async () => {

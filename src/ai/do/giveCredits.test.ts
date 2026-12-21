@@ -103,6 +103,17 @@ describe('give_credits: run', () => {
     expect(log).toEqual([]);
   });
 
+  it('the plain lines escape names, so "[x](…)" is never a link; the narrator reads them as they are (review)', async () => {
+    const { db, run } = setup();
+    db.prepare("UPDATE players SET character_name = '[K](x)' WHERE user_id = ?").run(ACTOR);
+    const out = await run({ person: 'Vael', amount: 5 });
+    expect(out.fallbackLine).toBe('*\\[K](x) hands some credits to Vael.*');
+    expect(out.narration?.keep).toEqual(['[K](x)', 'Vael']);
+    const item = setupItem();
+    item.db.prepare("UPDATE players SET character_name = '*Bold*' WHERE user_id = ?").run(ACTOR);
+    expect((await item.run()).fallbackLine).toBe('*\\*Bold\\* gives Ferrite Ore to Vael.*');
+  });
+
   it("an item gift pings the recipient with its narration too (2026-12-21)", async () => {
     const { run } = setupItem();
     expect(await run()).toMatchObject({ ok: true, ping: 'vael', fallbackLine: '*Kestrel gives Ferrite Ore to Vael.*' });
@@ -139,14 +150,14 @@ describe('give_credits through runDo', () => {
     c.withTools = async () => ({ text: null, calls: [call(args)], moderated: false });
     return c;
   };
-  async function go(args: Record<string, unknown>, answer: boolean | null, mode?: 'rp', outcome?: DoOutcome) {
+  async function go(args: Record<string, unknown>, answer: boolean | null, mode?: 'rp', outcome?: DoOutcome, narration: string | null = null) {
     const db = buildWorld();
     const executed: RunnableAction[] = [];
     const asked: string[] = [];
     const done: DoOutcome = { ok: true, privateReply: 'You give 30 credits to Vael.' };
     const r = await runDo({
       db, scene: buildDoScene(db, ACTOR, NOW)!, now: NOW, text: 'give vael some money', voice: 'The Curious',
-      interpreter: interp(args), narrator: (async () => null) as Completer, classifiers: [SAFE],
+      interpreter: interp(args), narrator: (async () => narration) as Completer, classifiers: [SAFE],
       ask: { choice: async () => 0, yesNo: async (q) => { asked.push(q); return answer; } },
       execute: async (a) => { executed.push(a); return outcome ?? done; },
       vehicleFare: () => null,
@@ -176,8 +187,27 @@ describe('give_credits through runDo', () => {
     expect(r.executed).toEqual([]);
   });
 
+  const narrated: DoOutcome = { ok: true, privateReply: 'You give 30 credits to Vael.', narration: { facts: ['Kestrel hands some credits to Vael.'], keep: ['Kestrel', 'Vael'] }, fallbackLine: '*Kestrel hands some credits to Vael.*', ping: 'vael' };
+
+  it('a failed gift pings nobody, even with a line to post (review: each guard alone)', async () => {
+    const failed = await go({ person: 'Vael', amount: 30 }, true, undefined, { ...narrated, ok: false, privateReply: 'Cannot give: …' });
+    expect(failed.r.ping).toBeUndefined();
+  });
+
+  it('a gift with nothing to post pings nobody', async () => {
+    const silent = await go({ person: 'Vael', amount: 30 }, true, undefined, { ok: true, privateReply: 'You give 30 credits to Vael.', ping: 'vael' });
+    expect(silent.r.publicPost).toBeNull();
+    expect(silent.r.ping).toBeUndefined();
+  });
+
+  it('a narration that brings in a number posts the plain line instead', async () => {
+    const { r } = await go({ person: 'Vael', amount: 30 }, true, undefined, narrated, "Kestrel counts 20 credits into Vael's palm.");
+    expect(r.publicPost).toBe('*Kestrel hands some credits to Vael.*');
+    const ok = await go({ person: 'Vael', amount: 30 }, true, undefined, narrated, "Kestrel presses a few credits into Vael's palm.");
+    expect(ok.r.publicPost).toContain('presses a few credits');
+  });
+
   it("the recipient is pinged only with a post, and only after it ran (2026-12-21)", async () => {
-    const narrated: DoOutcome = { ok: true, privateReply: 'You give 30 credits to Vael.', narration: { facts: ['Kestrel hands some credits to Vael.'], keep: ['Kestrel', 'Vael'] }, fallbackLine: '*Kestrel hands some credits to Vael.*', ping: 'vael' };
     const yes = await go({ person: 'Vael', amount: 30 }, true, undefined, narrated);
     expect(yes.r.publicPost).toBe('*Kestrel hands some credits to Vael.*'); // the stub narrator writes nothing
     expect(yes.r.ping).toBe('vael');

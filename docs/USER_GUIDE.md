@@ -232,7 +232,9 @@ sheet. The welcome says when this applies to you.
   have; you can't give more than you have, and through `/do` too that's said
   before any question. Then it's narrated where you are, pinging them:
   "Kestrel hands some credits to Vael." The amount is never posted or told to
-  the narrator; they see it with `/balance`. A gift doesn't count as earning.
+  the narrator (through `/do`, what you type, amount included, is read by the
+  AI that works out what you meant, like any `/do`); they see it with
+  `/balance`. A gift doesn't count as earning.
   Through `/do`: "give Vael 20 credits"; with no amount named, you're asked to
   say one.
 - **Trading:** `/trade with:@player` offers a swap. They accept with 👍 or

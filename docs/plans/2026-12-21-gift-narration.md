@@ -22,7 +22,11 @@ narrated without the amount; ping the recipient of any gift.
 - The line narrator takes `with` (the recipient: profile and pronouns, none for
   the AI-blocked) and `sceneChannel` (a room's own earlier lines).
 - A name on the blocklist: nothing is posted, as with `/do`. Plain lines
-  escape markdown in names.
+  escape markdown in names, in `/give` and `/do` (review: `/do`'s didn't).
+- Review fixes: the recipient is pinged only if still there when the line
+  posts (a mention in a private thread can add them back after their key was
+  taken); the narrator is told a room gift is in a private room; the
+  recipient's unchecked bio is screened for next time, as the giver's is.
 
 ## Risks
 

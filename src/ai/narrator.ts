@@ -20,6 +20,7 @@ import {
 } from './narration.js';
 import { loreForPrompt } from './lore.js';
 import { givenPronouns, profileForPrompt, screenLater } from './profile.js';
+import { getRoom } from '../db/repositories/rooms.js';
 import { looksEnglish } from './pronouns.js';
 import { styleFor } from './style.js';
 import { alertMods } from './safety/alerts.js';
@@ -102,7 +103,10 @@ export async function narrate(
     // Others the event involves (2026-12-21): their profiles after the actor's (none for the AI-blocked).
     const others = (req.with ?? []).filter((id) => id !== actor);
     const profiles = [profile, ...others.map((id) => profileForPrompt(db, id))].filter((p): p is string => p !== null);
-    const { system, user } = buildNarrationPrompt(getWorldAiName(db), req, loreForPrompt(db), profiles, style, earlier);
+    // A room's thread (2026-12-21): the narrator is told it's a private room there, as /do's is.
+    const inRoom = !!(req.sceneChannel && req.setting && getRoom(db, req.sceneChannel));
+    const asked = inRoom ? { ...req, setting: { ...req.setting, room: true } } : req;
+    const { system, user } = buildNarrationPrompt(getWorldAiName(db), asked, loreForPrompt(db), profiles, style, earlier);
     const lang = style.language ? { language: style.language } : {};
     const audit = (e: Pick<AuditEntry, 'output' | 'verdict' | 'outcome'>) =>
       recordAudit(db, { at: now, kind: 'narration', userId: actor, locationId: req.locationId, input: req.canonical, ...e, verdict: { ...(e.verdict as object), ...lang } });
@@ -184,7 +188,8 @@ export async function narrate(
       [...v.reasons, ...(v.classifier?.filter((c) => c.verdict === 'unsafe').map((c) => c.category ?? 'unsafe') ?? [])].join('; ');
     const verdict = await checkAiOutput(db, line, outputChecks, ai.safety);
     // An unchecked bio is screened now, for next time — after this line's own calls and checks.
-    if (actor) screenLater(db, [actor], ai.safety, now);
+    // And the others' (review, 2026-12-21): a gift's recipient, as /do screens everyone involved.
+    if (actor || others.length) screenLater(db, [...(actor ? [actor] : []), ...others], ai.safety, now);
     if (!verdict.ok) {
       audit({ output: res.text, outcome: 'replaced', verdict: { reasons: verdict.reasons, classifier: verdict.classifier, ...withSetting } });
       // Gore alone (a hunt told too vividly) neither alerts the mods nor counts toward the pause.
