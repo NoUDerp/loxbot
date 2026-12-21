@@ -428,8 +428,9 @@ location you currently occupy.
       guessed: with none named, you're asked to say one. More than you have, or
       someone not here, is refused before the question, as with `/give`. The
       question: "Give 20 credits to Vael (@player)? You have 120. They are
-      theirs to keep." Never
-      narrated: the recipient is pinged without the amount, as with `/give`.
+      theirs to keep." Narrated without the amount (2026-12-21): the narrator
+      is told only "Kestrel hands some credits to Vael."; the recipient is
+      pinged with the line, as with `/give`.
     - **Steal:** the game's own roll (default 50%). Caught: announced, wanted,
       as with `/steal`. Success: you pick the item from a private list, and
       nothing is posted.
@@ -440,7 +441,8 @@ location you currently occupy.
       the same way; apprehending works only on someone wanted.
     - Buying, selling, giving, gambling and trades are narrated in the channel
       with the credits (a narration with any amount the event didn't have is
-      replaced by the plain line). `/sell`, `/give` and `/play` stay private;
+      replaced by the plain line). A gift's recipient, of an item or credits, is
+      pinged with its line (2026-12-21), and only them. `/sell` and `/play` stay private;
       `/buy` asks in the channel but replies privately. Only whole items
       can be bought: a shop restocking shows what is fully back. Two characters with one name
       are told apart as "Vael (1)", "Vael (2)".
@@ -918,7 +920,8 @@ room, or both out in the place's main area ([Ch. 19](#19-private-rooms)).
 - **A refused steal** happens before the roll, so there's no cooldown, no record
   and no alarm.
 
-- **`/give @user`** — a one-way gift of one of your items.
+- **`/give @user`** — a one-way gift of one of your items. Seen (2026-12-21):
+  narrated where you are, as below for credits: "Kestrel gives Ore to Vael.".
 - **`/give @user credits:<n>`** (2026-12-20) — a one-way gift of credits.
   - **Rules:** a whole number of at least 1, never to yourself, only to someone
     here with you (the same place and area; with a character), and never more
@@ -926,11 +929,15 @@ room, or both out in the place's main area ([Ch. 19](#19-private-rooms)).
     the question and again as it's given, and both balances change together.
   - **Asked first:** a private 👍/👎 with the amount and your balance. No answer
     or 👎: nothing happens.
-  - **Seen:** one line where you are (the room's thread in a room), pinging
-    only the recipient: "@Vael, Kestrel hands you some credits." No amount is
-    posted or narrated. (Through `/do` the amount typed goes to the AI that reads
-    the request and into the AI log, like any `/do` text.) A giver's name now on
-    the blocklist shows as "someone".
+  - **Seen (2026-12-21):** narrated where you are (the room's thread in a
+    room), like an arrival: the narrator gets "Kestrel hands some credits to
+    Vael.", both characters' profiles (none for an AI-blocked player) and that
+    channel's earlier lines. The plain line is posted when narration is off or
+    the narration fails a check, a number it adds included. The same message
+    pings only the recipient. No amount is posted or told to the narrator.
+    (Through `/do` the amount typed goes to the AI that reads the request and
+    into the AI log, like any `/do` text.) A name on the blocklist: the line
+    isn't narrated, and the plain line is posted.
   - **Not earning:** a gift doesn't touch the hourly earning cap.
   - **Knowing each other:** like an item gift, it counts as doing something
     together.

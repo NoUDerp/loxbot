@@ -13,7 +13,7 @@ loxbot runs a Discord server as a living science-fiction world, **Stellarmeshed*
 You play one character. Each place in the world is a channel, and you see only
 the place where your character is standing right now.
 
-> **Last updated:** 2026-12-20. If something here doesn't match what the bot
+> **Last updated:** 2026-12-21. If something here doesn't match what the bot
 > does, the bot wins. Please tell a GM so the guide can be fixed.
 
 **Contents**
@@ -225,13 +225,16 @@ sheet. The welcome says when this applies to you.
   chatting never earns anything.
 - **Giving:** `/give to:@player` hands an item to someone here with you. In a
   private room, that means someone in the same room (see *Being in a room*).
+  Others see it: a line is narrated where you are, such as "Kestrel gives a
+  Ration Bar to Vael", and the one you give to is pinged with it.
 - **Giving credits:** `/give to:@player credits:20` gives them 20 of your
   credits. You're asked 👍/👎 first, privately, with the amount and what you
   have; you can't give more than you have, and through `/do` too that's said
-  before any question. Then they're pinged where you are:
-  "@Vael, Kestrel hands you some credits." The amount isn't posted; they see
-  it with `/balance`. A gift doesn't count as earning. Through `/do`: "give
-  Vael 20 credits"; with no amount named, you're asked to say one.
+  before any question. Then it's narrated where you are, pinging them:
+  "Kestrel hands some credits to Vael." The amount is never posted or told to
+  the narrator; they see it with `/balance`. A gift doesn't count as earning.
+  Through `/do`: "give Vael 20 credits"; with no amount named, you're asked to
+  say one.
 - **Trading:** `/trade with:@player` offers a swap. They accept with 👍 or
   refuse with 👎.
 
@@ -454,13 +457,13 @@ detail of a long `/do` makes it into the line.
   minute. Talking about one ("I joke that Doran should be arrested") is just
   roleplay.
 - **What others see.** Buying, selling, giving items, gambling and trades are
-  narrated in the channel, credits included. Giving credits isn't narrated:
-  the one you give to is pinged, and the amount isn't posted. Saying *how* you do something
-  can't add money: if the narration of another action mentions credits, even
-  ones your *how* brought up, the plain line is posted instead. Plain roleplay
-  ("I count my credits") may still mention them. `/sell`, `/give` (for an
-  item) and `/play` answer only you (`/buy` shows its list in the channel, but
-  the purchase itself stays private). A successful theft is never posted: you pick
+  narrated in the channel, credits included. Giving credits is narrated
+  without the amount. The one you give to, items or credits, is pinged with
+  the line. Saying *how* you do something can't add money: if the narration
+  of another action mentions credits, even ones your *how* brought up, the
+  plain line is posted instead. Plain roleplay ("I count my credits") may
+  still mention them. `/sell` and `/play` answer only you (`/buy` shows its
+  list in the channel, but the purchase itself stays private). A successful theft is never posted: you pick
   what to take from a private list. Getting caught, an accusation and an
   apprehension are announced, as with the commands.
 - **Trades** ask the other player in the channel, with a ping, and they have

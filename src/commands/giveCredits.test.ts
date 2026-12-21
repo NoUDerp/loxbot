@@ -60,7 +60,7 @@ describe('/give credits', () => {
     expect(both()).toEqual([70, 30]);
     expect(last()).toBe('You give 30 credits to <@u2>.');
     expect(gift.postGift).toHaveBeenCalledWith({ fake: true }, db, {
-      channelId: 'dock', locationId: 'dock', line: 'Kestrel hands some credits to Vael.', keep: ['Kestrel', 'Vael'], actorId: 'u1', recipientId: 'u2',
+      channelId: 'dock', locationId: 'dock', giver: 'Kestrel', recipient: 'Vael', actorId: 'u1', recipientId: 'u2',
     });
   });
 
@@ -122,7 +122,7 @@ describe('/give credits', () => {
     await go();
     expect(last()).toBe('You give Ore to <@u2>.');
     expect(gift.postGift).toHaveBeenCalledWith({ fake: true }, db, {
-      channelId: 'dock', locationId: 'dock', line: 'Kestrel gives Ore to Vael.', keep: ['Kestrel', 'Ore', 'Vael'], actorId: 'u1', recipientId: 'u2',
+      channelId: 'dock', locationId: 'dock', giver: 'Kestrel', recipient: 'Vael', item: 'Ore', actorId: 'u1', recipientId: 'u2',
     });
   });
 

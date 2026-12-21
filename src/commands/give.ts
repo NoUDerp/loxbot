@@ -1,6 +1,6 @@
 import { SlashCommandBuilder } from 'discord.js';
 import { askChoice, askYesNo } from '../discord/reactionPrompt.js';
-import { creditGiftLine, itemGiftLine, postGift } from '../discord/giftPost.js';
+import { postGift } from '../discord/giftPost.js';
 import { getDb } from '../db/connection.js';
 import { getBalance, getPlayer } from '../db/repositories/players.js';
 import { getItemDef } from '../db/repositories/itemDefs.js';
@@ -56,7 +56,7 @@ const give: Command = {
       // Where they both are now, read before any await (review): the room's thread in a room, else the place.
       const where = r.ok ? seenAt(db, userId) : null;
       await interaction.editReply({ content: r.ok ? `You give ${credits} credits to ${target}.` : `Cannot give: ${r.reason}`, components: [] });
-      if (where) await postGift(interaction.client, db, { ...where.at, line: creditGiftLine(where.giver, name), keep: [where.giver, name], actorId: userId, recipientId: target.id });
+      if (where) await postGift(interaction.client, db, { ...where.at, giver: where.giver, recipient: name, actorId: userId, recipientId: target.id });
       return;
     }
     const { stacks, instances } = holderContents(db, { type: 'player', id: userId });
@@ -84,7 +84,7 @@ const give: Command = {
     const where = result.ok ? seenAt(db, userId) : null;
     const name = what ?? (kind === 'instance' ? 'the item' : getItemDef(db, ref)?.name ?? ref);
     await interaction.editReply({ content: result.ok ? `You give ${name} to ${target}.` : `Cannot give: ${result.reason}`, components: [] });
-    if (where) await postGift(interaction.client, db, { ...where.at, line: itemGiftLine(where.giver, name, targetName), keep: [where.giver, name, targetName], actorId: userId, recipientId: target.id });
+    if (where) await postGift(interaction.client, db, { ...where.at, giver: where.giver, recipient: targetName, item: name, actorId: userId, recipientId: target.id });
   },
 };
 
