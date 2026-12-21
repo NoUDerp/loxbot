@@ -49,8 +49,8 @@ const doCommand: Command = {
         // The command's own name, fixed for every attempt: a Try again of /rp is still /rp.
         mode,
         ask: {
-          choice: (question, labels) => askChoice(interaction, question, labels.map((label, value) => ({ label, value })), { private: true }),
-          yesNo: (question) => askYesNo(interaction, question, { private: true }),
+          choice: (question, labels, signal) => askChoice(interaction, question, labels.map((label, value) => ({ label, value })), { private: true, signal }),
+          yesNo: (question, signal) => askYesNo(interaction, question, { private: true, signal }),
         },
         post: channelPoster(interaction.client.channels, db),
         typedIn: interaction.channelId,

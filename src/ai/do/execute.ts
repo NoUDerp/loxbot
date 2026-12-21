@@ -61,10 +61,10 @@ export interface DoOutcome {
 
 export type RunnableAction = Exclude<DoAction, { kind: 'clarify' | 'refuse' | 'invalid' | 'edit_profile' }>;
 
-/** Private questions to the player; null = no answer in time. */
+/** Private questions to the player; null = no answer in time, or stopped by `signal` (a newer /do, 2026-12-21). */
 export interface DoAsk {
-  choice(question: string, labels: string[]): Promise<number | null>;
-  yesNo(question: string): Promise<boolean | null>;
+  choice(question: string, labels: string[], signal?: AbortSignal): Promise<number | null>;
+  yesNo(question: string, signal?: AbortSignal): Promise<boolean | null>;
 }
 
 /**
@@ -92,7 +92,8 @@ export interface DoHooks {
   /** A fine paid (2026-12-18): the wanted role off and the mod feed, as /payfine. */
   paidFine(userId: string, res: { paidVictim?: number; paidSink?: number }): Promise<void>;
   /** Ask another player 👍/👎 in a location channel, pinging only them. 'unavailable': the bot couldn't post or react there. */
-  askOther(userId: string, locationId: string, question: string, timeoutMs: number): Promise<'yes' | 'no' | 'timeout' | 'unavailable'>;
+  /** `signal` withdraws the question (a newer /do, 2026-12-21): 'timeout', and the question is deleted. */
+  askOther(userId: string, locationId: string, question: string, timeoutMs: number, signal?: AbortSignal): Promise<'yes' | 'no' | 'timeout' | 'unavailable'>;
 }
 
 export interface ExecuteContext {

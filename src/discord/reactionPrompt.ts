@@ -125,12 +125,15 @@ export interface PromptMessage {
 export type PromptOutcome =
   | { status: 'answered'; index: number }
   | { status: 'timeout' }
+  /** Stopped by `signal` before an answer (a newer /do, 2026-12-21). */
+  | { status: 'cancelled' }
   /** The bot couldn't post or react here; ask another way. */
   | { status: 'unavailable' };
 
 /**
  * Post one question and wait for the asked user's first valid reaction.
- * `choices: null` asks yes/no (index 0 = yes, 1 = no). Never throws.
+ * `choices: null` asks yes/no (index 0 = yes, 1 = no). `signal` stops the wait as
+ * `cancelled`, unless an answer came first. Never throws.
  */
 export async function runReactionPrompt(
   send: (payload: PromptPayload) => Promise<PromptMessage>,
@@ -138,7 +141,9 @@ export async function runReactionPrompt(
   question: string,
   choices: { label: string; description?: string }[] | null,
   timeoutMs = DEFAULT_TIMEOUT_MS,
+  signal?: AbortSignal,
 ): Promise<PromptOutcome> {
+  if (signal?.aborted) return { status: 'cancelled' };
   const payload = (page: number): PromptPayload => ({
     content: renderQuestion(userId, question, choices, page),
     allowedMentions: { users: [userId] },
@@ -185,6 +190,7 @@ export async function runReactionPrompt(
     collector.on('collect', (reaction, user) => onReaction(reaction.emoji.name, user.id, true));
     collector.on('remove', (reaction, user) => onReaction(reaction.emoji.name, user.id, false));
     collector.on('end', () => finish({ status: 'timeout' }));
+    signal?.addEventListener('abort', () => finish({ status: 'cancelled' }), { once: true });
 
     void (async () => {
       const emojis = choices ? choiceEmojis(choices.length) : [YES, NO];
@@ -213,6 +219,8 @@ export interface AskOptions {
   timeoutMs?: number;
   /** Keep the question out of the channel: ask on the private reply instead. */
   private?: boolean;
+  /** Stop waiting, as no answer: the question is cleared or deleted (a newer /do, 2026-12-21). */
+  signal?: AbortSignal;
 }
 
 const POINTER = 'Answer the question below ⬇️';
@@ -223,6 +231,7 @@ async function askByReaction(
   question: string,
   choices: { label: string; description?: string }[] | null,
   timeoutMs: number,
+  signal?: AbortSignal,
 ): Promise<PromptOutcome> {
   const channel = interaction.channel;
   if (!channel || !channel.isSendable()) return { status: 'unavailable' };
@@ -233,6 +242,7 @@ async function askByReaction(
     question,
     choices,
     timeoutMs,
+    signal,
   );
 }
 
@@ -284,6 +294,7 @@ async function askByComponents(
   question: string,
   choices: { label: string; description?: string }[] | null,
   timeoutMs: number,
+  signal?: AbortSignal,
 ): Promise<number | null> {
   let page = 0;
   const own = userId === interaction.user.id;
@@ -299,11 +310,15 @@ async function askByComponents(
     else await message.delete().catch(() => {});
   };
   const deadline = Date.now() + timeoutMs;
+  // Told to stop: the wait ends as no answer. The await left behind times out with no effect: the reply's
+  // components are gone and nothing awaits it (2026-12-21).
+  const stopped = signal && new Promise<null>((resolve) => signal.addEventListener('abort', () => resolve(null), { once: true }));
   for (;;) {
-    const picked = await message
+    const waiting = message
       // Only this question's own components: another button on the reply (e.g. /do's Try again) isn't an answer (review).
       .awaitMessageComponent({ time: Math.max(1, deadline - Date.now()), filter: (i) => i.user.id === userId && i.customId.startsWith('ask:') })
       .catch(() => null);
+    const picked = await (stopped ? Promise.race([waiting, stopped]) : waiting);
     if (!picked) {
       await done();
       return null;
@@ -328,12 +343,13 @@ async function ask(
 ): Promise<number | null> {
   const userId = options.userId ?? interaction.user.id;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  if (options.signal?.aborted) return null;
   if (!options.private) {
-    const outcome = await askByReaction(interaction, userId, question, choices, timeoutMs);
+    const outcome = await askByReaction(interaction, userId, question, choices, timeoutMs, options.signal);
     if (outcome.status === 'answered') return outcome.index;
-    if (outcome.status === 'timeout') return null;
+    if (outcome.status === 'timeout' || outcome.status === 'cancelled') return null;
   }
-  return askByComponents(interaction, userId, question, choices, timeoutMs);
+  return askByComponents(interaction, userId, question, choices, timeoutMs, options.signal);
 }
 
 /** Ask a yes/no question. `true`/`false`, or `null` if nobody answered in time. */
