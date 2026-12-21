@@ -939,7 +939,9 @@ exist is for **wanted** players — see [Ch. 17](#17-law--policing).)
 - **Weather:** your final haul is `floor(accrued × loot_modifier)`, so bad
   weather means a smaller haul.
 - **Moving or boarding a flight cancels** the session and deposits the partial
-  haul. Crash-safe across restarts.
+  haul, but only once they really go: a refused move or ride (no credits for
+  the fare, no vehicle on that route) leaves it running (2026-12-21).
+  Crash-safe across restarts.
 
 ▸ **Spec/code note:** earlier specs described the shared-node split as
 "proportional to mining time." The code splits each window's extraction **equally

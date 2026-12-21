@@ -214,7 +214,8 @@ sheet. The welcome says when this applies to you.
   pays out when it ends.
   - Run the command again to see how long is left.
   - Moving or boarding a shuttle ends the session early, and you keep what you
-    have gathered so far.
+    have gathered so far. If you're refused (you can't pay for the ride, say),
+    the session goes on.
   - Bad weather shrinks the haul.
 - **Crafting:** `/craft` lists the recipes you can make here and what each one
   needs.

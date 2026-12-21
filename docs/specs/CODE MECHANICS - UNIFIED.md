@@ -734,9 +734,10 @@ Pure; `now`/`rng` injected; no discord.js.
   and refreshes its presence roster; `method` is `'charter'` → "by ship", else a
   generic label), `beginTransit(deps,userId,toId,method='walk')` (graph-validate;
   for `'vehicle'` reject if the edge disallows it or the player can't afford
-  `edge.vehicle_fare ?? getVehicleFareDefault`, else charge the fare via
-  `addBalance` after all checks pass; compute per-method duration; returns
-  `{ok,reason?,cantPay?,instant?,arriveAt?,fare?}`, `cantPay` set when the fare is
+  `edge.vehicle_fare ?? getVehicleFareDefault`; only after all checks pass, end
+  any harvest (`cancelSession`; its partial haul → `harvested`) and charge the
+  fare via `addBalance`; compute per-method duration; returns
+  `{ok,reason?,cantPay?,instant?,arriveAt?,fare?,harvested?}`, `cantPay` set when the fare is
   what stops them (its `reason` names the fare, so `execute.ts` gives the narrator
   "the ride doesn't work out." instead); duration 0 ⇒ **instant** arrival with no
   transit row/timer, else `startTransit`; there is no DM — `MovementDeps` has no
@@ -852,8 +853,7 @@ Pure; `now`/`rng` injected; no discord.js.
   death,creature)` does a death's view changes, the public 💀 line and both
   presence refreshes (shared by `encounterFlow` and `/do`).
 - **depart.ts** — `departFor(deps,userId,destId,method)`: revalidates
-  reachability, ends any harvest (its partial haul → `harvested`), then
-  `beginTransit`; shared by `/move` and `/do`. `vehicleFare(db,userId,destId)` →
+  reachability, then `beginTransit`; shared by `/move` and `/do`. `vehicleFare(db,userId,destId)` →
   the fare where a vehicle runs from here, else null.
 - **law.ts** — `ACCUSE_COOLDOWN_MS`, `isWanted` (`wanted_until > now`),
   `getWantedStatus`, `markWanted` (upsert, `wanted_until = now +

@@ -69,7 +69,7 @@ const move: Command = {
       }
 
       const deps = buildMovementDeps(interaction.client, db);
-      // departFor revalidates the destination and ends any harvest first.
+      // departFor revalidates the destination, and ends any harvest once they really set off.
       const result = await departFor(deps, interaction.user.id, destId, method);
       const harvestNote = result.harvested ? ` You stop harvesting and pocket ${result.harvested}.` : '';
       let content: string;
