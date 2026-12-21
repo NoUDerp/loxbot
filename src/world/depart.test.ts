@@ -5,6 +5,7 @@ import { setLocationBiome, upsertLocation } from '../db/repositories/locations.j
 import { createPlayer, getPlayer } from '../db/repositories/players.js';
 import { upsertEdge } from '../db/repositories/routes.js';
 import { setBiomeResource } from '../db/repositories/biomeResources.js';
+import { getStack } from '../db/repositories/inventoryStacks.js';
 import { getSession } from '../db/repositories/miningSessions.js';
 import type { MovementDeps } from '../types.js';
 import { departFor, vehicleFare } from './depart.js';
@@ -45,6 +46,21 @@ describe('departFor', () => {
     expect(await departFor(deps, 'u1', 'far')).toMatchObject({ ok: false, reason: "You can't travel there." });
     expect(getPlayer(db, 'u1')?.current_location_id).toBe('forest');
     expect(getSession(db, 'u1')).toBeTruthy();
+  });
+
+  it.each([
+    ["a fare the player can't pay", 'walk,vehicle', /afford the fare/],
+    ['a route with no vehicle', 'walk', /does not allow vehicles/],
+  ])('refused for %s: the harvest goes on, with nothing put in the pack yet (2026-12-21)', async (_why, methods, reason) => {
+    const { db, deps } = setup();
+    upsertEdge(db, 'forest', 'camp', { walkSeconds: 0, methods, vehicleFare: 40 });
+    startSession(db, 'u1', 'gather', 'wood', 0);
+    const r = await departFor(deps, 'u1', 'camp', 'vehicle');
+    expect(r).toMatchObject({ ok: false, reason: expect.stringMatching(reason) });
+    expect(getPlayer(db, 'u1')?.current_location_id).toBe('forest');
+    expect(getSession(db, 'u1')).toBeTruthy();
+    expect(getStack(db, 'player', 'u1', 'wood')).toBeUndefined();
+    expect(r.harvested).toBeUndefined();
   });
 
   it('ends a harvest before leaving and reports what it left in your pack', async () => {

@@ -13,6 +13,7 @@ import { hasDiscovery } from '../db/repositories/playerDiscoveries.js';
 import { recordDiscovery } from './discovery.js';
 import { grantDrip } from './drip.js';
 import { computeDuration, getReachable } from './graph.js';
+import { cancelSession } from './mining.js';
 import { lockOwnerRooms, unlockOwnerRooms } from './rooms.js';
 import { plainName } from '../lib/plainName.js';
 import { summarize } from '../lib/changeSummary.js';
@@ -68,7 +69,7 @@ export async function beginTransit(
   userId: string,
   toId: string,
   method = 'walk',
-): Promise<{ ok: boolean; reason?: string; cantPay?: true; arriveAt?: number; instant?: boolean; fare?: number }> {
+): Promise<{ ok: boolean; reason?: string; cantPay?: true; arriveAt?: number; instant?: boolean; fare?: number; harvested?: number }> {
   const { db } = deps;
   const player = getPlayer(db, userId);
   if (!player || player.state !== 'active') {
@@ -98,15 +99,19 @@ export async function beginTransit(
     }
   }
 
+  // Nothing can refuse them now, so only here does a harvest end, its partial haul going into the pack: ended
+  // before the checks above, it was cut short by a ride they couldn't pay for (2026-12-21).
+  const ended = cancelSession(db, userId, deps.now());
+  const harvested = ended && ended.deposited > 0 ? { harvested: ended.deposited } : {};
   const seconds = computeDuration(db, fromId, toId, method);
   if (fare > 0) addBalance(db, userId, -fare);
 
   if (seconds <= 0) {
     await arriveInstantly(deps, userId, fromId, toId);
-    return { ok: true, arriveAt: deps.now(), instant: true, fare };
+    return { ok: true, arriveAt: deps.now(), instant: true, fare, ...harvested };
   }
   const arriveAt = await startTransit(deps, userId, fromId, toId, method, seconds * 1000);
-  return { ok: true, arriveAt, instant: false, fare };
+  return { ok: true, arriveAt, instant: false, fare, ...harvested };
 }
 
 /** Same-planet (or override-0) hop: move immediately — no transit row, DM, or timer. */

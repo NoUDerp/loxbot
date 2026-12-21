@@ -38,7 +38,11 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 - [ ] On a **walk-only** edge, `/move` walks (free) with the edge's walk time.
 - [ ] On a **walk+vehicle** edge, `/move` offers Walk (free) vs Vehicle (fare);
   Vehicle deducts the fare (check `/balance` before/after) and is faster.
-- [ ] Insufficient funds → vehicle move refused with the fare message.
+- [ ] Insufficient funds → vehicle move refused with the fare message. Start
+  `/mine` or `/gather` first: it's still running after the refusal (run it
+  again: the time left), and nothing was added to `/inventory`. The same with
+  `/do take a ride to <place>`. Then walk → it ends, and the reply says what you
+  pocketed.
 - [ ] Departure notice in the origin channel, arrival notice + roster refresh in
   the destination; a timed hop's `/move` reply gives the ETA (no DM); `/move` is refused mid-transit.
 - [ ] Blocking weather (blizzard) refuses departure/arrival; adverse weather adds
