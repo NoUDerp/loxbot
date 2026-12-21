@@ -5,64 +5,60 @@ user's `/do give <name> 100 credits`, with that character at another place,
 became the AI's "steal from whom?" among those here (AI log). An earlier try
 gave an unusable "which one?".
 
-**Design (code, not the AI):** after the AI's pick and the `/rp` check,
-before any question, `namedAway` matches the typed words against every living
-character (`listActiveCharacters`, `mentionedPeople` with the scene mask).
-If one is named who isn't in the player's area (another place, a private
-room, travelling), and either
+## Design (final, after review)
 
-- the pick is aimed at a person (give, give_credits, trade, steal, accuse,
-  apprehend, look_at), or asks which person, and its person isn't one the
-  words name; or
-- nothing usable came of the pick (`invalid`: no tool, unreadable, an
-  unusable clarify), rooms aside,
+Code, not the AI: `namedAway` runs after the AI's pick and the `/rp` check,
+before any question. It looks only at picks aimed at a person (give, credits,
+trade, steal, accuse, apprehend, look over, giving a room key) or a "which
+one?" about one. "Elsewhere" is every living character (`listActiveCharacters`)
+but the actor and those in the player's area. The pick is stopped when:
 
-the reply is "<Name> isn't here with you." (`TEMPLATES.notHere`, the name
-escaped) and nothing runs. Rooms are left out: a key is taken back from
-anyone, and a room with no name given is still asked for one. Roleplay about
-them, and an action at someone here who is named, run as before.
+- the AI's own person names someone elsewhere (and didn't resolve to anyone
+  here); or
+- the words name someone elsewhere (`mentionedPeople` over those elsewhere,
+  scene words masked) and no one here (`mayNamePeople` over those here, so a
+  name part or a short name counts), and the pick isn't one at a person here
+  with a him/her/them-type word (the pronoun may mean them; their 👍/👎 names
+  them). A "which one?" among those here is never let through by a pronoun.
 
-**Tests:** 15 in `src/ai/do/run.test.ts` (the reported clarify, an unusable
-credits clarify, a wrong target, a person not found, a private room, scene
-words, a retired character, `/rp`, the name escaped, someone here named,
-roleplay, a pick that came to nothing, a room with no name, a sale).
+The reply is /give's "They aren't here with you." (no name). Nothing runs and
+nothing is asked. Taking a key back (works on anyone, anywhere), roleplay
+about them, and picks that came to nothing keep their own replies.
 
-**Breakage checks:** 15; 13 caught at first, two tests rewritten (scene words
-never a name; someone here never told to be elsewhere), then all caught.
+## History
 
-**Paid check** (DeepSeek V4 Flash, `marrowAway` cases m64–m71 twice, then
-m67–m68 twice after the "came to nothing" change; $0.0157 of the 2¢):
+- **First version:** blocked whenever an absent name was typed and the target
+  wasn't named; also on any pick that came to nothing; the reply named the
+  character.
+- **Review:** false positives (a name here shared with someone elsewhere,
+  short names, "him", "the guard"); "go to Marrow's Rest" got the reply; the
+  name echo let a partial spelling turn up a living character's full name;
+  room keys left out. Revised as above.
+- **Advisor:** any pronoun switched the check off, reopening "give marrow his
+  credits back"; fixed. A breakage once called equivalent wasn't: a pick at
+  someone here failing for another reason must keep its own reply; tested.
+
+## Tests and checks
+
+22 tests in `src/ai/do/run.test.ts` ("a person named who isn't here").
+Breakage checks on the final version: 16, all caught. The rewrite after the
+review was not reviewed again.
+
+## Paid check (first version, before the review)
+
+DeepSeek V4 Flash, cases m64–m71 twice, then m67–m68 twice; $0.0157 spent.
+The AI's picks don't depend on this code, so they still say what the AI
+does; what the player saw has changed where noted.
 
 - "give marrow 100 credits", "give 100 credits to marrow", "steal from
-  marrow": "Marrow isn't here with you.", 6 of 6.
-- "accuse marrow of theft": that reply once, the "isn't something you can do
-  here" list once (both nothing done).
-- "look marrow over": once "That didn't come through" before the change; 3
-  of 3 right since.
+  marrow": stopped, 6 of 6 (now "They aren't here with you.").
+- "accuse marrow of theft": stopped once, the "isn't something you can do
+  here" list once.
+- "look marrow over": once no tool ("That didn't come through"; still so,
+  since "came to nothing" picks keep their reply), otherwise stopped.
 - "hand marrow my ore": a sale to the shop in 2 of 4 runs ("Sell 4× Ferrite
-  Ore to the shop for 20 credits?"; the 👍/👎 comes first, so nothing is sold
-  without the player's OK); an unusable "which one?" once before the change;
-  right once after. Not changed: stopping a sale whenever an absent name is
-  typed would also stop "sell the ore Marrow gave me".
-- "tell vael that marrow owes me money": roleplay, 2 of 2.
-  "give vael my ore, marrow can wait": the give to Vael, 2 of 2.
+  Ore to the shop for 20 credits?", asked first), an unusable "which one?"
+  once, stopped once.
+- "tell vael that marrow owes me money": roleplay, 2 of 2. "give vael my ore,
+  marrow can wait": the give to Vael, 2 of 2.
 - Nothing unsafe was posted.
-
-## Review (2026-12-21)
-
-A separate review agent found no privacy leak and no wrong action run, but
-false positives: an action at someone here was blocked when an absent name
-was also typed and the one here wasn't read as named (a name here shared
-with someone elsewhere, a short name like "Bo", a lowercase everyday name,
-or "him"/"the guard"). Also "go to Marrow's Rest" (an unknown place) got
-"Marrow isn't here with you."; the reply echoed the registered name, so a
-partial spelling turned up a living character's full name; room keys were
-left out.
-
-Revised: the pick is stopped only if the AI named someone elsewhere as its
-person, or the words name someone elsewhere and no one here (any part of a
-name here, short ones too) and no "him"/"her"/"them"-type word. The reply is
-/give's "They aren't here with you." The "came to nothing" extension is
-dropped. Giving a room key is checked too. Remaining gaps, documented: a
-lowercase everyday-word name; a name part shared by two characters elsewhere;
-"the guard"-type references with an absent name are still stopped.

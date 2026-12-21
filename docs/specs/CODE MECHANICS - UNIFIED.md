@@ -1537,8 +1537,9 @@ the content-safety layer (§7c) before it is posted.
       minus the actor and `scene.people`. True when the call's `person` arg
       didn't resolve and `mentionedPeople` finds someone elsewhere in it, or
       when `mentionedPeople(text, elsewhere)` finds someone and
-      `mayNamePeople(text, scene.people)` finds no one and `POINTERS`
-      (he/him/she/her/they/them/xe/ze/fae…) doesn't match. Then
+      `mayNamePeople(text, scene.people)` finds no one, unless the action
+      resolved to a person here and `POINTERS` (he/him/she/her/they/them/
+      xe/ze/fae…) matches. Then
       `finish('not-here', TEMPLATES.notHere)` ("They aren't here with you.").
       The paid script's `marrowAway` cases (m64–m71) cover it.
       `ownWords` matches whole words (`\p{L}\p{N}` lookarounds, `iu`) and

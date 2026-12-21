@@ -500,7 +500,9 @@ location you currently occupy.
     which person, it is stopped if either the AI named as its person a living
     character who isn't in the player's area (another place, a private room,
     or travelling), or the player's words name such a character and name no
-    one who is here, by name or by "him", "her", "them" and the like. The
+    one who is here. "Him", "her", "them" and the like count as naming
+    someone here only when the pick is at one person here (whose 👍/👎 names
+    them), never for a "which one?" among those here. The
     reply is /give's: "They aren't here with you." (no name: echoing it
     turned a partial spelling into a living character's full name). Nothing
     runs and nothing is asked. Names count as for those here (a full name, or
