@@ -1537,7 +1537,9 @@ the content-safety layer (§7c) before it is posted.
       active character but the actor) with `mentionedPeople` and the scene
       mask; the first named who isn't in `scene.people` gives
       `finish('not-here', TEMPLATES.notHere(name))`, unless the action's
-      `person` is one of those named. `TEMPLATES.notHere` escapes the name
+      `person` is one of those named. It also fires on any `invalid` action
+      (no tool, unreadable, an unusable clarify) whose call isn't `room` (a
+      room with no name still gets `TEMPLATES.roomName`). `TEMPLATES.notHere` escapes the name
       (`plainName`). The paid script's `marrowAway` cases (m64–m71) cover it.
       `ownWords` matches whole words (`\p{L}\p{N}` lookarounds, `iu`) and
       returns the typed spelling. `/room create`'s option has `max_length`

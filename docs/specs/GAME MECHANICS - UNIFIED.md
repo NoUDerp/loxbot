@@ -501,7 +501,9 @@ location you currently occupy.
     place, a private room, or travelling), and the AI's pick is aimed at a
     person (give, credits, trade, steal, accuse, apprehend, look over) or asks
     which person, and the person it's aimed at isn't one the words name, the
-    reply is "<name> isn't here with you." and nothing runs. The name is shown
+    reply is "<name> isn't here with you." and nothing runs. The same reply
+    replaces "That didn't come through" when the AI's pick came to nothing
+    (paid check: "hand marrow my ore" sometimes did). The name is shown
     as registered, never as formatting. Code decides; the AI is never asked to
     guess. Roleplay about them, room keys (a key is taken back from anyone),
     and an action at someone here who is named run as before.

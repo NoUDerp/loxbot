@@ -152,11 +152,15 @@ const AT_A_PERSON = new Set(['give', 'give_credits', 'trade', 'steal', 'accuse',
 
 /**
  * The name of a character the player's words name who isn't in their area, when the action is aimed at a
- * person (or asks which one) and not at someone the words name. Null: nothing to stop. Names are matched as
- * for those here (`mentionedPeople`: full names, or a part no one else shares; the scene's own words never).
+ * person (or asks which one) and not at someone the words name, or when nothing usable came of the words (no
+ * tool, a broken one, a "which one?" the game can't ask; paid check: "hand marrow my ore" became those). Null:
+ * nothing to stop. Names are matched as for those here (`mentionedPeople`: full names, or a part no one else
+ * shares; the scene's own words never). Rooms never: a key is taken back from anyone, and a room with no name
+ * given is asked for one.
  */
 export function namedAway(db: Db, scene: DoScene, text: string, mask: string[], action: DoAction, aimed: string | undefined): string | null {
-  if (!aimed || !AT_A_PERSON.has(aimed)) return null;
+  const atPerson = aimed !== undefined && AT_A_PERSON.has(aimed);
+  if (!atPerson && !(action.kind === 'invalid' && aimed !== 'room')) return null;
   const everyone = listActiveCharacters(db).filter((p) => p.userId !== scene.userId);
   const named = mentionedPeople(text, everyone, { actor: scene.actor, mask });
   const here = new Set((scene.people ?? []).map((p) => p.userId));

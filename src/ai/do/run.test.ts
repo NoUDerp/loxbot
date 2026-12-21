@@ -1439,6 +1439,24 @@ describe('a person named who isn\'t here (2026-12-21: "give <name> 100 credits" 
     expect(executed).toMatchObject([{ kind: 'give', person: { userId: 'vael' } }]);
   });
 
+  it('nothing usable came of it (no tool, an unusable "which one?"): the same reply, not "that didn\'t come through" (paid check)', async () => {
+    const unusable = away({ text: 'hand marrow my ore', interpreter: interpreter('clarify', { action: 'drop', options: ['Nothing'] }).c });
+    expect((await runDo(unusable.deps)).privateReply).toBe(reply('Marrow'));
+    const none = away({ text: 'look marrow over', interpreter: interpreter(null).c });
+    expect((await runDo(none.deps)).privateReply).toBe(reply('Marrow'));
+  });
+
+  it('a room with no name given still asks for one, whoever the words name', async () => {
+    const { deps } = away({ text: 'make a room for marrow and me', interpreter: interpreter('room', { action: 'create' }).c });
+    expect((await runDo(deps)).privateReply).toBe(TEMPLATES.roomName);
+  });
+
+  it('a usable action at no one (a sale) runs as before: its own question comes first', async () => {
+    const { deps, executed } = away({ text: 'hand marrow my ore', interpreter: interpreter('sell', { item: 'Ferrite Ore' }).c, outcome: drank });
+    await runDo(deps);
+    expect(executed).toMatchObject([{ kind: 'sell' }]);
+  });
+
   it('someone here who is named is never told to be elsewhere, whoever the AI aimed at', async () => {
     const { deps, executed } = away({ text: 'steal from vael', interpreter: interpreter('steal', { person: 'Doran' }).c, outcome: drank });
     const out = await runDo(deps);
