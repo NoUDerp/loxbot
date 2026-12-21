@@ -74,8 +74,10 @@ describe('openDoGate', () => {
     doneWaiting();
     expect(supersedeWaitingDo(db, ACTOR, NOW + DO_COOLDOWN_MS)).toBeNull(); // an answer came: waiting no more
     g.waiting(() => { stopped++; });
+    const spent = getNarrationUsage(db, NOW).count;
     const freed = supersedeWaitingDo(db, ACTOR, NOW + DO_COOLDOWN_MS);
     expect(freed).not.toBeNull();
+    expect(getNarrationUsage(db, NOW).count).toBe(spent); // the new /do spends when its gate opens, not here
     expect(stopped).toBe(1);
     expect(supersedeWaitingDo(db, ACTOR, NOW + DO_COOLDOWN_MS)).toBeNull(); // stopped once, not twice
     let settled = false;
