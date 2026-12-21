@@ -1362,8 +1362,10 @@ narration`, except where a step says on.
   character in the area, named or not. A `/do look around` or `look <name>
   over` → no talk. One that couldn't be posted → nothing.
 - [ ] `/give` 100 credits → +2 each way; 600 → +12 each way, even if B never
-  wrote. Three gifts of 300 in a row, then a fourth → 6, 6, 6, then 2 (20 a day
-  per pair), then nothing until the next UTC day.
+  wrote. Two gifts of 300 within an hour → 6, 6; a third within the hour →
+  nothing (12 an hour per pair), though the credits still move. An hour after
+  the first → counts again, up to 20 a day, then nothing until the next UTC
+  day. A `/trade` within the same hour → capped the same way, and still done.
 - [ ] `/gm item define id:cell name:Cell value:100`; give one Cell → +2 each
   way; an item worth 0 → +1. A completed `/trade` → by what went both ways. A
   refused give (too heavy, not enough) → nothing.

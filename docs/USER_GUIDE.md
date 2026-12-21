@@ -153,8 +153,10 @@ sheet. The welcome says when this applies to you.
     count.
   - **Exchanging things:** a gift of credits or of an item, or a trade, brings
     you both closer by what it's worth: 1 for every 50 credits, at least 1 and
-    at most 12 each time, up to 20 a day for the two of you. An item counts at
-    the value a GM gave it; a trade counts what went both ways.
+    at most 12 each time. That's up to 12 in any hour and 20 a day for each of
+    you, with each other; past that, gifts and trades still happen but bring you
+    no closer. An item counts at the value a GM gave it; a trade counts what
+    went both ways.
   - **Looking:** your first `/look` at them each day: up to +4, less the
     better you know them. Only you learn from it.
   - So it takes days of play to know someone well. Talking every day, with a

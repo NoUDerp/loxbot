@@ -23,6 +23,13 @@ export const TALK_DAILY = 10;
 export const EXCHANGE_PER = 50;
 export const EXCHANGE_MAX = 12;
 export const EXCHANGE_DAILY = 20;
+/**
+ * And at most this many in any 60 minutes (2026-12-21, the user: "limit the points that can be generated giving gifts
+ * within an hour; giving can still happen but it doesn't increase familiarity when limited"; trades too). A gift of
+ * 1 credit at a time could otherwise give the day's 20 in a minute.
+ */
+export const EXCHANGE_HOURLY = 12;
+const HOUR_MS = 60 * 60_000;
 const GAINS_KEPT_MS = 2 * 86_400_000;
 /** Who was last active where: no longer written (2026-12-21); what's left of it goes within the hour. */
 const ACTIVITY_KEPT_MS = 60 * 60_000;
@@ -66,12 +73,15 @@ export const exchangeGain = (worth: number): number => Math.min(EXCHANGE_MAX, Ma
  * One gain, one way, unless this source and key counted already or today's share for the pair is spent. With no key
  * (a message, an exchange), every one counts: its key is made from the time and the count so far, never a message's.
  */
-function grant(db: Db, userId: string, otherId: string, source: string, key: string | null, points: number, daily: number, now: number): number {
+function grant(db: Db, userId: string, otherId: string, source: string, key: string | null, points: number, daily: number, now: number, hourly?: number): number {
   const day = utcDay(now);
   if (key !== null && db.prepare('SELECT 1 FROM familiarity_gains WHERE user_id = ? AND other_id = ? AND source = ? AND key = ?').get(userId, otherId, source, key)) return 0;
   const today = (db.prepare('SELECT coalesce(sum(points), 0) n FROM familiarity_gains WHERE user_id = ? AND other_id = ? AND source = ? AND day = ?')
     .get(userId, otherId, source, day) as { n: number }).n;
-  const gain = Math.min(points, daily - today);
+  // A rolling hour, when the source has one: what counted in the last 60 minutes, not this clock hour.
+  const lastHour = hourly === undefined ? 0 : (db.prepare('SELECT coalesce(sum(points), 0) n FROM familiarity_gains WHERE user_id = ? AND other_id = ? AND source = ? AND at > ?')
+    .get(userId, otherId, source, now - HOUR_MS) as { n: number }).n;
+  const gain = Math.min(points, daily - today, hourly === undefined ? Infinity : hourly - lastHour);
   if (gain <= 0) return 0;
   const made = (): string => {
     const n = (db.prepare('SELECT count(*) n FROM familiarity_gains WHERE user_id = ? AND other_id = ? AND source = ?').get(userId, otherId, source) as { n: number }).n;
@@ -98,10 +108,10 @@ function quietly<T>(fallback: T, f: () => T): T {
 }
 
 /** Both ways; what `a` gained. */
-const grantPair = (db: Db, a: string, b: string, source: string, key: string | null, points: number, daily: number, now: number): number =>
+const grantPair = (db: Db, a: string, b: string, source: string, key: string | null, points: number, daily: number, now: number, hourly?: number): number =>
   db.transaction(() => {
-    const gained = grant(db, a, b, source, key, points, daily, now);
-    grant(db, b, a, source, key, points, daily, now);
+    const gained = grant(db, a, b, source, key, points, daily, now, hourly);
+    grant(db, b, a, source, key, points, daily, now, hourly);
     return gained;
   })();
 
@@ -136,8 +146,8 @@ function talk(db: Db, userId: string, where: { channelId: string; locationId: st
 
 /**
  * Credits or things that changed hands between two characters here (2026-12-21): a gift, or a trade both agreed to.
- * Both come to know each other by its worth in credits (`exchangeGain`), 20 a day per pair; no need to have spoken
- * first. What `a` gained.
+ * Both come to know each other by its worth in credits (`exchangeGain`), 12 in any hour and 20 a day per pair; no
+ * need to have spoken first. Past a cap the exchange still happened: only this gain stops. What `a` gained.
  */
 export function noteExchange(db: Db, a: string, b: string, worth: number, now: number): number {
   return quietly(0, () => {
@@ -146,7 +156,7 @@ export function noteExchange(db: Db, a: string, b: string, worth: number, now: n
     // Someone who left meanwhile is forgotten; nothing brings them back (review).
     const place = actor?.state === 'active' ? actor.current_location_id : null;
     if (!place || !activeAt(db, b, place)) return 0;
-    return grantPair(db, a, b, 'exchange', null, exchangeGain(worth), EXCHANGE_DAILY, now);
+    return grantPair(db, a, b, 'exchange', null, exchangeGain(worth), EXCHANGE_DAILY, now, EXCHANGE_HOURLY);
   });
 }
 
