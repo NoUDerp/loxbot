@@ -462,7 +462,8 @@ detail of a long `/do` makes it into the line.
   ship", "stow everything" or "take 10 fuel out of the hold" works like `/cargo`.
   Say no number and all of it is moved. It's narrated: others read what one item
   was and how many, or just "their whole pack" or "all the cargo", never the
-  list. Only you're told what didn't fit.
+  list. Only you're told what didn't fit. Away from a starport you're told you
+  need to be at one.
 - **Your profile:** "change my bio" or "set my pronouns" opens the `/profile`
   menus and button on the reply. `/do` never changes your sheet itself.
 - **Looking someone over:** "look Vael over" or "inspect Vael" works like
