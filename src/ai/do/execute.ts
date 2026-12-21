@@ -14,7 +14,7 @@ import type { Db, Loot, MovementDeps, TradeItem } from '../../types.js';
 import { bookSeat, cancelSeat, seatDestination, seatMessage, starportName } from '../../world/departures.js';
 import { formatDeltas } from '../../discord/moodFormat.js';
 import { departFor } from '../../world/depart.js';
-import { cargoItems, moveCargo } from '../../world/cargo.js';
+import { cargoItems, cargoRoom, cargoShips, moveCargo } from '../../world/cargo.js';
 import { beginCharter, charterCost } from '../../world/charter.js';
 import { craft, recipeParts } from '../../world/crafting.js';
 import { corpseContents, lootItem } from '../../world/death.js';
@@ -35,7 +35,7 @@ import type { CheckWhat, DoAction } from './tools.js';
 import { mayShowAct, plainName, visibleLine, type VisibleAct } from './visible.js';
 import { amountChoices, cantCarryRest, countedItem as counted } from '../../lib/amountChoices.js';
 import { summarize } from '../../lib/changeSummary.js';
-import { howManyFit } from '../../world/carry.js';
+import { fitting, howManyFit, unitWeight } from '../../world/carry.js';
 
 export interface DoOutcome {
   /** Whether the game carried the action out. */
@@ -592,8 +592,17 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       if (!ship) return { ok: false, privateReply: 'No ship was chosen.' };
       const load = dir === 'load';
       // Counted now, not when they typed: all of it is all there is, and never more is asked for than that.
-      const have = item ? cargoItems(db, load ? { type: 'player', id: userId } : holdOf(ship.instanceId)).find((i) => sameItem(i.ref, item.ref))?.have ?? 1 : 0;
-      const r = moveCargo(db, userId, ship.instanceId, dir, item ? tradeItem(item, Math.min(action.quantity ?? have, have)) : 'everything', ctx.movement.now());
+      const there = item ? cargoItems(db, load ? { type: 'player', id: userId } : holdOf(ship.instanceId)).find((i) => sameItem(i.ref, item.ref)) : undefined;
+      const have = there?.have ?? 1;
+      let quantity = action.quantity;
+      if (quantity === 'ask') {
+        const now = cargoShips(db, userId).find((s) => s.instanceId === ship.instanceId);
+        const amounts = there && now ? amountChoices(have, fitting(cargoRoom(db, userId, now, dir), unitWeight(db, there.itemId), have), load ? 'fit' : undefined) : [];
+        const n = amounts.length ? await ctx.ask.choice(`How many ${there!.name}?`, amounts.map((a) => a.label)) : null;
+        if (amounts.length && n === null) return { ok: false, privateReply: 'You leave it where it is (no answer).' };
+        quantity = n === null ? 1 : amounts[n]?.value ?? 1;
+      }
+      const r = moveCargo(db, userId, ship.instanceId, dir, item ? tradeItem(item, Math.min(quantity ?? have, have)) : 'everything', ctx.movement.now());
       if (!r.ok) return { ok: false, privateReply: `Cannot ${dir}: ${r.reason ?? 'not possible'}` };
       const all = r.left.length === 0;
       const lot = load ? (all ? 'their whole pack' : 'part of their pack') : all ? 'all the cargo' : 'part of the cargo';

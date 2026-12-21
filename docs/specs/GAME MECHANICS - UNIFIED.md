@@ -33,8 +33,9 @@ location you currently occupy.
   question disappears after a minute. The result still comes back privately.
   Some questions stay private, as a dropdown on your own reply (◀️ ▶️ page
   through long lists): any that would list **your own belongings** — `/drop`,
-  `/give`, `/sell`, `/craft`, `/trade`'s "offer what?", and `/charter`'s ship
-  pick — `/room enter`'s room pick (it would show which rooms you can get into),
+  `/give`, `/sell`, `/craft`, `/trade`'s "offer what?", `/charter`'s ship
+  pick and everything `/cargo` asks — any "How many?" (it can say how many
+  you're able to carry), `/room enter`'s room pick (it would show which rooms you can get into),
   and `/steal`'s "take what?" (a public question would announce the theft
   and list the victim's belongings). `/trade`'s "Accept?" is still asked in the
   channel, because the other player answers it, and it names only the item on
@@ -492,11 +493,11 @@ location you currently occupy.
       can be bought: a shop restocking shows what is fully back. Two characters with one name
       are told apart as "Vael (1)", "Vael (2)".
   - **Seen acts (2026-12-19).** Looking around, looking someone over and the
-    checks (pack, credits, map, sky, wanted notices) post a short code-written
+    checks (pack, credits, map, sky, wanted notices, a ship's hold) post a short code-written
     line in small grey text: "*Vael looks around.*", "*Vael looks Kestrel
     over.*", "*Vael rummages through a pack.*", "*Vael checks a credit chit.*",
     "*Vael studies a map.*", "*Vael glances at the sky.*", "*Vael scans the
-    wanted notices.*" (no pronouns). No AI; the private answer is unchanged
+    wanted notices.*", "*Vael looks over a cargo manifest.*" (no pronouns). No AI; the private answer is unchanged
     and never posted. At most once per 10 minutes per player, per kind of act,
     per place (a look at someone: per character); within that, private only.
     Counted when the act works (in memory: a restart forgets). The line isn't

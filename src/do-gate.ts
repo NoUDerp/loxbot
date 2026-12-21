@@ -200,7 +200,7 @@ const ownShip = (db: Db) => {
 const loadedShip = (db: Db) => {
   ownShip(db);
   defineItem(db, { id: 'fuel', name: 'Fuel', description: '', rarity: 'common', value: 5, kind: 'fuel', is_unique: 0 });
-  const [scout] = listInstances(db, 'player', ACTOR);
+  const scout = listInstances(db, 'player', ACTOR).find((i) => i.item_id === 'scout')!;
   giveItem(db, holdOf(scout.instance_id), 'fuel', 20, 0);
   giveItem(db, holdOf(scout.instance_id), 'data-shard', 3, 0);
 };

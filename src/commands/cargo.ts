@@ -3,8 +3,8 @@ import { askAmount } from '../discord/askAmount.js';
 import { askChoice } from '../discord/reactionPrompt.js';
 import { getDb } from '../db/connection.js';
 import { getPlayer } from '../db/repositories/players.js';
-import { cargoItems, cargoProblem, cargoShips, moveCargo, SHIP_IN_SHIP, type CargoItem, type CargoShip } from '../world/cargo.js';
-import { carryLimit, fitting, kg, kgOf, unitWeight, weightOf } from '../world/carry.js';
+import { cargoItems, cargoProblem, cargoRoom, cargoShips, moveCargo, SHIP_IN_SHIP, type CargoItem, type CargoShip } from '../world/cargo.js';
+import { fitting, kg, kgOf, unitWeight, weightOf } from '../world/carry.js';
 import { holderContents, holdOf } from '../world/inventory.js';
 import { cargoText, movedText } from '../world/playerInfo.js';
 import type { Command, TradeItem } from '../types.js';
@@ -77,8 +77,7 @@ const cargo: Command = {
 
     let what: TradeItem | 'everything' = item?.ref ?? 'everything';
     if (item && what !== 'everything' && what.kind === 'stack') {
-      const room = load ? ship.holdG - weightOf(db, holdOf(ship.instanceId)) : carryLimit(db, userId) - weightOf(db, pack);
-      const qty = await askAmount(interaction, item.name, item.have, fitting(room, unitWeight(db, item.itemId), item.have), load ? 'fit' : undefined);
+      const qty = await askAmount(interaction, item.name, item.have, fitting(cargoRoom(db, userId, ship, dir), unitWeight(db, item.itemId), item.have), load ? 'fit' : undefined);
       if (qty === null) { await timedOut(); return; }
       what = { ...what, qty };
     }

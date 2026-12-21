@@ -69,6 +69,13 @@ describe('/do load and unload: when they are offered (2026-12-21)', () => {
     expect(names(tools())).toEqual(['unload_ship']);
   });
 
+  it('a ship is never cargo, even one of a type that is not unique (review)', () => {
+    const { db, params } = setup();
+    defineItem(db, { id: 'skiff', name: 'Skiff', description: '', rarity: 'common', value: 1, kind: 'ship', is_unique: 0 });
+    giveItem(db, PACK, 'skiff', 2, NOW);
+    expect(params('load_ship')!.properties.item.enum).toEqual(['everything', 'Ferrite Ore']);
+  });
+
   it('works where there is only one starport, though there is nowhere to fly', () => {
     const { tools } = setup(1, PORT, [PORT]);
     expect(names(tools())).toEqual(['load_ship']);
@@ -121,7 +128,7 @@ describe('/do load and unload: what is read from the call', () => {
     expect(parse('load_ship', { item: 'Ferrite Ore', quantity: 3, manner: 'grunting' })).toMatchObject({ quantity: 3, manner: 'grunting' });
     expect(parse('load_ship', { item: 'Ferrite Ore', quantity: 'all' })).toMatchObject({ quantity: null });
     // A number that makes no sense is never taken to mean all of it (review).
-    for (const quantity of [0, -2, 2.5, '0', 'half']) expect(parse('load_ship', { item: 'Ferrite Ore', quantity })).toEqual({ kind: 'invalid', reason: 'unusable quantity' });
+    for (const quantity of [0, -2, 2.5, '0', 'half']) expect(parse('load_ship', { item: 'Ferrite Ore', quantity })).toMatchObject({ kind: 'cargo', item: { display: 'Ferrite Ore' }, quantity: 'ask' });
     expect(parse('unload_ship', { item: 'Data Shard', quantity: 2 })).toMatchObject({ kind: 'cargo', dir: 'unload', item: { display: 'Data Shard' }, quantity: 2, ship });
     // Nothing named is never taken to mean everything, and each side has its own things.
     expect(parse('load_ship', {})).toEqual({ kind: 'invalid', reason: 'unknown item' });
@@ -222,6 +229,20 @@ describe('/do load and unload: what happens, and who reads what', () => {
     const deps: MovementDeps = { db, now: () => NOW, grantView: async () => {}, revokeView: async () => {}, announce: async () => {}, schedule: () => {}, cancel: () => {} };
     expect(await executeDoAction(s, action, { movement: deps, now: NOW, rng: () => 0.5, ask: { choice: async () => 0, yesNo: async () => true }, hooks: evalHooks() }))
       .toEqual({ ok: false, privateReply: "Cannot unload: That isn't in the hold." });
+  });
+
+  it('a number that makes no sense is asked for, up to what fits; no answer moves nothing (review)', async () => {
+    const { db, ids, parse, scene } = setup();
+    setShipSpec(db, { item_id: 'scout', fuel_multiplier: 1, speed_multiplier: 1, hold_g: 3_000 });
+    const asked: string[] = [];
+    const go = (pick: (labels: string[]) => number | null) => executeDoAction(scene(), parse('load_ship', { item: 'Ferrite Ore', quantity: 0 }) as RunnableAction, {
+      movement: { db, now: () => NOW, grantView: async () => {}, revokeView: async () => {}, announce: async () => {}, schedule: () => {}, cancel: () => {} },
+      now: NOW, rng: () => 0.5, ask: { choice: async (q, labels) => { asked.push(`${q} ${labels.join(' | ')}`); return pick(labels); }, yesNo: async () => true }, hooks: evalHooks(),
+    });
+    expect(await go(() => null)).toEqual({ ok: false, privateReply: 'You leave it where it is (no answer).' });
+    expect(inHold(db, ids[0], 'ferrite-ore')).toBe(0);
+    expect((await go((labels) => labels.length - 1)).privateReply).toBe('Loaded onto your Scout: 3× Ferrite Ore. No room in the hold for the rest: Ferrite Ore.');
+    expect(asked).toEqual(Array(2).fill('How many Ferrite Ore? One | Half (2) | As many as fit (3)'));
   });
 
   it('names with markdown in them are shown as typed', async () => {

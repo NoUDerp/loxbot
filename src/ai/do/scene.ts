@@ -14,7 +14,7 @@ import { listCorpsesAt } from '../../db/repositories/corpses.js';
 import { listRoomKeys, listRoomsAt, listRoomsOwnedAt } from '../../db/repositories/rooms.js';
 import { canEnterRoom, ROOM_NAME_MAX } from '../../world/rooms.js';
 import { currentRoom } from '../../world/roomPresence.js';
-import { cargoProblem, cargoShips } from '../../world/cargo.js';
+import { cargoItems, cargoProblem, cargoShips } from '../../world/cargo.js';
 import { charterableDestinations, ownedShips, type OwnedShip } from '../../world/charter.js';
 import { availableRecipes, recipeParts } from '../../world/crafting.js';
 import { availableEncounters } from '../../world/encounters.js';
@@ -187,6 +187,7 @@ export const sameItem = (a: ItemRef, b: ItemRef): boolean =>
 function cargoAt(db: Db, userId: string, carrying: SceneItem[]): SceneCargo | undefined {
   const ships = cargoShips(db, userId);
   if (ships.length === 0 || cargoProblem(db, userId)) return undefined;
+  const cargo = cargoItems(db, { type: 'player', id: userId });
   const holds = ships.map((s) => held(db, holdOf(s.instanceId)));
   const all: SceneItem[] = [];
   for (const i of holds.flat()) {
@@ -198,8 +199,8 @@ function cargoAt(db: Db, userId: string, carrying: SceneItem[]): SceneCargo | un
   const nameOf = (i: SceneItem) => stowed.find((x) => sameItem(x.ref, i.ref))!.name;
   return {
     ships: ships.map((s, n) => ({ instanceId: s.instanceId, name: s.name, label: s.label, hold: holds[n].map((i) => ({ ...i, name: nameOf(i) })) })),
-    // A ship can't go into a ship.
-    loadable: carrying.filter((i) => i.ref.kind === 'stack' || !ships.some((s) => sameItem(i.ref, { kind: 'instance', instanceId: s.instanceId }))),
+    // As /cargo: a ship can't go into a ship.
+    loadable: carrying.filter((i) => cargo.some((c) => sameItem(c.ref, i.ref))),
     stowed,
   };
 }

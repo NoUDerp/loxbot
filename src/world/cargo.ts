@@ -43,6 +43,11 @@ export function cargoItems(db: Db, from: Holder): CargoItem[] {
   ];
 }
 
+/** The grams there's room for, moving that way: in the ship's hold, or in their pack. */
+export function cargoRoom(db: Db, userId: string, ship: Pick<CargoShip, 'instanceId' | 'holdG'>, dir: 'load' | 'unload'): number {
+  return dir === 'load' ? ship.holdG - weightOf(db, holdOf(ship.instanceId)) : carryLimit(db, userId) - weightOf(db, { type: 'player', id: userId });
+}
+
 /** Suggestions for `/cargo`'s `item:`: their pack, or what's in any of their ships. */
 export function cargoItemChoices(db: Db, userId: string, dir: string, typed: string): { name: string; value: string }[] {
   const from: Holder[] = dir === 'load' ? [{ type: 'player', id: userId }] : cargoShips(db, userId).map((s) => holdOf(s.instanceId));
@@ -87,7 +92,7 @@ export function moveCargo(db: Db, userId: string, shipId: number, dir: 'load' | 
     const pack: Holder = { type: 'player', id: userId };
     const hold = holdOf(shipId);
     const [from, to] = load ? [pack, hold] : [hold, pack];
-    const room = () => (load ? ship.holdG - weightOf(db, hold) : carryLimit(db, userId) - weightOf(db, pack));
+    const room = () => cargoRoom(db, userId, ship, dir);
     const move = (item: { ref: TradeItem; name: string }, qty: number) => {
       const r = item.ref.kind === 'stack'
         ? moveStack(db, from, to, item.ref.itemId, qty)

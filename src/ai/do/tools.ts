@@ -71,7 +71,7 @@ export type DoAction =
    * Things moved between their pack and their own ship's hold (2026-12-21, as /cargo). `item` null: everything;
    * `quantity` null: all of it; `ship` null: asked, as more than one could be meant.
    */
-  | { kind: 'cargo'; dir: 'load' | 'unload'; item: SceneItem | null; quantity: number | null; ship: SceneCargoShip | null; manner?: string }
+  | { kind: 'cargo'; dir: 'load' | 'unload'; item: SceneItem | null; quantity: number | null | 'ask'; ship: SceneCargoShip | null; manner?: string }
   /** A private look-up (2026-12-18): the command's own text, never narrated. */
   | { kind: 'check'; what: CheckWhat }
   /** Another character here, looked over as `/look` does (2026-12-17). Private, so never narrated: no "how or why". */
@@ -418,10 +418,9 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
       const dir = name === 'load_ship' ? 'load' as const : 'unload' as const;
       const item = norm(a.item) === EVERYTHING ? null : pick(dir === 'load' ? c.loadable : c.stowed, a.item);
       if (item === undefined) return { kind: 'invalid', reason: 'unknown item' };
-      // No number is all of it; one that makes no sense isn't.
+      // No number is all of it; one that makes no sense isn't: they're asked.
       const all = a.quantity === undefined || a.quantity === null || ['', 'all', EVERYTHING].includes(norm(a.quantity));
-      const quantity = all ? null : amount(a.quantity);
-      if (item && !all && quantity === null) return { kind: 'invalid', reason: 'unusable quantity' };
+      const quantity = all ? null : amount(a.quantity) ?? 'ask' as const;
       const able = cargoShipsFor(scene, dir, item);
       const cargo = (ship: SceneCargoShip | null): DoAction => withManner({ kind: 'cargo', dir, item, quantity: item ? quantity : null, ship });
       if (c.ships.length > 1 && text(a.ship)) {

@@ -782,7 +782,8 @@ Pure; `now`/`rng` injected; no discord.js.
   too few with empty holds; no command sells a unique item yet).
 - **cargo.ts** (2026-12-21) — `cargoShips(db,userId)` (every ship on them:
   `{instanceId, name, label, holdG}`; no spec → 10,000 kg), `cargoItems(db,holder)`
-  (never a ship out of a pack), `cargoItemChoices` (autocomplete), `cargoProblem`
+  (never a ship out of a pack), `cargoItemChoices` (autocomplete), `cargoRoom`
+  (grams free, either way), `cargoProblem`
   (travelling, imprisoned, not at a starport), `moveCargo(db,userId,shipId,dir,
   TradeItem|'everything',now)` → `CargoResult {ok, reason?, moved, left}` (all
   checked again inside one transaction), `settleItemType(db,itemId)` (`/gm item
@@ -1660,8 +1661,8 @@ the content-safety layer (§7c) before it is posted.
       - **Tools:** `load_ship` and `unload_ship` `{item, quantity?, ship?,
         manner?}`, two tools so that each `item` enum lists only what can go that
         way. `everything` is an enum value, never a left-out item (a forgotten
-        name would move the whole pack); a senseless `quantity` is invalid, not
-        all; `clarify` gains `quantity` with `cargo`, for a number said before
+        name would move the whole pack); a senseless `quantity` is `'ask'`, not all:
+        `execute` asks "How many?"; `clarify` gains `quantity` with `cargo`, for a number said before
         the item was settled. `ship` only with several. `check`'s
         `what` and description gain `cargo` only with `ownsShip`. Both are in
         clarify's `ACTIONS`.
