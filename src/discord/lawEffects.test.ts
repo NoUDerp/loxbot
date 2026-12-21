@@ -89,6 +89,24 @@ describe('the law after-effects shared by the commands and /do', () => {
     expect(await hooks.askOther('doran', 'nowhere', 'q', 1000)).toBe('unavailable');
   });
 
+  it('a trade question withdrawn by a newer /do: deleted, and read as expired (2026-12-21)', async () => {
+    const db = buildWorld();
+    let deleted = false;
+    const message = {
+      react: async () => {}, edit: async () => {}, delete: async () => { deleted = true; },
+      createReactionCollector: () => ({ on: () => {}, stop: () => {} }),
+    };
+    const channel = { isSendable: () => true, send: async () => message };
+    const client = { channels: { fetch: async () => channel } } as unknown as Client;
+    const hooks = doHooks(client, null, db, {} as MovementDeps, sinks().s);
+    const stop = new AbortController();
+    const pending = hooks.askOther('doran', 'main-complex', 'Accept?', 120_000, stop.signal);
+    await new Promise((r) => setTimeout(r, 0));
+    stop.abort();
+    expect(await pending).toBe('timeout');
+    expect(deleted).toBe(true);
+  });
+
   it("/do's accusation is announced where the two are, a room's thread in a room; the mod feed still names the place (review, 2026-12-20)", async () => {
     const db = buildWorld();
     const { s, calls } = sinks();

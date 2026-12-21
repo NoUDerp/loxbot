@@ -133,6 +133,39 @@ describe('runReactionPrompt', () => {
     expect(await pending).toEqual({ status: 'answered', index: 24 });
   });
 
+  it('stops when told to (a newer /do, 2026-12-21), and deletes the question', async () => {
+    const { send, state } = fakeMessage();
+    const stop = new AbortController();
+    const pending = runReactionPrompt(send, 'u1', 'Accept?', null, 60_000, stop.signal);
+    await tick();
+    stop.abort();
+    expect(await pending).toEqual({ status: 'cancelled' });
+    expect(state.deleted).toBe(true);
+  });
+
+  it('a stop while the question is being posted still stops it, and deletes it (review)', async () => {
+    const { send, state } = fakeMessage();
+    let posted: () => void = () => {};
+    const slowSend = vi.fn(async (payload: PromptPayload) => { await new Promise<void>((r) => { posted = r; }); return send(payload); });
+    const stop = new AbortController();
+    const pending = runReactionPrompt(slowSend, 'u1', 'Accept?', null, 60_000, stop.signal);
+    await tick();
+    stop.abort();
+    posted();
+    expect(await pending).toEqual({ status: 'cancelled' });
+    expect(state.deleted).toBe(true);
+  });
+
+  it('an answer that came first wins over a stop', async () => {
+    const { send, click } = fakeMessage();
+    const stop = new AbortController();
+    const pending = runReactionPrompt(send, 'u1', 'Accept?', null, 60_000, stop.signal);
+    await tick();
+    click(YES, 'u1');
+    stop.abort();
+    expect(await pending).toEqual({ status: 'answered', index: 0 });
+  });
+
   it('times out and still deletes the question', async () => {
     const { send, state } = fakeMessage();
     expect(await runReactionPrompt(send, 'u1', 'Pick', items(2), 5)).toEqual({ status: 'timeout' });
@@ -150,12 +183,13 @@ describe('runReactionPrompt', () => {
 });
 
 /** A slash-command interaction with a channel the bot can (or cannot) post in. */
-function fakeInteraction(options: { canPost?: boolean; componentAnswer?: Record<string, unknown> | null } = {}) {
+function fakeInteraction(options: { canPost?: boolean; componentAnswer?: Record<string, unknown> | null; hang?: boolean } = {}) {
   const fake = fakeMessage();
   const replies: { content?: string; components?: unknown[] }[] = [];
   const componentMessage = {
     delete: vi.fn(async () => {}),
     awaitMessageComponent: vi.fn(async ({ filter }: { filter: (i: { user: { id: string } }) => boolean }) => {
+      if (options.hang) return new Promise(() => {});
       const answer = options.componentAnswer;
       if (!answer || !filter(answer as never)) throw new Error('time');
       return answer;
@@ -210,6 +244,51 @@ describe('askChoice / askYesNo', () => {
     expect(fake.send).not.toHaveBeenCalled();
     expect(replies[0].components).toHaveLength(1);
     expect(replies.at(-1)?.components).toEqual([]);
+  });
+
+  it('a private question stops when told to: no answer, the reply cleared (2026-12-21)', async () => {
+    const { interaction, replies } = fakeInteraction({ hang: true });
+    const stop = new AbortController();
+    const pending = askYesNo(interaction, 'Give 20 credits to Vael?', { private: true, signal: stop.signal });
+    await tick();
+    stop.abort();
+    expect(await pending).toBeNull();
+    expect(replies.at(-1)).toEqual({ content: '…', components: [] });
+  });
+
+  it('a private question stopped while it is being posted: no answer, the reply cleared (review)', async () => {
+    const { interaction, raw, replies } = fakeInteraction({ hang: true });
+    const edit = raw.editReply.getMockImplementation()!;
+    let posted: () => void = () => {};
+    raw.editReply.mockImplementationOnce(async (payload) => { await new Promise<void>((r) => { posted = r; }); return edit(payload); });
+    const stop = new AbortController();
+    const pending = askYesNo(interaction, 'Give 20 credits to Vael?', { private: true, signal: stop.signal });
+    await tick();
+    stop.abort();
+    posted();
+    expect(await Promise.race([pending, new Promise((r) => setTimeout(() => r('still waiting'), 50))])).toBeNull();
+    expect(replies.at(-1)).toEqual({ content: '…', components: [] });
+  });
+
+  it('a channel question stops without being asked again privately', async () => {
+    const { interaction, raw, fake } = fakeInteraction();
+    const stop = new AbortController();
+    const pending = askChoice(interaction, 'Take what?', choices, { signal: stop.signal });
+    await tick();
+    stop.abort();
+    expect(await pending).toBeNull();
+    expect(fake.state.deleted).toBe(true);
+    expect(raw.followUp).not.toHaveBeenCalled();
+    expect(raw.editReply).toHaveBeenCalledTimes(1); // only the pointer to the question
+  });
+
+  it('already stopped: nothing is asked', async () => {
+    const { interaction, raw, fake } = fakeInteraction();
+    const stop = new AbortController();
+    stop.abort();
+    expect(await askYesNo(interaction, 'Sure?', { private: true, signal: stop.signal })).toBeNull();
+    expect(raw.editReply).not.toHaveBeenCalled();
+    expect(fake.send).not.toHaveBeenCalled();
   });
 
   it("ignores a click on another of the reply's buttons, such as /do's Try again (review)", async () => {

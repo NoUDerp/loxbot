@@ -1,4 +1,5 @@
-import { SlashCommandBuilder } from 'discord.js';
+import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js';
+import type { DoAsk } from '../ai/do/execute.js';
 import { asksForGuide, type DoMode } from '../ai/do/guide.js';
 import { getAiClients } from '../ai/llmClient.js';
 import { PLAYER_TEXT_MAX_CHARS } from '../ai/safety/guard.js';
@@ -10,6 +11,17 @@ import { doHooks } from '../discord/lawEffects.js';
 import { buildMovementDeps } from '../discord/movementDeps.js';
 import { askChoice, askYesNo } from '../discord/reactionPrompt.js';
 import type { Command } from '../types.js';
+
+/**
+ * A /do's questions, on the player's private reply. A newer /do's stop reaches them through
+ * `signal` (2026-12-21): without it, a dismissed question held /do for its full minute.
+ */
+export function doAskFor(interaction: ChatInputCommandInteraction): DoAsk {
+  return {
+    choice: (question, labels, signal) => askChoice(interaction, question, labels.map((label, value) => ({ label, value })), { private: true, signal }),
+    yesNo: (question, signal) => askYesNo(interaction, question, { private: true, signal }),
+  };
+}
 
 /** `/rp` and `/roleplay` (2026-12-19): roleplay only. Every other name runs as `/do`. */
 const RP_COMMANDS = new Set(['rp', 'roleplay']);
@@ -48,10 +60,7 @@ const doCommand: Command = {
         hooks: doHooks(interaction.client, interaction.guild, db, movement),
         // The command's own name, fixed for every attempt: a Try again of /rp is still /rp.
         mode,
-        ask: {
-          choice: (question, labels) => askChoice(interaction, question, labels.map((label, value) => ({ label, value })), { private: true }),
-          yesNo: (question) => askYesNo(interaction, question, { private: true }),
-        },
+        ask: doAskFor(interaction),
         post: channelPoster(interaction.client.channels, db),
         typedIn: interaction.channelId,
       });

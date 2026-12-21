@@ -4,7 +4,7 @@ import { ACTOR, NOW, buildWorld } from '../doEval/world.js';
 import type { AiClients, Completer } from '../llmClient.js';
 import { getNarrationUsage, setAiBlocked, setNarrationDailyCap, setNarrationEnabled, setNarrationPlayerHourly } from '../narration.js';
 import { recordFlag, FLAGS_TO_PAUSE } from '../safety/strikes.js';
-import { DO_COOLDOWN_MS, GATE_REPLIES, openDoGate, withDoGate } from './gate.js';
+import { DO_COOLDOWN_MS, GATE_REPLIES, openDoGate, supersedeWaitingDo, withDoGate } from './gate.js';
 import { TEMPLATES } from './prompts.js';
 
 function clients(ready = true): AiClients {
@@ -55,6 +55,58 @@ describe('openDoGate', () => {
     expect(openDoGate(db, ACTOR, clients(), NOW + DO_COOLDOWN_MS).ok).toBe(true);
     // Another player isn't held up.
     expect(openDoGate(db, 'vael', clients(), NOW).ok).toBe(true);
+  });
+
+  it("says when it's busy, so /do can see whether the one in flight is only waiting (2026-12-21)", () => {
+    const db = world();
+    expect(openDoGate(db, ACTOR, clients(), NOW).ok).toBe(true);
+    expect(openDoGate(db, ACTOR, clients(), NOW + DO_COOLDOWN_MS)).toMatchObject({ ok: false, busy: true });
+    expect(openDoGate(db, ACTOR, clients(), NOW + 1000)).not.toHaveProperty('busy');
+  });
+
+  it('stops a /do only while it waits on an answer, and settles once its slot is free', async () => {
+    const db = world();
+    const g = openDoGate(db, ACTOR, clients(), NOW) as Extract<ReturnType<typeof openDoGate>, { ok: true }>;
+    // Thinking or acting: nothing to stop.
+    expect(supersedeWaitingDo(db, ACTOR, NOW + DO_COOLDOWN_MS)).toBeNull();
+    let stopped = 0;
+    const doneWaiting = g.waiting(() => { stopped++; });
+    doneWaiting();
+    expect(supersedeWaitingDo(db, ACTOR, NOW + DO_COOLDOWN_MS)).toBeNull(); // an answer came: waiting no more
+    g.waiting(() => { stopped++; });
+    const spent = getNarrationUsage(db, NOW).count;
+    const freed = supersedeWaitingDo(db, ACTOR, NOW + DO_COOLDOWN_MS);
+    expect(freed).not.toBeNull();
+    expect(getNarrationUsage(db, NOW).count).toBe(spent); // the new /do spends when its gate opens, not here
+    expect(stopped).toBe(1);
+    expect(supersedeWaitingDo(db, ACTOR, NOW + DO_COOLDOWN_MS)).toBeNull(); // stopped once, not twice
+    let settled = false;
+    void freed!.then(() => { settled = true; });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    g.release();
+    await freed;
+    expect(openDoGate(db, ACTOR, clients(), NOW + DO_COOLDOWN_MS).ok).toBe(true);
+    expect(supersedeWaitingDo(db, 'vael', NOW)).toBeNull();
+  });
+
+  it("leaves the waiting /do alone when the new one couldn't run: its hourly share, or the day's, is spent (review)", () => {
+    const db = world();
+    setNarrationPlayerHourly(db, 1);
+    const g = openDoGate(db, ACTOR, clients(), NOW) as Extract<ReturnType<typeof openDoGate>, { ok: true }>;
+    let stopped = 0;
+    g.waiting(() => { stopped++; });
+    expect(supersedeWaitingDo(db, ACTOR, NOW + DO_COOLDOWN_MS)).toBe('limit');
+    expect(stopped).toBe(0);
+    const capped = world();
+    setNarrationDailyCap(capped, 4); // a share of 1 per player
+    const h = openDoGate(capped, ACTOR, clients(), NOW) as Extract<ReturnType<typeof openDoGate>, { ok: true }>;
+    h.waiting(() => { stopped++; });
+    expect(supersedeWaitingDo(capped, ACTOR, NOW + DO_COOLDOWN_MS)).toBe('limit');
+    expect(stopped).toBe(0);
+    const usage = getNarrationUsage(capped, NOW).count;
+    expect(supersedeWaitingDo(capped, ACTOR, NOW + DO_COOLDOWN_MS)).toBe('limit');
+    expect(getNarrationUsage(capped, NOW).count).toBe(usage); // a look, never a spend
   });
 
   it('spends one unit of the narration counters, and stops at the hourly quota or the daily share', () => {

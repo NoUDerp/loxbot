@@ -78,10 +78,12 @@ export function doHooks(client: Client, guild: Guild | null, db: Db, movement: M
     apprehended: (by, target, res) => afterApprehend(db, sinks, movement, by, target, res),
     paidFine: (userId, res) => afterPayFine(db, sinks, userId, res),
     room: roomHooks(client, db),
-    askOther: async (userId, locationId, question, timeoutMs) => {
+    askOther: async (userId, locationId, question, timeoutMs, signal) => {
       const channel = await sendable(client, locationId);
       if (!channel) return 'unavailable';
-      const out = await runReactionPrompt(async (payload) => (await channel.send(payload)) as unknown as PromptMessage, userId, question, null, timeoutMs);
+      const out = await runReactionPrompt(async (payload) => (await channel.send(payload)) as unknown as PromptMessage, userId, question, null, timeoutMs, signal);
+      // Withdrawn by a newer /do (2026-12-21): the question is deleted, as when the offer expires.
+      if (out.status === 'cancelled') return 'timeout';
       return out.status === 'answered' ? (out.index === 0 ? 'yes' : 'no') : out.status;
     },
   };

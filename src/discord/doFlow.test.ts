@@ -1,20 +1,20 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DO_COOLDOWN_MS, GATE_REPLIES } from '../ai/do/gate.js';
 import { TEMPLATES } from '../ai/do/prompts.js';
 import { ACTOR, NOW, buildWorld, evalHooks } from '../ai/doEval/world.js';
 import type { AiClients, Completer, ToolReply } from '../ai/llmClient.js';
-import { setAiBlocked, setNarrationEnabled } from '../ai/narration.js';
+import { setAiBlocked, setNarrationEnabled, setNarrationPlayerHourly } from '../ai/narration.js';
 import { listAudit } from '../db/repositories/aiAudit.js';
 import type { MovementDeps } from '../types.js';
 import { addDiscovery } from '../db/repositories/playerDiscoveries.js';
-import { setPlayerLocation } from '../db/repositories/players.js';
+import { getBalance, setPlayerLocation } from '../db/repositories/players.js';
 import { addFamiliarity, getFamiliarity, INTERACT_GAIN, noteActivity, TOGETHER_GAIN } from '../world/familiarity.js';
 import { getBooking } from '../db/repositories/shuttleBookings.js';
 import { createRoute } from '../db/repositories/transitRoutes.js';
 import { upsertLocation } from '../db/repositories/locations.js';
 import { upsertEdge } from '../db/repositories/routes.js';
 import { inventoryText, mapParts } from '../world/playerInfo.js';
-import { channelPoster, NOT_POSTED, performDo, performDoGuide, performDoOutcome, type DoFlowDeps } from './doFlow.js';
+import { channelPoster, NOT_POSTED, performDo, performDoGuide, performDoOutcome, SUPERSEDE_WAIT_MS, type DoFlowDeps } from './doFlow.js';
 import { recentSceneLines } from '../db/repositories/sceneLines.js';
 import { describeScene } from '../ai/do/execute.js';
 import { doGuide } from '../ai/do/guide.js';
@@ -429,5 +429,180 @@ describe('/do in a private room (2026-12-20)', () => {
     enterRoomPresence(t.db, ACTOR, 't-den', NOW);
     expect(await performDo(t.deps)).toBe('');
     expect(t.posts).toEqual(['t-den: Kestrel waves at Vael across the room.']);
+  });
+});
+
+describe('a newer /do stops one waiting on an answer (2026-12-21)', () => {
+  /** A question that waits until answered with `answer`, or stopped (no answer). */
+  function waitingAsk() {
+    let answer: (v: boolean | null) => void = () => {};
+    const signals: AbortSignal[] = [];
+    const yesNo = (_q: string, signal?: AbortSignal) => new Promise<boolean | null>((resolve) => {
+      answer = resolve;
+      if (signal) { signals.push(signal); signal.addEventListener('abort', () => resolve(null), { once: true }); }
+    });
+    return { ask: { choice: async () => null, yesNo }, answer: (v: boolean) => answer(v), signals };
+  }
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+  const giveCredits = clients({ name: 'give_credits', args: { person: 'Vael', amount: 20 }, raw: '' }, null);
+  const wave = clients({ name: 'roleplay', args: { summary: 'Kestrel waves.' }, raw: '' }, 'Kestrel waves.');
+
+  it('the waiting one ends as no answer, nothing given; the new one runs', async () => {
+    const q = waitingAsk();
+    const { db, deps, posts, tick } = setup({ text: 'give vael 20 credits', ai: giveCredits, ask: q.ask });
+    const before = [getBalance(db, ACTOR), getBalance(db, 'vael')];
+    const first = performDoOutcome(deps);
+    await flush();
+    tick(DO_COOLDOWN_MS + 1);
+    const second = await performDoOutcome({ ...deps, text: 'wave', ai: wave });
+    const stopped = await first;
+    expect(stopped.reply).toBe(`${TEMPLATES.timedOut}\n${TEMPLATES.superseded}`);
+    expect(q.signals[0].aborted).toBe(true);
+    expect([getBalance(db, ACTOR), getBalance(db, 'vael')]).toEqual(before);
+    expect(second.reply).toBe('');
+    expect(posts.at(-1)).toContain('Kestrel waves.');
+  });
+
+  it('a list question left open (the reported case: "which of these?") ends as no answer; the new one runs', async () => {
+    const signals: AbortSignal[] = [];
+    const choice = (_q: string, _labels: string[], signal?: AbortSignal) => new Promise<number | null>((resolve) => {
+      if (signal) { signals.push(signal); signal.addEventListener('abort', () => resolve(null), { once: true }); }
+    });
+    const clarify = clients({ name: 'clarify', args: { action: 'steal', options: ['Vael', 'Doran'] }, raw: '' }, null);
+    const { deps, posts, tick } = setup({ text: 'give 100 credits to someone', ai: clarify, ask: { choice, yesNo: async () => null } });
+    const first = performDoOutcome(deps);
+    await flush();
+    tick(DO_COOLDOWN_MS + 1);
+    const second = await performDoOutcome({ ...deps, text: 'wave', ai: wave });
+    expect((await first).reply).toBe(`${TEMPLATES.timedOut}\n${TEMPLATES.superseded}`);
+    expect(signals[0].aborted).toBe(true);
+    expect(second.reply).toBe('');
+    expect(posts.at(-1)).toContain('Kestrel waves.');
+  });
+
+  it("one still thinking is left alone: the new one hears it's under way", async () => {
+    let think: () => void = () => {};
+    const slow = clients({ name: 'roleplay', args: { summary: 'Kestrel waves.' }, raw: '' }, 'Kestrel waves.');
+    const answerWith = slow.narrator.withTools!;
+    slow.narrator.withTools = async (...args) => { await new Promise<void>((r) => { think = r; }); return answerWith(...args); };
+    const { deps, tick } = setup({ text: 'wave', ai: slow });
+    const first = performDoOutcome(deps);
+    await flush();
+    tick(DO_COOLDOWN_MS + 1);
+    expect((await performDoOutcome({ ...deps, text: 'wave again', ai: wave })).reply).toBe(TEMPLATES.busy);
+    think();
+    expect((await first).reply).toBe('');
+  });
+
+  it('the wait between /dos still applies, and an answer given after it stands', async () => {
+    const q = waitingAsk();
+    const { db, deps, tick } = setup({ text: 'give vael 20 credits', ai: giveCredits, ask: q.ask });
+    const before = getBalance(db, 'vael');
+    const first = performDoOutcome(deps);
+    await flush();
+    tick(5_000);
+    expect((await performDoOutcome({ ...deps, text: 'wave', ai: wave })).reply).toBe(TEMPLATES.cooldown(10));
+    expect(q.signals[0].aborted).toBe(false);
+    q.answer(true);
+    expect((await first).reply).not.toContain(TEMPLATES.superseded);
+    expect(getBalance(db, 'vael')).toBe(before + 20);
+  });
+
+  it('an answer that came first stands, and the new one hears the first is under way', async () => {
+    const q = waitingAsk();
+    let narrate: () => void = () => {};
+    const ai = clients({ name: 'give_credits', args: { person: 'Vael', amount: 20 }, raw: '' }, 'Kestrel hands Vael some credits.');
+    const write = ai.narrator.detailed!;
+    ai.narrator.detailed = async (...args) => { await new Promise<void>((r) => { narrate = r; }); return write(...args); };
+    const { db, deps, tick } = setup({ text: 'give vael 20 credits', ai, ask: q.ask });
+    const before = getBalance(db, 'vael');
+    const first = performDoOutcome(deps);
+    await flush();
+    q.answer(true);
+    await flush();
+    tick(DO_COOLDOWN_MS + 1);
+    const second = performDoOutcome({ ...deps, text: 'wave', ai: wave });
+    narrate();
+    expect((await second).reply).toBe(TEMPLATES.busy);
+    expect((await first).reply).not.toContain(TEMPLATES.superseded);
+    expect(getBalance(db, 'vael')).toBe(before + 20);
+  });
+
+  it('an answer that lands as the stop arrives stands: no "Stopped" note, the gift made', async () => {
+    let signal: AbortSignal | undefined;
+    // The answer is in as the stop comes: the question reports it, not "no answer".
+    const ask = { choice: async () => null, yesNo: (_q: string, s?: AbortSignal) => new Promise<boolean | null>((resolve) => {
+      signal = s;
+      s?.addEventListener('abort', () => resolve(true), { once: true });
+    }) };
+    const { db, deps, tick } = setup({ text: 'give vael 20 credits', ai: giveCredits, ask });
+    const before = getBalance(db, 'vael');
+    const first = performDoOutcome(deps);
+    await flush();
+    tick(DO_COOLDOWN_MS + 1);
+    await performDoOutcome({ ...deps, text: 'wave', ai: wave });
+    expect(signal?.aborted).toBe(true);
+    expect((await first).reply).not.toContain(TEMPLATES.superseded);
+    expect(getBalance(db, 'vael')).toBe(before + 20);
+  });
+
+  it("a new /do over its limit leaves the waiting one alone (review)", async () => {
+    const q = waitingAsk();
+    const { db, deps, tick } = setup({ text: 'give vael 20 credits', ai: giveCredits, ask: q.ask });
+    setNarrationPlayerHourly(db, 1);
+    const before = getBalance(db, 'vael');
+    const first = performDoOutcome(deps);
+    await flush();
+    tick(DO_COOLDOWN_MS + 1);
+    expect((await performDoOutcome({ ...deps, text: 'wave', ai: wave })).reply).toBe(GATE_REPLIES.limit);
+    expect(q.signals[0].aborted).toBe(false);
+    q.answer(true);
+    expect((await first).reply).not.toContain(TEMPLATES.superseded);
+    expect(getBalance(db, 'vael')).toBe(before + 20);
+  });
+
+  it("one that won't let go within 5 s: the new one hears it's still under way", async () => {
+    // The trade's question ends only well after it's told to stop.
+    let late: () => void = () => {};
+    const { deps, tick } = setup({
+      text: 'trade doran my ore for his data shard',
+      ai: clients({ name: 'trade', args: { person: 'Doran', offer: 'Ferrite Ore', want: 'Data Shard' }, raw: '' }, null),
+    });
+    deps.hooks = { ...deps.hooks, askOther: () => new Promise((resolve) => { late = () => resolve('timeout'); }) };
+    vi.useFakeTimers();
+    try {
+      const first = performDoOutcome(deps);
+      await vi.advanceTimersByTimeAsync(0);
+      tick(DO_COOLDOWN_MS + 1);
+      const second = performDoOutcome({ ...deps, text: 'wave', ai: wave });
+      await vi.advanceTimersByTimeAsync(SUPERSEDE_WAIT_MS + 1);
+      expect((await second).reply).toBe(TEMPLATES.busy);
+      late();
+      // It was stopped by another action, even though that one then gave up waiting.
+      expect((await first).reply).toBe(`The trade offer expired.\n${TEMPLATES.superseded}`);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a trade offer waiting on the other player is withdrawn, its question stopped", async () => {
+    const signals: AbortSignal[] = [];
+    const { deps, law, tick } = setup({
+      text: 'trade doran my ore for his data shard',
+      ai: clients({ name: 'trade', args: { person: 'Doran', offer: 'Ferrite Ore', want: 'Data Shard' }, raw: '' }, null),
+    });
+    deps.hooks = {
+      ...deps.hooks,
+      askOther: (_u, _l, _q, _t, signal) => new Promise((resolve) => {
+        if (signal) { signals.push(signal); signal.addEventListener('abort', () => resolve('timeout'), { once: true }); }
+      }),
+    };
+    const first = performDoOutcome(deps);
+    await flush();
+    tick(DO_COOLDOWN_MS + 1);
+    await performDoOutcome({ ...deps, text: 'wave', ai: wave });
+    expect((await first).reply).toBe(`The trade offer expired.\n${TEMPLATES.superseded}`);
+    expect(signals[0].aborted).toBe(true);
+    expect(law).toEqual([]);
   });
 });
