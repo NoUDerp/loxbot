@@ -127,6 +127,11 @@ export interface NarrationHint {
    * with names escaped, so a name never shows as formatting. Absent: the canonical is posted (2026-12-21).
    */
   plain?: string;
+  /**
+   * What changed, at a glance (2026-12-21, `src/lib/changeSummary.ts`): shown in bold above the posted line, or
+   * alone when it isn't narrated. For the post only: the narrator is never given it.
+   */
+  summary?: string;
 }
 
 export interface MovementDeps {

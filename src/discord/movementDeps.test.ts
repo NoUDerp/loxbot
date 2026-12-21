@@ -4,6 +4,13 @@ import { applySchema } from '../db/schema.js';
 import { buildMovementDeps } from './movementDeps.js';
 import { NARRATION_COLOR } from './aiIdentity.js';
 import { setConfig } from '../db/repositories/config.js';
+import { postNarrated } from './narratedLine.js';
+
+// The real one, except where a test stands in a narrated line.
+vi.mock('./narratedLine.js', async (original) => {
+  const real = await original<typeof import('./narratedLine.js')>();
+  return { ...real, postNarrated: vi.fn(real.postNarrated) };
+});
 
 describe('buildMovementDeps timer registry', () => {
   it('runs a scheduled callback, and cancel stops it', () => {
@@ -76,6 +83,18 @@ describe('buildMovementDeps announce', () => {
     await deps.announce('c4', '**Kes** arrives.*', { kind: 'arrival', keep: ['*Kes'], plain: '*\\*Kes arrives.*' });
     await deps.announce('c4', '*Vael arrives.*', { kind: 'arrival', keep: ['Vael'] });
     expect(send.mock.calls.map(([p]) => (p as { embeds: { description: string }[] }).embeds[0].description)).toEqual(['*\\*Kes arrives.*', '*Vael arrives.*']);
+  });
+
+  it('what changed goes on top of a narrated line, or alone when the plain line stands in (2026-12-21)', async () => {
+    const { deps, send, db } = setup();
+    setConfig(db, 'narration_enabled', '0');
+    await deps.announce('c5', '*Vael arrives.*', { kind: 'arrival', keep: ['Vael'], plain: '*Vael arrives.*', summary: '📍 Vael arrives' });
+    expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ embeds: [{ color: NARRATION_COLOR, description: '**📍 Vael arrives**' }] }));
+    // Narrated: the resolver's line, under the summary.
+    setConfig(db, 'narration_enabled', '1');
+    vi.mocked(postNarrated).mockImplementationOnce(async (_d, _c, _m, _h, post) => { await post('*Vael strides in out of the rain.*'); });
+    await deps.announce('c5', '*Vael arrives.*', { kind: 'arrival', keep: ['Vael'], summary: '📍 Vael arrives' });
+    expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ embeds: [{ color: NARRATION_COLOR, description: '**📍 Vael arrives**\n*Vael strides in out of the rain.*' }] }));
   });
 
   it('leaves game-written lines without a hint able to mention players', async () => {

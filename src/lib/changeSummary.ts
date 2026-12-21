@@ -1,0 +1,86 @@
+import { plainName } from './plainName.js';
+
+/**
+ * What changed, at a glance (2026-12-21, the user: "a summary ... of the mechanical changes, i.e. with emoji ...
+ * when specific amounts are visible those are specified"). One line, written by code from what the game did,
+ * shown in bold above a post's story. Only what the post may already say: a credit gift is "some credits"; mood,
+ * fares and fines never appear. Names and item names are escaped, so they show as typed.
+ */
+
+/** The most characters a summary has: cut only at a break, never mid-name. */
+export const SUMMARY_MAX = 256;
+
+type Count = readonly [qty: number, name: string];
+/** A list part: kept whole, or as many items as fit and "…". */
+interface List { prefix: string; items: string[]; sep: string }
+type Part = string | List;
+
+const n = plainName;
+const len = (s: string) => [...s].length;
+const counted = ([qty, name]: Count) => `${qty}× ${n(name)}`;
+const article = (name: string) => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${n(name)}`;
+const the = (name: string) => (/^the\s/i.test(name) ? n(name) : `the ${n(name)}`);
+
+/** An odd run of backslashes at the end would escape what follows (the closing "**"): one is dropped. */
+function noLoneBackslash(s: string): string {
+  const run = /\\*$/.exec(s)![0].length;
+  return run % 2 ? s.slice(0, -1) : s;
+}
+
+/** The first part, if too long: cut at a space in its second half, else anywhere. */
+function cutHead(s: string, max: number): string {
+  if (len(s) <= max) return s;
+  const head = [...s].slice(0, max - 1).join('');
+  const space = head.lastIndexOf(' ');
+  return `${noLoneBackslash(space > head.length / 2 ? head.slice(0, space) : head).trimEnd()}…`;
+}
+
+/** A later part in `room` characters: whole, a list cut after an item, or nothing. */
+function fitPart(p: Part, room: number): string | null {
+  if (typeof p === 'string') return len(p) <= room ? p : null;
+  const whole = p.prefix + p.items.join(p.sep);
+  if (len(whole) <= room) return whole;
+  const tail = `${p.sep}…`;
+  let kept = 0;
+  while (kept < p.items.length && len(p.prefix + p.items.slice(0, kept + 1).join(p.sep) + tail) <= room) kept++;
+  return kept ? p.prefix + p.items.slice(0, kept).join(p.sep) + tail : null;
+}
+
+function line(emoji: string, first: string, ...rest: Part[]): string {
+  let out = cutHead(`${emoji} ${first}`, SUMMARY_MAX);
+  for (const p of rest) {
+    const fitted = fitPart(p, SUMMARY_MAX - len(out) - 3);
+    if (fitted === null) break;
+    out += ` · ${fitted}`;
+  }
+  return out;
+}
+
+const loot = (drops: readonly Count[]): Part => (drops.length ? { prefix: '🎒 ', items: drops.map(counted), sep: ', ' } : '🎒 nothing of value');
+
+export const summarize = {
+  pickUp: (actor: string, qty: number, item: string) => line('📦', `${n(actor)} picks up ${counted([qty, item])}`),
+  drop: (actor: string, qty: number, item: string) => line('📦', `${n(actor)} drops ${counted([qty, item])}`),
+  consume: (actor: string, verb: 'eat' | 'drink', item: string) => line(verb === 'drink' ? '🥤' : '🍽️', `${n(actor)} ${verb}s ${counted([1, item])}`),
+  harvest: (actor: string, doing: 'mining' | 'gathering', resource: string) => line(doing === 'mining' ? '⛏️' : '🌿', `${n(actor)} starts ${doing} ${n(resource)}`),
+  fightWon: (actor: string, creature: string, drops: readonly Count[]) => line('⚔️', `${n(actor)} defeats ${article(creature)}`, loot(drops)),
+  fightLost: (actor: string, creature: string) => line('🩸', `${n(actor)} loses to ${article(creature)}`, 'escapes alive'),
+  raidWon: (actor: string, ruin: string, drops: readonly Count[]) => line('🏚️', `${n(actor)} raids ${the(ruin)}`, loot(drops)),
+  raidLost: (actor: string, ruin: string) => line('🩸', `${n(actor)} is driven off from ${the(ruin)}`, 'escapes alive'),
+  buy: (actor: string, qty: number, item: string, total: number) => line('🛒', `${n(actor)} buys ${counted([qty, item])}`, `${total} credits`),
+  sell: (actor: string, qty: number, item: string, total: number) => line('💰', `${n(actor)} sells ${counted([qty, item])}`, `${total} credits`),
+  gamble: (actor: string, bet: number, game: string, face: number | null, result: 'wins' | 'loses', amount: number) =>
+    line('🎲', `${n(actor)} bets ${bet} credits on ${n(game)}`, ...(face === null ? [] : [`rolls ${face}`]), `${result} ${amount} credits`),
+  giveItem: (giver: string, recipient: string, qty: number, item: string) => line('🎁', `${n(giver)} → ${n(recipient)}`, counted([qty, item])),
+  /** Never the amount. */
+  giveCredits: (giver: string, recipient: string) => line('💳', `${n(giver)} → ${n(recipient)}`, 'some credits'),
+  trade: (a: string, b: string, offer: Count, want: Count) => line('🔄', `${n(a)} ⇄ ${n(b)}`, `${counted(offer)} for ${counted(want)}`),
+  /** `owner` null: the actor's own remains. */
+  loot: (actor: string, qty: number, item: string, owner: string | null) =>
+    line('🪦', `${n(actor)} takes ${counted([qty, item])} from ${owner === null ? 'their own remains' : `the remains of ${n(owner)}`}`),
+  craft: (actor: string, outputs: readonly Count[], inputs: readonly Count[]) =>
+    line('🛠️', `${n(actor)} crafts ${outputs.map(counted).join(' + ')}`, { prefix: 'uses ', items: inputs.map(counted), sep: ' + ' }),
+  /** Where to, never where from (a departure never says where someone came from). */
+  depart: (actor: string, where: string, byShip: boolean) => line(byShip ? '🚀' : '🚶', `${n(actor)} → ${n(where)}`, ...(byShip ? ['by ship'] : [])),
+  arrive: (actor: string) => line('📍', `${n(actor)} arrives`),
+};

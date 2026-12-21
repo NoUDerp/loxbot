@@ -33,7 +33,9 @@ export function buildMovementDeps(client: Client, db: Db): MovementDeps {
       // typed (2026-12-21): the plain line goes out as the hint's escaped version, and in the narrator's line each
       // name it had to keep is escaped (inside the italics it's wrapped in).
       await postNarrated(db, channelId, message, hint, async (text) => {
-        await sendNarration(channel, db, text === message ? hint.plain ?? text : namesShown(text, hint.keep ?? []));
+        const plain = text === message;
+        // What changed on top (2026-12-21); alone when the plain line stands in.
+        await sendNarration(channel, db, plain ? hint.plain ?? text : namesShown(text, hint.keep ?? []), hint.summary ? { summary: hint.summary, summaryOnly: plain } : {});
       });
     },
     schedule(userId, delayMs, run) {

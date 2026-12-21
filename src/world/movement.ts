@@ -15,6 +15,7 @@ import { grantDrip } from './drip.js';
 import { computeDuration, getReachable } from './graph.js';
 import { lockOwnerRooms, unlockOwnerRooms } from './rooms.js';
 import { plainName } from '../lib/plainName.js';
+import { summarize } from '../lib/changeSummary.js';
 
 /** Human-readable phrasing for a timed departure ('' for a generic hop). */
 /**
@@ -46,7 +47,7 @@ export async function startTransit(
     const who = getPlayer(db, userId)?.character_name ?? 'Someone';
     const phrase = travelPhrase(method);
     const line = (n: Shown = asTyped) => `*${n(who)} departs${phrase ? ' ' + phrase : ''}, heading to ${n(where)}.*`;
-    await deps.announce(fromId, line(), { kind: 'departure', keep: [who, where], actorId: userId, plain: line(plainName) });
+    await deps.announce(fromId, line(), { kind: 'departure', keep: [who, where], actorId: userId, plain: line(plainName), summary: summarize.depart(who, where, method === 'charter') });
     await deps.revokeView(userId, fromId);
     lockOwnerRooms(db, userId, fromId);
     await deps.evictFromRooms?.(userId, fromId);
@@ -119,7 +120,7 @@ async function arriveInstantly(
   const who = getPlayer(db, userId)?.character_name ?? 'Someone';
   const where = getLocation(db, toId)?.name ?? 'parts unknown';
   const line = (n: Shown = asTyped) => `*${n(who)} departs for ${n(where)}.*`;
-  await deps.announce(fromId, line(), { kind: 'departure', keep: [who, where], actorId: userId, plain: line(plainName) });
+  await deps.announce(fromId, line(), { kind: 'departure', keep: [who, where], actorId: userId, plain: line(plainName), summary: summarize.depart(who, where, false) });
   await deps.revokeView(userId, fromId);
   lockOwnerRooms(db, userId, fromId);
   await deps.evictFromRooms?.(userId, fromId);
@@ -145,7 +146,7 @@ async function announceArrival(
   if (firstVisit) grantDrip(db, userId, deps.now());
   await deps.grantView(userId, toId);
   unlockOwnerRooms(db, userId, toId);
-  await deps.announce(toId, arrivalLine(who), { kind: 'arrival', keep: [who], actorId: userId, plain: arrivalLine(who, plainName) });
+  await deps.announce(toId, arrivalLine(who), { kind: 'arrival', keep: [who], actorId: userId, plain: arrivalLine(who, plainName), summary: summarize.arrive(who) });
   await deps.refreshPresence?.(toId);
 }
 

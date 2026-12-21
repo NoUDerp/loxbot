@@ -2,7 +2,11 @@ import Database from 'better-sqlite3';
 import { describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { setNarrationEnabled } from '../ai/narration.js';
-import { postNarrated } from './narratedLine.js';
+import { narrationFor, postNarrated } from './narratedLine.js';
+import { narrate } from '../ai/narrator.js';
+
+vi.mock('../ai/llmClient.js', async (original) => ({ ...(await original<typeof import('../ai/llmClient.js')>()), getAiClients: async () => ({}) }));
+vi.mock('../ai/narrator.js', async (original) => ({ ...(await original<typeof import('../ai/narrator.js')>()), narrate: vi.fn(async () => 'a line') }));
 
 function freshDb(enabled: boolean) {
   const db = new Database(':memory:');
@@ -41,5 +45,15 @@ describe('postNarrated', () => {
     await later(80, '');
     expect(sent.indexOf('slow arrival')).toBeLessThan(sent.indexOf('fast departure'));
     expect(sent.indexOf('other channel')).toBeLessThan(sent.indexOf('slow arrival')); // channels don't block each other
+  });
+});
+
+describe('narrationFor', () => {
+  it('never hands the narrator what changed: it is for the post only (2026-12-21)', async () => {
+    expect(await narrationFor(freshDb(true), 'dock', '*Vael arrives.*', { ...hint, summary: '📍 Vael arrives' })).toBe('a line');
+    const req = vi.mocked(narrate).mock.calls.at(-1)![1];
+    expect(req).toMatchObject({ canonical: '*Vael arrives.*', kind: 'arrival' });
+    expect(req).not.toHaveProperty('summary');
+    expect(JSON.stringify(req)).not.toContain('📍');
   });
 });

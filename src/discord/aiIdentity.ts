@@ -74,6 +74,19 @@ export function narrationMessage(db: Db, text: string, embed = true):
   return { embeds: [card], allowedMentions: NO_PINGS };
 }
 
+/** What else a narrated post carries. */
+export interface NarrationExtras {
+  /** A gift's recipient (2026-12-21): mentioned above the card, the only one who may be pinged. */
+  ping?: string;
+  /**
+   * What changed, at a glance (2026-12-21, `src/lib/changeSummary.ts`): code-written and already escaped, shown in
+   * bold on top. Never kept for the scene so far, and never given to the narrator.
+   */
+  summary?: string;
+  /** The post is the plain line standing in for narration: the summary alone says it (no repetition). */
+  summaryOnly?: boolean;
+}
+
 /**
  * Send a narrated line: a card where the bot may embed links, else the signed
  * line; and if Discord turns the card down, the signed line after all, so a
@@ -85,23 +98,25 @@ export async function sendNarration<C extends { send(options: never): Promise<un
   channel: C,
   db: Db,
   text: string,
-  opts: { ping?: string } = {},
+  opts: NarrationExtras = {},
 ): Promise<Awaited<ReturnType<C['send']>> | null> {
   type Sent = Awaited<ReturnType<C['send']>>;
   const send = (options: unknown) => (channel.send as (o: unknown) => Promise<Sent>).call(channel, options);
+  // What changed, in bold on top (2026-12-21); alone when the plain line stands in. The scene keeps `text`.
+  const shown = opts.summary ? (opts.summaryOnly ? `**${opts.summary}**` : `**${opts.summary}**\n${text}`) : text;
   // A gift's recipient (2026-12-21): mentioned above the card, the only one who may be pinged.
   const ping = opts.ping;
   const pinged = <T extends object>(m: T) => (ping ? { ...m, allowedMentions: { users: [ping] } } : m);
   if (canEmbed(channel)) {
     try {
-      const card = await send(pinged({ ...narrationMessage(db, text), ...(ping ? { content: `<@${ping}>` } : {}) }));
+      const card = await send(pinged({ ...narrationMessage(db, shown), ...(ping ? { content: `<@${ping}>` } : {}) }));
       rememberSceneLine(db, card, text);
       return card;
     } catch (err) {
       console.warn('Narration card refused; sending the plain line:', err);
     }
   }
-  const plain = aiWrittenMessage(db, text);
+  const plain = aiWrittenMessage(db, shown);
   const signed = await send(pinged(ping ? { ...plain, content: `<@${ping}> ${plain.content}` } : plain)).catch(() => null);
   if (signed) rememberSceneLine(db, signed, text);
   return signed;

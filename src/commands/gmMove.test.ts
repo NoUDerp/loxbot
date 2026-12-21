@@ -43,6 +43,6 @@ describe('/gm player move (2026-12-21)', () => {
       editReply: async () => {},
     };
     await gm.execute(interaction as never);
-    expect(announced).toEqual([['pier', '*_Kes_ arrives.*', { kind: 'arrival', keep: ['_Kes_'], plain: '*\\_Kes\\_ arrives.*' }]]);
+    expect(announced).toEqual([['pier', '*_Kes_ arrives.*', { kind: 'arrival', keep: ['_Kes_'], plain: '*\\_Kes\\_ arrives.*', summary: '📍 \\_Kes\\_ arrives' }]]);
   });
 });
