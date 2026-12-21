@@ -102,10 +102,21 @@ describe('performDo', () => {
     const post: DoFlowDeps['post'] = async (_c, _t, _q, _p, summary) => { summaries.push(summary); return true; };
     const give = clients({ name: 'give', args: { person: 'Vael', item: 'Ferrite Ore', quantity: 2 }, raw: '' }, 'Kestrel hands Vael 2× Ferrite Ore.');
     await performDo(setup({ text: 'give vael two ore', ai: give, post }).deps);
-    expect(summaries).toEqual([{ summary: '🎁 Kestrel → Vael · 2× Ferrite Ore', summaryOnly: false }]);
+    expect(summaries).toEqual(['🎁 Kestrel → Vael · 2× Ferrite Ore']);
     summaries.length = 0;
     await performDo(setup({ text: 'wave at vael', ai: clients({ name: 'roleplay', args: { summary: 'waves at Vael.' }, raw: '' }, 'Kestrel waves at Vael across the hall.'), post }).deps);
     expect(summaries).toEqual([undefined]);
+  });
+
+  it('a story the checks drop still leaves a sentence, not just the bold line (2026-12-21, live: a gift of credits whose story never named the giver)', async () => {
+    const { ch, sent } = (() => { const out: unknown[] = []; return { sent: out, ch: { isSendable: () => true, send: async (m: unknown) => { out.push(m); return { id: 'm1', channelId: 'main-complex' }; } } }; })();
+    const { db, deps } = setup({
+      text: 'give vael 5 credits',
+      ai: clients({ name: 'give_credits', args: { person: 'Vael', amount: 5 }, raw: '' }, 'Someone in a dusty coat presses a stack of credits into waiting hands.'),
+    });
+    await performDo({ ...deps, post: channelPoster({ fetch: async () => ch }, db) });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ embeds: [{ description: '**💳 Kestrel → Vael · some credits**\n*Kestrel hands some credits to Vael.*' }] });
   });
 
   it('roleplay: the posted line says it all, so there is no private reply (no "Done."); if it couldn\'t be posted, the player is told', async () => {
@@ -370,15 +381,15 @@ describe('channelPoster: posting to the place (2026-12-19)', () => {
     expect((sent[1] as { content?: string }).content).toBeUndefined();
   });
 
-  it('what changed goes on top of the card, or alone for the plain line; the line is still kept for the scene (2026-12-21)', async () => {
+  it('what changed goes on top of the card, above a story or a plain line; only the line below is kept for the scene (2026-12-21)', async () => {
     const db = buildWorld();
     setNarrationEnabled(db, true);
     const { sent, ch } = channel();
     const post = channelPoster({ fetch: async () => ch }, db);
-    await post('main-complex', 'Kestrel hands Vael the ore.', false, undefined, { summary: '🎁 Kestrel → Vael · 2× Ferrite Ore', summaryOnly: false });
-    await post('main-complex', '*Kestrel gives 2× Ferrite Ore to Vael.*', false, undefined, { summary: '🎁 Kestrel → Vael · 2× Ferrite Ore', summaryOnly: true });
+    await post('main-complex', 'Kestrel hands Vael the ore.', false, undefined, '🎁 Kestrel → Vael · 2× Ferrite Ore');
+    await post('main-complex', '*Kestrel gives 2× Ferrite Ore to Vael.*', false, undefined, '🎁 Kestrel → Vael · 2× Ferrite Ore');
     expect(sent[0]).toMatchObject({ embeds: [{ description: '**🎁 Kestrel → Vael · 2× Ferrite Ore**\nKestrel hands Vael the ore.' }] });
-    expect(sent[1]).toMatchObject({ embeds: [{ description: '**🎁 Kestrel → Vael · 2× Ferrite Ore**' }] });
+    expect(sent[1]).toMatchObject({ embeds: [{ description: '**🎁 Kestrel → Vael · 2× Ferrite Ore**\n*Kestrel gives 2× Ferrite Ore to Vael.*' }] });
     expect(lines(db)).toEqual(['Kestrel hands Vael the ore.', 'Kestrel gives 2× Ferrite Ore to Vael.']);
   });
 

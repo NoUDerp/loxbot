@@ -344,8 +344,7 @@ the story.
 arrivals, departures, weather changes and hunt results in a line of prose. The
 game still decides everything. The narrator only describes what already
 happened, and if it can't write a safe line, a plain line from the game is
-posted instead (for arrivals and departures, the bold line alone: see *What
-changed, at a glance*). It narrates from outside the scene and doesn't speak as itself: no
+posted instead. It narrates from outside the scene and doesn't speak as itself: no
 "I" or "we" of its own (a character may say them in quoted speech). It
 describes where you are rather than naming it, since you already know where
 you are. A place you set off for is still named.
@@ -492,7 +491,8 @@ detail of a long `/do` makes it into the line.
     arrives".
 
   The story is below. When there's none (the narration failed a check, or
-  narration is off), the bold line is posted alone. `/give` has it too, and so
+  narration is off), a plain sentence is there instead: "*Kestrel hands some
+  credits to Vael.*" `/give` has the bold line too, and so
   do `/hunt` and `/pillage` on the private reply only you see; with no story,
   those two just tell you the result. Roleplay, looks and checks change
   nothing, so they have none. The bold line says "some credits" for credits
@@ -503,8 +503,8 @@ detail of a long `/do` makes it into the line.
   narrated in the channel, credits included. Giving credits is narrated
   without the amount. The one you give to, items or credits, is pinged with
   the line. Saying *how* you do something can't add money: if the narration
-  of another action mentions credits, even ones your *how* brought up, the
-  bold line is posted alone. Plain roleplay ("I count my credits") may
+  of another action mentions credits, even ones your *how* brought up, a
+  plain sentence is posted instead. Plain roleplay ("I count my credits") may
   still mention them. `/sell` and `/play` answer only you (`/buy` shows its
   list in the channel, but the purchase itself stays private). A successful theft is never posted: you pick
   what to take from a private list. Getting caught, an accusation and an

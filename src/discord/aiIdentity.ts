@@ -73,11 +73,10 @@ export interface NarrationExtras {
   ping?: string;
   /**
    * What changed, at a glance (2026-12-21, `src/lib/changeSummary.ts`): code-written and already escaped, shown in
-   * bold on top. Never kept for the scene so far, and never given to the narrator.
+   * bold on top, above the story or the plain line standing in for it. Never kept for the scene so far, and never
+   * given to the narrator.
    */
   summary?: string;
-  /** The post is the plain line standing in for narration: the summary alone says it (no repetition). */
-  summaryOnly?: boolean;
 }
 
 /**
@@ -95,8 +94,8 @@ export async function sendNarration<C extends { send(options: never): Promise<un
 ): Promise<Awaited<ReturnType<C['send']>> | null> {
   type Sent = Awaited<ReturnType<C['send']>>;
   const send = (options: unknown) => (channel.send as (o: unknown) => Promise<Sent>).call(channel, options);
-  // What changed, in bold on top (2026-12-21); alone when the plain line stands in. The scene keeps `text`.
-  const shown = opts.summary ? (opts.summaryOnly ? `**${opts.summary}**` : `**${opts.summary}**\n${text}`) : text;
+  // What changed, in bold on top (2026-12-21). The scene keeps `text`.
+  const shown = opts.summary ? `**${opts.summary}**\n${text}` : text;
   // A gift's recipient (2026-12-21): mentioned above the card, the only one who may be pinged.
   const ping = opts.ping;
   const pinged = <T extends object>(m: T) => (ping ? { ...m, allowedMentions: { users: [ping] } } : m);

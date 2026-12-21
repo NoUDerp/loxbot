@@ -279,11 +279,11 @@ describe('what changed, in bold on top (2026-12-21)', () => {
     expect(lines(db)).toEqual(["Kestrel presses the bars into Vael's hands."]);
   });
 
-  it('the plain line standing in: the summary alone, so nothing is said twice; the plain line is still kept', async () => {
+  it('the plain line standing in for a story goes under it the same way, so a post always has its sentence', async () => {
     const db = freshDb();
     const ch = { send: vi.fn(async () => ({ id: 'm1', channelId: 'c1' })) };
-    await sendNarration(ch, db, '*Kestrel gives 2× Ration Bar to Vael.*', { summary: S, summaryOnly: true });
-    expect(ch.send).toHaveBeenCalledWith(narrationMessage(db, `**${S}**`));
+    await sendNarration(ch, db, '*Kestrel gives 2× Ration Bar to Vael.*', { summary: S });
+    expect(ch.send).toHaveBeenCalledWith(narrationMessage(db, `**${S}**\n*Kestrel gives 2× Ration Bar to Vael.*`));
     expect(lines(db)).toEqual(['Kestrel gives 2× Ration Bar to Vael.']);
   });
 
@@ -292,14 +292,12 @@ describe('what changed, in bold on top (2026-12-21)', () => {
     const ch = { guild: { members: { me: { id: 'bot' } } }, permissionsFor: () => ({ has: () => false }), send: vi.fn(async () => ({ id: 'm3' })) };
     await sendNarration(ch, db, '*story*', { summary: S, ping: 'u-vael' });
     expect(ch.send).toHaveBeenCalledWith({ content: `<@u-vael> **The Curious** · **${S}**\n*story*`, allowedMentions: { users: ['u-vael'] } });
-    await sendNarration(ch, db, '*plain*', { summary: S, summaryOnly: true });
-    expect(ch.send).toHaveBeenLastCalledWith(aiWrittenMessage(db, `**${S}**`));
   });
 
   it('no summary: exactly as before', async () => {
     const db = freshDb();
     const ch = { send: vi.fn(async () => ({ id: 'm1', channelId: 'c1' })) };
-    await sendNarration(ch, db, '*Vael arrives.*', { summaryOnly: true });
+    await sendNarration(ch, db, '*Vael arrives.*', {});
     expect(ch.send).toHaveBeenCalledWith(narrationMessage(db, '*Vael arrives.*'));
   });
 });

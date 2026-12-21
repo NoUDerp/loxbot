@@ -16,7 +16,7 @@ import type { Db, MovementDeps } from '../types.js';
 import { vehicleFare } from '../world/depart.js';
 import { noteActivity, noteInteraction } from '../world/familiarity.js';
 import { noteWhereActed, notInRoomReason, stillIn } from '../world/roomPresence.js';
-import { sendNarration, sendQuietLine, type NarrationExtras } from './aiIdentity.js';
+import { sendNarration, sendQuietLine } from './aiIdentity.js';
 import { lookEmbed } from './lookCard.js';
 
 /**
@@ -35,7 +35,7 @@ export interface DoFlowDeps {
   /** The commands' after-effects (wanted role, public lines, mod feed) and the other player's trade answer. */
   hooks: DoHooks;
   /** Send an AI-written line to a channel (pings blocked); whether it was sent. `quiet`: a visible act's short line, in small text (2026-12-19). */
-  post: (channelId: string, text: string, quiet?: boolean, ping?: string, summary?: Pick<NarrationExtras, 'summary' | 'summaryOnly'>) => Promise<boolean>;
+  post: (channelId: string, text: string, quiet?: boolean, ping?: string, summary?: string) => Promise<boolean>;
   rng?: () => number;
   /** `rp`: `/rp` or `/roleplay`, roleplay only (2026-12-19). */
   mode?: DoMode;
@@ -70,7 +70,7 @@ export function channelPoster(channels: { fetch(id: string): Promise<unknown> },
   return async (channelId, line, quiet, ping, summary) => {
     const channel = (await channels.fetch(channelId).catch(() => null)) as { isSendable?: () => boolean; send(options: never): Promise<unknown> } | null;
     if (!channel || typeof channel.isSendable !== 'function' || !channel.isSendable()) return false;
-    return (quiet ? await sendQuietLine(channel, line) : await sendNarration(channel, db, line, { ...(ping ? { ping } : {}), ...summary })) !== null;
+    return (quiet ? await sendQuietLine(channel, line) : await sendNarration(channel, db, line, { ...(ping ? { ping } : {}), ...(summary ? { summary } : {}) })) !== null;
   };
 }
 
@@ -177,7 +177,7 @@ async function runAndPost(d: DoFlowDeps, now: number): Promise<DoOutcome> {
   // A gift's recipient, pinged only if still there now the line is written (review, 2026-12-21).
   const ping = result.ping && stillIn(db, result.ping, scene.channelId) ? result.ping : undefined;
   const posted = result.publicPost
-    ? await d.post(scene.channelId, result.publicPost, result.quiet, ping, result.summary ? { summary: result.summary, summaryOnly: !!result.summaryOnly } : undefined)
+    ? await d.post(scene.channelId, result.publicPost, result.quiet, ping, result.summary)
     : false;
   // A visible act's short line is a glance, not time spent together (2026-12-19).
   if (posted && !result.card && !result.quiet) {

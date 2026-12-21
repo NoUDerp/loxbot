@@ -263,7 +263,7 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 
 - [ ] Narration cards (2026-12-17): `/move` → the departure and the arrival are
   cards with a lavender bar and the line inside (no name on top)
-  (also with narration off: the bold line alone, as a card, see §47). A weather change → a
+  (also with narration off: the bold line and the plain sentence, as a card, see §47). A weather change → a
   card, deleted after the usual time. `/do` with a hunt → a card starting with
   a bold `⚔️ … · 🎒 …` line (since 2026-12-21; see §47). A shuttle's departure and arrival lines → cards
   (boarding has no post: see the departures board). `/gm move` → the
@@ -905,7 +905,7 @@ day: see §28.
   nobody gave, as before). Before, a reading past 240 characters posted
   nothing; now it may be up to 400.
 - [ ] `/do drink my water, flipping a credit chip between my fingers` → if the
-  narration mentions credits, the bold 🥤 line is posted alone, with no flag
+  narration mentions credits, the plain sentence is posted under the bold 🥤 line, with no flag
   or mod alert. `/ai audit` shows `credits not in the event`.
 - [ ] `/do buy <something the shop sells>` and confirm → the narration may name
   the price in credits, as before.
@@ -1297,7 +1297,10 @@ narration`, except where a step says on.
 - [ ] Walk somewhere, or take a paid ride → "🧭 A → <place>" where you left, "📍 A arrives" where you
   arrive (never where from); fly your ship → 🚀 … "by ship".
 - [ ] `/gm config narration off`: `/give` and travel posts are the bold line
-  alone (`/do` is refused, as before). Back on.
+  with the plain sentence under it ("*A hands some credits to B.*"); `/do` is
+  refused, as before. Back on.
+- [ ] A `/do` whose story is dropped (`/ai audit` shows it `replaced`) → the bold
+  line with the plain sentence under it, never the bold line alone.
 - [ ] `/do wave at B`, `/do look around`, `/do check my credits` → no bold line.
 - [ ] `/hunt` and `/pillage` (only you see them): the bold line on top, no
   small text below. With narration off: the plain result, no bold line.

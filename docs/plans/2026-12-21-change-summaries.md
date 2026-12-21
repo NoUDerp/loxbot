@@ -30,10 +30,10 @@ happen, not just role-playing actions."
 - **Code-written:** never the AI's words; names and item names escaped, so
   they show as typed; at most 256 characters, cut only between its " · "
   parts or list items, never after a lone backslash; a name over 80 is shortened.
-- **No repetition:** with narration off or failing, the summary stands in for
-  the plain sentence instead of sitting above it ("📍 Kestrel arrives" over
-  "*Kestrel arrives.*" would say it twice). The plain sentence is still kept
-  as the scene line for the narrator.
+- **No repetition** *(undone the same day, see the end)*: with narration off or
+  failing, the summary stands in for the plain sentence instead of sitting
+  above it ("📍 Kestrel arrives" over "*Kestrel arrives.*" would say it twice).
+  The plain sentence is still kept as the scene line for the narrator.
 - **Not for the narrator:** the summary isn't kept as a scene line, and the
   narrator is never told it.
 - **No health in the game:** "damage" is a lost fight (🩸 escaped alive). A
@@ -131,3 +131,21 @@ Older problems it found, left alone (not part of this change):
   nothing can refuse the move.*
 - `/do` and `/give` stories don't escape names (the bold line does).
 - A 1-credit coin-flip win pays 0.
+
+## The plain sentence is back (2026-12-21, `fix/plain-line-back`)
+
+**Ask:** the user saw a live gift posted as only its bold "some credits" line:
+"where did the roleplaying go with that? the short message about handing off
+the credits?"
+
+**Cause:** the narrator's story was dropped because it never named the giver
+(every story must name those involved), and "No repetition" above had made the
+bold line replace the plain sentence that used to stand in. 2 of the 40 `/do`
+stories in the log had been dropped, the other for mentioning credits in a
+roleplay.
+
+**Change:** `summaryOnly` is gone. The plain sentence is always posted under
+the bold line when there's no story: `/do`, `/give`, arrivals and departures.
+
+**Offered, not taken:** posting a story that leaves out a name when the bold
+line above it already says who. Such a story is still dropped.
