@@ -8,6 +8,7 @@ import { getStack } from '../db/repositories/inventoryStacks.js';
 import { getFuelItemId } from '../db/repositories/config.js';
 import { takeItem } from './inventory.js';
 import { canBoardTransit } from './prison.js';
+import { cancelSession, haulOf, type Haul } from './mining.js';
 import { startTransit } from './movement.js';
 import type { Db, MovementDeps, TransitRouteRow } from '../types.js';
 
@@ -52,7 +53,7 @@ export async function beginCharter(
   userId: string,
   destLocationId: string,
   shipInstanceId: number,
-): Promise<{ ok: boolean; reason?: string; arriveAt?: number }> {
+): Promise<{ ok: boolean; reason?: string; arriveAt?: number } & Haul> {
   const { db } = deps;
   const player = getPlayer(db, userId);
   if (!player || player.state !== 'active' || !player.current_location_id) {
@@ -79,6 +80,9 @@ export async function beginCharter(
     if (!taken.ok) return { ok: false, reason: taken.reason ?? 'Could not consume fuel.' };
   }
 
+  // Nothing can refuse them now: a harvest at the starport ends, as it does for a move or a shuttle. It ran on
+  // after take-off (2026-12-21).
+  const haul = haulOf(cancelSession(db, userId, deps.now()));
   const arriveAt = await startTransit(deps, userId, player.current_location_id, destLocationId, 'charter', cost.durationMs);
-  return { ok: true, arriveAt };
+  return { ok: true, arriveAt, ...haul };
 }

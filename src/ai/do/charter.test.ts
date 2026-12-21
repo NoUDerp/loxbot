@@ -1,9 +1,11 @@
 /** Flying one's own ship through `/do` (2026-12-18), as /charter does. */
 import { describe, expect, it } from 'vitest';
+import { setBiomeResource } from '../../db/repositories/biomeResources.js';
 import { setFuelItemId } from '../../db/repositories/config.js';
 import { defineItem } from '../../db/repositories/itemDefs.js';
 import { createInstance } from '../../db/repositories/itemInstances.js';
 import { getStack } from '../../db/repositories/inventoryStacks.js';
+import { setLocationBiome } from '../../db/repositories/locations.js';
 import { setPlayerLocation } from '../../db/repositories/players.js';
 import { setShipSpec } from '../../db/repositories/shipSpecs.js';
 import { createRoute, setRouteCharterFuelCost } from '../../db/repositories/transitRoutes.js';
@@ -11,6 +13,7 @@ import { getTransit } from '../../db/repositories/transits.js';
 import { listAudit } from '../../db/repositories/aiAudit.js';
 import type { Db, MovementDeps, TransitRouteRow } from '../../types.js';
 import { giveItem } from '../../world/inventory.js';
+import { startSession } from '../../world/mining.js';
 import { ACTOR, NOW, buildWorld, evalHooks } from '../doEval/world.js';
 import type { Completer, SafetyClassifier } from '../llmClient.js';
 import { executeDoAction, type RunnableAction } from './execute.js';
@@ -84,6 +87,16 @@ describe('/do charter (2026-12-18)', () => {
     setRouteCharterFuelCost(db, 'landing-port-36', 0);
     expect(confirmRisky(db, buildDoScene(db, ACTOR, NOW)!, parse({ destination: 'Abrogate Tavern' }) as RunnableAction))
       .toBe('Fly your Scout to Abrogate Tavern? It uses no fuel and takes about 2 minutes.');
+  });
+
+  it('ends a harvest at the starport and says what came of it (2026-12-21)', async () => {
+    const { db, movement, parse } = setup();
+    defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 4 });
+    setLocationBiome(db, 'landing-port-36', 'grove');
+    setBiomeResource(db, { biome: 'grove', item_id: 'wood', method: 'gather', max_amount: 100, regen_rate: 1, extraction_rate: 10, session_seconds: 600 });
+    expect(startSession(db, ACTOR, 'gather', 'wood', NOW - 60_000).ok).toBe(true);
+    const out = await executeDoAction(buildDoScene(db, ACTOR, NOW)!, parse({ destination: 'Abrogate Tavern' }) as RunnableAction, { movement, now: NOW, rng: () => 0.5, ask: { choice: async () => 0, yesNo: async () => true }, hooks: evalHooks() });
+    expect(out.privateReply).toBe("Chartered to Abrogate Tavern — 10 fuel, arriving in ~120s. You stop harvesting and pocket 4; you can't carry the other 6.");
   });
 
   it("flies through the game's charter: the fuel is burned, the trip begins, the player is told as /charter tells them; nothing narrated", async () => {

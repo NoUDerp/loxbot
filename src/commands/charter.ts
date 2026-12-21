@@ -6,6 +6,7 @@ import { getLocation } from '../db/repositories/locations.js';
 import { getRoute } from '../db/repositories/transitRoutes.js';
 import { buildMovementDeps } from '../discord/movementDeps.js';
 import { beginCharter, charterCost, charterableDestinations, ownedShips } from '../world/charter.js';
+import { haulNote } from '../world/mining.js';
 import type { Command } from '../types.js';
 
 const charter: Command = {
@@ -48,7 +49,7 @@ const charter: Command = {
     let content = `Cannot charter: ${result.reason}`;
     if (result.ok) {
       const eta = result.arriveAt ? Math.round((result.arriveAt - Date.now()) / 1000) : 0;
-      content = `Chartered to ${destName} — ${fuel} fuel, arriving in ~${eta}s.`;
+      content = `Chartered to ${destName} — ${fuel} fuel, arriving in ~${eta}s.${haulNote(result)}`;
     }
     await interaction.editReply({ content, components: [] });
   },

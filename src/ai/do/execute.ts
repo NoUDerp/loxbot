@@ -574,7 +574,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       const source = getRoute(db, scene.locationId);
       const fuel = source ? charterCost(source, action.ship).fuel : 0;
       const eta = r.arriveAt ? Math.round((r.arriveAt - ctx.movement.now()) / 1000) : 0;
-      return { ok: true, privateReply: `Chartered to ${action.destination} — ${fuel} fuel, arriving in ~${eta}s.` };
+      return { ok: true, privateReply: `Chartered to ${action.destination} — ${fuel} fuel, arriving in ~${eta}s.${haulNote(r)}` };
     }
     case 'room':
       return roomReply(scene, action, ctx);

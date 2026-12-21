@@ -8,8 +8,9 @@ import { getPlayer, setPlayerLocation } from '../../db/repositories/players.js';
 import { upsertEdge } from '../../db/repositories/routes.js';
 import type { Db, MovementDeps } from '../../types.js';
 import { giveItem, holderContents } from '../../world/inventory.js';
+import { startSession } from '../../world/mining.js';
 import { ACTOR, NOW, buildWorld, evalHooks } from '../doEval/world.js';
-import { upsertLocation } from '../../db/repositories/locations.js';
+import { setLocationBiome, upsertLocation } from '../../db/repositories/locations.js';
 import { createCorpse, deleteCorpse, getCorpse } from '../../db/repositories/corpses.js';
 import { setRecipe } from '../../db/repositories/recipes.js';
 import { setBiomeEncounter } from '../../db/repositories/biomeEncounters.js';
@@ -67,6 +68,17 @@ describe('executeDoAction', () => {
     expect(out.narration?.facts).toEqual(['Kestrel tries to set off for Abrogate Tavern but cannot go.', expect.stringMatching(/^Why: /), 'Kestrel stays put.']);
     expect(out.fallbackLine).toContain('Abrogate Tavern');
     expect(getPlayer(db, ACTOR)!.current_location_id).toBe('main-complex');
+  });
+
+  it('a move that ends a harvest says what was pocketed, and what could not be carried (2026-12-21)', async () => {
+    const { db, run } = setup();
+    defineItem(db, { id: 'reed', name: 'Reed', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 4 });
+    setLocationBiome(db, 'main-complex', 'marsh');
+    setBiomeResource(db, { biome: 'marsh', item_id: 'reed', method: 'gather', max_amount: 100, regen_rate: 1, extraction_rate: 10, session_seconds: 600 });
+    expect(startSession(db, ACTOR, 'gather', 'reed', NOW - 60_000).ok).toBe(true);
+    const out = await run('move', { destination: 'Refinery' });
+    expect(out.privateReply).toBe("You arrive at Refinery. You stop harvesting and pocket 4; you can't carry the other 6.");
+    expect(carried(db, 'reed')).toBe(4);
   });
 
   it("a ride the player can't pay for: only they learn why, and the fare (2026-12-21)", async () => {

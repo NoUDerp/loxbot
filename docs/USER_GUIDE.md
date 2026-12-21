@@ -213,10 +213,13 @@ sheet. The welcome says when this applies to you.
 - **Mining and gathering:** `/mine` and `/gather` start a timed session that
   pays out when it ends.
   - Run the command again to see how long is left.
-  - Moving or boarding a shuttle ends the session early, and you keep what you
-    have gathered so far. If you're refused (you can't pay for the ride, say),
+  - Moving, boarding a shuttle or flying your own ship ends the session early,
+    and you keep what you have gathered so far. If you're refused (you can't pay for the ride, say),
     the session goes on.
   - Bad weather shrinks the haul.
+  - Some items have a limit on how many you can carry. You keep what fits, and
+    the rest is left behind. You're told how many, except when boarding a
+    shuttle ended the session.
 - **Crafting:** `/craft` lists the recipes you can make here and what each one
   needs.
 
