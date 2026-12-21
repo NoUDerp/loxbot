@@ -111,9 +111,14 @@ export async function performDoOutcome(d: DoFlowDeps): Promise<DoOutcome> {
   let gate = openDoGate(db, userId, ai, now);
   // Theirs in flight only waiting on an answer (2026-12-21): stop it, as no answer, and take its place once it
   // lets go. Thinking or acting: still under way. The wait between /dos and the budget apply as usual.
+  let at = now;
   if (!gate.ok && gate.busy) {
-    const freed = supersedeWaitingDo(db, userId);
-    if (freed && await settlesWithin(freed, SUPERSEDE_WAIT_MS)) gate = openDoGate(db, userId, ai, d.movement.now());
+    const freed = supersedeWaitingDo(db, userId, now);
+    if (freed === 'limit') return { reply: GATE_REPLIES.limit };
+    if (freed && await settlesWithin(freed, SUPERSEDE_WAIT_MS)) {
+      at = d.movement.now();
+      gate = openDoGate(db, userId, ai, at);
+    }
   }
   if (!gate.ok) return gate.retryAt === undefined ? { reply: gate.reply } : { reply: gate.reply, retryAt: gate.retryAt };
   const held = gate;
@@ -138,7 +143,7 @@ export async function performDoOutcome(d: DoFlowDeps): Promise<DoOutcome> {
     ...d.hooks,
     askOther: (other, at, question, timeoutMs) => waitFor((signal) => d.hooks.askOther(other, at, question, timeoutMs, signal), (v) => v === 'timeout'),
   };
-  const out = await withDoGate(gate, () => runAndPost({ ...d, ask, hooks }, now));
+  const out = await withDoGate(gate, () => runAndPost({ ...d, ask, hooks }, at));
   return stopped ? { ...out, reply: [out.reply, TEMPLATES.superseded].filter(Boolean).join('\n') } : out;
 }
 

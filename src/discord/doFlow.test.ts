@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DO_COOLDOWN_MS, GATE_REPLIES } from '../ai/do/gate.js';
 import { TEMPLATES } from '../ai/do/prompts.js';
 import { ACTOR, NOW, buildWorld, evalHooks } from '../ai/doEval/world.js';
 import type { AiClients, Completer, ToolReply } from '../ai/llmClient.js';
-import { setAiBlocked, setNarrationEnabled } from '../ai/narration.js';
+import { setAiBlocked, setNarrationEnabled, setNarrationPlayerHourly } from '../ai/narration.js';
 import { listAudit } from '../db/repositories/aiAudit.js';
 import type { MovementDeps } from '../types.js';
 import { addDiscovery } from '../db/repositories/playerDiscoveries.js';
@@ -14,7 +14,7 @@ import { createRoute } from '../db/repositories/transitRoutes.js';
 import { upsertLocation } from '../db/repositories/locations.js';
 import { upsertEdge } from '../db/repositories/routes.js';
 import { inventoryText, mapParts } from '../world/playerInfo.js';
-import { channelPoster, NOT_POSTED, performDo, performDoGuide, performDoOutcome, type DoFlowDeps } from './doFlow.js';
+import { channelPoster, NOT_POSTED, performDo, performDoGuide, performDoOutcome, SUPERSEDE_WAIT_MS, type DoFlowDeps } from './doFlow.js';
 import { recentSceneLines } from '../db/repositories/sceneLines.js';
 import { describeScene } from '../ai/do/execute.js';
 import { doGuide } from '../ai/do/guide.js';
@@ -527,6 +527,45 @@ describe('a newer /do stops one waiting on an answer (2026-12-21)', () => {
     expect(signal?.aborted).toBe(true);
     expect((await first).reply).not.toContain(TEMPLATES.superseded);
     expect(getBalance(db, 'vael')).toBe(before + 20);
+  });
+
+  it("a new /do over its limit leaves the waiting one alone (review)", async () => {
+    const q = waitingAsk();
+    const { db, deps, tick } = setup({ text: 'give vael 20 credits', ai: giveCredits, ask: q.ask });
+    setNarrationPlayerHourly(db, 1);
+    const before = getBalance(db, 'vael');
+    const first = performDoOutcome(deps);
+    await flush();
+    tick(DO_COOLDOWN_MS + 1);
+    expect((await performDoOutcome({ ...deps, text: 'wave', ai: wave })).reply).toBe(GATE_REPLIES.limit);
+    expect(q.signals[0].aborted).toBe(false);
+    q.answer(true);
+    expect((await first).reply).not.toContain(TEMPLATES.superseded);
+    expect(getBalance(db, 'vael')).toBe(before + 20);
+  });
+
+  it("one that won't let go within 5 s: the new one hears it's still under way", async () => {
+    // The trade's question ends only well after it's told to stop.
+    let late: () => void = () => {};
+    const { deps, tick } = setup({
+      text: 'trade doran my ore for his data shard',
+      ai: clients({ name: 'trade', args: { person: 'Doran', offer: 'Ferrite Ore', want: 'Data Shard' }, raw: '' }, null),
+    });
+    deps.hooks = { ...deps.hooks, askOther: () => new Promise((resolve) => { late = () => resolve('timeout'); }) };
+    vi.useFakeTimers();
+    try {
+      const first = performDoOutcome(deps);
+      await vi.advanceTimersByTimeAsync(0);
+      tick(DO_COOLDOWN_MS + 1);
+      const second = performDoOutcome({ ...deps, text: 'wave', ai: wave });
+      await vi.advanceTimersByTimeAsync(SUPERSEDE_WAIT_MS + 1);
+      expect((await second).reply).toBe(TEMPLATES.busy);
+      late();
+      // It was stopped by another action, even though that one then gave up waiting.
+      expect((await first).reply).toBe(`The trade offer expired.\n${TEMPLATES.superseded}`);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("a trade offer waiting on the other player is withdrawn, its question stopped", async () => {

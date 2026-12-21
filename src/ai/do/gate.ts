@@ -10,7 +10,7 @@
 import { getPlayer } from '../../db/repositories/players.js';
 import type { Db } from '../../types.js';
 import type { AiClients } from '../llmClient.js';
-import { consumeNarrationBudget, getNarrationPlayerHourly, isAiBlocked, isNarrationEnabled } from '../narration.js';
+import { consumeNarrationBudget, getNarrationPlayerHourly, isAiBlocked, isNarrationEnabled, narrationBudgetLeft } from '../narration.js';
 import { hourlyQuota } from '../narrator.js';
 import { classifiersReady } from '../safety/classifier.js';
 import { isAiPaused } from '../safety/strikes.js';
@@ -109,12 +109,16 @@ export function openDoGate(db: Db, userId: string, ai: AiClients | null, now: nu
 
 /**
  * A newer /do from the same player (2026-12-21, the user: "new actions should cancel pending actions
- * that are pending on a response"): if theirs in flight is only waiting on an answer, stop that wait
- * (it ends as no answer) and return when its slot is free; else null, and it stays "under way".
+ * that are pending on a response"), refused only as busy: if theirs in flight is only waiting on an
+ * answer, and the new one could run (the checks after busy: the hourly share and the day's budget,
+ * looked at, not spent; review), stop that wait (it ends as no answer) and return when its slot is
+ * free. Null: nothing waiting, so it stays "under way". 'limit': the new one couldn't run, so the
+ * waiting one is left alone and the limit says no.
  */
-export function supersedeWaitingDo(db: Db, userId: string): Promise<void> | null {
+export function supersedeWaitingDo(db: Db, userId: string, now: number): Promise<void> | 'limit' | null {
   const slot = inFlight.get(db)?.get(userId);
   if (!slot?.stop) return null;
+  if (!hourlyQuota(db).canTake(userId, getNarrationPlayerHourly(db), now) || !narrationBudgetLeft(db, now, userId)) return 'limit';
   const stop = slot.stop;
   slot.stop = null;
   stop();

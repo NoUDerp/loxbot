@@ -1380,10 +1380,15 @@ the content-safety layer (§7c) before it is posted.
     `busy: true` (2026-12-21). The slot (`Slot {stop, freed, free}`) records,
     while the `/do` waits on an answer, how to stop it (`Gate.waiting(stop)`,
     which returns the call that unmarks it), and `freed` settles on release.
-    `supersedeWaitingDo(db, userId)`: if the slot is waiting, call its `stop`
-    once and return `freed`; else null. `performDoOutcome` on a busy refusal
-    tries it, waits up to `SUPERSEDE_WAIT_MS` (5 s) for `freed`, then opens
-    the gate again (the cooldown and budget apply). Inside, its `ask` and
+    `supersedeWaitingDo(db, userId, now)`: if the slot isn't waiting, null;
+    if the new `/do` couldn't run (the hourly quota's `canTake`, or
+    `narrationBudgetLeft`, the look-only half of `consumeNarrationBudget`;
+    review), `'limit'` (`performDoOutcome` replies `GATE_REPLIES.limit`, the
+    old one untouched); else call its `stop` once and return `freed`.
+    `performDoOutcome` on a busy refusal tries it, waits up to
+    `SUPERSEDE_WAIT_MS` (5 s) for `freed`, then opens the gate again at the
+    clock's time then (the cooldown and budget apply; the scene is built at
+    that time too). Inside, its `ask` and
     `hooks.askOther` are wrapped (`waitFor`): each question gets an
     `AbortController` registered as the slot's `stop`; stopped with no answer
     (null, or 'timeout' for `askOther`) marks the reply with
@@ -1391,8 +1396,12 @@ the content-safety layer (§7c) before it is posted.
     stop on `AskOptions.signal` / `runReactionPrompt(…, signal)`
     (`{status: 'cancelled'}`; an answer collected first wins; the message is
     deleted, a private reply cleared) and `DoHooks.askOther(…, signal)`
-    (cancelled reads as 'timeout'). The AI log records such a stop as
-    `timed-out`.
+    (cancelled reads as 'timeout'). Both question paths check `aborted`
+    once the question is posted, so a stop that lands while it's being sent
+    still ends it (review). The AI log records a stop as the question's own
+    no-answer: `timed-out` for the questions in `run.ts` (clarify, ship,
+    risky, craft, drop, vehicle); `done` with `ok: false` for those inside
+    an action in `execute.ts` (rooms, steal, trade, loot).
   - **`src/discord/doFlow.ts`** — `performDoOutcome(deps)` → `{reply, retryAt?, embeds?}`
     (gate → scene → `runDo` → post in the player's location channel);
     `performDo` returns just the reply. `deps.post` says whether the line was

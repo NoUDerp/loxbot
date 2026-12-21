@@ -190,7 +190,9 @@ export async function runReactionPrompt(
     collector.on('collect', (reaction, user) => onReaction(reaction.emoji.name, user.id, true));
     collector.on('remove', (reaction, user) => onReaction(reaction.emoji.name, user.id, false));
     collector.on('end', () => finish({ status: 'timeout' }));
-    signal?.addEventListener('abort', () => finish({ status: 'cancelled' }), { once: true });
+    // Stopped while the question was being posted: a listener added now would never hear it (review).
+    if (signal?.aborted) finish({ status: 'cancelled' });
+    else signal?.addEventListener('abort', () => finish({ status: 'cancelled' }), { once: true });
 
     void (async () => {
       const emojis = choices ? choiceEmojis(choices.length) : [YES, NO];
@@ -312,7 +314,11 @@ async function askByComponents(
   const deadline = Date.now() + timeoutMs;
   // Told to stop: the wait ends as no answer. The await left behind times out with no effect: the reply's
   // components are gone and nothing awaits it (2026-12-21).
-  const stopped = signal && new Promise<null>((resolve) => signal.addEventListener('abort', () => resolve(null), { once: true }));
+  // Stopped while the question was being posted: a listener added now would never hear it (review).
+  const stopped = signal && new Promise<null>((resolve) => {
+    if (signal.aborted) resolve(null);
+    else signal.addEventListener('abort', () => resolve(null), { once: true });
+  });
   for (;;) {
     const waiting = message
       // Only this question's own components: another button on the reply (e.g. /do's Try again) isn't an answer (review).

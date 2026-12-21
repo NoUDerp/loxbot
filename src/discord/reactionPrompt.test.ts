@@ -143,6 +143,19 @@ describe('runReactionPrompt', () => {
     expect(state.deleted).toBe(true);
   });
 
+  it('a stop while the question is being posted still stops it, and deletes it (review)', async () => {
+    const { send, state } = fakeMessage();
+    let posted: () => void = () => {};
+    const slowSend = vi.fn(async (payload: PromptPayload) => { await new Promise<void>((r) => { posted = r; }); return send(payload); });
+    const stop = new AbortController();
+    const pending = runReactionPrompt(slowSend, 'u1', 'Accept?', null, 60_000, stop.signal);
+    await tick();
+    stop.abort();
+    posted();
+    expect(await pending).toEqual({ status: 'cancelled' });
+    expect(state.deleted).toBe(true);
+  });
+
   it('an answer that came first wins over a stop', async () => {
     const { send, click } = fakeMessage();
     const stop = new AbortController();
@@ -240,6 +253,20 @@ describe('askChoice / askYesNo', () => {
     await tick();
     stop.abort();
     expect(await pending).toBeNull();
+    expect(replies.at(-1)).toEqual({ content: '…', components: [] });
+  });
+
+  it('a private question stopped while it is being posted: no answer, the reply cleared (review)', async () => {
+    const { interaction, raw, replies } = fakeInteraction({ hang: true });
+    const edit = raw.editReply.getMockImplementation()!;
+    let posted: () => void = () => {};
+    raw.editReply.mockImplementationOnce(async (payload) => { await new Promise<void>((r) => { posted = r; }); return edit(payload); });
+    const stop = new AbortController();
+    const pending = askYesNo(interaction, 'Give 20 credits to Vael?', { private: true, signal: stop.signal });
+    await tick();
+    stop.abort();
+    posted();
+    expect(await Promise.race([pending, new Promise((r) => setTimeout(() => r('still waiting'), 50))])).toBeNull();
     expect(replies.at(-1)).toEqual({ content: '…', components: [] });
   });
 

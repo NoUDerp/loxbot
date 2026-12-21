@@ -455,10 +455,11 @@ detail of a long `/do` makes it into the line.
   again. It lasts 2 minutes.
 - **A new `/do` replaces a question left open.** If your last `/do` is only
   waiting for your answer (a 👍/👎 or a list), or for someone to answer your
-  trade offer, a new `/do` after the 15-second pause stops it: nothing from it
-  is done, a trade offer is withdrawn, and its reply says "Stopped: you
-  started another action." One that's still working things out stays "still
-  under way".
+  trade offer, a new `/do` after the 15-second pause stops it. It ends as if
+  you hadn't answered: a trade offer is withdrawn, and its reply says
+  "Stopped: you started another action." One that's still working things
+  out stays "still under way". If you've used up your free-form actions for
+  now, the new one is refused and the old question stays open.
 - **Risky actions ask you first.** Before buying, selling, giving, gambling,
   stealing, trading, accusing or apprehending, you get a private 👍/👎 that says
   exactly what will happen: the price, the odds, the fine, or that apprehending

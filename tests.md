@@ -1249,6 +1249,9 @@ narration`, except where a step says on.
   After 15 s, `/do wave` → the offer is deleted; Vael can no longer accept.
 - [ ] A list question ("take what?" after a steal, or "which room?") → after
   15 s a new `/do` stops it; nothing is taken.
+- [ ] With the hourly share used up (`/gm config narration player-hourly:1`): a
+  `/do` left waiting on 👍/👎, then a new `/do` after 15 s → the limit
+  reply; the first question still works.
 
 ## Regression smoke (any release)
 

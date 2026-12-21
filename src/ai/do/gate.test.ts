@@ -68,16 +68,16 @@ describe('openDoGate', () => {
     const db = world();
     const g = openDoGate(db, ACTOR, clients(), NOW) as Extract<ReturnType<typeof openDoGate>, { ok: true }>;
     // Thinking or acting: nothing to stop.
-    expect(supersedeWaitingDo(db, ACTOR)).toBeNull();
+    expect(supersedeWaitingDo(db, ACTOR, NOW + DO_COOLDOWN_MS)).toBeNull();
     let stopped = 0;
     const doneWaiting = g.waiting(() => { stopped++; });
     doneWaiting();
-    expect(supersedeWaitingDo(db, ACTOR)).toBeNull(); // an answer came: waiting no more
+    expect(supersedeWaitingDo(db, ACTOR, NOW + DO_COOLDOWN_MS)).toBeNull(); // an answer came: waiting no more
     g.waiting(() => { stopped++; });
-    const freed = supersedeWaitingDo(db, ACTOR);
+    const freed = supersedeWaitingDo(db, ACTOR, NOW + DO_COOLDOWN_MS);
     expect(freed).not.toBeNull();
     expect(stopped).toBe(1);
-    expect(supersedeWaitingDo(db, ACTOR)).toBeNull(); // stopped once, not twice
+    expect(supersedeWaitingDo(db, ACTOR, NOW + DO_COOLDOWN_MS)).toBeNull(); // stopped once, not twice
     let settled = false;
     void freed!.then(() => { settled = true; });
     await Promise.resolve();
@@ -85,7 +85,26 @@ describe('openDoGate', () => {
     g.release();
     await freed;
     expect(openDoGate(db, ACTOR, clients(), NOW + DO_COOLDOWN_MS).ok).toBe(true);
-    expect(supersedeWaitingDo(db, 'vael')).toBeNull();
+    expect(supersedeWaitingDo(db, 'vael', NOW)).toBeNull();
+  });
+
+  it("leaves the waiting /do alone when the new one couldn't run: its hourly share, or the day's, is spent (review)", () => {
+    const db = world();
+    setNarrationPlayerHourly(db, 1);
+    const g = openDoGate(db, ACTOR, clients(), NOW) as Extract<ReturnType<typeof openDoGate>, { ok: true }>;
+    let stopped = 0;
+    g.waiting(() => { stopped++; });
+    expect(supersedeWaitingDo(db, ACTOR, NOW + DO_COOLDOWN_MS)).toBe('limit');
+    expect(stopped).toBe(0);
+    const capped = world();
+    setNarrationDailyCap(capped, 4); // a share of 1 per player
+    const h = openDoGate(capped, ACTOR, clients(), NOW) as Extract<ReturnType<typeof openDoGate>, { ok: true }>;
+    h.waiting(() => { stopped++; });
+    expect(supersedeWaitingDo(capped, ACTOR, NOW + DO_COOLDOWN_MS)).toBe('limit');
+    expect(stopped).toBe(0);
+    const usage = getNarrationUsage(capped, NOW).count;
+    expect(supersedeWaitingDo(capped, ACTOR, NOW + DO_COOLDOWN_MS)).toBe('limit');
+    expect(getNarrationUsage(capped, NOW).count).toBe(usage); // a look, never a spend
   });
 
   it('spends one unit of the narration counters, and stops at the hourly quota or the daily share', () => {

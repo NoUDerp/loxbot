@@ -212,11 +212,17 @@ export const playerDailyShare = (cap: number): number => (cap === 0 ? 0 : Math.m
  * up a server's day. Persisted, so a restart doesn't reset it. Counts attempts,
  * not successes, so failed calls still bound the spend.
  */
-export function consumeNarrationBudget(db: Db, now: number, actorId?: string): boolean {
+/** Whether one more narration fits today, the server's cap and the player's share, without spending it (2026-12-21). */
+export function narrationBudgetLeft(db: Db, now: number, actorId?: string): boolean {
   const usage = getNarrationUsage(db, now);
   const cap = getNarrationDailyCap(db);
   if (usage.count >= cap) return false;
-  if (actorId && (usage.players[actorId] ?? 0) >= playerDailyShare(cap)) return false;
+  return !actorId || (usage.players[actorId] ?? 0) < playerDailyShare(cap);
+}
+
+export function consumeNarrationBudget(db: Db, now: number, actorId?: string): boolean {
+  if (!narrationBudgetLeft(db, now, actorId)) return false;
+  const usage = getNarrationUsage(db, now);
   const players = actorId ? { ...usage.players, [actorId]: (usage.players[actorId] ?? 0) + 1 } : usage.players;
   setConfig(db, 'narration_usage', JSON.stringify({ day: usage.day, count: usage.count + 1, players }));
   return true;
