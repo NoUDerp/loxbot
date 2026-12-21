@@ -959,6 +959,8 @@ Pure; `now`/`rng` injected; no discord.js.
   isn't a look's card and isn't quiet); in trading.ts, `giveOne` (worth by
   `tradeItemWorth`, taken before the move), `giveCredits` (the amount) and
   `executeTrade` (both sides' worth, after its transaction commits).
+  A `/do` give or trade counts once as an exchange (its own hook) and its posted line
+  as talk too: `/do give vael 600 credits` → the giver +13, Vael +12 (`doFlow.test.ts`).
   `tradeItemWorth(db, ref)`: `max(0, item_defs.value)` × qty for a stack, the
   def's value for an instance, 0 for unknown. *Removed 2026-12-21:*
   `noteActivity` (time together), `noteInteraction` (doing something
@@ -2462,7 +2464,8 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   fails if a table with a player column is in neither list.
 - **characterSheet.ts** — `characterEmbed(sheet)`: the shared `CharacterSheet`
   embed (includes the mood bars and, since 2026-12-17, **Knows best** from
-  `sheet.knownBest` in place of Perception), reused by `/character` and the orientation
+  `sheet.knownBest` in place of Perception; empty: "*No one yet: talking, gifts and
+  trades, and looking build it.*", 2026-12-21), reused by `/character` and the orientation
   success reply.
 - **characterEdit.ts** (2026-12-16) — `orientationModal(pick?)`: orientation's
   form, the same questions (custom id `orientation:modal`), pronouns prefilled

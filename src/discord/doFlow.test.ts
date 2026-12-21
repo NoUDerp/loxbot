@@ -7,7 +7,7 @@ import { setAiBlocked, setNarrationEnabled, setNarrationPlayerHourly } from '../
 import { listAudit } from '../db/repositories/aiAudit.js';
 import type { MovementDeps } from '../types.js';
 import { addDiscovery } from '../db/repositories/playerDiscoveries.js';
-import { getBalance, setPlayerLocation } from '../db/repositories/players.js';
+import { addBalance, getBalance, setPlayerLocation } from '../db/repositories/players.js';
 import { addFamiliarity, getFamiliarity, TALK_GAIN } from '../world/familiarity.js';
 import { getBooking } from '../db/repositories/shuttleBookings.js';
 import { createRoute } from '../db/repositories/transitRoutes.js';
@@ -117,6 +117,17 @@ describe('performDo', () => {
     await performDo({ ...deps, post: channelPoster({ fetch: async () => ch }, db) });
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ embeds: [{ description: '**💳 Kestrel → Vael · some credits**\n*Kestrel hands some credits to Vael.*' }] });
+  });
+
+  it('a gift through /do counts once as an exchange, both ways, and its posted line as talk for the giver (2026-12-21, review)', async () => {
+    const { db, deps } = setup({
+      text: 'give vael 600 credits',
+      ai: clients({ name: 'give_credits', args: { person: 'Vael', amount: 600 }, raw: '' }, 'Kestrel hands Vael a heavy stack of credits.'),
+    });
+    addBalance(db, ACTOR, 600);
+    await performDo(deps);
+    expect(getBalance(db, 'vael')).toBeGreaterThanOrEqual(600);
+    expect([getFamiliarity(db, ACTOR, 'vael'), getFamiliarity(db, 'vael', ACTOR)]).toEqual([13, 12]);
   });
 
   it('roleplay: the posted line says it all, so there is no private reply (no "Done."); if it couldn\'t be posted, the player is told', async () => {

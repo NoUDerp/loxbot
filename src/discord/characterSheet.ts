@@ -16,7 +16,7 @@ export function characterEmbed(sheet: CharacterSheet, aiName?: string, narratorN
       { name: 'Mood', value: `😊 ${sheet.mood.happiness}  ⚡ ${sheet.mood.energy}  🛋 ${sheet.mood.comfort}  💬 ${sheet.mood.sociability}`, inline: false },
       {
         name: 'Knows best',
-        value: sheet.knownBest.length ? sheet.knownBest.map((k) => `${k.name}: ${k.points} (${k.tier})`).join('\n') : '*No one yet: time together and what you do together build it.*',
+        value: sheet.knownBest.length ? sheet.knownBest.map((k) => `${k.name}: ${k.points} (${k.tier})`).join('\n') : '*No one yet: talking, gifts and trades, and looking build it.*',
         inline: false,
       },
     );
