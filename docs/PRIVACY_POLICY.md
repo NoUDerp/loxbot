@@ -26,10 +26,11 @@ controlled by the Server operator:
   each unique item's history of events such as created/traded/stolen/looted),
   credit balance, mining/travel/flight state (with any shuttle seat booked
   ahead), discovered locations, and how well your character knows each other
-  character (a number per pair, from time together, gives, trades, `/do`
-  actions that involve them and looks). To count those once each, the bot
-  keeps who last wrote in each place for an hour, and what was counted (whom,
-  with whom, when) for about two days; both are cleared every hour after that.
+  character (a number per pair, from your in-character messages and posted
+  `/do` lines where they are, gifts and trades by their worth, and looks). To
+  apply its daily limits, the bot keeps what was counted (whom, with whom,
+  when, how much; never what was written) for about two days, cleared every
+  hour after that.
   It also keeps which private room your character is in, if any (the room and
   since when), until you act in the place's channel, move on, start over or
   leave the Server, or the room is closed.
@@ -112,11 +113,10 @@ Messages that start with `\`, `((` or `//` are left alone. Your **portrait image
 link becomes public in those channels as the reposted message's avatar.
 
 **Wherever the bot can read messages** (the operator's setting character posts
-need), it also notes, for each message you write in a game channel, that you
-were active there and when, even if character posts are off for you or the
-server. That counts time together toward how well characters know each other
-(see Section 1). It keeps no text, only who was last active in which channel,
-for an hour.
+need), it also counts each message you write in a game channel toward how well your
+character knows the others there, even if character posts are off for you or
+the server (see Section 1). It keeps no text and no message, only what was
+counted.
 
 **If you report a message** by reacting 🚩 to it, loxbot records your user ID, the
 message's ID and channel, and the time, in the same 30-day log, and tells the

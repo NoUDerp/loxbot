@@ -503,7 +503,7 @@ location you currently occupy.
     and never posted. At most once per 10 minutes per player, per kind of act,
     per place (a look at someone: per character); within that, private only.
     Counted when the act works (in memory: a restart forgets). The line isn't
-    kept for the scene so far and counts for no time together; a blocked name
+    kept for the scene so far and counts for no talk; a blocked name
     in it posts nothing. A `/do` look's line stands for the noticing card
     (which it uses up); within its 10 minutes, a noticed look gets the card as
     `/look` does. `/look` itself is unchanged: the discreet way. The AI that
@@ -711,28 +711,39 @@ location you currently occupy.
   Lines use names, never pronouns. The look card's footer says "You know Vael:
   23 (Acquaintance) · +4 from this look"; `/character` lists the three active
   characters you know best (**Knows best**).
-- **Growth**, per pair, each source once per UTC hour and capped per UTC day:
+- **Growth (2026-12-21, the game designer's notes).** The designer: "I think it
+  should be based on the amount you exchange items for sure higher value.
+  Looking helps like a few points. Being in the same room should also work.
+  Like 1 point per message posted. If someone doesn't talk, and only observes,
+  it wouldn't be that high for themselves". Asked which way a message's point
+  goes, the user chose **talking earns it**, and kept a daily cap. Per pair,
+  capped per source per UTC day:
 
   | Source | Gain | Cap a day |
   |---|---|---|
-  | **Time together**: you are active in a channel (an in-character message there, reposted or not, or a posted `/do`), and they were active in the same channel (a place's, or the same room) in the last 15 minutes and are still in the place | +3 both ways | 9 |
-  | **Doing something together**: a give, a completed trade, or a posted `/do` that worked and names them (or acts on them) | +2 both ways | 6 |
+  | **Talking**: an in-character message you post (reposted or not), or a `/do` of yours whose line is posted | +1 to how well **you** know each other active character in your area (the place's main area, or the same private room), whether or not they wrote | 10 |
+  | **Exchanges**: a gift of credits or of an item, or a completed trade | both ways, `min(12, max(1, floor(worth / 50)))`: worth is credits at face value, an item's value (GM-set, 0 by default; below 0 counts as 0) × quantity, a trade both sides | 20 |
   | **A look**: the first `/look` (or `/do` look) at them in a UTC day | the looker only: `ceil((100 − P) / 25)` (+4 from 0, +1 from 75) | one look |
 
-  A give or a `/do` counts only if they were active in the same place in the
-  last 15 minutes (so an idle character can't be farmed); a trade counts
-  regardless, since they accepted it. Out-of-character lines (`\`, `((`, `//`)
-  don't count. Messages arrive only with `CHARACTER_POSTS` on (the Message
-  Content intent); without it, time together comes from posted `/do` lines
-  alone. At most 19 a day per pair (19, 38, 56, 73, 90 after days one to five):
-  with interactions in three separate hours a day, about a day to Acquaintance,
-  two to Familiar, three to Well known, five to Known inside out; chatting
-  alone (9 a day plus a look) about twice as long.
-  A `/do` that failed (a move that can't set off) counts as time together but
-  not as doing something together. A `/do` look counts as `/look` does, its
-  notice line included (no time together, no interaction). A give or trade
-  through `/do` counts once, by its own hook. Pins, forwards and voice messages
-  aren't writing.
+  Talk is one way: someone who only watches gains nothing from it (looks and
+  exchanges still count). You must be in the area you write in: a line in a
+  room's thread you aren't in counts for nothing. An exchange needs no talk
+  first, and has no hourly limit: the daily cap stops two people passing the
+  same credits back and forth. Examples: 10 credits +1, 100 +2, 300 +6, 600 or
+  more +12. Out-of-character lines (`\`, `((`, `//`) don't count. Messages
+  arrive only with `CHARACTER_POSTS` on (the Message Content intent); without
+  it, talk comes from posted `/do` lines alone. A `/do` look counts as `/look`
+  does, its notice line included (no talk). A visible act's short line (look
+  around, check) is no talk. A give or trade through `/do` counts once, as an
+  exchange. Pins, forwards and voice messages aren't writing. At most 34 a day
+  per pair. Talk and a daily look give about 14 a day: Acquaintance on day 2,
+  Familiar day 3, Well known day 5, Known inside out day 6; with the full 20 a
+  day from exchanges, about three days to the top. Points earned before are
+  kept.
+  *Replaced (2026-12-17 to 2026-12-21):* time together (+3 both ways once a
+  UTC hour, 9 a day, when both wrote in a channel within 15 minutes) and doing
+  something together (+2 both ways once a UTC hour, 6 a day, for a give, a
+  trade or a posted `/do` naming them).
 - **Noticing.** The target notices if they know the looker better than the
   looker knows them (before this look's gain); two strangers never do. The
   looker is told; a narration card ("*Vael notices Derpy watching.*") is posted
@@ -740,8 +751,9 @@ location you currently occupy.
   looker (in memory: a restart forgets). A `/do` look posts its own seen line
   instead when it may (see `/do`, 2026-12-19).
 - **Forgetting.** Starting over, or leaving the server, makes the character a
-  stranger to everyone and everyone to it (both directions go). Who was active
-  where is kept an hour; what counted, two days (pruned hourly).
+  stranger to everyone and everyone to it (both directions go). What counted is
+  kept two days (pruned hourly); who was active where is no longer recorded
+  (2026-12-21), and what was left of it went within the hour.
 
 ---
 

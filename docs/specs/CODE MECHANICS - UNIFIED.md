@@ -361,11 +361,12 @@ when it is a thread. A check that throws is logged and the command runs.
 `src/events/notHere.test.ts` lists every command on one side or the other, so
 a new command fails it until it is placed. `/i`, `/rp`, `/roleplay` spread
 `/do`'s command and inherit the flag.
-- `handleCharacterPost`, under the same conditions as `noteActivity`. It is
+- `handleCharacterPost`, under the same conditions as `noteTalk`. It is
   wrapped in try/catch.
 
-`noteActivity` grants "together" only to others whose `currentRoom` matches
-the channel's area (the room for a room's thread, else the main area).
+`noteTalk` (2026-12-21; before, `noteActivity`) counts only toward others whose
+`currentRoom` matches the channel's area (the room for a room's thread, else
+the main area), and only if the poster is in that area too.
 
 `enterRoomFor` puts the player in the room. Its reply links the thread and says
 that acting in the place's channel takes them out.
@@ -419,7 +420,7 @@ that acting in the place's channel takes them out.
   - Earlier lines come from `recentLinesFor(db, scene.channelId)`. Lines are
     already stored under the channel they were posted in, which is the thread.
 - **`performDoOutcome`:**
-  - It posts to `scene.channelId` and calls `noteActivity` with it.
+  - It posts to `scene.channelId` and calls `noteTalk` with it.
   - `DoFlowDeps.typedIn` (`interaction.channelId`) runs `noteWhereActed`
     itself, so a Try again counts as acting there. It then refuses a thread
     the player can't be in, before the gate, as "<reason> Nothing was done."
@@ -455,9 +456,10 @@ fingerprints of `sceneText`, `doTools`, `describeScene`, `interpreterPrompt` and
 familiarity(user_id TEXT, other_id TEXT, points INTEGER, PK(user_id, other_id))
 -- how well user knows other, 0–100; a missing row is 0 (strangers).
 familiarity_gains(user_id, other_id, source, key, day, at, points, PK(user_id, other_id, source, key))
--- source 'together' | 'interact' (key = UTC hour) | 'look' (key = UTC day); index on at; pruned after 2 days.
+-- source 'talk' | 'exchange' (key = `${now}.${n}`, 2026-12-21) | 'look' (key = UTC day); before 2026-12-21
+-- also 'together' | 'interact' (key = UTC hour); index on at; pruned after 2 days.
 scene_activity(channel_id, user_id, location_id, at, PK(channel_id, user_id))
--- who was last active in which channel (a place's, or a room there); pruned after an hour.
+-- who was last active in which channel; no longer written since 2026-12-21 (still pruned after an hour, forgotten).
 player_skills(...), skill_gains(...)
 -- the old Perception skill: unused since the same day, kept (no data dropped);
 -- old 'look' rows in skill_gains are still pruned after 2 days.
@@ -825,7 +827,7 @@ Pure; `now`/`rng` injected; no discord.js.
     - `confirmCreditGift(name, userId, amount, have)`: the 👍 question shared
       by `/give` and `/do`.
     - `giveCredits` re-asks `creditGiftProblem` inside the transaction that
-      moves both balances, then `noteInteraction`. It doesn't touch
+      moves both balances, then `noteExchange` with the amount. It doesn't touch
       `player_drip`.
   - `attemptSteal(db,thief,victim,now,rng)` refuses with `NOT_TOGETHER` before
     the cooldown, the log and the roll. Then `success = rng() < steal_chance`,
@@ -919,35 +921,49 @@ Pure; `now`/`rng` injected; no discord.js.
   fine, credit `round(fine × restitution_pct/100)` to victim if any, sink the
   rest, clear).
 - **familiarity.ts** (2026-12-17; replaces skills.ts and the Perception
-  skill: the user chose per pair only) — `getFamiliarity`/`addFamiliarity`
-  (one way, clamped 0–100), `familiarityTier` (Stranger <15, Acquaintance,
-  Familiar ≥35, Well known ≥55, Known inside out ≥75), `lookGain(p) =
-  max(0, ceil((100 − p) / 25))`. Gains go through `grant` (skipped if the
-  source and key counted already, cut to what's left of the day's cap for that
-  source and pair). `noteActivity(db, user, {channelId, locationId}, now)`
-  (the user active there and in that place; upserts `scene_activity`; everyone
-  else active in that channel in `TOGETHER_MS` (15 min) and still in the place
-  gets `TOGETHER_GAIN` 3 both ways, once a UTC hour, `TOGETHER_DAILY` 9).
-  `noteInteraction(db, a, b, now, {agreed?})` (`INTERACT_GAIN` 2 both ways,
-  once a UTC hour, `INTERACT_DAILY` 6; both in a's place; unless `agreed`,
-  b must have `scene_activity` in that place within 15 min). `gainFromLook`
-  (the looker only, first look per UTC day). `noticesLook` (target's knowing
-  of the looker > the looker's of them). `knownBest(db, user, 3)` (active
-  characters only). `forgetFamiliarity` (both directions, its gains and
-  activity). Both note functions run in `quietly` (a database error is logged,
-  never thrown at the caller), and `noteInteraction` refuses an actor who is no
-  longer active (left meanwhile: forgotten for good). `pruneFamiliarityRecords` (activity after an hour, gains and old
-  `skill_gains` look rows after 2 days; hourly in `guildSchedules`).
-  Callers: `handleCharacterPost` (`noteActivity` for any in-character message
-  in a place, via `messagePlace`/`outOfCharacter` from characterPosts.ts,
-  before the repost decision; not type `other` — pins, forwards, voice — nor
-  `system`); `performDoOutcome` (when the line posted and it isn't a look's
-  card: `noteActivity` in the location channel, then `noteInteraction` with
-  `DoResult.others` — set by `runDo` after the action runs: the characters
-  `involved` named or acted on, none when `outcome.ok` is false or for
-  `look_at`, and never a give's or trade's other party, whose own hook counts
-  it); `giveOne` (after a give); `executeTrade` (`agreed`, after its
-  transaction commits).
+  skill: the user chose per pair only. Gains reworked 2026-12-21 from the
+  game designer's notes: spec `docs/specs/2026-12-21-familiarity-talk-exchange-design.md`,
+  plan `docs/plans/2026-12-21-familiarity-talk-exchange.md`) —
+  `getFamiliarity`/`addFamiliarity` (one way, clamped 0–100),
+  `familiarityTier` (Stranger <15, Acquaintance, Familiar ≥35, Well known ≥55,
+  Known inside out ≥75), `lookGain(p) = max(0, ceil((100 − p) / 25))`,
+  `exchangeGain(worth) = min(EXCHANGE_MAX 12, max(1, floor(worth /
+  EXCHANGE_PER 50)))`. Gains go through `grant(…, key: string | null, …)`:
+  with a key, skipped if that source and key counted already (looks: the UTC
+  day); with `null` (talk, exchanges) every one counts, keyed
+  `` `${now}.${count so far}` `` (never a message id); either way cut to what's
+  left of the day's cap for that source and pair.
+  `noteTalk(db, poster, {channelId, locationId}, now)` → total gained: the
+  poster active at that place and in the channel's area (`currentRoom` thread
+  or null = the room for a room's thread, else the main area); every other
+  `active` player at the location whose area matches gets `grant(poster →
+  them, 'talk', null, TALK_GAIN 1, TALK_DAILY 10)`, one way, in one
+  transaction. `noteExchange(db, a, b, worth, now)` → what a gained: a ≠ b, a
+  active, b active at a's place; `grantPair` (both ways) `'exchange'`,
+  `exchangeGain(worth)`, `EXCHANGE_DAILY` 20; no hourly limit, no "active
+  lately" rule. `gainFromLook` (the looker only, first look per UTC day).
+  `noticesLook` (target's knowing of the looker > the looker's of them).
+  `knownBest(db, user, 3)` (active characters only). `forgetFamiliarity`
+  (both directions, its gains and any `scene_activity`). Both note functions
+  run in `quietly` (a database error is logged, never thrown at the caller);
+  someone who left meanwhile is forgotten for good (`noteExchange` refuses an
+  actor no longer active). `pruneFamiliarityRecords` (`scene_activity` after an
+  hour — no longer written since 2026-12-21, so only what was left —, gains
+  and old `skill_gains` look rows after 2 days; hourly in `guildSchedules`).
+  Old `together`/`interact` gain rows don't count against the new sources'
+  caps (another source). Callers: `handleCharacterPost` (`noteTalk` for any
+  in-character message in a place, via `messagePlace`/`outOfCharacter` from
+  characterPosts.ts, after `noteWhereActed` and before the repost decision;
+  not type `other` — pins, forwards, voice — nor `system`);
+  `performDoOutcome` (`noteTalk` in `scene.channelId` when the line posted,
+  isn't a look's card and isn't quiet); in trading.ts, `giveOne` (worth by
+  `tradeItemWorth`, taken before the move), `giveCredits` (the amount) and
+  `executeTrade` (both sides' worth, after its transaction commits).
+  `tradeItemWorth(db, ref)`: `max(0, item_defs.value)` × qty for a stack, the
+  def's value for an instance, 0 for unknown. *Removed 2026-12-21:*
+  `noteActivity` (time together), `noteInteraction` (doing something
+  together), `TOGETHER_*`, `INTERACT_*` and `DoResult.others` (`runDo`'s list
+  of characters a `/do` involved, which only fed `noteInteraction`).
 - **look.ts** (2026-12-17) — `lookAt(db, looker, target, now)` → refusal, or
   `{ profile (PublicProfile: no balance/mood/location), lookerName, familiarity
   (the looker's of the target, after), gained, insights, noticed, locationId }`:
@@ -1495,7 +1511,7 @@ the content-safety layer (§7c) before it is posted.
     `runDoWithRetry`. **2026-12-19:** `deps.post(channelId, text, quiet)`: a
     `result.quiet` line goes through `sendQuietLine` (`aiIdentity.ts`: `-# `
     on each line, unsigned, `NO_PINGS`, no scene line, never throws) and gives
-    no `noteActivity`/`noteInteraction`. `performDoGuide(db, userId, mode,
+    no `noteTalk`. `performDoGuide(db, userId, mode,
     now)`: `guideGate`, then `doGuide`; for `do` with a scene, `describeScene`
     then the guide in one message, or two (`more`) past 2,000 characters.
     `modeFor(commandName)` (`do.ts`): `rp` and `roleplay` → `rp`, else `do`;
@@ -1583,7 +1599,7 @@ the content-safety layer (§7c) before it is posted.
         credits to <name>."`, keep `[actor, name]`, the same as the plain line,
         and `ping` (2026-12-21). Neither the narrator nor the channel gets the
         amount; `numberNotIn` posts the plain line for a number the narrator adds.
-      - `ownHook` includes it: `giveCredits` counts the familiarity.
+      - `giveCredits` counts the familiarity (an exchange of the amount).
     - **Interpreter prompt:** one line sending buy, sell, give, trade, gamble,
       steal, accuse and apprehend to their tools ("talking about them is
       roleplay"); clarify mentions "person".

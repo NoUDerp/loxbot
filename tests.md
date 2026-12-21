@@ -862,20 +862,9 @@ day: see §28.
   and the footer "You know X: 4 (Stranger) · +4 from this look". Look again
   today → no gain. Look at a third character → a gain too (no daily limit on
   how many people).
-- [ ] Two players write in character in the same channel within 15 minutes →
-  each knows the other 3 more (look at each other: the footer). Again in the
-  same hour → nothing more. A line starting `((` → doesn't count. One in a room
-  thread and one in the channel → doesn't count.
-- [ ] With character posts off for the player (or the server) → their messages
-  still count. On a host without the Message Content intent, only posted `/do`
-  lines count as time together.
-- [ ] `/give` to someone who has written here in the last 15 minutes → +2 each
-  way; to someone idle → nothing. A completed `/trade` → +2 each way even if
-  they said nothing. A `/do` that waves at them, once posted → time together
-  and +2; one that couldn't be posted → nothing.
-- [ ] `/do look <name> over` → the same gain as `/look`, nothing more, even
-  when noticed. A `/do` move that can't set off, naming them → time together
-  only (+3), no +2. A `/give` through `/do` → +2 once, not twice.
+- [ ] *(Time together and doing something together were replaced on 2026-12-21:
+  how knowing grows is checked in § 49.)* `/do look <name> over` → the same
+  gain as `/look`, nothing more, even when noticed.
 - [ ] Pin a message in a game channel → doesn't count as writing.
 - [ ] Look at someone who knows you better than you know them (they have
   looked at you more) → "**X** noticed you looking." and the card in the
@@ -885,7 +874,8 @@ day: see §28.
 - [ ] Start over → **Knows best** empty, and others' looks at you show 0 again.
   Leave and rejoin → the same.
 - [ ] Higher tiers take days of play: 15 a condition, 35 wealth, 55 gear, 75
-  two phrases (unit tests cover each tier; at most 19 a day per pair).
+  two phrases (unit tests cover each tier; at most 34 a day per pair since
+  2026-12-21: 10 from talk, 20 from exchanges, 4 from a look).
 
 ## 29. Longer `/do` text and a longer reading (2026-12-17)
 
@@ -1039,7 +1029,7 @@ On a server with AI narration on. Answer each question 👍 unless it says other
   in grey. If Vael knows you better: you're told, and no "notices … watching"
   card as well. `/look who: Vael` → nothing posted unless noticed (as before).
 - [ ] A seen line doesn't show up among the narrator's earlier lines (`/ai
-  audit` on the next narrated `/do` there), and gives no time together.
+  audit` on the next narrated `/do` there), and counts for no talk (§ 49).
 - [ ] A GM blocks a word in your character's name (`/ai blocklist`) → `/do look
   around` answers privately and posts nothing; `/ai audit` shows "a name is on
   the blocklist".
@@ -1355,6 +1345,29 @@ narration`, except where a step says on.
 - [ ] `/do load my ore onto the ship` away from a starport → "You must be at a starport to
   reach a ship's hold." and you stay where you are. In a private room at one → told to
   step out. `/do walk to <starport> so I can load my ship` → you go.
+
+## 49. Knowing each other from talk and exchanges (2026-12-21)
+
+- [ ] Two characters in the same place, B silent. A writes three in-character
+  lines → A's `/look` at B says 3 more than before (minus this look's own gain
+  in the footer), and B's look at A shows no gain from them.
+- [ ] A writes 15 lines in a day → +10 at most toward B. The next UTC day →
+  counts again.
+- [ ] A line starting `((`, a pin or a forward → nothing. A line in a private
+  room's thread A isn't in (locked) → nothing toward those inside; once A is in
+  the room, its lines count toward those in it, and not toward the main area.
+- [ ] A `/do` whose line is posted (a wave, a roleplay) → +1 toward each
+  character in the area, named or not. A `/do look around` or `look <name>
+  over` → no talk. One that couldn't be posted → nothing.
+- [ ] `/give` 100 credits → +2 each way; 600 → +12 each way, even if B never
+  wrote. Three gifts of 300 in a row, then a fourth → 6, 6, 6, then 2 (20 a day
+  per pair), then nothing until the next UTC day.
+- [ ] `/gm item define id:cell name:Cell value:100`; give one Cell → +2 each
+  way; an item worth 0 → +1. A completed `/trade` → by what went both ways. A
+  refused give (too heavy, not enough) → nothing.
+- [ ] `/do give vael 600 credits` → +12 each way, once (not twice).
+- [ ] Points earned before the update are still there (`/character` → Knows
+  best).
 
 ## Regression smoke (any release)
 
