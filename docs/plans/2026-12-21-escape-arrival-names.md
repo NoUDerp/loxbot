@@ -17,8 +17,14 @@ lines already escaped names (`plainName`).
 - The shuttle arrival line ("A shuttle arrives, carrying …"), never narrated,
   escapes passengers' names where it's written.
 
-**Not changed:** the AI's narrated lines (the narrator writes names its own
-way, as for `/do` and gifts); other unhinted lines such as an apprehension
-("apprehends the wanted …"); place names come from channel and category
-names and are escaped in these lines too, which changes nothing for ordinary
-names.
+- Narrated arrival and departure lines: narration is on by default and the
+  narrator must keep the name as typed, so most of these lines are the AI's.
+  At posting, inside the line's italics, each kept name with markdown in it is
+  escaped (`escapeNamesIn`), unless a "\" already precedes it. The AI's input
+  is unchanged, so no paid check.
+
+**Not changed:** narrated `/do` and gift lines (the same fix would apply, for
+every narrated kind); the apprehension line ("apprehends the wanted …"),
+which posts the name as typed. Accusations use mentions, not names. Place
+names come from channel and category names and are escaped in these lines
+too, which changes nothing for ordinary names.

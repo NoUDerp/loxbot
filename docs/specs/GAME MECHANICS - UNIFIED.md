@@ -61,9 +61,10 @@ location you currently occupy.
     character may post under the bot's name. **Narration** (arrivals and departures, `/gm move`
     arrivals included, weather changes, shuttle announcements and `/do` lines,
     whether the AI wrote them or the plain line stood in) is posted as a
-    **card** (2026-12-17). In a plain arrival, departure or shuttle line, a
-    character's name shows exactly as typed: "*" or "_" in it never turns
-    into formatting (2026-12-21; `/do`, look and gift lines already did). The
+    **card** (2026-12-17). In an arrival, departure or shuttle line, narrated
+    or plain, a character's name shows exactly as typed: "*" or "_" in it
+    never turns into formatting (2026-12-21; `/do`, look and gift plain lines
+    already did). The
     card stands apart from players' chat: a lavender
     bar down the left, the line inside (no name on top since 2026-12-17: the
     bot's own name is on the post), and a

@@ -5,8 +5,15 @@ import { refreshPresence } from './presenceDisplay.js';
 import { sendNarration, signAsAI } from './aiIdentity.js';
 import { evictGuestFromRooms } from './roomThreads.js';
 import { postNarrated } from './narratedLine.js';
+import { escapeNamesIn } from '../lib/plainName.js';
 
 const timers = new Map<string, NodeJS.Timeout>();
+
+/** The narrator's line, `*…*`, with the names it kept escaped inside the italics. */
+function namesShown(text: string, names: readonly string[]): string {
+  const wrapped = text.length > 1 && text.startsWith('*') && text.endsWith('*');
+  return wrapped ? `*${escapeNamesIn(text.slice(1, -1), names)}*` : escapeNamesIn(text, names);
+}
 
 export function buildMovementDeps(client: Client, db: Db): MovementDeps {
   const { grantView, revokeView } = makeVisibilityFns(client);
@@ -22,10 +29,11 @@ export function buildMovementDeps(client: Client, db: Db): MovementDeps {
         await channel.send(signAsAI(db, message)).catch(() => {});
         return;
       }
-      // A hinted line is narration (AI-written or the plain line standing in): a card, pings blocked. The plain line
-      // goes out with names escaped, when the hint has that version (2026-12-21).
+      // A hinted line is narration (AI-written or the plain line standing in): a card, pings blocked. Names show as
+      // typed (2026-12-21): the plain line goes out as the hint's escaped version, and in the narrator's line each
+      // name it had to keep is escaped (inside the italics it's wrapped in).
       await postNarrated(db, channelId, message, hint, async (text) => {
-        await sendNarration(channel, db, text === message && hint.plain ? hint.plain : text);
+        await sendNarration(channel, db, text === message ? hint.plain ?? text : namesShown(text, hint.keep ?? []));
       });
     },
     schedule(userId, delayMs, run) {

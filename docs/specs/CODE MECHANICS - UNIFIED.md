@@ -936,7 +936,10 @@ the content-safety layer (§7c) before it is posted.
   the line to post when it isn't narrated, the canonical's words with names
   escaped. `buildMovementDeps().announce` sends `hint.plain` in place of the
   canonical (`text === message`, narration off or the plain line standing in);
-  the narrator still gets the canonical, names as typed. `movement.ts` writes
+  the narrator still gets the canonical, names as typed. A narrated line goes
+  out through `namesShown`: inside its `*…*`, `escapeNamesIn(text, hint.keep)`
+  (`src/lib/plainName.ts`) escapes each kept name that has markdown in it,
+  longest first, unless a `\` already precedes it. `movement.ts` writes
   each line twice through a `Shown` function (`asTyped` / `plainName`):
   `startTransit`'s and `arriveInstantly`'s departures, and `arrivalLine(who,
   n?)` (exported; `/gm player move` uses it too). `arriveFlight`

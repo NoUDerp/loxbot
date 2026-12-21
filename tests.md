@@ -1226,15 +1226,16 @@ Another place, the Pier, has a channel and a thread under it.
 
 ## 44. Names in arrival and departure lines (2026-12-21)
 
-A character named `*Kes_` (set in the database, or registered before this
-change), narration off with `/gm config narration`.
+Register a character named `*Kes_`; narration off with `/gm config
+narration`, except where a step says on.
 
 - [ ] Walk to another place → the departure and arrival cards read "*Kes_
   departs for …" and "*Kes_ arrives." with the "*" and "_" shown, and the rest
   of the line in italics.
 - [ ] Ride a shuttle → "A shuttle arrives, carrying *Kes_." shown as typed.
 - [ ] `/gm player move` the character → the same arrival line.
-- [ ] Narration on → the narrated line still names the character.
+- [ ] Narration on → the narrated arrival and departure lines name the
+  character as `*Kes_`, the "*" and "_" shown, the rest in italics.
 
 ## Regression smoke (any release)
 
