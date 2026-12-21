@@ -44,6 +44,17 @@ describe('executeTrade', () => {
     expect(executeTrade(db, 'a', 'b', [{ kind: 'stack', itemId: 'gem', qty: 30 }], [{ kind: 'instance', instanceId: sword }], 7).ok).toBe(true);
     expect([getFamiliarity(db, 'a', 'b'), getFamiliarity(db, 'b', 'a')]).toEqual([6, 6]);
   });
+  it('past the hourly cap a trade still goes through; only the knowing stops (2026-12-21, review)', () => {
+    const db = world();
+    giveItem(db, { type: 'player', id: 'a' }, 'gem', 140, 0); // 9 each
+    giveItem(db, { type: 'player', id: 'b' }, 'ore', 2, 0);
+    const trade = (now: number) => executeTrade(db, 'a', 'b', [{ kind: 'stack', itemId: 'gem', qty: 70 }], [{ kind: 'stack', itemId: 'ore', qty: 1 }], now);
+    expect(trade(1_000).ok).toBe(true); // 631: +12
+    expect(trade(2_000).ok).toBe(true); // within the hour: done, no closer
+    expect([getStack(db, 'player', 'b', 'gem')?.quantity, getStack(db, 'player', 'a', 'ore')?.quantity]).toEqual([140, 2]);
+    expect([getFamiliarity(db, 'a', 'b'), getFamiliarity(db, 'b', 'a')]).toEqual([12, 12]);
+  });
+
   it('rejects and moves nothing when the target lacks a wanted item', () => {
     const db = world();
     giveItem(db, { type: 'player', id: 'a' }, 'ore', 5, 0);

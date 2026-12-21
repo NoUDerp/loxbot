@@ -735,14 +735,17 @@ location you currently occupy.
   when limited"; trades too: "only the familiarity that increases with it"),
   and at 20 a day: a gift or trade past them still happens, only its gain is
   cut or nothing. So neither 1-credit gifts nor two people passing the same
-  credits back and forth reach the day's 20 in a minute; it takes two hours. Examples: 10 credits +1, 100 +2, 300 +6, 600 or
+  credits back and forth reach the day's 20 in a minute; it takes about an hour
+  (12 at once, the other 8 as those drop out of the window). A gift back within
+  the hour shares the pair's cap, and the window runs across UTC midnight.
+  Examples: 10 credits +1, 100 +2, 300 +6, 600 or
   more +12. Out-of-character lines (`\`, `((`, `//`) don't count. Messages
   arrive only with `CHARACTER_POSTS` on (the Message Content intent); without
   it, talk comes from posted `/do` lines alone. A `/do` look counts as `/look`
   does, its notice line included (no talk). A visible act's short line (look
   around, check) is no talk. A give or trade through `/do` counts once as an
   exchange, and its posted line as talk too (`/do give vael 600 credits`: the
-  giver +13, Vael +12). Pins, forwards and voice messages aren't writing. At most 34 a day
+  giver +13, Vael +12, with no exchange between them in the past hour). Pins, forwards and voice messages aren't writing. At most 34 a day
   per pair. Talk and a daily look give about 14 a day: Acquaintance on day 2,
   Familiar day 3, Well known day 5, Known inside out day 6; with the full 20 a
   day from exchanges, about three days to the top. Points earned before are

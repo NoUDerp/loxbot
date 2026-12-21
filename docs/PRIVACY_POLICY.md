@@ -28,7 +28,7 @@ controlled by the Server operator:
   ahead), discovered locations, and how well your character knows each other
   character (a number per pair, from your in-character messages and posted
   `/do` lines where they are, gifts and trades by their worth, and looks). To
-  apply its daily limits, the bot keeps what was counted (whom, with whom,
+  apply its daily and hourly limits, the bot keeps what was counted (whom, with whom,
   when, how much; never what was written) for about two days, cleared every
   hour after that.
   It also keeps which private room your character is in, if any (the room and

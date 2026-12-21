@@ -36,8 +36,9 @@ it".
 ## Calls made without asking
 
 - **The number: 12.** That's one exchange at the 12-point maximum, so a
-  generous gift still counts in full. Farming tiny gifts now takes two separate
-  hours to reach the daily 20, instead of a minute. Offered to the user as the
+  generous gift still counts in full. Farming tiny gifts now takes about an hour
+  to reach the daily 20 (12 at once, then 8 as those drop out of the window),
+  instead of a minute (corrected after review: not "two separate hours"). Offered to the user as the
   recommendation (alternatives 6 and 4); the user didn't pick another.
 - A rolling hour, not a clock hour, so the limit doesn't reset when the clock
   reaches the hour.

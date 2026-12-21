@@ -1361,11 +1361,14 @@ narration`, except where a step says on.
 - [ ] A `/do` whose line is posted (a wave, a roleplay) → +1 toward each
   character in the area, named or not. A `/do look around` or `look <name>
   over` → no talk. One that couldn't be posted → nothing.
-- [ ] `/give` 100 credits → +2 each way; 600 → +12 each way, even if B never
-  wrote. Two gifts of 300 within an hour → 6, 6; a third within the hour →
-  nothing (12 an hour per pair), though the credits still move. An hour after
-  the first → counts again, up to 20 a day, then nothing until the next UTC
-  day. A `/trade` within the same hour → capped the same way, and still done.
+- [ ] Exchanges share a cap of 12 per pair in any hour: run each of the next
+  checks with a fresh pair, or an hour apart.
+- [ ] `/give` 100 credits → +2 each way; with another pair, 600 → +12 each way,
+  even if B never wrote. Two gifts of 300 within an hour → 6, 6; a third within
+  the hour → nothing (12 an hour per pair), though the credits still move; a
+  gift back from B within that hour → nothing too. An hour after the first →
+  counts again, up to 20 a day, then nothing until the next UTC day. A `/trade`
+  within the same hour → capped the same way, and still done.
 - [ ] `/gm item define id:cell name:Cell value:100`; give one Cell → +2 each
   way; an item worth 0 → +1. A completed `/trade` → by what went both ways. A
   refused give (too heavy, not enough) → nothing.

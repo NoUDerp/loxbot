@@ -932,7 +932,8 @@ Pure; `now`/`rng` injected; no discord.js.
   with a key, skipped if that source and key counted already (looks: the UTC
   day); with `null` (talk, exchanges) every one counts, keyed
   `` `${now}.${count so far}` `` (never a message id); either way cut to what's
-  left of the day's cap for that source and pair.
+  left of the day's cap for that source and pair, and, for exchanges, of the
+  rolling hour's (`hourly`).
   `noteTalk(db, poster, {channelId, locationId}, now)` → total gained: the
   poster active at that place and in the channel's area (`currentRoom` thread
   or null = the room for a room's thread, else the main area); every other
@@ -964,7 +965,7 @@ Pure; `now`/`rng` injected; no discord.js.
   `tradeItemWorth`, taken before the move), `giveCredits` (the amount) and
   `executeTrade` (both sides' worth, after its transaction commits).
   A `/do` give or trade counts once as an exchange (its own hook) and its posted line
-  as talk too: `/do give vael 600 credits` → the giver +13, Vael +12 (`doFlow.test.ts`).
+  as talk too: `/do give vael 600 credits` → the giver +13, Vael +12, in an unused hour (`doFlow.test.ts`).
   `tradeItemWorth(db, ref)`: `max(0, item_defs.value)` × qty for a stack, the
   def's value for an instance, 0 for unknown. *Removed 2026-12-21:*
   `noteActivity` (time together), `noteInteraction` (doing something

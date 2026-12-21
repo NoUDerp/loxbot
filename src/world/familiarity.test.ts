@@ -112,7 +112,7 @@ describe('exchanges (2026-12-21)', () => {
     expect([EXCHANGE_PER, EXCHANGE_MAX]).toEqual([50, 12]);
   });
 
-  it('an exchange counts both ways, with no need to have spoken first, and no hourly limit', () => {
+  it('an exchange counts both ways, with no need to have spoken first, and no once-an-hour rule', () => {
     const db = world();
     expect(noteExchange(db, 'a', 'b', 100, T)).toBe(2);
     expect(noteExchange(db, 'a', 'b', 100, T + 1)).toBe(2);
@@ -138,6 +138,16 @@ describe('exchanges (2026-12-21)', () => {
     expect(noteExchange(db, 'a', 'b', 600, T + HOUR)).toBe(6); // the gain at T is past; the one at T + 1 min isn't
     expect(noteExchange(db, 'a', 'b', 600, T + HOUR + MIN)).toBe(2); // the hour allows 6; the day leaves 2
     expect([getFamiliarity(db, 'a', 'b'), getFamiliarity(db, 'b', 'a')]).toEqual([20, 20]);
+  });
+
+  it('a gift back within the hour shares the same cap; the rolling hour runs across UTC midnight (review)', () => {
+    const db = world();
+    const midnight = Date.UTC(2026, 11, 18);
+    expect(noteExchange(db, 'a', 'b', 600, midnight - 30 * MIN)).toBe(12);
+    expect(noteExchange(db, 'b', 'a', 600, midnight - 29 * MIN)).toBe(0); // the gift back: the pair's hour is spent
+    expect(noteExchange(db, 'a', 'b', 600, midnight + MIN)).toBe(0); // a new UTC day, but the same hour
+    expect(noteExchange(db, 'a', 'b', 600, midnight + 30 * MIN)).toBe(12);
+    expect([getFamiliarity(db, 'a', 'b'), getFamiliarity(db, 'b', 'a')]).toEqual([24, 24]);
   });
 
   it('the hourly cap is per pair, and leaves talk alone', () => {
