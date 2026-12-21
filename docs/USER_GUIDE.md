@@ -218,8 +218,8 @@ sheet. The welcome says when this applies to you.
     the session goes on.
   - Bad weather shrinks the haul.
   - Some items have a limit on how many you can carry. You keep what fits, and
-    the rest is left behind. You're told how many, except when boarding a
-    shuttle ended the session.
+    the rest is lost: it doesn't land on the ground. You're told how many, except
+    when boarding a shuttle or being moved by a GM ended the session.
 - **Crafting:** `/craft` lists the recipes you can make here and what each one
   needs.
 

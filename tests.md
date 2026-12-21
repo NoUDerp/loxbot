@@ -49,7 +49,7 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 - [ ] Give the harvested item a max stack just above what you carry → at the end,
   "finishes mining and collects 5 Ore, but can't carry the other 15.";
   `/inventory` shows a full stack. Again with it full → "can't carry any more
-  Ore: … left behind". Walking off early says the same in the `/move` reply.
+  Ore: … lost". Walking off early says the same in the `/move` reply.
 - [ ] Departure notice in the origin channel, arrival notice + roster refresh in
   the destination; a timed hop's `/move` reply gives the ETA (no DM); `/move` is refused mid-transit.
 - [ ] Blocking weather (blizzard) refuses departure/arrival; adverse weather adds

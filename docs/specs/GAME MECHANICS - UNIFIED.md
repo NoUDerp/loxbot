@@ -943,11 +943,11 @@ exist is for **wanted** players — see [Ch. 17](#17-law--policing).)
   (no credits for the fare, no vehicle on that route) or charter (no fuel)
   leaves it running (2026-12-21; before, a charter never ended it). Crash-safe
   across restarts.
-- **Over the max stack** (2026-12-21): what fits is kept and the rest is left
-  behind, gone for good. The finish line says so ("finishes mining and collects
+- **Over the max stack** (2026-12-21): what fits is kept and the rest is lost
+  (not on the ground). The finish line says so ("finishes mining and collects
   5 Ore, but can't carry the other 15." / "finishes mining, but can't carry any
-  more Ore: 20 left behind."), as do the replies to `/move`, `/charter` and
-  their `/do`. Boarding a shuttle says nothing of the haul, as before. Before,
+  more Ore: 20 lost."), as do the replies to `/move`, `/charter` and
+  their `/do`. Boarding a shuttle and `/gm player move` say nothing of the haul, as before. Before,
   such a haul was lost whole and reported as collected.
 
 ▸ **Spec/code note:** earlier specs described the shared-node split as

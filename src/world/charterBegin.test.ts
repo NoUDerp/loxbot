@@ -99,7 +99,7 @@ describe('beginCharter', () => {
       defineItem(db, { id: 'fuel', name: 'Fuel', description: '', rarity: 'common', value: 5, kind: 'fuel', is_unique: 0, max_stack: 25 });
       const r = await fly();
       expect(r).toMatchObject({ ok: true, harvested: 10 });
-      expect(r).not.toHaveProperty('leftBehind');
+      expect(r).not.toHaveProperty('lost');
       expect(getStack(db, 'player', 'u1', 'fuel')?.quantity).toBe(25); // 25 - 10 + 10
     });
   });

@@ -77,23 +77,23 @@ export interface HarvestResult {
   locationId: string;
   /** How many went into the pack. */
   deposited: number;
-  /** How many were gathered but went over the item's stack limit, so weren't kept. */
-  left: number;
+  /** How many were gathered but went over the item's stack limit: gone, not on the ground. */
+  lost: number;
 }
 
 /** A harvest ended by leaving, for the reply; a count is absent when it's none. */
 export interface Haul {
   harvested?: number;
-  leftBehind?: number;
+  lost?: number;
 }
 export const haulOf = (h: HarvestResult | null): Haul => ({
   ...(h && h.deposited > 0 ? { harvested: h.deposited } : {}),
-  ...(h && h.left > 0 ? { leftBehind: h.left } : {}),
+  ...(h && h.lost > 0 ? { lost: h.lost } : {}),
 });
 /** What `/move`, `/charter` and `/do` add to their reply when leaving ended a harvest ('' if it came to nothing). */
-export function haulNote({ harvested = 0, leftBehind = 0 }: Haul): string {
-  if (harvested === 0) return leftBehind > 0 ? ` You stop harvesting, but can't carry any of the ${leftBehind} you gathered.` : '';
-  return ` You stop harvesting and pocket ${harvested}${leftBehind > 0 ? `; you can't carry the other ${leftBehind}` : ''}.`;
+export function haulNote({ harvested = 0, lost = 0 }: Haul): string {
+  if (harvested === 0) return lost > 0 ? ` You stop harvesting, but can't carry any of the ${lost} you gathered.` : '';
+  return ` You stop harvesting and pocket ${harvested}${lost > 0 ? `; you can't carry the other ${lost}` : ''}.`;
 }
 
 function settleAndDeposit(db: Db, userId: string, now: number): HarvestResult | null {
@@ -101,7 +101,7 @@ function settleAndDeposit(db: Db, userId: string, now: number): HarvestResult | 
   if (!s) return null;
   const holder = { type: 'player', id: userId } as const;
   let deposited = 0;
-  let left = 0;
+  let lost = 0;
   db.transaction(() => {
     settleNode(db, s.location_id, s.item_id, now);
     const settled = getSession(db, userId);
@@ -112,11 +112,11 @@ function settleAndDeposit(db: Db, userId: string, now: number): HarvestResult | 
     // `giveItem` takes all or nothing, so only what fits is given: a haul over the stack limit was lost whole, and
     // said to be pocketed (2026-12-21).
     deposited = Math.min(gathered, roomFor(db, holder, s.item_id));
-    left = gathered - deposited;
+    lost = gathered - deposited;
     if (deposited > 0) giveItem(db, holder, s.item_id, deposited, now);
     deleteSession(db, userId);
   })();
-  return { playerId: userId, itemId: s.item_id, method: s.method, locationId: s.location_id, deposited, left };
+  return { playerId: userId, itemId: s.item_id, method: s.method, locationId: s.location_id, deposited, lost };
 }
 
 export function completeSession(db: Db, userId: string, now: number): HarvestResult | null {
@@ -135,12 +135,12 @@ export async function tickMining(deps: MiningDeps): Promise<void> {
     if (now < s.ends_at) continue;
     try {
       const r = completeSession(deps.db, s.player_id, now);
-      if (r && r.deposited + r.left > 0) {
+      if (r && r.deposited + r.lost > 0) {
         const name = getItemDef(deps.db, r.itemId)?.name ?? r.itemId;
         const verb = r.method === 'mine' ? 'mining' : 'gathering';
         const got = r.deposited > 0
-          ? ` and collects ${r.deposited} ${name}${r.left > 0 ? `, but can't carry the other ${r.left}` : ''}`
-          : `, but can't carry any more ${name}: ${r.left} left behind`;
+          ? ` and collects ${r.deposited} ${name}${r.lost > 0 ? `, but can't carry the other ${r.lost}` : ''}`
+          : `, but can't carry any more ${name}: ${r.lost} lost`;
         await deps.announce(r.locationId, `<@${r.playerId}> finishes ${verb}${got}.`);
       }
     } catch (error) {

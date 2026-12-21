@@ -737,7 +737,7 @@ Pure; `now`/`rng` injected; no discord.js.
   `edge.vehicle_fare ?? getVehicleFareDefault`; only after all checks pass, end
   any harvest (`cancelSession`; `haulOf` it → the result) and charge the
   fare via `addBalance`; compute per-method duration; returns
-  `{ok,reason?,cantPay?,instant?,arriveAt?,fare?,harvested?,leftBehind?}`, `cantPay` set when the fare is
+  `{ok,reason?,cantPay?,instant?,arriveAt?,fare?,harvested?,lost?}`, `cantPay` set when the fare is
   what stops them (its `reason` names the fare, so `execute.ts` gives the narrator
   "the ride doesn't work out." instead); duration 0 ⇒ **instant** arrival with no
   transit row/timer, else `startTransit`; there is no DM — `MovementDeps` has no
@@ -758,8 +758,8 @@ Pure; `now`/`rng` injected; no discord.js.
   extraction·Δt)`, then each active session gets `extracted / sessions.length`),
   `availableResources`, `startSession`, `completeSession` (deposit
   `floor(accrued × loot_modifier)`, as far as `roomFor` allows, via `giveItem`;
-  `HarvestResult.deposited`/`left`), `cancelSession` (the same, without the
-  drip), `haulOf(result)` → `{harvested?,leftBehind?}` (returned by
+  `HarvestResult.deposited`/`lost`), `cancelSession` (the same, without the
+  drip), `haulOf(result)` → `{harvested?,lost?}` (returned by
   `beginTransit` and `beginCharter`), `haulNote(haul)` (the sentence `/move`,
   `/charter` and `/do` add to their reply),
   `tickMining(deps)`, `reconcileMining(deps)`.

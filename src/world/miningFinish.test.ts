@@ -74,19 +74,19 @@ describe('completeSession / cancelSession', () => {
       upsertNode(db, 'loc1', 'wood', 100, 0);
       insertSession(db, sess());
       const r = completeSession(db, 'u1', 1 * MIN);
-      return { deposited: r?.deposited, left: r?.left, carried: getStack(db, 'player', 'u1', 'wood')?.quantity ?? 0 };
+      return { deposited: r?.deposited, lost: r?.lost, carried: getStack(db, 'player', 'u1', 'wood')?.quantity ?? 0 };
     }
     it('puts in as many as fit, and says how many did not', () => {
-      expect(haul(3, 8)).toEqual({ deposited: 5, left: 5, carried: 8 });
+      expect(haul(3, 8)).toEqual({ deposited: 5, lost: 5, carried: 8 });
     });
     it('puts in none when the stack is full', () => {
-      expect(haul(8, 8)).toEqual({ deposited: 0, left: 10, carried: 8 });
+      expect(haul(8, 8)).toEqual({ deposited: 0, lost: 10, carried: 8 });
     });
     it('takes nothing away from a stack over a limit a GM lowered since', () => {
-      expect(haul(20, 8)).toEqual({ deposited: 0, left: 10, carried: 20 });
+      expect(haul(20, 8)).toEqual({ deposited: 0, lost: 10, carried: 20 });
     });
-    it('leaves none behind when it all fits exactly', () => {
-      expect(haul(0, 10)).toEqual({ deposited: 10, left: 0, carried: 10 });
+    it('loses none when it all fits exactly', () => {
+      expect(haul(0, 10)).toEqual({ deposited: 10, lost: 0, carried: 10 });
     });
   });
   it('claims nothing for an item that no longer exists', () => {
@@ -94,7 +94,7 @@ describe('completeSession / cancelSession', () => {
     upsertNode(db, 'loc1', 'wood', 100, 0);
     insertSession(db, sess());
     db.prepare("DELETE FROM item_defs WHERE id = 'wood'").run();
-    expect(completeSession(db, 'u1', 1 * MIN)).toMatchObject({ deposited: 0, left: 0 });
+    expect(completeSession(db, 'u1', 1 * MIN)).toMatchObject({ deposited: 0, lost: 0 });
   });
   it('returns null when the player has no session', () => {
     const db = world();
@@ -107,8 +107,8 @@ describe('haulNote: what a reply says of a harvest that leaving ended', () => {
   it.each([
     [{}, ''],
     [{ harvested: 5 }, ' You stop harvesting and pocket 5.'],
-    [{ harvested: 5, leftBehind: 3 }, " You stop harvesting and pocket 5; you can't carry the other 3."],
-    [{ leftBehind: 3 }, " You stop harvesting, but can't carry any of the 3 you gathered."],
+    [{ harvested: 5, lost: 3 }, " You stop harvesting and pocket 5; you can't carry the other 3."],
+    [{ lost: 3 }, " You stop harvesting, but can't carry any of the 3 you gathered."],
   ])('%j', (haul, note) => {
     expect(haulNote(haul)).toBe(note);
   });

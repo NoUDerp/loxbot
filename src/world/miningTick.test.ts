@@ -48,8 +48,8 @@ describe('tickMining', () => {
   });
   it.each([
     [15, "<@u1> finishes gathering and collects 15 Wood, but can't carry the other 5."],
-    [0, "<@u1> finishes gathering, but can't carry any more Wood: 20 left behind."],
-  ])('with room for %i of 20, says what was left behind (2026-12-21)', async (room, line) => {
+    [0, "<@u1> finishes gathering, but can't carry any more Wood: 20 lost."],
+  ])('with room for %i of 20, says what was lost (2026-12-21)', async (room, line) => {
     const db = world();
     giveItem(db, { type: 'player', id: 'u1' }, 'wood', 30 - room, 0);
     defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 30 });

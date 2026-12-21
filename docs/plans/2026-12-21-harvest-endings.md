@@ -16,10 +16,11 @@
 
 **Changes:**
 1. What fits goes into the pack (`roomFor`, `src/world/inventory.ts`); the rest
-   is left behind, and the player is told how many. As agreed with the user.
+   is lost, and the player is told how many. As agreed with the user, whose
+   go-ahead said "left behind"; "lost" is used, as nothing lands on the ground.
    - The public finish line: "finishes mining and collects 5 Ore, but can't
      carry the other 15." or "finishes mining, but can't carry any more Ore: 20
-     left behind."
+     lost."
    - The private replies to `/move`, `/charter` and `/do`, in one wording
      (`haulNote`).
    - A session that gathered nothing still says nothing, and nothing is claimed
@@ -40,6 +41,11 @@
   user's call.
 - From reading only: someone aboard a shuttle that hasn't left yet can start a
   new session at the starport, which then runs on after departure.
+
+**Breakages:** ten tried on the first version. One was missed, `/do`'s move
+reply without the haul, and got a test. Storing the haul before the fuel is
+burned was tried as well, and caught. `/move`'s and `/charter`'s own replies
+were then covered too (`src/commands/leaveHarvest.test.ts`).
 
 **Test fixtures:** three (`depart`, `dripHooks`, `miningMood`) harvested an item
 they never defined, so they passed on the false count while nothing reached the
