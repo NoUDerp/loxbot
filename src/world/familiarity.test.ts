@@ -99,9 +99,9 @@ describe('talking (2026-12-21)', () => {
   it(`gives at most ${TALK_DAILY} a day per pair; a new UTC day starts fresh`, () => {
     const db = world();
     for (let i = 0; i < 15; i++) noteTalk(db, 'a', at('dock'), T + i);
-    expect(getFamiliarity(db, 'a', 'b')).toBe(TALK_DAILY);
+    expect(getFamiliarity(db, 'a', 'b')).toBe(10);
     noteTalk(db, 'a', at('dock'), T + 24 * HOUR);
-    expect(getFamiliarity(db, 'a', 'b')).toBe(TALK_DAILY + 1);
+    expect(getFamiliarity(db, 'a', 'b')).toBe(11);
   });
 });
 
