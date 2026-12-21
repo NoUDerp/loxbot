@@ -8,7 +8,7 @@ import { addRoomKey, createRoom } from '../db/repositories/rooms.js';
 import { enterRoomPresence } from './roomPresence.js';
 import {
   addFamiliarity, exchangeGain, familiarityTier, forgetFamiliarity, gainFromLook, getFamiliarity, knownBest, lookGain, noteExchange, noteTalk,
-  noticesLook, pruneFamiliarityRecords, EXCHANGE_DAILY, EXCHANGE_MAX, EXCHANGE_PER, TALK_DAILY, TALK_GAIN,
+  noticesLook, pruneFamiliarityRecords, EXCHANGE_DAILY, EXCHANGE_HOURLY, EXCHANGE_MAX, EXCHANGE_PER, TALK_DAILY, TALK_GAIN,
 } from './familiarity.js';
 
 /**
@@ -122,9 +122,29 @@ describe('exchanges (2026-12-21)', () => {
 
   it(`gives at most ${EXCHANGE_DAILY} a day per pair; a partial day is cut to what is left`, () => {
     const db = world();
-    expect([0, 1, 2, 3, 4, 5].map((i) => noteExchange(db, 'a', 'b', 300, T + i))).toEqual([6, 6, 6, 2, 0, 0]);
+    expect([0, 1, 2, 3, 4, 5].map((i) => noteExchange(db, 'a', 'b', 300, T + i * HOUR))).toEqual([6, 6, 6, 2, 0, 0]);
     expect(getFamiliarity(db, 'b', 'a')).toBe(EXCHANGE_DAILY);
     expect(noteExchange(db, 'a', 'b', 300, T + 24 * HOUR)).toBe(6);
+  });
+
+  it('at most 12 an hour per pair, over the last 60 minutes; past that it counts again, within the daily cap (2026-12-21)', () => {
+    // The user: "limit the points that can be generated giving gifts within an hour; giving can still happen but it
+    // doesn't increase familiarity when limited"; trades too: "only the familiarity that increases with it".
+    const db = world();
+    expect(EXCHANGE_HOURLY).toBe(12);
+    expect(noteExchange(db, 'a', 'b', 300, T)).toBe(6);
+    expect(noteExchange(db, 'a', 'b', 600, T + MIN)).toBe(6); // cut to what's left of the hour
+    expect(noteExchange(db, 'a', 'b', 100, T + 59 * MIN)).toBe(0);
+    expect(noteExchange(db, 'a', 'b', 600, T + HOUR)).toBe(6); // the gain at T is past; the one at T + 1 min isn't
+    expect(noteExchange(db, 'a', 'b', 600, T + HOUR + MIN)).toBe(2); // the hour allows 6; the day leaves 2
+    expect([getFamiliarity(db, 'a', 'b'), getFamiliarity(db, 'b', 'a')]).toEqual([20, 20]);
+  });
+
+  it('the hourly cap is per pair, and leaves talk alone', () => {
+    const db = world();
+    noteExchange(db, 'a', 'b', 600, T);
+    expect(noteExchange(db, 'a', 'c', 600, T)).toBe(12);
+    expect(noteTalk(db, 'a', at('dock'), T)).toBe(2);
   });
 
   it('not with someone at another place, nor oneself', () => {

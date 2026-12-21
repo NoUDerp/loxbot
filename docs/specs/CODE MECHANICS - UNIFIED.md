@@ -940,8 +940,12 @@ Pure; `now`/`rng` injected; no discord.js.
   them, 'talk', null, TALK_GAIN 1, TALK_DAILY 10)`, one way, in one
   transaction. `noteExchange(db, a, b, worth, now)` → what a gained: a ≠ b, a
   active, b active at a's place; `grantPair` (both ways) `'exchange'`,
-  `exchangeGain(worth)`, `EXCHANGE_DAILY` 20; no hourly limit, no "active
-  lately" rule. `gainFromLook` (the looker only, first look per UTC day).
+  `exchangeGain(worth)`, `EXCHANGE_DAILY` 20 and `EXCHANGE_HOURLY` 12 (2026-12-21,
+  spec `docs/specs/2026-12-21-exchange-hourly-cap-design.md`: `grant`'s optional
+  `hourly` sums the pair's points for the source with `at > now − 1 h`, a rolling
+  hour; the gain is `min(points, daily − today, hourly − lastHour)`; talk and
+  looks pass none); no "active lately" rule. The give or trade itself is never
+  refused for it. `gainFromLook` (the looker only, first look per UTC day).
   `noticesLook` (target's knowing of the looker > the looker's of them).
   `knownBest(db, user, 3)` (active characters only). `forgetFamiliarity`
   (both directions, its gains and any `scene_activity`). Both note functions

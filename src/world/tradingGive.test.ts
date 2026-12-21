@@ -2,12 +2,12 @@ import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { upsertLocation } from '../db/repositories/locations.js';
-import { createPlayer, setPlayerLocation } from '../db/repositories/players.js';
+import { addBalance, createPlayer, getBalance, setPlayerLocation } from '../db/repositories/players.js';
 import { defineItem } from '../db/repositories/itemDefs.js';
 import { giveItem } from './inventory.js';
 import { getStack } from '../db/repositories/inventoryStacks.js';
 import { createInstance, getInstance } from '../db/repositories/itemInstances.js';
-import { giveOne, tradeItemWorth } from './trading.js';
+import { giveCredits, giveOne, tradeItemWorth } from './trading.js';
 import { getFamiliarity } from './familiarity.js';
 
 function world() {
@@ -59,6 +59,16 @@ describe('giveOne', () => {
     // A give that fails counts for nothing.
     expect(giveOne(db, 'a', 'b', { kind: 'stack', itemId: 'cell', qty: 5 }, 3_000).ok).toBe(false);
     expect(getFamiliarity(db, 'a', 'b')).toBe(6);
+  });
+
+  it('past the hourly cap a gift still goes through; only the knowing stops (2026-12-21)', () => {
+    const db = world();
+    addBalance(db, 'a', 1_200 - getBalance(db, 'a'));
+    const b0 = getBalance(db, 'b');
+    expect(giveCredits(db, 'a', 'b', 600, 1_000).ok).toBe(true);
+    expect(giveCredits(db, 'a', 'b', 600, 61_000).ok).toBe(true);
+    expect([getBalance(db, 'a'), getBalance(db, 'b') - b0]).toEqual([0, 1_200]);
+    expect([getFamiliarity(db, 'a', 'b'), getFamiliarity(db, 'b', 'a')]).toEqual([12, 12]);
   });
 
   it('tradeItemWorth: value times quantity; a unique item its value; unknown or below 0 counts as 0', () => {

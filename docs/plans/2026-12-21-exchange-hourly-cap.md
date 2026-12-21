@@ -31,7 +31,8 @@
 - [ ] **Step 1: Tests in `familiarity.test.ts`.**
   - `it('at most 12 an hour per pair; past the hour it counts again')`
     - `noteExchange(a,b,300,T)` → 6. Then 600 at `T+MIN` → 6, cut. Then 100 at `T+59*MIN` → 0.
-    - 600 at `T+HOUR` → 8: the first gain is outside the window, the second (`T+MIN`) is inside, and the daily cap leaves 8.
+    - 600 at `T+HOUR` → 6: the `T` gain is outside the window, but the `T+MIN` gain is still inside.
+    - 600 at `T+HOUR+MIN` → 2: the hourly cap would allow 6, but the daily cap leaves only 2.
     - `getFamiliarity(b,a) === 20`.
   - The daily-cap test, spread over hours: 300 at `T + i*HOUR` for i in 0..5 → `[6,6,6,2,0,0]`.
   - `EXCHANGE_HOURLY === 12`.

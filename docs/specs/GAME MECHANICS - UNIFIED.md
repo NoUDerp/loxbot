@@ -723,14 +723,19 @@ location you currently occupy.
   | Source | Gain | Cap a day |
   |---|---|---|
   | **Talking**: an in-character message you post (reposted or not), or a `/do` of yours whose line is posted | +1 to how well **you** know each other active character in your area (the place's main area, or the same private room), whether or not they wrote | 10 |
-  | **Exchanges**: a gift of credits or of an item, or a completed trade | both ways, `min(12, max(1, floor(worth / 50)))`: worth is credits at face value, an item's value (GM-set, 0 by default; below 0 counts as 0) × quantity, a trade both sides | 20 |
+  | **Exchanges**: a gift of credits or of an item, or a completed trade | both ways, `min(12, max(1, floor(worth / 50)))`: worth is credits at face value, an item's value (GM-set, 0 by default; below 0 counts as 0) × quantity, a trade both sides | 20, and 12 in any 60 minutes |
   | **A look**: the first `/look` (or `/do` look) at them in a UTC day | the looker only: `ceil((100 − P) / 25)` (+4 from 0, +1 from 75) | one look |
 
   Talk is one way: someone who only watches gains nothing from it (looks and
   exchanges still count). You must be in the area you write in: a line in a
   room's thread you aren't in counts for nothing. An exchange needs no talk
-  first, and has no hourly limit: the daily cap stops two people passing the
-  same credits back and forth. Examples: 10 credits +1, 100 +2, 300 +6, 600 or
+  first. Its gain is capped at 12 per pair in any 60 minutes (a rolling hour,
+  2026-12-21, the user: "limit the points that can be generated giving gifts
+  within an hour; giving can still happen but it doesn't increase familiarity
+  when limited"; trades too: "only the familiarity that increases with it"),
+  and at 20 a day: a gift or trade past them still happens, only its gain is
+  cut or nothing. So neither 1-credit gifts nor two people passing the same
+  credits back and forth reach the day's 20 in a minute; it takes two hours. Examples: 10 credits +1, 100 +2, 300 +6, 600 or
   more +12. Out-of-character lines (`\`, `((`, `//`) don't count. Messages
   arrive only with `CHARACTER_POSTS` on (the Message Content intent); without
   it, talk comes from posted `/do` lines alone. A `/do` look counts as `/look`
