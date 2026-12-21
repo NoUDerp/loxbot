@@ -219,7 +219,7 @@ sheet. The welcome says when this applies to you.
   - Bad weather shrinks the haul.
   - Some items have a limit on how many you can carry. You keep what fits, and
     the rest is lost: it doesn't land on the ground. You're told how many, except
-    when boarding a shuttle or being moved by a GM ended the session.
+    when a shuttle, a GM moving you or your death ended the session.
 - **Crafting:** `/craft` lists the recipes you can make here and what each one
   needs.
 
@@ -251,7 +251,8 @@ sheet. The welcome says when this applies to you.
 - `/hunt` fights a creature here and `/pillage` raids a ruin. Each can win you
   loot, or lose. A loss can kill you.
 - **If you die,** everything you carry stays on your corpse where you fell, and
-  you wake up empty-handed at the respawn point.
+  you wake up empty-handed at the respawn point. If you were mining or
+  gathering, that ends, and what you had gathered stays with the corpse too.
 - `/loot` takes items from any corpse here: yours, if you get back first, or
   anyone else's.
 

@@ -92,18 +92,21 @@ export const haulOf = (h: HarvestResult | null): Haul => ({
 });
 /** What `/move`, `/charter` and `/do` add to their reply when leaving ended a harvest ('' if it came to nothing). */
 export function haulNote({ harvested = 0, lost = 0 }: Haul): string {
-  if (harvested === 0) return lost > 0 ? ` You stop harvesting, but can't carry any of the ${lost} you gathered.` : '';
+  if (harvested === 0) return lost > 0 ? ` You stop harvesting, but can't carry the ${lost} you gathered.` : '';
   return ` You stop harvesting and pocket ${harvested}${lost > 0 ? `; you can't carry the other ${lost}` : ''}.`;
 }
 
 function settleAndDeposit(db: Db, userId: string, now: number): HarvestResult | null {
   const s = getSession(db, userId);
   if (!s) return null;
+  // A session is as long as it was meant to be, however late it's settled: after hours offline it paid for them all
+  // (2026-12-21).
+  const until = Math.min(now, s.ends_at);
   const holder = { type: 'player', id: userId } as const;
   let deposited = 0;
   let lost = 0;
   db.transaction(() => {
-    settleNode(db, s.location_id, s.item_id, now);
+    settleNode(db, s.location_id, s.item_id, until);
     const settled = getSession(db, userId);
     const accrued = settled ? settled.accrued : 0;
     const mod = conditionFor(db, s.location_id)?.loot_modifier ?? 1.0;
@@ -121,7 +124,8 @@ function settleAndDeposit(db: Db, userId: string, now: number): HarvestResult | 
 
 export function completeSession(db: Db, userId: string, now: number): HarvestResult | null {
   const result = settleAndDeposit(db, userId, now);
-  if (result && result.deposited > 0) grantDrip(db, userId, now);
+  // For finishing, so also when none of the haul fits.
+  if (result && result.deposited + result.lost > 0) grantDrip(db, userId, now);
   return result;
 }
 
@@ -131,20 +135,28 @@ export function cancelSession(db: Db, userId: string, now: number): HarvestResul
 
 export async function tickMining(deps: MiningDeps): Promise<void> {
   const now = deps.now();
-  for (const s of listSessions(deps.db)) {
-    if (now < s.ends_at) continue;
+  // The first to end first, so each shares a node only while the others were at it. All of them end before the first
+  // post: someone who starts another harvest meanwhile keeps it (2026-12-21).
+  const due = listSessions(deps.db).filter((s) => now >= s.ends_at).sort((a, b) => a.ends_at - b.ends_at);
+  const finished: HarvestResult[] = [];
+  for (const s of due) {
     try {
       const r = completeSession(deps.db, s.player_id, now);
-      if (r && r.deposited + r.lost > 0) {
-        const name = getItemDef(deps.db, r.itemId)?.name ?? r.itemId;
-        const verb = r.method === 'mine' ? 'mining' : 'gathering';
-        const got = r.deposited > 0
-          ? ` and collects ${r.deposited} ${name}${r.lost > 0 ? `, but can't carry the other ${r.lost}` : ''}`
-          : `, but can't carry any more ${name}: ${r.lost} lost`;
-        await deps.announce(r.locationId, `<@${r.playerId}> finishes ${verb}${got}.`);
-      }
+      if (r && r.deposited + r.lost > 0) finished.push(r);
     } catch (error) {
       console.error(`mining tick failed for ${s.player_id}:`, error);
+    }
+  }
+  for (const r of finished) {
+    try {
+      const name = getItemDef(deps.db, r.itemId)?.name ?? r.itemId;
+      const verb = r.method === 'mine' ? 'mining' : 'gathering';
+      const got = r.deposited > 0
+        ? ` and collects ${r.deposited} ${name}${r.lost > 0 ? `, but can't carry the other ${r.lost}` : ''}`
+        : `, but can't carry any more ${name}: ${r.lost} lost`;
+      await deps.announce(r.locationId, `<@${r.playerId}> finishes ${verb}${got}.`);
+    } catch (error) {
+      console.error(`mining finish not posted for ${r.playerId}:`, error);
     }
   }
 }

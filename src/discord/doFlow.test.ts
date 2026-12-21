@@ -69,7 +69,7 @@ describe('performDo', () => {
     const { db, deps, posts } = setup({ text: 'take a ride to the refinery', ai });
     upsertEdge(db, 'main-complex', 'refinery', { methods: 'walk,vehicle', vehicleSeconds: 10, vehicleFare: 777 });
     const reply = await performDo(deps);
-    expect(reply).toContain('You cannot afford the fare (777).');
+    expect(reply).toBe('Cannot move: You cannot afford the fare (777).');
     expect(prompts.length).toBeGreaterThan(0);
     expect(prompts.join('\n')).not.toMatch(/777|cannot afford/);
     expect(posts).toEqual(["main-complex: *Kestrel can't set off for Refinery.*"]);

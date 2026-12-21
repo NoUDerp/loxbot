@@ -88,6 +88,12 @@ describe('beginCharter', () => {
       expect(getSession(db, 'u1')).toBeUndefined();
       expect(getStack(db, 'player', 'u1', 'wood')?.quantity).toBe(10);
     });
+    it('the same flight confirmed twice at once burns the fuel once', async () => {
+      const { db, fly } = harvesting(25);
+      const [a, b] = await Promise.all([fly(), fly()]);
+      expect([a.ok, b.ok]).toEqual([true, false]);
+      expect(getStack(db, 'player', 'u1', 'fuel')?.quantity).toBe(15);
+    });
     it('a refused charter leaves it running', async () => {
       const { db, fly } = harvesting(3); // needs 10
       expect(await fly()).toEqual({ ok: false, reason: 'Not enough fuel (need 10).' });

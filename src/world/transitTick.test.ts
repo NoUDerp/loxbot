@@ -3,6 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { createPlayer, getPlayer, retirePlayer, setImprisoned, setPlayerLocation } from '../db/repositories/players.js';
 import { listBookings, setBooking } from '../db/repositories/shuttleBookings.js';
+import { setBiomeResource } from '../db/repositories/biomeResources.js';
+import { getStack } from '../db/repositories/inventoryStacks.js';
+import { defineItem } from '../db/repositories/itemDefs.js';
+import { setLocationBiome, upsertLocation } from '../db/repositories/locations.js';
+import { getSession, insertSession } from '../db/repositories/miningSessions.js';
+import { startSession } from './mining.js';
 import { markWanted } from './law.js';
 import { createRoute, getRoute } from '../db/repositories/transitRoutes.js';
 import { addPassenger, createFlight, getFlight, listPassengers } from '../db/repositories/flights.js';
@@ -53,6 +59,54 @@ describe('tickTransit (starports)', () => {
     await tickTransit(deps);
     expect(deps.calls).toEqual([]); // no announce, no message of any kind
     expect(boards.sort()).toEqual(['dest', 'hub']);
+  });
+
+  describe('a harvest at the starport (2026-12-21)', () => {
+    function starport(now: number) {
+      const deps = makeDeps(now);
+      const { db } = deps;
+      for (const id of ['hub', 'elsewhere']) {
+        upsertLocation(db, { id, planet: 'P', place: id, name: id, now: 0 });
+        setLocationBiome(db, id, 'forest');
+      }
+      defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
+      setBiomeResource(db, { biome: 'forest', item_id: 'wood', method: 'gather', max_amount: 100, regen_rate: 1, extraction_rate: 60_000, session_seconds: 600 }); // one a ms
+      return deps as typeof deps & { _set(t: number): void };
+    }
+    it('started after boarding: it ends as the shuttle leaves, and the haul goes along', async () => {
+      const deps = starport(970);
+      await tickTransit(deps);
+      expect(boardFlight(deps.db, 'u1', 'hub', 970).ok).toBe(true);
+      expect(startSession(deps.db, 'u1', 'gather', 'wood', 980).ok).toBe(true);
+      createPlayer(deps.db, { userId: 'u2', characterName: 'Mara', species: 's', locationId: 'hub', now: 1 }); // stays behind
+      insertSession(deps.db, { player_id: 'u2', location_id: 'hub', item_id: 'wood', method: 'gather', started_at: 980, ends_at: 9_000_000, accrued: 0 });
+      deps._set(1000);
+      await tickTransit(deps);
+      expect(getFlight(deps.db, 'hub')?.phase).toBe('in_flight');
+      expect(getSession(deps.db, 'u1')).toBeUndefined();
+      expect(getStack(deps.db, 'player', 'u1', 'wood')?.quantity).toBe(10); // 20 ms, shared by two
+      expect(getSession(deps.db, 'u2')).toBeTruthy();
+    });
+    it('a passenger who wandered off and missed it keeps the harvest they started there', async () => {
+      const deps = starport(970);
+      await tickTransit(deps);
+      expect(boardFlight(deps.db, 'u1', 'hub', 970).ok).toBe(true);
+      setPlayerLocation(deps.db, 'u1', 'elsewhere');
+      expect(startSession(deps.db, 'u1', 'gather', 'wood', 980).ok).toBe(true);
+      deps._set(1000);
+      await tickTransit(deps);
+      expect(getSession(deps.db, 'u1')).toBeTruthy();
+    });
+    it('a seat booked ahead ends it as boarding opens', async () => {
+      const deps = starport(960);
+      setBooking(deps.db, 'u1', 'hub', 'dest', 960);
+      expect(startSession(deps.db, 'u1', 'gather', 'wood', 960).ok).toBe(true);
+      deps._set(970);
+      await tickTransit(deps);
+      expect(listPassengers(deps.db, 'hub')).toEqual(['u1']);
+      expect(getSession(deps.db, 'u1')).toBeUndefined();
+      expect(getStack(deps.db, 'player', 'u1', 'wood')?.quantity).toBe(10);
+    });
   });
 
   it('departs boarded hub players into the vehicle and advances the schedule', async () => {

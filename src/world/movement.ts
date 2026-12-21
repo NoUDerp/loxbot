@@ -44,6 +44,15 @@ export async function startTransit(
   const departAt = deps.now();
   const arriveAt = departAt + durationMs;
   const where = getLocation(db, toId)?.name ?? 'parts unknown';
+  // They're gone, and the arrival is set, before the first wait on Discord (2026-12-21, as for a shuttle): until then
+  // a second ride could be paid for or a harvest begun, and the list of who is here still had them.
+  db.transaction(() => {
+    setPlayerLocation(db, userId, null);
+    createTransit(db, { user_id: userId, from_id: fromId, to_id: toId, method, depart_at: departAt, arrive_at: arriveAt });
+  })();
+  deps.schedule(userId, durationMs, () => {
+    void completeTransit(deps, userId);
+  });
   if (fromId) {
     const who = getPlayer(db, userId)?.character_name ?? 'Someone';
     const phrase = travelPhrase(method);
@@ -54,13 +63,6 @@ export async function startTransit(
     await deps.evictFromRooms?.(userId, fromId);
     await deps.refreshPresence?.(fromId);
   }
-  db.transaction(() => {
-    setPlayerLocation(db, userId, null);
-    createTransit(db, { user_id: userId, from_id: fromId, to_id: toId, method, depart_at: departAt, arrive_at: arriveAt });
-  })();
-  deps.schedule(userId, durationMs, () => {
-    void completeTransit(deps, userId);
-  });
   return arriveAt;
 }
 
@@ -124,12 +126,12 @@ async function arriveInstantly(
   const who = getPlayer(db, userId)?.character_name ?? 'Someone';
   const where = getLocation(db, toId)?.name ?? 'parts unknown';
   const line = (n: Shown = asTyped) => `*${n(who)} departs for ${n(where)}.*`;
+  setPlayerLocation(db, userId, toId); // before the first wait on Discord, as in startTransit
   await deps.announce(fromId, line(), { kind: 'departure', keep: [who, where], actorId: userId, plain: line(plainName), summary: summarize.depart(who, where, false) });
   await deps.revokeView(userId, fromId);
   lockOwnerRooms(db, userId, fromId);
   await deps.evictFromRooms?.(userId, fromId);
   await deps.refreshPresence?.(fromId);
-  setPlayerLocation(db, userId, toId);
   await announceArrival(deps, userId, toId);
 }
 
@@ -148,7 +150,12 @@ async function announceArrival(
     console.error('recordDiscovery (arrival) failed:', error);
   }
   if (firstVisit) grantDrip(db, userId, deps.now());
-  await deps.grantView(userId, toId);
+  try {
+    await deps.grantView(userId, toId);
+  } catch (error) {
+    // They're here whether or not Discord shows them the channel: `/move` said it had failed (2026-12-21).
+    console.error(`grantView (arrival) failed for ${userId}:`, error);
+  }
   unlockOwnerRooms(db, userId, toId);
   await deps.announce(toId, arrivalLine(who), { kind: 'arrival', keep: [who], actorId: userId, plain: arrivalLine(who, plainName), summary: summarize.arrive(who) });
   await deps.refreshPresence?.(toId);

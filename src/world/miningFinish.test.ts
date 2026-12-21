@@ -108,7 +108,8 @@ describe('haulNote: what a reply says of a harvest that leaving ended', () => {
     [{}, ''],
     [{ harvested: 5 }, ' You stop harvesting and pocket 5.'],
     [{ harvested: 5, lost: 3 }, " You stop harvesting and pocket 5; you can't carry the other 3."],
-    [{ lost: 3 }, " You stop harvesting, but can't carry any of the 3 you gathered."],
+    [{ lost: 3 }, " You stop harvesting, but can't carry the 3 you gathered."],
+    [{ lost: 1 }, " You stop harvesting, but can't carry the 1 you gathered."],
   ])('%j', (haul, note) => {
     expect(haulNote(haul)).toBe(note);
   });

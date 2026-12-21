@@ -35,6 +35,7 @@
   the haul, as before. What fits is kept there too.
 - Loot from a hunt or raid that goes over the stack limit is still discarded
   without telling the player.
+- (Both of these are fixed in `2026-12-21-harvest-death-shuttle.md`.)
 - **Dying doesn't end a session** (seen in a throwaway test): the character
   respawns elsewhere, the harvest goes on where they died, and its haul reaches
   them later. Whether it should be lost, left with the remains or kept is the
@@ -47,6 +48,6 @@ reply without the haul, and got a test. Storing the haul before the fuel is
 burned was tried as well, and caught. `/move`'s and `/charter`'s own replies
 were then covered too (`src/commands/leaveHarvest.test.ts`).
 
-**Test fixtures:** three (`depart`, `dripHooks`, `miningMood`) harvested an item
-they never defined, so they passed on the false count while nothing reached the
+**Test fixtures:** three (`depart`, fixed in the branch before this one,
+`dripHooks` and `miningMood`) harvested an item they never defined, so they passed on the false count while nothing reached the
 pack. They define it now; what they check is unchanged.
