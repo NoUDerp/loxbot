@@ -14,7 +14,7 @@ function makeDeps(now = 1000): MovementDeps & { calls: string[] } {
   upsertLocation(db, { id: '1', planet: 'abrogate', place: 'tavern', name: 'abrogate-tavern', now: 1 });
   upsertLocation(db, { id: '2', planet: 'abrogate', place: 'mine', name: 'abrogate-mine', now: 1 });
   upsertLocation(db, { id: '9', planet: 'kepler', place: 'dock', name: 'kepler-dock', now: 1 });
-  createPlayer(db, { userId: 'u1', characterName: 'Loxen', species: 's', locationId: '1', now: 1 });
+  createPlayer(db, { userId: 'u1', characterName: 'Doran', species: 's', locationId: '1', now: 1 });
   const calls: string[] = [];
   return {
     db,
@@ -126,8 +126,23 @@ describe('narration hints', () => {
     await beginTransit(deps, 'u1', '2');
     const hints = vi.mocked(deps.announce).mock.calls.map(([channel, , hint]) => [channel, hint]);
     expect(hints).toEqual([
-      ['1', { kind: 'departure', keep: ['Loxen', 'abrogate-mine'], actorId: 'u1' }],
-      ['2', { kind: 'arrival', keep: ['Loxen'], actorId: 'u1' }],
+      ['1', { kind: 'departure', keep: ['Doran', 'abrogate-mine'], actorId: 'u1', plain: '*Doran departs for abrogate-mine.*' }],
+      ['2', { kind: 'arrival', keep: ['Doran'], actorId: 'u1', plain: '*Doran arrives.*' }],
+    ]);
+  });
+
+  it('the narrator gets the name as typed; the plain line posted in its place has it escaped (2026-12-21)', async () => {
+    const deps = makeDeps(1000);
+    deps.db.prepare("UPDATE players SET character_name = '**Kes** [x]' WHERE user_id = 'u1'").run();
+    upsertEdge(deps.db, '1', '2', { methods: 'walk', walkSeconds: 0 });
+    await beginTransit(deps, 'u1', '2');
+    upsertEdge(deps.db, '2', '9', { methods: 'walk', walkSeconds: 30 });
+    await beginTransit(deps, 'u1', '9');
+    const sent = vi.mocked(deps.announce).mock.calls.map(([, message, hint]) => [message, hint?.plain, hint?.keep]);
+    expect(sent).toEqual([
+      ['***Kes** [x] departs for abrogate-mine.*', '*\\*\\*Kes\\*\\* \\[x] departs for abrogate-mine.*', ['**Kes** [x]', 'abrogate-mine']],
+      ['***Kes** [x] arrives.*', '*\\*\\*Kes\\*\\* \\[x] arrives.*', ['**Kes** [x]']],
+      ['***Kes** [x] departs, heading to kepler-dock.*', '*\\*\\*Kes\\*\\* \\[x] departs, heading to kepler-dock.*', ['**Kes** [x]', 'kepler-dock']],
     ]);
   });
 });

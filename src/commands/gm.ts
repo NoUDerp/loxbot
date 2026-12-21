@@ -105,6 +105,8 @@ import { formatUsd } from '../ai/spend.js';
 import { readsMessages } from '../lib/intents.js';
 import type { Command, Db } from '../types.js';
 import { removeBoard } from '../discord/departuresBoard.js';
+import { arrivalLine } from '../world/movement.js';
+import { plainName } from '../lib/plainName.js';
 
 export function makeRouteId(hubId: string, destId: string): string {
   return `${hubId}:${destId}`;
@@ -833,7 +835,8 @@ const gm: Command = {
             console.error('recordDiscovery (gm move) failed:', error);
           }
           try {
-            await deps.announce(destId, `*${player.character_name} arrives.*`, { kind: 'arrival', keep: [player.character_name] });
+            const who = player.character_name;
+            await deps.announce(destId, arrivalLine(who), { kind: 'arrival', keep: [who], plain: arrivalLine(who, plainName) });
           } catch (error) {
             console.error('gm move announce failed:', error);
           }

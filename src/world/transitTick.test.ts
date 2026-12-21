@@ -90,6 +90,18 @@ describe('tickTransit (starports)', () => {
     expect(deps.calls.some((c) => c.startsWith('announce:veh:'))).toBe(false);
   });
 
+  it("the shuttle's arrival line escapes passengers' names, so none shows as formatting (2026-12-21)", async () => {
+    const deps = makeDeps(970);
+    deps.db.prepare("UPDATE players SET character_name = '*Kes_' WHERE user_id = 'u1'").run();
+    await tickTransit(deps);
+    boardFlight(deps.db, 'u1', 'hub', 1000);
+    (deps as never as { _set: (t: number) => void })._set(1000);
+    await tickTransit(deps);
+    (deps as never as { _set: (t: number) => void })._set(1060);
+    await tickTransit(deps);
+    expect(deps.calls).toContain('announce:dest:A shuttle arrives, carrying \\*Kes\\_.');
+  });
+
   it('arrives passengers at the destination starport and revokes the vehicle', async () => {
     const deps = makeDeps(970);
     await tickTransit(deps);
@@ -102,7 +114,7 @@ describe('tickTransit (starports)', () => {
     expect(getFlight(deps.db, 'hub')).toBeUndefined();
     expect(deps.calls).toContain('grant:u1:dest');
     expect(deps.calls).toContain('revoke:u1:veh');
-    expect(deps.calls.some((c) => c.startsWith('announce:dest:') && c.includes('Lox'))).toBe(true);
+    expect(deps.calls).toContain('announce:dest:A shuttle arrives, carrying Lox.');
     // Landing counts as standing there: discovered.
     expect(deps.db.prepare("SELECT 1 FROM player_discoveries WHERE user_id = 'u1' AND location_id = 'dest'").get()).toBeTruthy();
   });

@@ -14,8 +14,18 @@ import { recordDiscovery } from './discovery.js';
 import { grantDrip } from './drip.js';
 import { computeDuration, getReachable } from './graph.js';
 import { lockOwnerRooms, unlockOwnerRooms } from './rooms.js';
+import { plainName } from '../lib/plainName.js';
 
 /** Human-readable phrasing for a timed departure ('' for a generic hop). */
+/**
+ * Arrival and departure lines are written twice (2026-12-21): with names as typed, which the narrator reads, and
+ * with them escaped (`plainName`), which is posted when the line isn't narrated, so a name never shows as
+ * formatting.
+ */
+type Shown = (name: string) => string;
+const asTyped: Shown = (name) => name;
+export const arrivalLine = (who: string, n: Shown = asTyped): string => `*${n(who)} arrives.*`;
+
 function travelPhrase(method: string): string {
   return method === 'charter' ? 'by ship' : '';
 }
@@ -35,11 +45,8 @@ export async function startTransit(
   if (fromId) {
     const who = getPlayer(db, userId)?.character_name ?? 'Someone';
     const phrase = travelPhrase(method);
-    await deps.announce(
-      fromId,
-      `*${who} departs${phrase ? ' ' + phrase : ''}, heading to ${where}.*`,
-      { kind: 'departure', keep: [who, where], actorId: userId },
-    );
+    const line = (n: Shown = asTyped) => `*${n(who)} departs${phrase ? ' ' + phrase : ''}, heading to ${n(where)}.*`;
+    await deps.announce(fromId, line(), { kind: 'departure', keep: [who, where], actorId: userId, plain: line(plainName) });
     await deps.revokeView(userId, fromId);
     lockOwnerRooms(db, userId, fromId);
     await deps.evictFromRooms?.(userId, fromId);
@@ -111,7 +118,8 @@ async function arriveInstantly(
   const { db } = deps;
   const who = getPlayer(db, userId)?.character_name ?? 'Someone';
   const where = getLocation(db, toId)?.name ?? 'parts unknown';
-  await deps.announce(fromId, `*${who} departs for ${where}.*`, { kind: 'departure', keep: [who, where], actorId: userId });
+  const line = (n: Shown = asTyped) => `*${n(who)} departs for ${n(where)}.*`;
+  await deps.announce(fromId, line(), { kind: 'departure', keep: [who, where], actorId: userId, plain: line(plainName) });
   await deps.revokeView(userId, fromId);
   lockOwnerRooms(db, userId, fromId);
   await deps.evictFromRooms?.(userId, fromId);
@@ -137,7 +145,7 @@ async function announceArrival(
   if (firstVisit) grantDrip(db, userId, deps.now());
   await deps.grantView(userId, toId);
   unlockOwnerRooms(db, userId, toId);
-  await deps.announce(toId, `*${who} arrives.*`, { kind: 'arrival', keep: [who], actorId: userId });
+  await deps.announce(toId, arrivalLine(who), { kind: 'arrival', keep: [who], actorId: userId, plain: arrivalLine(who, plainName) });
   await deps.refreshPresence?.(toId);
 }
 

@@ -122,6 +122,11 @@ export interface NarrationHint {
   with?: string[];
   /** Where the line posts, when not the place's channel (a room's thread): its own earlier lines are the scene so far. */
   sceneChannel?: string;
+  /**
+   * The line to post when it isn't narrated (narration off, or the plain line standing in): the canonical's words
+   * with names escaped, so a name never shows as formatting. Absent: the canonical is posted (2026-12-21).
+   */
+  plain?: string;
 }
 
 export interface MovementDeps {
