@@ -8,7 +8,7 @@ import { listAudit } from '../db/repositories/aiAudit.js';
 import type { MovementDeps } from '../types.js';
 import { addDiscovery } from '../db/repositories/playerDiscoveries.js';
 import { getBalance, setPlayerLocation } from '../db/repositories/players.js';
-import { addFamiliarity, getFamiliarity, INTERACT_GAIN, noteActivity, TOGETHER_GAIN } from '../world/familiarity.js';
+import { addFamiliarity, getFamiliarity, TALK_GAIN } from '../world/familiarity.js';
 import { getBooking } from '../db/repositories/shuttleBookings.js';
 import { createRoute } from '../db/repositories/transitRoutes.js';
 import { upsertLocation } from '../db/repositories/locations.js';
@@ -129,15 +129,14 @@ describe('performDo', () => {
     expect(await performDo(failed.deps)).toBe(NOT_POSTED);
   });
 
-  it('a /do others saw is time together, and doing something with whom it names; one not posted counts for nothing (2026-12-17)', async () => {
+  it('a /do others saw counts as talk toward those in the area, one way; one not posted counts for nothing (2026-12-21)', async () => {
     const wave = { text: 'wave at vael', ai: clients({ name: 'roleplay', args: { summary: 'waves at Vael.' }, raw: '' }, 'Kestrel waves at Vael across the hall.') };
     const seen = setup(wave);
-    noteActivity(seen.db, 'vael', { channelId: 'main-complex', locationId: 'main-complex' }, NOW - 60_000);
     await performDo(seen.deps);
-    expect([getFamiliarity(seen.db, ACTOR, 'vael'), getFamiliarity(seen.db, 'vael', ACTOR)]).toEqual([TOGETHER_GAIN + INTERACT_GAIN, TOGETHER_GAIN + INTERACT_GAIN]);
+    expect([getFamiliarity(seen.db, ACTOR, 'vael'), getFamiliarity(seen.db, 'vael', ACTOR)]).toEqual([TALK_GAIN, 0]);
+    expect(getFamiliarity(seen.db, ACTOR, 'doran')).toBe(TALK_GAIN); // named or not: here
 
     const unseen = setup({ ...wave, post: async () => false });
-    noteActivity(unseen.db, 'vael', { channelId: 'main-complex', locationId: 'main-complex' }, NOW - 60_000);
     await performDo(unseen.deps);
     expect(getFamiliarity(unseen.db, ACTOR, 'vael')).toBe(0);
   });
@@ -199,12 +198,11 @@ describe('performDo', () => {
     expect(getBooking(db, ACTOR)?.dest_location_id).toBe('abrogate-tavern');
   });
 
-  it('a visible act (2026-12-19): looking around posts its short line quietly, once per 10 minutes, and counts for no time together', async () => {
+  it('a visible act (2026-12-19): looking around posts its short line quietly, once per 10 minutes, and counts for no talk', async () => {
     const ai = clients({ name: 'look', args: {}, raw: '' }, 'unused');
-    // Vael is active here and named: a posted narrated /do would count as time together and as doing something with her.
+    // Vael is here: a posted narrated /do would count as talk toward her.
     const { db, deps, posts, tick } = setup({ text: 'look around for Vael', ai });
     addFamiliarity(db, ACTOR, 'vael', 1);
-    noteActivity(db, 'vael', { channelId: 'main-complex', locationId: 'main-complex' }, NOW - 60_000);
     const before = getFamiliarity(db, ACTOR, 'vael');
     expect((await performDoOutcome(deps)).reply).toMatch(/^\*\*Main Complex\*\*/);
     expect(posts).toEqual(['main-complex: (quiet) *Kestrel looks around.*']);
@@ -234,9 +232,8 @@ describe('performDo', () => {
     const ai = clients({ name: 'look_at', args: { person: 'Vael' }, raw: '' }, 'The Curious muses at length.');
     const { db, deps, posts } = setup({ text: 'look vael over', ai });
     addFamiliarity(db, 'vael', ACTOR, 60);
-    noteActivity(db, 'vael', { channelId: 'main-complex', locationId: 'main-complex' }, NOW - 60_000);
     const out = await performDoOutcome(deps);
-    // It counts as /look does, and no more (review, 2026-12-17): the looker's gain alone; its notice isn't time together.
+    // It counts as /look does, and no more (review, 2026-12-17): the looker's gain alone; its notice isn't talk.
     expect([getFamiliarity(db, ACTOR, 'vael'), getFamiliarity(db, 'vael', ACTOR)]).toEqual([4, 60]);
     expect(out.reply).toBe('**Vael** noticed you looking.');
     expect(out.embeds).toHaveLength(1);
@@ -413,12 +410,11 @@ describe('/do in a private room (2026-12-20)', () => {
   }
   const wave = { text: 'wave at vael', ai: clients({ name: 'roleplay', args: { summary: 'waves at Vael.' }, raw: '' }, 'Kestrel waves at Vael across the room.') };
 
-  it('the line goes to the room\'s thread; being there together counts in the room', async () => {
+  it('the line goes to the room\'s thread; talking counts in the room', async () => {
     const t = inDen(wave);
-    noteActivity(t.db, 'vael', { channelId: 't-den', locationId: 'main-complex' }, NOW - 60_000);
     expect(await performDo(t.deps)).toBe('');
     expect(t.posts).toEqual(['t-den: Kestrel waves at Vael across the room.']);
-    expect(getFamiliarity(t.db, ACTOR, 'vael')).toBe(TOGETHER_GAIN + INTERACT_GAIN);
+    expect([getFamiliarity(t.db, ACTOR, 'vael'), getFamiliarity(t.db, ACTOR, 'doran')]).toEqual([TALK_GAIN, 0]); // Doran is outside
   });
 
   it('the narrator gets the room\'s own earlier lines, never the main area\'s', async () => {

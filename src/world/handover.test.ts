@@ -11,7 +11,7 @@ import { lastStealAt } from '../db/repositories/theftLog.js';
 import { applySchema } from '../db/schema.js';
 import type { Holder } from '../types.js';
 import { lootItem } from './death.js';
-import { getFamiliarity, noteActivity } from './familiarity.js';
+import { getFamiliarity } from './familiarity.js';
 import { giveItem, pickUpInstance, pickUpStack } from './inventory.js';
 import { attemptSteal, executeTrade, giveOne, stealItem } from './trading.js';
 
@@ -102,7 +102,6 @@ describe('looting remains', () => {
 
 describe('giving', () => {
   it("what they can't carry moves nothing, gives no numbers, and brings them no closer", () => {
-    noteActivity(db, 'b', { channelId: 'dock', locationId: 'dock' }, 1_000);
     giveItem(db, player('a'), 'ore', 2, 0);
     giveItem(db, player('b'), 'ore', 19, 0);
     expect(giveOne(db, 'a', 'b', stack(2), 2_000)).toEqual({ ok: false, reason: "Va\\*el can't carry that." });

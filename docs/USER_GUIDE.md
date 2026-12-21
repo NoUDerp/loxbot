@@ -144,20 +144,22 @@ sheet. The welcome says when this applies to you.
   - At 35 (Familiar), a hint of their wealth.
   - At 55 (Well known), up to three pieces of gear they carry.
   - At 75 (Known inside out), more about how they seem.
-- **It grows with time together and things you do together**, for both of you:
-  - **Time together:** you both write in character in the same channel (or the
-    same room) within 15 minutes of each other, or a `/do` of yours is posted
-    there: +3, once an hour, up to 9 a day. Lines starting `\`, `((` or `//`
-    don't count.
-  - **Doing something together:** a give, a trade, or a posted `/do` that
-    involves them and works: +2, once an hour, up to 6 a day. A give or a
-    `/do` counts only if they've been active in your place in the last 15
-    minutes; a trade always counts. A `/do` look counts as a `/look`.
+- **It grows from talking, exchanging things and looking:**
+  - **Talking:** each line you write in character, or `/do` of yours that's
+    posted, adds 1 to how well *you* know each character in the same place
+    (in a private room, the same room), whether or not they say anything: up
+    to 10 a day for each of them. It's one way: someone who only watches
+    learns nothing from your talk. Lines starting `\`, `((` or `//` don't
+    count.
+  - **Exchanging things:** a gift of credits or of an item, or a trade, brings
+    you both closer by what it's worth: 1 for every 50 credits, at least 1 and
+    at most 12 each time, up to 20 a day for the two of you. An item counts at
+    the value a GM gave it; a trade counts what went both ways.
   - **Looking:** your first `/look` at them each day: up to +4, less the
     better you know them. Only you learn from it.
-  - So it takes days of play to know someone well. Talking and doing things
-    together over a few hours a day: about a day to reach 15, five days or more
-    to reach 75. Talking alone takes about twice as long.
+  - So it takes days of play to know someone well. Talking every day, with a
+    look: about two days to reach 15, six to reach 75. Generous gifts and
+    trades can halve that.
   - Plain messages count only if the bot can read messages (the host's
     setting that character posts need). Otherwise, posted `/do` lines, gives,
     trades and looks count.
@@ -480,7 +482,7 @@ detail of a long `/do` makes it into the line.
   its line goes to the room's thread); within that, it works as before,
   privately.
   These lines aren't narration: the narrator doesn't see them, and they don't
-  count as time together.
+  count as talking.
 - **Nothing that matches:** if `/do` can't match what you asked to anything
   here, it says "That isn't something you can do here." and lists the kinds
   of thing you can do here, for example "move to another place, buy, sell, …
@@ -663,8 +665,9 @@ and each player can turn it off for themselves.
   about your mood, a rough idea of your wealth and up to three pieces of gear.
   Never your exact money or mood.
 - **Who knows whom:** the bot keeps how well each character knows each other
-  one, until either starts over or leaves. To count time together, it keeps
-  who last wrote in each place for an hour, and what was counted for two days.
+  one, until either starts over or leaves. To apply the daily limits, it keeps
+  what was counted (whom, with whom, when, how much) for two days; never what
+  you wrote.
 - **Which room you're in:** the bot keeps which private room your character is
   in, if any, until you act in the place's channel, move on, start over or
   leave the server.

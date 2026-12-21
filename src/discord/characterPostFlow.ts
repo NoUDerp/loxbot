@@ -16,7 +16,7 @@ import { forgetCharacterPost, recordCharacterPost } from '../db/repositories/cha
 import { getCharacterProfile } from '../db/repositories/players.js';
 import type { Db } from '../types.js';
 import { MAX_POST_CHARS, messagePlace, outOfCharacter, planCharacterPost, replyHeader, type IncomingMessage } from '../world/characterPosts.js';
-import { noteActivity } from '../world/familiarity.js';
+import { noteTalk } from '../world/familiarity.js';
 import { noteWhereActed } from '../world/roomPresence.js';
 import { postModFeed } from './aiIdentity.js';
 
@@ -253,7 +253,7 @@ export async function handleCharacterPost(m: Message, now: number = Date.now()):
   if (!m.inGuild() || m.author.bot || m.webhookId) return 'left as typed';
   const db = getDb(m.guildId);
   const incoming = toIncoming(m);
-  // Time together (2026-12-17): any in-character line in a place, reposted or not, counts as being there.
+  // Talking (2026-12-21): any in-character line in a place, reposted or not, brings its writer to know those around.
   const place = messagePlace(db, incoming);
   // Not a pin notice, a forward or a voice message (review): only something written.
   if (place && incoming.type !== 'other' && !m.system && !outOfCharacter(m.content)) {
@@ -264,7 +264,7 @@ export async function handleCharacterPost(m: Message, now: number = Date.now()):
     } catch (err) {
       console.warn('Could not note where a character post was made:', err);
     }
-    noteActivity(db, m.author.id, { channelId: m.channelId, locationId: place.id }, now);
+    noteTalk(db, m.author.id, { channelId: m.channelId, locationId: place.id }, now);
   }
   const plan = planCharacterPost(db, incoming);
   if (!plan.post) return 'left as typed';

@@ -19,6 +19,7 @@ import { ACTOR, NOW, buildWorld, evalHooks } from '../doEval/world.js';
 import type { Completer, SafetyClassifier } from '../llmClient.js';
 import { executeDoAction, type RunnableAction } from './execute.js';
 import { abilitiesHere } from './guide.js';
+import { profileForPrompt } from '../profile.js';
 import { runDo } from './run.js';
 import { buildDoScene, sceneText } from './scene.js';
 import { doTools, parseDoCall } from './tools.js';
@@ -344,9 +345,27 @@ describe('/do load and unload through the whole flow', () => {
     setPlayerLocation(w.db, 'doran', PORT);
     defineItem(w.db, { id: 'idol', name: 'Doran Idol', description: '', rarity: 'rare', value: 1, kind: 'gear', is_unique: 0 });
     giveItem(w.db, holdOf(w.ids[0]), 'idol', 1, NOW);
-    const call = { name: 'unload_ship', args: { item: 'Doran Idol' } };
-    expect((await flow(w, call, 0, 'move the Doran Idol out of the hold')).r.others ?? []).toEqual([]);
-    expect((await flow(w, call, 0, 'move the Doran Idol out of the hold for Doran')).r.others).toEqual(['doran']);
+    // The narrator is told about the characters the player names: Doran's profile goes only when Doran is named.
+    const told = async (typed: string) => {
+      const seen: string[] = [];
+      const interpreter = (async () => null) as Completer;
+      interpreter.withTools = async () => ({ text: null, calls: [{ name: 'unload_ship', args: { item: 'Doran Idol' }, raw: '' }], moderated: false });
+      const narrator = (async () => null) as Completer;
+      narrator.detailed = async (system, user) => { seen.push(`${system}\n${user}`); return { text: null, moderated: false }; };
+      await runDo({
+        db: w.db, scene: w.scene(), now: NOW, text: typed, voice: 'The Curious', interpreter, narrator, classifiers: [SAFE],
+        ask: { choice: async () => 0, yesNo: async () => true },
+        execute: async () => ({ ok: true, privateReply: 'done', narration: { facts: ['Kestrel takes the Doran Idol out of the hold.'], keep: ['Kestrel', 'Doran Idol'] }, fallbackLine: '*Kestrel takes the Doran Idol out of the hold.*' }),
+        vehicleFare: () => null,
+      });
+      return seen.join('\n');
+    };
+    const doran = profileForPrompt(w.db, 'doran')!;
+    expect(doran).toBeTruthy();
+    const unnamed = await told('move the Doran Idol out of the hold');
+    expect(unnamed).toContain('Doran Idol'); // the narrator was asked
+    expect(unnamed).not.toContain(doran);
+    expect(await told('move the Doran Idol out of the hold for Doran')).toContain(doran);
   });
 });
 

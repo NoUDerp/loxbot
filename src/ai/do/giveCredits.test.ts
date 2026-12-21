@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { addBalance, getBalance, setPlayerLocation } from '../../db/repositories/players.js';
 import type { MovementDeps } from '../../types.js';
-import { getFamiliarity, noteActivity } from '../../world/familiarity.js';
+import { getFamiliarity } from '../../world/familiarity.js';
 import { ACTOR, NOW, buildWorld, evalHooks } from '../doEval/world.js';
 import type { Completer } from '../llmClient.js';
 import type { SafetyClassifier } from '../safety/classifier.js';
@@ -121,12 +121,12 @@ describe('give_credits: run', () => {
     expect(await run()).toMatchObject({ ok: true, ping: 'vael', fallbackLine: '*Kestrel gives Ferrite Ore to Vael.*' });
   });
 
-  it('counts as doing something together, as an item gift does', async () => {
+  it('counts as an exchange of its amount, both ways, as an item gift does (2026-12-21)', async () => {
     const { db, run } = setup();
-    noteActivity(db, 'vael', { channelId: 'main-complex', locationId: 'main-complex' }, NOW - 1000); // Vael around lately
-    const before = getFamiliarity(db, 'vael', ACTOR);
-    await run({ person: 'Vael', amount: 1 });
-    expect(getFamiliarity(db, 'vael', ACTOR)).toBeGreaterThan(before);
+    addBalance(db, ACTOR, 600);
+    const before = [getFamiliarity(db, 'vael', ACTOR), getFamiliarity(db, ACTOR, 'vael')];
+    expect((await run({ person: 'Vael', amount: 600 })).ok).toBe(true);
+    expect([getFamiliarity(db, 'vael', ACTOR), getFamiliarity(db, ACTOR, 'vael')]).toEqual([before[0] + 12, before[1] + 12]);
   });
 
   it('more than they have: refused with the game\'s reason, nothing moves, nobody pinged', async () => {

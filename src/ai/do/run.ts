@@ -84,8 +84,6 @@ export type DoStage =
 export interface DoResult {
   stage: DoStage;
   privateReply: string;
-  /** The other characters the /do involved (named, or the action's other party): they come to know each other when it posts. */
-  others?: string[];
   /** The channel post — narration or a plain line — or null. */
   publicPost: string | null;
   /** What changed, at a glance (2026-12-21): in bold above the post. Only with a post. */
@@ -207,12 +205,11 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const log: Record<string, unknown> = {};
   if (d.mode === 'rp') log.mode = 'rp';
   let output: string | null = null;
-  let others: string[] = [];
   /** A gift's recipient, pinged with its line (2026-12-21); set once the action has run. */
   let ping: string | null = null;
   const finish = (stage: DoStage, privateReply: string, publicPost: string | null, outcome: AuditOutcome): DoResult => {
     recordAudit(db, { at: now, kind: 'do', userId: scene.userId, locationId: scene.locationId, input: d.text, output, verdict: { stage, ...log }, outcome });
-    return { stage, privateReply, publicPost, ...(others.length ? { others } : {}), ...(ping && publicPost ? { ping } : {}) };
+    return { stage, privateReply, publicPost, ...(ping && publicPost ? { ping } : {}) };
   };
   const at = `at <#${scene.locationId}>`;
   /** The player's own words were flagged: a strike once enabled; mods hear of it — unless it was only violence. */
@@ -452,11 +449,6 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const outcome = await d.execute(run);
   log.ok = outcome.ok;
   ping = outcome.ok ? outcome.ping ?? null : null;
-  // Who comes to know the actor when the line posts (2026-12-17, review): not after a failed action; not
-  // from a look (it has its own gain, as /look); not a give's or trade's other party (giveOne and executeTrade count it).
-  const ownHook = run.kind === 'look_at' || run.kind === 'give' || run.kind === 'give_credits' || run.kind === 'trade' ? run.person.userId : null;
-  others = !outcome.ok || run.kind === 'look_at' ? [] : involved([input.text, (run.kind === 'roleplay' ? run.summary : 'manner' in run ? run.manner : undefined) ?? ''])
-    .filter((id) => id !== scene.userId && id !== ownHook);
   if (!outcome.narration) {
     // A code-written line (a look's notice, a visible act) is posted as written; the narrator isn't asked.
     // It carries names: one on the blocklist posts nothing, and the act stays private (2026-12-19).
