@@ -87,6 +87,15 @@ describe('talking (2026-12-21)', () => {
     expect(getFamiliarity(db, 'a', 'b')).toBe(0);
   });
 
+  it('two messages, or two exchanges, in the same millisecond both count (their keys are made, never shared)', () => {
+    const db = world();
+    noteTalk(db, 'a', at('dock'), T);
+    expect(noteTalk(db, 'a', at('dock'), T)).toBe(2);
+    expect(getFamiliarity(db, 'a', 'b')).toBe(2);
+    noteExchange(db, 'a', 'b', 100, T);
+    expect(noteExchange(db, 'a', 'b', 100, T)).toBe(2);
+  });
+
   it(`gives at most ${TALK_DAILY} a day per pair; a new UTC day starts fresh`, () => {
     const db = world();
     for (let i = 0; i < 15; i++) noteTalk(db, 'a', at('dock'), T + i);
