@@ -7,7 +7,7 @@ import { upsertLocation } from '../db/repositories/locations.js';
 import { addRoomKey, createRoom } from '../db/repositories/rooms.js';
 import { currentRoom, enterRoomPresence } from '../world/roomPresence.js';
 import { setCharacterPostsEnabled } from '../db/repositories/config.js';
-import { getFamiliarity, noteActivity } from '../world/familiarity.js';
+import { getFamiliarity, TALK_GAIN } from '../world/familiarity.js';
 
 let db: Database.Database;
 vi.mock('../db/connection.js', () => ({ getDb: () => db }));
@@ -18,7 +18,7 @@ function world() {
   db = new Database(':memory:');
   applySchema(db);
   upsertLocation(db, { id: 'dock', planet: 'retaw', place: 'dock', name: 'dock', now: 0 });
-  createPlayer(db, { userId: 'u1', characterName: 'Derpy', species: 'human', locationId: 'dock', now: 0 });
+  createPlayer(db, { userId: 'u1', characterName: 'Marrow', species: 'human', locationId: 'dock', now: 0 });
   createPlayer(db, { userId: 'u2', characterName: 'Vael', species: 'corvid', locationId: 'dock', now: 0 });
   createRoom(db, { threadId: 'den', locationId: 'dock', ownerId: 'u2', name: 'Den' });
   setCharacterPostsEnabled(db, false); // nothing is reposted: this is about the counting
@@ -32,30 +32,24 @@ function message(content: string, channelId = 'dock', parentId: string | null = 
   } as unknown as Message;
 }
 
-describe('time together from messages (2026-12-17)', () => {
-  it('an in-character line in a place counts, whether or not it is reposted (here the server has character posts off)', async () => {
+describe('talking: your own messages (2026-12-21)', () => {
+  it('an in-character line counts toward everyone in the area, whether or not they wrote or it is reposted (here character posts are off)', async () => {
     world();
-    noteActivity(db, 'u2', { channelId: 'dock', locationId: 'dock' }, NOW - 60_000);
     expect(await handleCharacterPost(message('Hello there.'), NOW)).toBe('left as typed');
-    expect([getFamiliarity(db, 'u1', 'u2'), getFamiliarity(db, 'u2', 'u1')]).toEqual([3, 3]);
+    expect([getFamiliarity(db, 'u1', 'u2'), getFamiliarity(db, 'u2', 'u1')]).toEqual([TALK_GAIN, 0]);
   });
 
-  it('an out-of-character line does not, nor a line in a room when the other spoke in the channel', async () => {
+  it("an out-of-character line does not, nor a line in a room's thread the poster isn't in", async () => {
     world();
-    noteActivity(db, 'u2', { channelId: 'dock', locationId: 'dock' }, NOW - 60_000);
     await handleCharacterPost(message('(( brb'), NOW);
     expect(getFamiliarity(db, 'u1', 'u2')).toBe(0);
-    await handleCharacterPost(message('Hello?', 'den', 'dock'), NOW);
-    expect(getFamiliarity(db, 'u1', 'u2')).toBe(0);
     enterRoomPresence(db, 'u2', 'den', NOW); // the owner, in the room (2026-12-20)
-    noteActivity(db, 'u2', { channelId: 'den', locationId: 'dock' }, NOW);
-    await handleCharacterPost(message('There you are.', 'den', 'dock'), NOW + 1);
-    expect(getFamiliarity(db, 'u1', 'u2')).toBe(3);
+    await handleCharacterPost(message('Hello?', 'den', 'dock'), NOW); // no key: not let in
+    expect(getFamiliarity(db, 'u1', 'u2')).toBe(0);
   });
 
   it("a pin notice or a forward isn't someone writing (review)", async () => {
     world();
-    noteActivity(db, 'u2', { channelId: 'dock', locationId: 'dock' }, NOW - 60_000);
     await handleCharacterPost(message('', 'dock', null, { type: MessageType.ChannelPinnedMessage, system: true }), NOW);
     await handleCharacterPost(message('', 'dock', null, { reference: { type: MessageReferenceType.Forward } }), NOW);
     expect(getFamiliarity(db, 'u1', 'u2')).toBe(0);
@@ -75,18 +69,16 @@ describe('where a character is: where they last wrote in character (2026-12-20)'
   });
 });
 
-describe('time together stays in its area (review, 2026-12-20)', () => {
-  it("someone who went into a room since doesn't count as together with those in the place's channel, nor the reverse", async () => {
+describe('talking stays in its area (review, 2026-12-20)', () => {
+  it("someone in a room isn't talked to from the place's channel, nor the reverse", async () => {
     world();
     addRoomKey(db, 'den', 'u1');
-    noteActivity(db, 'u2', { channelId: 'dock', locationId: 'dock' }, NOW - 60_000);
     enterRoomPresence(db, 'u2', 'den', NOW - 30_000); // Vael stepped into her room
     await handleCharacterPost(message('Anyone about?', 'dock'), NOW);
     expect(getFamiliarity(db, 'u1', 'u2')).toBe(0);
-    // Derpy goes in, and Vael is there: together.
-    noteActivity(db, 'u2', { channelId: 'den', locationId: 'dock' }, NOW);
+    // Marrow goes in, and Vael is there: it counts.
     await handleCharacterPost(message('Knock knock.', 'den', 'dock'), NOW + 1);
-    expect(getFamiliarity(db, 'u1', 'u2')).toBe(3);
+    expect(getFamiliarity(db, 'u1', 'u2')).toBe(TALK_GAIN);
   });
 
   it('a failure noting where they are never stops the post being handled', async () => {

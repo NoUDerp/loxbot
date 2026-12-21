@@ -4,20 +4,15 @@
  * other player, then look reveals more essentially when you get to know
  * somebody"). Per ordered pair, 0–100, from 0 (a stranger). It decides what
  * `/look` tells (src/world/look.ts) and whether a look is noticed. There is no
- * general Perception any more: the user chose per pair only.
+ * general Perception any more: the user chose per pair only. It grows from your
+ * own messages, from exchanges by their worth, and from looks (2026-12-21, the
+ * game designer's notes; time together and doing something together are gone).
  */
 import { getPlayer } from '../db/repositories/players.js';
 import { getRoom } from '../db/repositories/rooms.js';
 import { currentRoom } from './roomPresence.js';
 import type { Db } from '../types.js';
 
-/** Time together: both active in one channel within this long. */
-export const TOGETHER_MS = 15 * 60_000;
-export const TOGETHER_GAIN = 3;
-export const TOGETHER_DAILY = 9;
-/** A give, a trade, or a /do whose posted line names them. */
-export const INTERACT_GAIN = 2;
-export const INTERACT_DAILY = 6;
 /**
  * Talking (2026-12-21, the designer: "1 point per message posted. If someone doesn't talk, and only observes, it
  * wouldn't be that high for themselves"; the user: talking earns it): the poster, toward each character in their area.
@@ -29,11 +24,11 @@ export const EXCHANGE_PER = 50;
 export const EXCHANGE_MAX = 12;
 export const EXCHANGE_DAILY = 20;
 const GAINS_KEPT_MS = 2 * 86_400_000;
+/** Who was last active where: no longer written (2026-12-21); what's left of it goes within the hour. */
 const ACTIVITY_KEPT_MS = 60 * 60_000;
 
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 const utcDay = (now: number) => new Date(now).toISOString().slice(0, 10);
-const utcHour = (now: number) => new Date(now).toISOString().slice(0, 13);
 
 export function getFamiliarity(db: Db, userId: string, otherId: string): number {
   const row = db.prepare('SELECT points FROM familiarity WHERE user_id = ? AND other_id = ?').get(userId, otherId) as { points: number } | undefined;
@@ -89,7 +84,7 @@ function grant(db: Db, userId: string, otherId: string, source: string, key: str
 }
 
 /**
- * Counting time together never stops what it counts (review, 2026-12-17): a
+ * Counting what brings characters to know each other never stops what it counts (review, 2026-12-17): a
  * failure here (a locked or full database) is logged and the message, `/do`,
  * give or trade goes on.
  */
@@ -114,55 +109,6 @@ const activeAt = (db: Db, userId: string, locationId: string) => {
   const p = getPlayer(db, userId);
   return p?.state === 'active' && p.current_location_id === locationId;
 };
-
-/**
- * A character was active in a channel (a place's, or a room there): a message
- * there, or a `/do`. Everyone else active in the same channel in the last 15
- * minutes, and still in that place, comes to know them a little, both ways:
- * +3 once a UTC hour per pair, 9 a day.
- */
-export function noteActivity(db: Db, userId: string, where: { channelId: string; locationId: string }, now: number): void {
-  quietly(undefined, () => activity(db, userId, where, now));
-}
-
-function activity(db: Db, userId: string, where: { channelId: string; locationId: string }, now: number): void {
-  if (!activeAt(db, userId, where.locationId)) return;
-  db.prepare(
-    `INSERT INTO scene_activity (channel_id, user_id, location_id, at) VALUES (?, ?, ?, ?)
-     ON CONFLICT(channel_id, user_id) DO UPDATE SET location_id = excluded.location_id, at = excluded.at`,
-  ).run(where.channelId, userId, where.locationId, now);
-  const others = db.prepare('SELECT user_id FROM scene_activity WHERE channel_id = ? AND user_id <> ? AND at >= ?')
-    .all(where.channelId, userId, now - TOGETHER_MS) as { user_id: string }[];
-  // Only those still in this channel's area (review, 2026-12-20): someone who stepped into a private room since is
-  // no longer together with the main area, nor the reverse. Outside rooms, everyone is in the main area: as before.
-  const area = getRoom(db, where.channelId) ? where.channelId : null;
-  for (const o of others) {
-    if (activeAt(db, o.user_id, where.locationId) && (currentRoom(db, o.user_id)?.thread_id ?? null) === area) grantPair(db, userId, o.user_id, 'together', utcHour(now), TOGETHER_GAIN, TOGETHER_DAILY, now);
-  }
-}
-
-/**
- * Something done with another character: +2 both ways, once a UTC hour per
- * pair, 6 a day. Unless they agreed to it (a trade), the other must have been
- * active in the same place in the last 15 minutes, so a give or a `/do`
- * naming someone idle can't be farmed alone. What `a` gained.
- */
-export function noteInteraction(db: Db, a: string, b: string, now: number, opts: { agreed?: boolean } = {}): number {
-  return quietly(0, () => interaction(db, a, b, now, opts));
-}
-
-function interaction(db: Db, a: string, b: string, now: number, opts: { agreed?: boolean }): number {
-  if (a === b) return 0;
-  const actor = getPlayer(db, a);
-  // Someone who left meanwhile is forgotten; nothing brings them back (review).
-  const place = actor?.state === 'active' ? actor.current_location_id : null;
-  if (!place || !activeAt(db, b, place)) return 0;
-  if (!opts.agreed) {
-    const lately = db.prepare('SELECT 1 FROM scene_activity WHERE user_id = ? AND location_id = ? AND at >= ?').get(b, place, now - TOGETHER_MS);
-    if (!lately) return 0;
-  }
-  return grantPair(db, a, b, 'interact', utcHour(now), INTERACT_GAIN, INTERACT_DAILY, now);
-}
 
 /** The area a channel is: a private room's thread, or the place's main area (null). */
 const areaOf = (db: Db, channelId: string): string | null => (getRoom(db, channelId) ? channelId : null);

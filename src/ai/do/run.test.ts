@@ -1123,17 +1123,6 @@ describe('runDo — pronouns nobody gave (2026-12-16)', () => {
     expect(v.manner.reasons).toContain('pronoun ("her") nobody gave');
   });
 
-  it("lists whom the /do involved, to come to know them when it posts: those it names; not after a failed action; not a give's other party (its own hook counts it) (review, 2026-12-17)", async () => {
-    const waved = { narration: { facts: ['Kestrel waves at Vael.'], keep: ['Kestrel'] }, fallbackLine: '*Kestrel waves at Vael.*', privateReply: '' };
-    const wave = (ok: boolean) => setup({ text: 'wave at vael', interpreter: interpreter('roleplay', { summary: 'waves at Vael.' }).c, narrator: narrator('Kestrel waves at Vael.').c, outcome: { ok, ...waved } });
-    expect((await runDo(wave(true).deps)).others).toEqual(['vael']);
-    expect((await runDo(wave(false).deps)).others).toBeUndefined();
-    const give = setup({
-      text: 'hand vael my flask', interpreter: interpreter('give', { person: 'Vael', item: 'Water Flask' }).c, narrator: narrator('Kestrel hands Vael a Water Flask.').c,
-      outcome: { ok: true, narration: { facts: ['Kestrel gives Water Flask to Vael.'], keep: ['Kestrel', 'Vael', 'Water Flask'] }, fallbackLine: '*Kestrel gives Water Flask to Vael.*', privateReply: 'You give Water Flask to Vael.' },
-    });
-    expect((await runDo(give.deps)).others).toBeUndefined();
-  });
 
   it("gives a give or trade target's pronouns to the narrator even when the player didn't name them", async () => {
     const seen = narrator('Kestrel hands Vael a Water Flask, and she smiles.');

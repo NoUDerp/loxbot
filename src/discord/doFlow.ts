@@ -14,7 +14,7 @@ import type { AiClients } from '../ai/llmClient.js';
 import { getWorldAiName } from '../db/repositories/config.js';
 import type { Db, MovementDeps } from '../types.js';
 import { vehicleFare } from '../world/depart.js';
-import { noteActivity, noteInteraction } from '../world/familiarity.js';
+import { noteTalk } from '../world/familiarity.js';
 import { noteWhereActed, notInRoomReason, stillIn } from '../world/roomPresence.js';
 import { sendNarration, sendQuietLine } from './aiIdentity.js';
 import { lookEmbed } from './lookCard.js';
@@ -179,14 +179,9 @@ async function runAndPost(d: DoFlowDeps, now: number): Promise<DoOutcome> {
   const posted = result.publicPost
     ? await d.post(scene.channelId, result.publicPost, result.quiet, ping, result.summary)
     : false;
-  // A visible act's short line is a glance, not time spent together (2026-12-19).
-  if (posted && !result.card && !result.quiet) {
-    // A /do others saw is time together, and doing something with those it names (2026-12-17).
-    // Not a look's notice: a look counts as /look does, on its own (review).
-    const at = d.movement.now();
-    noteActivity(db, userId, { channelId: scene.channelId, locationId: scene.locationId }, at);
-    for (const other of result.others ?? []) noteInteraction(db, userId, other, at);
-  }
+  // A /do others saw is talk, as a message is (2026-12-21). Not a visible act's short line, a glance (2026-12-19),
+  // nor a look's notice: a look counts as /look does, on its own (review).
+  if (posted && !result.card && !result.quiet) noteTalk(db, userId, { channelId: scene.channelId, locationId: scene.locationId }, d.movement.now());
   // A look's card is its answer, whatever was posted (2026-12-17).
   if (result.card) return { reply: result.privateReply, embeds: [lookEmbed(result.card, getWorldAiName(db))] };
   if (result.profileEditor) return { reply: result.privateReply, profileEditor: true };
