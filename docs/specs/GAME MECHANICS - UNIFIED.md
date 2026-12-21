@@ -434,8 +434,11 @@ location you currently occupy.
   - **Questions are private.** If it's unclear which place, item or creature you
     mean, you get a short list to pick from. If you've moved on by the time you
     answer, nothing happens. Dropping something asks first
-    (anyone could pick it up), and so does a vehicle, showing the fare. Walking is
-    the default. Hunting runs straight away, as `/hunt` does — it can kill you.
+    (anyone could pick it up), and so does a vehicle, showing the fare. Too few
+    credits for it: only your private reply says so. The narrator is told just
+    that the ride doesn't work out, never the fare or that you were short
+    (2026-12-21). Walking is the default. Hunting runs
+    straight away, as `/hunt` does — it can kill you.
   - **One public line per action:** moves are narrated by the movement system
     itself, *look* is a private description with no AI (others see only the
     act, below), a death posts the usual

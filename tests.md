@@ -346,7 +346,9 @@ location with a creature.
 - [ ] `/do text: drink <your drink>` → mood changes in the private reply; one
   narration line in the channel.
 - [ ] `/do text: take a ride to <place>` where a vehicle runs → the fare question;
-  where none runs → "No vehicle runs to … Walk instead?".
+  where none runs → "No vehicle runs to … Walk instead?". With too few credits
+  for the fare, 👍 → only your private reply names the fare; the channel's line
+  says you couldn't set off, with no fare and nothing about money.
 - [ ] `/do text: hunt the <creature>` → a bold ⚔️ or 🩸 line above the narration,
   or the 💀 line if you die.
 - [ ] `/do text: wave at <someone>` → one narration line; nothing changes in the

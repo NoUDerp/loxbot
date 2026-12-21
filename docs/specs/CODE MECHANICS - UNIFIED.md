@@ -736,7 +736,9 @@ Pure; `now`/`rng` injected; no discord.js.
   for `'vehicle'` reject if the edge disallows it or the player can't afford
   `edge.vehicle_fare ?? getVehicleFareDefault`, else charge the fare via
   `addBalance` after all checks pass; compute per-method duration; returns
-  `{ok,reason?,instant?,arriveAt?,fare?}`; duration 0 ⇒ **instant** arrival with no
+  `{ok,reason?,cantPay?,instant?,arriveAt?,fare?}`, `cantPay` set when the fare is
+  what stops them (its `reason` names the fare, so `execute.ts` gives the narrator
+  "the ride doesn't work out." instead); duration 0 ⇒ **instant** arrival with no
   transit row/timer, else `startTransit`; there is no DM — `MovementDeps` has no
   `dmUser`, and `/move` puts the ETA on its own reply), `completeTransit(...)` (relocate + `recordDiscovery` +
   **arrival** announce + presence refresh), `reconcile(deps)` (startup: finish
