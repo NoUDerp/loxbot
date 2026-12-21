@@ -473,6 +473,24 @@ detail of a long `/do` makes it into the line.
   someone a key. Nothing happens unless you press 👍 within a
   minute. Talking about one ("I joke that Doran should be arrested") is just
   roleplay.
+- **What changed, at a glance.** When an action changes something in the
+  game, its post starts with a bold line saying what, so you don't have to
+  read the story to know:
+  - items and money: "🎁 Kestrel → Vael · 2× Ration Bar", "🛒 Kestrel buys 2×
+    Ration Bar · 12 credits", "🎲 Kestrel bets 10 credits on a dice roll ·
+    rolls 4 · wins 10 credits", "🛠️ Kestrel crafts 1× Lamp Kit · uses 2×
+    Ferrite Ore";
+  - harvests, fights and raids: "⛏️ Kestrel starts mining Ferrite Ore", "⚔️
+    Kestrel defeats a Rock Mite · 🎒 2× Mite Carapace", "🩸 Kestrel loses to a
+    Rock Mite · escapes alive";
+  - travel: "🚶 Kestrel → Abrogate Mine" (🚀 for your ship), "📍 Kestrel
+    arrives".
+
+  The story is below. When there's none (the narration failed a check, or
+  narration is off), the bold line is all there is. `/give`, `/hunt`
+  and `/pillage` have it too (the last two on your private reply). Roleplay,
+  looks and checks change nothing, so they have none. Credits you give are
+  "some credits", never how much; your mood, fares and fines are never shown.
 - **What others see.** Buying, selling, giving items, gambling and trades are
   narrated in the channel, credits included. Giving credits is narrated
   without the amount. The one you give to, items or credits, is pinged with

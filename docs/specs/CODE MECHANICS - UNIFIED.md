@@ -967,6 +967,20 @@ the content-safety layer (§7c) before it is posted.
   `narrate` sets `setting.room` when `sceneChannel` is a room's thread, so the
   prompt says "Setting: a private room at <place>", and `screenLater` covers
   `with` as well as the actor.
+- **What changed, at a glance (2026-12-21).** `src/lib/changeSummary.ts`
+  `summarize.*`: one builder per change (pickUp, drop, consume, harvest,
+  fightWon, fightLost, raidWon, raidLost, buy, sell, gamble, giveItem,
+  giveCredits (never an amount), trade, loot, craft, depart, arrive), each
+  `emoji first part · part · …`, names through `plainName`, counts as `2×`.
+  At most `SUMMARY_MAX` (256) characters: later parts whole or left out, a
+  list (loot, craft inputs) cut after an item with "…", the first part cut at
+  a space, never leaving a lone `\` (it would escape the closing `**`). Used
+  by `execute.ts` (`DoOutcome.summary`), `giftPost.ts` (qty 1: `/give` hands
+  over one at a time), `encounterFlow.ts`, and `NarrationHint.summary`, set by
+  `movement.ts` (departures, arrivals) and `/gm player move`, posted by
+  `movementDeps.announce` (`summaryOnly` when the plain line goes out).
+  `narrationFor` deletes it from the hint before `narrate`: the narrator never
+  sees it. `recipeParts` also returns `inputList`/`outputList` (`[qty, name][]`).
 - **The scene so far (2026-12-19).** `src/db/repositories/sceneLines.ts`:
   `recordSceneLine(db, {channelId, messageId, text, at})` (prunes, then INSERT OR
   REPLACE; text capped at 1,000), `recentSceneLines(db, channelId, now, limit)` (rows
@@ -975,7 +989,8 @@ the content-safety layer (§7c) before it is posted.
   `src/discord/aiIdentity.ts` `sendNarration` records a line once it is sent (card
   or signed fallback; never a refused card) through `rememberSceneLine`, which
   never throws and skips when `getSceneLineCount` is 0 or narration is off;
-  `sceneLineText` strips the `-#` subtext and the italics. `messageDelete`,
+  `sceneLineText` strips a `-#` subtext line and the italics; a post's
+  summary is never part of what's kept. `messageDelete`,
   `messageDeleteBulk` and `handleReportReaction` forget the message's line.
   `src/ai/recentLines.ts`: `recentLinesFor(db, channelId, now)` reads up to
   `max(count, 50)` rows (no upper time bound: a line posted while a `/do` waited
@@ -1222,8 +1237,9 @@ the content-safety layer (§7c) before it is posted.
   lines land in call order. `movementDeps.announce` and
   `weatherDisplay.announceChange` use `postNarrated`; `encounterFlow` awaits
   `narrationFor` for hunt/pillage won/escaped replies, where the model writes only
-  the flavor sentence and code appends `-# Victory · Loot: …` /
-  `-# Defeated · you escaped with your life.` as subtext.
+  the flavor sentence and code puts `**summary**` above it (2026-12-21,
+  `summarize.fightWon/fightLost/raidWon/raidLost`; before, `-# Victory · Loot:
+  …` below). Not narrated: the static line alone.
 - **Smoke test:** `npm run narration:smoke` (`src/narration-smoke.ts`) makes three
   live calls and prints static vs. raw vs. posted text.
 - **`/do` engine comparison (prototype for step 3):** `npm run do:eval`
@@ -1280,9 +1296,10 @@ the content-safety layer (§7c) before it is posted.
     `optionLabel`, `confirmDrop`, `confirmVehicle`.
   - **execute.ts** — `executeDoAction(scene, action, {movement, now, rng})`
     runs the action through the slash commands' game code and returns
-    `DoOutcome {ok, narration?: {facts, keep}, fallbackLine?, subtext?,
+    `DoOutcome {ok, narration?: {facts, keep}, fallbackLine?, summary?,
     publicLine?, card?, privateReply}`; no `narration` for moves, looks, deaths and failures that
-    need no public line. `describeScene` is the code-written look.
+    need no public line. `summary` (2026-12-21, see *What changed* in §7) is set
+    for every action that changed the game, with `narration`. `describeScene` is the code-written look.
     `look_at` (2026-12-17) calls `lookAt` (`src/world/look.ts`) once: `card`
     is its `LookSeen`; noticed, `privateReply` is `noticedYou` and, when
     `shouldPostNotice` allows, `publicLine` is `noticeLine`; unnoticed,
@@ -1347,8 +1364,11 @@ the content-safety layer (§7c) before it is posted.
     went on"); `log.setting` = `{named, retried, stillNamed | kept,
     replaced?}`, `replaced` holding the first line for the operator
     (2026-12-17) → `checkAiOutput` (≤ 600 chars) →
-    `{stage, privateReply, publicPost, card?}`; the public post is the narration or
-    the plain line, plus `-#` subtext. With no `narration`, stage `done` posts
+    `{stage, privateReply, publicPost, summary?, summaryOnly?, card?}`; the public
+    post is the narration or the plain line; `summary` is the outcome's, given
+    only with a post, `summaryOnly` when the plain line stood in (stage
+    `fallback`). `performDoOutcome` hands both to `post(channelId, text, quiet?,
+    ping?, summary?)` (`channelPoster` → `sendNarration`). With no `narration`, stage `done` posts
     `publicLine` as written (audit `posted`, else `private`) and passes `card`
     on; the narrator isn't called (2026-12-17). The audit logs `look_at` by the
     person's name, and its `output` is the posted line. A blocklisted kept name means no public
@@ -2216,9 +2236,11 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   (0x9b87f5), description, footer? }]` (no author since 2026-12-17),
   allowedMentions: NO_PINGS }`, a trailing `\n-# subtext` moved to the footer;
   `embed` false → `aiWrittenMessage`), `canEmbed(channel)` (the bot's Embed
-  Links there; unknown → true) and `sendNarration(channel,db,text)` (the card
-  where `canEmbed`, else the signed line; if Discord refuses the card, the
-  signed line after all; the sent message or null; never throws). Every
+  Links there; unknown → true) and `sendNarration(channel,db,text,{ping?,
+  summary?, summaryOnly?})` (the card where `canEmbed`, else the signed line;
+  if Discord refuses the card, the signed line after all; the sent message or
+  null; never throws; `summary` goes first as `**summary**`, alone with
+  `summaryOnly`, and the scene line recorded is `text` either way). Every
   narration send goes through `sendNarration`: the hinted
   `MovementDeps.announce` (the AI line or its static stand-in; `/gm move`'s
   arrival is hinted too, without an actor), the weather-change line, the

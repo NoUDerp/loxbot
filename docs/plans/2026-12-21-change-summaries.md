@@ -49,13 +49,13 @@ happen, not just role-playing actions."
 | Hunt won / lost | ⚔️ Kestrel defeats a Rock Mite · 🎒 2× Mite Carapace (or "nothing of value") · 🩸 Kestrel loses to a Rock Mite · escapes alive |
 | Raid won / lost | 🏚️ Kestrel raids the Old Ruin · 🎒 1× Relic · 🩸 Kestrel is driven off from the Old Ruin · escapes alive |
 | Buy / sell | 🛒 Kestrel buys 2× Ration Bar · 12 credits · 💰 Kestrel sells 4× Ferrite Ore · 20 credits |
-| Gamble | 🎲 Kestrel bets 10 credits on dice · rolls 4 · wins 10 credits |
+| Gamble | 🎲 Kestrel bets 10 credits on a dice roll · rolls 4 · wins 10 credits |
 | Give item | 🎁 Kestrel → Vael · 2× Ration Bar |
 | Give credits | 💳 Kestrel → Vael · some credits |
 | Trade | 🔄 Kestrel ⇄ Vael · 2× Ferrite Ore for 1× Data Shard |
 | Loot | 🪦 Kestrel takes 1× Sword from the remains of Doran (💀 already marks a death) |
 | Craft | 🛠️ Kestrel crafts 1× Lamp Kit · uses 2× Ferrite Ore + 1× Glass |
-| Depart | 🚶 Kestrel → Abrogate Mine · 🚀 Kestrel → Abrogate Mine (by ship) |
+| Depart | 🚶 Kestrel → Abrogate Mine · 🚀 Kestrel → Abrogate Mine · by ship |
 | Arrive | 📍 Kestrel arrives |
 
 `/hunt` and `/pillage` reply privately; their reply gets the same bold line
@@ -87,3 +87,15 @@ only the narrator is told them and may leave them out). `/hunt` and
 otherwise); making them public is a separate choice. The mining-finished post
 (the user's "something was mined" example) is a plain line this plan leaves
 as is; it could get the same ⛏️ lead. Manual checks: `tests.md` §47.
+
+## Built (2026-12-21)
+
+As planned, with these details settled while building:
+- `/do` needs narration on, so its bold line stands alone only when the
+  story fails a check; `/give` and travel also when narration is off.
+- `narrationFor` strips the summary from the hint before the narrator's
+  request is built, and a test checks it never reaches it.
+- Lists (loot, craft inputs) are cut after an item with "…"; other parts are
+  kept whole or left out.
+- `/hunt` and `/pillage`: the static reply ("You best the …! Loot: …") is
+  unchanged when there's no story, as it already says it.

@@ -67,8 +67,25 @@ location you currently occupy.
     already did). The
     card stands apart from players' chat: a lavender
     bar down the left, the line inside (no name on top since 2026-12-17: the
-    bot's own name is on the post), and a
-    `/do`'s small result line ("Victory · Loot: 2× hide.") as the card's footer.
+    bot's own name is on the post).
+    **What changed, at a glance** (2026-12-21, the user: "a summary for each
+    role playing action's mechanical changes ... i.e. with emoji ... when
+    specific amounts are visible those are specified"): a post about a change
+    in the game starts with a bold line written by the game, the story below
+    it; where the plain line stands in (narration off or a failed check), the
+    bold line is posted alone, as it says what the plain line would. It is
+    there for `/do` and `/i` (pick up, drop, eat, drink, start mining or
+    gathering, hunts and raids with their loot or the escape, buy and sell
+    with the total, gambling with the bet, the roll and the result, gifts,
+    trades, looting, crafting), `/give`, arrivals and departures (where to,
+    never where from), and on top of `/hunt`'s and `/pillage`'s private
+    replies (which had it as small text below). Never for roleplay, looks,
+    checks or a failed action, and never what the post may not say: a credit
+    gift is "some credits"; mood, fares, fines and a successful theft stay
+    private. Law, death, mining-finished and shuttle notices already say what
+    happened and have none. Names and items show as typed; at most 256
+    characters. The narrator is never given it, and the scene so far keeps
+    the story or plain line, never the summary.
     The narrator is **never in the scene** (2026-12-17: a live `/do` ended "I
     note his unexpected joy with quiet curiosity"): no I, me, my, we, us or our
     in its own words (a character's double-quoted speech may), keeping the
