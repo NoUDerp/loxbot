@@ -22,7 +22,7 @@ controlled by the Server operator:
   email, or password). It is the key that links you to your character.
 - **Character data you create** — chosen character name, species, traits, bio
   and portrait image link, current location, imprisonment status.
-- **Gameplay state** — your inventory (item stacks and unique items, including
+- **Gameplay state** — your inventory and what is in your ships' holds (item stacks and unique items, including
   each unique item's history of events such as created/traded/stolen/looted),
   credit balance, mining/travel/flight state (with any shuttle seat booked
   ahead), discovered locations, and how well your character knows each other
@@ -42,7 +42,7 @@ controlled by the Server operator:
   better they know your character, a phrase about your mood, a rough idea of your wealth
   (never the number) and the names of up to three pieces of gear you carry.
 - **What others see when you look** — when you look around, look someone over
-  or check your things (pack, credits, map, weather, wanted list) through
+  or check your things (pack, ship's hold, credits, map, weather, wanted list) through
   `/do`, a short line in the channel says so ("Vael looks around.", "Vael
   looks Kestrel over.", "Vael checks a credit chit."), at most once every 10
   minutes for the same act in the same place. What you saw is never posted.
@@ -200,7 +200,7 @@ We do not share your data except:
   situation (their name, where they are, and whether that is inside a private
   room (never the room's name, unless it is your own), what they carry and their credits,
   the names of the other characters there, whether they are wanted and for
-  what, their ships, their private room's name and who holds its keys, and
+  what, their ships and, at a starport, what is in the ships' holds, their private room's name and who holds its keys, and
   whose remains lie there). Your **character profile** — pronouns, species,
   background, demeanor and the first ~600 characters of your bio — is sent with
   the narration of your own actions, of another player's `/do` that names

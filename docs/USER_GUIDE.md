@@ -203,13 +203,42 @@ sheet. The welcome says when this applies to you.
   one.
 - Shuttles are free. You can't board while you are **wanted** or imprisoned.
 - `/charter` flies your own ship from a starport to any other starport when you
-  like. It burns fuel. Wanted characters may charter; imprisoned characters
-  may not.
+  like. It burns fuel, from that ship's hold first and then from your pack.
+  Wanted characters may charter; imprisoned characters may not.
+- **Your ship's hold:** each ship carries up to 10,000 kg of its own, unless a
+  GM set another size.
+  - `/cargo load` moves things from your pack into your ship, and
+    `/cargo unload` moves them back. You're asked what, with **Everything**
+    first, and how many. `item:` and `amount:` answer that in advance. With
+    more than one ship, you're asked which.
+  - **Everything** moves as much as fits. The rest stays where it was, and
+    you're told what.
+  - You can do this at any starport, with the ship in your pack, unless you're
+    travelling or imprisoned. Being wanted doesn't matter.
+  - `/cargo view` shows what's in your ships, from anywhere.
+  - The cargo goes where the ship goes. If you give, trade or drop the ship, or
+    it's stolen or left on your corpse, whoever has it next has the cargo.
+  - A ship can't be sold to a shop or used up in a recipe until its hold is
+    empty, and a ship can't go inside a ship.
 
 ### Items, gathering and crafting
-- **Your belongings:** `/inventory` lists what you carry.
+- **Your belongings:** `/inventory` lists what you carry, what it weighs and
+  how much you can carry ("212 of 300 kg"). Only you see that.
+- **How much you can carry:** 200 kg, plus 2 kg for each point of your Energy.
+  That's 300 kg for a new character. GMs can change both numbers.
+  - An item weighs 1 kg unless a GM set another weight. Ships and credits weigh
+    nothing.
+  - You can't take something that puts you over your limit. Buying and
+    crafting are then refused and cost you nothing. A gift is refused too, and
+    the giver is told only that you can't carry it. A trade fails if either of
+    you couldn't carry what they'd get.
+  - If your Energy drops and you're now over the limit, you keep everything.
+    You just can't take more until you're under it. You can still swap
+    something for a lighter thing.
 - **Dropping and picking up:** `/drop` puts an item on the ground here, and
-  anyone can take it. `/pickup` takes an item from the ground.
+  anyone can take it. `/pickup` takes an item from the ground. For more than
+  one, you're asked how many, or say so with `amount:`. If you pick up all
+  there is and not all fits, you take what you can carry.
 - **Mining and gathering:** `/mine` and `/gather` start a timed session that
   pays out when it ends.
   - Run the command again to see how long is left.
@@ -217,9 +246,10 @@ sheet. The welcome says when this applies to you.
     and you keep what you have gathered so far. If you're refused (you can't pay for the ride, say),
     the session goes on.
   - Bad weather shrinks the haul.
-  - Some items have a limit on how many you can carry. You keep what fits, and
-    the rest is lost: it doesn't land on the ground. You're told how many, except
-    when a shuttle, a GM moving you or your death ended the session.
+  - You keep what you can carry. The rest is left on the ground where you
+    were, for anyone to pick up. You're told how many, except when a shuttle, a
+    GM moving you or your death ended the session. With a full pack, you're told
+    before you start.
 - **Crafting:** `/craft` lists the recipes you can make here and what each one
   needs.
 
@@ -249,12 +279,14 @@ sheet. The welcome says when this applies to you.
 
 ### Hunting, ruins and death
 - `/hunt` fights a creature here and `/pillage` raids a ruin. Each can win you
-  loot, or lose. A loss can kill you.
+  loot, or lose. A loss can kill you. Loot that's too heavy for you is left on
+  the ground, and you're told what.
 - **If you die,** everything you carry stays on your corpse where you fell, and
   you wake up empty-handed at the respawn point. If you were mining or
-  gathering, that ends, and what you had gathered stays with the corpse too.
+  gathering, that ends, and what you had gathered stays with the corpse too
+  (what you couldn't have carried lies beside it).
 - `/loot` takes items from any corpse here: yours, if you get back first, or
-  anyone else's.
+  anyone else's. You're asked how many, as with `/pickup`, or say `amount:`.
 
 ### Food, drink and play
 - `/eat item:<item>` and `/drink item:<item>` consume one of the item, which
@@ -266,7 +298,8 @@ sheet. The welcome says when this applies to you.
 
 ### Law and crime
 - `/steal from:@player` tries to rob someone here.
-  - **If it works,** you privately pick one of their items.
+  - **If it works,** you privately pick one of their items. One that's too heavy
+    for you stays with them, and the attempt still counts.
   - **If it fails,** you're caught in public and become **wanted**.
 - `/accuse player:@player` marks someone here as wanted. You can accuse once
   every 5 minutes.
@@ -393,6 +426,7 @@ detail of a long `/do` makes it into the line.
   or drink, hunt, gather, mine, look around, look someone over, buy, sell,
   give items or credits, gamble, steal, trade, accuse, apprehend, book or cancel a shuttle
   seat, loot remains, craft, pillage a ruin, pay your fine, fly your own ship,
+  load or unload it,
   your private room (including stepping out of it), checking your things
   (below), opening your profile
   editor, or plain roleplay
@@ -407,11 +441,12 @@ detail of a long `/do` makes it into the line.
   shuttle, and from which starport if you know one.
 - **Checking your things:** "what am I carrying?", "how many credits do I
   have?", "show my map", "what's the weather?" or "who's wanted?" gives the
-  same answer as `/inventory`, `/balance`, `/map`, `/weather` or `/wanted`.
+  same answer as `/inventory`, `/balance`, `/map`, `/weather` or `/wanted`. If
+  you have a ship, "what's in my hold?" answers as `/cargo view` does.
   Only you see the answer; others see only that you looked (below).
 - **Looting, crafting and pillaging:** "search Doran's body" takes something
   from remains here, as `/loot` does. If you don't name an item, you pick one
-  from a private list, one at a time. "Craft a lamp kit" asks 👍/👎 first,
+  from a private list, then how many. "Craft a lamp kit" asks 👍/👎 first,
   showing what it uses and makes. "Raid the old vault" runs straight away, as
   `/pillage` does, and it can kill you. All three are narrated in the
   channel; a loot names whose remains they were.
@@ -423,6 +458,11 @@ detail of a long `/do` makes it into the line.
   Den" (the name must be in your own words, and you're shown it to confirm),
   "go into the Back Office", "give Vael a key to my room", "take back Doran's
   key" and "disband my room".
+- **Your ship's hold:** at a starport with your ship, "load my ore onto the
+  ship", "stow everything" or "take 10 fuel out of the hold" works like `/cargo`.
+  Say no number and all of it is moved. It's narrated: others read what one item
+  was and how many, or just "their whole pack" or "all the cargo", never the
+  list. Only you're told what didn't fit.
 - **Your profile:** "change my bio" or "set my pronouns" opens the `/profile`
   menus and button on the reply. `/do` never changes your sheet itself.
 - **Looking someone over:** "look Vael over" or "inspect Vael" works like
@@ -432,8 +472,8 @@ detail of a long `/do` makes it into the line.
   and checking your things post a short line in small grey text, written by
   the game with no AI: "*Kestrel looks around.*", "*Kestrel looks Vael over.*",
   "*Kestrel rummages through a pack.*", "*Kestrel checks a credit chit.*",
-  "*Kestrel studies a map.*", "*Kestrel glances at the sky.*" or "*Kestrel scans
-  the wanted notices.*". What you saw stays private. There's at most one such
+  "*Kestrel studies a map.*", "*Kestrel glances at the sky.*", "*Kestrel scans
+  the wanted notices.*" or "*Kestrel looks over a cargo manifest.*". What you saw stays private. There's at most one such
   line every 10 minutes for the same act in the same place (for a look at
   someone, the same character; a private room counts as its own place, and
   its line goes to the room's thread); within that, it works as before,
@@ -632,6 +672,7 @@ and each player can turn it off for themselves.
   report stays discreet.
 - **What is sent to AI providers:** while AI is on, character and place names,
   profiles, `/do`, `/i`, `/rp` and `/roleplay` text, your own private room's name (with a `/do`),
+  what you carry and, at a starport, what's in your ship's hold (with a `/do`),
   recent narration lines from the same place (or the same room) and the
   server's lore go to OpenRouter and the AI
   provider it routes to. The bot uses only providers that don't keep or train
@@ -665,9 +706,9 @@ Full details: [Privacy Policy](PRIVACY_POLICY.md) and
 | `/weather` | Weather where you are |
 | **🚀 Book a seat** (starport's Departures board) | Book a seat on the next shuttle, any time; press again to cancel |
 | `/charter` | Fly your own ship to another starport (uses fuel) |
-| `/cargo` | Load or unload your ship at a starport, or see what's in it |
-| `/inventory` | What you carry |
-| `/drop`, `/pickup` | Put down or take up an item here |
+| `/cargo load\|unload\|view` | Load or unload your ship at a starport, or see what's in it |
+| `/inventory` | What you carry, what it weighs and how much you can carry |
+| `/drop`, `/pickup` | Put down or take up an item here (`amount:` for several) |
 | `/mine`, `/gather` | Start a harvesting session |
 | `/craft` | Make something from a recipe available here |
 | `/balance` | Your credits |
@@ -675,7 +716,7 @@ Full details: [Privacy Policy](PRIVACY_POLICY.md) and
 | `/give`, `/trade` | Give items or credits, or swap items, with someone here |
 | `/steal` | Try to rob someone here |
 | `/hunt`, `/pillage` | Fight a creature, raid a ruin |
-| `/loot` | Take items from a corpse here |
+| `/loot` | Take items from a corpse here (`amount:` for several) |
 | `/eat`, `/drink` | Consume food or drink for a mood effect |
 | `/play rest\|socialize\|game` | Lift your mood (cooldown) |
 | `/play coinflip\|dice bet:<n>` | Gamble at a gambling place |
@@ -703,8 +744,8 @@ They're at #place.", and nothing happens. This covers `/do`, `/i`, `/rp`,
 `/roleplay`, `/look`, `/move`, `/give`, `/trade`, `/steal`, `/accuse`,
 `/apprehend`, `/buy`, `/sell`, `/pickup`, `/drop`, `/eat`, `/drink`, `/mine`,
 `/gather`, `/hunt`, `/loot`, `/pillage`, `/craft`, `/play`, `/payfine`,
-`/charter` and `/room`. Commands that only show you something, such as
-`/inventory`, `/map` or `/weather`, and the GM tools work anywhere, and so
+`/charter`, `/cargo load`, `/cargo unload` and `/room`. Commands that only show
+you something, such as `/inventory`, `/cargo view`, `/map` or `/weather`, and the GM tools work anywhere, and so
 does any command typed outside the places' channels (a bot-commands channel,
 say). A message you write there isn't posted as your character either.
 
@@ -735,7 +776,19 @@ say). A message you write there isn't posted as your character either.
    - starports: `/gm starport add`;
    - a prison: `/gm prison`;
    - items, shops, resources, recipes and encounters (the `/gm item`,
-     `/gm shop`, `/gm resource`, `/gm recipe` and `/gm encounter` groups).
+     `/gm shop`, `/gm resource`, `/gm recipe` and `/gm encounter` groups);
+   - weights: `/gm item define weight:` sets what an item weighs in kg (0 to
+     100,000, to 0.01; 1 if you don't say). `/gm item carry-limit base:
+     per-energy:` sets what characters can carry (200 and 2);
+   - ships: define an item with `kind:ship` and `unique:True`, then
+     `/gm ship spec`. Its `hold:` is what the ship can carry in kg (10,000 if
+     you don't say).
+
+**Changing an item later.** If you define an item again, the kind, uniqueness
+and weight you leave out stay as they were. `/gm item give` works even over a
+player's limit, and tells you when it puts them over. If you take away a ship,
+remove its type or make it something other than a ship, its cargo goes to
+whoever or wherever the ship was. You can't look into a player's hold.
 
 ### GM command groups
 
@@ -748,9 +801,9 @@ say). A message you write there isn't posted as your character either.
 | `/gm player` | Move, release, restore, back up, kill or grant to a player; set or clear wanted; clear a portrait; block from AI |
 | `/gm condition`, `/gm biome`, `/gm planet`, `/gm weather` | Weather |
 | `/gm map` | Map detail threshold |
-| `/gm starport`, `/gm ship`, `/gm charter` | Shuttles (each starport gets a pinned Departures board; `interval:` sets how often shuttles leave), ships and fuel |
+| `/gm starport`, `/gm ship`, `/gm charter` | Shuttles (each starport gets a pinned Departures board; `interval:` sets how often shuttles leave), ships, their holds and fuel |
 | `/gm prison` | Prison planet and cells |
-| `/gm item`, `/gm shop`, `/gm resource`, `/gm node`, `/gm recipe` | Items, shops, harvesting, crafting |
+| `/gm item`, `/gm shop`, `/gm resource`, `/gm node`, `/gm recipe` | Items and their weights, how much characters can carry, shops, harvesting, crafting |
 | `/gm encounter`, `/gm spawn` | Hunts and ruins |
 | `/gm economy`, `/gm steal` | Gambling, the engagement drip, theft odds |
 

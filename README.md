@@ -267,10 +267,16 @@ spawn instead.
 Items come in two flavors: **fungible** (stackable, e.g. ore, fuel) and **unique**
 (one-of-a-kind instances that carry a history). Use `/inventory` to see what you hold,
 `/drop` to leave an item at your current location, and `/pickup` to take one that's
-lying there.
+lying there (both ask how many, or take `amount:`).
+
+Everything has a **weight**, and a character carries up to **200 kg + 2 kg per point of
+Energy** (300 kg for a new one). What a harvest or a hunt brings in over that is left on the
+ground for anyone; buying, crafting, gifts and trades that don't fit are refused with nothing
+spent.
 
 **GM setup:** `/gm item define id:<id> name:<name> [rarity] [value] [kind]
-[unique] [max-stack] [description]`, `/gm item list`, `/gm item remove item:<id>`, and
+[unique] [weight:<kg>] [description]` (1 kg if not set; a redefine keeps what you leave out),
+`/gm item carry-limit [base:<kg>] [per-energy:<kg>]`, `/gm item list`, `/gm item remove item:<id>`, and
 `/gm item give|take player:<user> item:<id> [qty]`. `kind:fuel` marks the fuel used by
 future starship travel; `value` feeds the future market.
 
@@ -338,8 +344,13 @@ destination (and which ship, if you have several) and it departs immediately, bu
 scaled by your ship's efficiency and arriving sooner the faster your ship. The public shuttle
 is still free; only flying your own ship costs fuel.
 
-**GM setup:** define ship types with `/gm ship spec item:<id> fuel-mult:<n> speed-mult:<n>`
-(the item must be `kind=ship`; `/gm ship list` shows them); set the fuel item with
+Each ship also has a **hold** (10,000 kg unless a GM sets it). At any starport, `/cargo load` and
+`/cargo unload` move things between your pack and your ship (one item, or everything that fits),
+and `/cargo view` lists the hold from anywhere. The cargo stays with the ship, whoever ends up with it,
+and `/charter` burns fuel from the hold before your pack.
+
+**GM setup:** define ship types with `/gm ship spec item:<id> fuel-mult:<n> speed-mult:<n> [hold:<kg>]`
+(the item must be `kind=ship` and `unique`; `/gm ship list` shows them); set the fuel item with
 `/gm charter fuel-item item:<id>`; set a starport's base charter cost with
 `/gm starport cost location:<chan> fuel:<n>`. Ships and fuel are ordinary items — sell them in
 shops, craft them, or trade them.

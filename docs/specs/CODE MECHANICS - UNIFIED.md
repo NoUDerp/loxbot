@@ -103,7 +103,8 @@ this is the map a new engineer reads before touching the code.
 - **Schema bootstrap (`src/db/schema.ts`):** `applySchema(db)` runs the full
   `SCHEMA` (all `CREATE TABLE IF NOT EXISTS`, idempotent) and then a few
   **additive `ALTER TABLE` migrations** for older DBs (`locations.biome`;
-  `players.imprisoned` / `charge` / `balance`; `transit_routes.charter_fuel_cost`).
+  `players.imprisoned` / `charge` / `balance`; `transit_routes.charter_fuel_cost`;
+  2026-12-21: `item_defs.weight_g`, `ship_specs.hold_g`).
 - **SQL style:** hand-written SQL via `db.prepare(...)`, rows cast `as` the row
   type, upserts via `ON CONFLICT(...) DO UPDATE`, multi-row writes wrapped in
   `db.transaction(fn)()` for atomicity. No ORM.
@@ -124,14 +125,15 @@ this is the map a new engineer reads before touching the code.
 - **Transactional moves.** Item movement and any multi-write operation
   (give/take, trade swap, buy/sell, encounter win, kill, fine) run inside one
   `db.transaction` so they cannot half-apply.
-- **Unified holder model.** `Holder = { type: 'player' | 'location' | 'corpse';
-  id: string }`. `inventory_stacks` and `item_instances` are keyed by
+- **Unified holder model.** `Holder = { type: 'player' | 'location' | 'corpse' |
+  'ship'; id: string }` (`ship`, 2026-12-21: a ship's hold, `id` = the ship's
+  `instance_id`, so cargo follows the ship). `inventory_stacks` and `item_instances` are keyed by
   `(holder_type, holder_id, …)`. The primitives `moveStack` and
   `moveInstanceBetween` move goods between any two holders; everything else
-  (drop, pickup, trade, steal, loot, death) is built on them.
+  (drop, pickup, trade, steal, loot, death, cargo) is built on them.
 - **Provenance history.** Unique instances carry a JSON `history` array of
   `{ event, at }` entries (`created`, `dropped`, `picked_up`, `given`, `traded`,
-  `stolen`, `died`, `looted`).
+  `stolen`, `died`, `looted`, `loaded`, `unloaded`).
 - **Seam fields** are stored early and consumed later: weather
   `combat_modifier` (encounters), `loot_modifier` (mining/encounters),
   `discovery_modifier` (map); item `kind` (`fuel`/`ship`), `value` (market);
@@ -217,7 +219,7 @@ shuttle_bookings(user_id TEXT PK, route_id TEXT, dest_location_id TEXT, booked_a
 ```sql
 item_defs(id TEXT PK, name TEXT, description TEXT='', rarity TEXT='common',
           value INTEGER=0, kind TEXT='material', is_unique INTEGER=0,
-          max_stack INTEGER=0)
+          weight_g INTEGER=1000)  -- grams; an older world keeps an unread max_stack
 inventory_stacks(holder_type TEXT, holder_id TEXT, item_id TEXT,
                  quantity INTEGER, PK(holder_type,holder_id,item_id))
 item_instances(instance_id INTEGER PK AUTOINCREMENT, item_id TEXT,
@@ -259,7 +261,9 @@ shop_items(location_id TEXT, item_id TEXT, buy_price INTEGER NULL,
 
 ### Starships (3F)
 ```sql
-ship_specs(item_id TEXT PK, fuel_multiplier REAL, speed_multiplier REAL)
+ship_specs(item_id TEXT PK, fuel_multiplier REAL, speed_multiplier REAL,
+           hold_g INTEGER=10000000)  -- grams
+-- a hold's contents reuse inventory_stacks / item_instances with holder_type='ship'
 -- fuel item id and route charter cost live in config / transit_routes
 ```
 
@@ -539,6 +543,7 @@ Stored as strings; typed accessors coerce and supply defaults.
 | `prison_spawn_locations` | get/add/removePrisonCell (JSON array) | `[]` |
 | `steal_chance` | get/setStealChance | 0.5 |
 | `steal_cooldown_seconds` | get/setStealCooldownSeconds | 300 |
+| `carry_base_kg`, `carry_per_energy_kg` | get/setCarryLimitKg (`{base, perEnergy}`; a corrupt or negative value → default) | 200, 2 |
 | `shop_buy_markup` | get/setShopBuyMarkup | 1.0 |
 | `shop_sell_payout` | get/setShopSellPayout | 0.5 |
 | `fuel_item_id` | get/setFuelItemId | — |
@@ -610,7 +615,8 @@ Each file is the only SQL gateway for its table(s); functions take `db` first.
   `deleteFlight`, `listFlights`,
   `addPassenger`, `removePassenger`, `listPassengers`, `clearPassengers`,
   `findPassengerRoute`.
-- **itemDefs.ts** — `defineItem`, `getItemDef`, `listItemDefs`, `removeItemDef`.
+- **itemDefs.ts** — `defineItem` (without `weight_g`, the item keeps its own),
+  `getItemDef`, `listItemDefs`, `removeItemDef`.
 - **inventoryStacks.ts** — `getStack`, `listStacks`, `setStackQuantity`.
 - **itemInstances.ts** — `createInstance`, `getInstance`, `listInstances`,
   `moveInstance`, `setInstanceHistory`, `deleteInstance`.
@@ -750,19 +756,47 @@ Pure; `now`/`rng` injected; no discord.js.
   spawn, else null), `isImprisoned`, `releasePlayer`, `reachableForPlayer`
   (prison-planet-only filter when imprisoned), `canBoardTransit` (false while
   imprisoned).
-- **inventory.ts** — `appendHistory`, `giveItem` (stack up to `max_stack` /
-  create instances; all or nothing, so check its answer), `roomFor` (how many
-  more fit: `Infinity` without a limit, 0 of an unknown item), `takeItem`
-  (decrement, delete at 0 / remove instance), `holderContents`, `moveStack`, `dropStack`, `pickUpStack`,
+- **carry.ts** (2026-12-21) — weights and the carry limit, in whole grams.
+  `unitWeight(db,itemId)` (0 for a ship or a deleted type), `weightOf(db,holder)`
+  (one query, summed each time, never stored), `carryLimit(db,userId)` (config +
+  Energy), `fitting(room,unit,want)`, `howManyFit(db,userId,itemId,want)`;
+  `toGrams`, `kg`, `kgOf`, `tooHeavy` for text.
+  `ifCarried(db, userIds, act, refuse)` runs a whole hand-over in a transaction
+  and rolls it all back if any of `userIds` ends over their limit **and** heavier
+  than before; `refuse(userId, adds, room)` words the refusal. It goes around
+  everything the operation does (payment too); a post or a gain waits for its
+  answer. Used by `buy`, `craft`, `giveOne`, `executeTrade` (both sides),
+  `stealItem`, `takeStack`, `pickUpInstance`, `lootItem`. A new way of getting an
+  item must use it, or `howManyFit` and leave the rest somewhere. Tests:
+  `carry.test.ts`, `handover.test.ts`.
+- **inventory.ts** — `appendHistory`, `giveItem` (stack / create instances; no
+  weight check: the caller's), `takeItem` (decrement, delete at 0 / remove
+  instance; of ships, empty ones first, and a loaded one's cargo goes to its
+  holder), `holderContents`, `moveStack`, `dropStack`,
   `moveInstanceBetween` (with history event), `dropInstance`, `pickUpInstance`.
+  `takeStack` (`pickUpStack`, `lootItem`): asked for all there is, as many as fit;
+  for fewer, that many or a refusal: `Taken {ok, reason?, qty?, left?}`.
+  `holdOf(shipId)`, `emptyHold(db,shipId)` (cargo to whatever holds the ship),
+  `loadedProblem(db,holder,itemId,qty)` (why `craft` and `sell` can't use a ship:
+  too few with empty holds).
+- **cargo.ts** (2026-12-21) — `cargoShips(db,userId)` (every ship on them:
+  `{instanceId, name, label, holdG}`; no spec → 10,000 kg), `cargoItems(db,holder)`
+  (never a ship out of a pack), `cargoItemChoices` (autocomplete), `cargoProblem`
+  (travelling, imprisoned, not at a starport), `moveCargo(db,userId,shipId,dir,
+  TradeItem|'everything',now)` → `CargoResult {ok, reason?, moved, left}` (all
+  checked again inside one transaction), `settleItemType(db,itemId)` (`/gm item
+  define` and `remove` call it after: a type that's no ship now has its holds
+  emptied).
 - **mining.ts** — `biomeResourceFor`, `settleNode(db,locationId,itemId,now)`
   (idle: `amount = min(max, amount + regen·Δt)`; mined: `extracted = min(amount,
   extraction·Δt)`, then each active session gets `extracted / sessions.length`),
   `availableResources`, `startSession`, `completeSession` (deposit
-  `floor(accrued × loot_modifier × moodFactorFor)`, as far as `roomFor` allows, via
-  `giveItem`; settled no later than the session's `ends_at`;
-  `HarvestResult.deposited`/`lost`; pays the drip for any haul, even one that
-  didn't fit), `cancelSession` (the same, without the drip), `haulOf(result)` → `{harvested?,lost?}` (returned by
+  `floor(accrued × loot_modifier × moodFactorFor)`, as far as `howManyFit` allows,
+  via `giveItem`; the rest to the location it was harvested at; settled no later
+  than the session's `ends_at`; `HarvestResult.deposited`/`left`; pays the drip for
+  any haul, even one that didn't fit), `startSession`'s `full` (no room for even
+  one: `FULL_PACK` is said first), `cancelSession` (the same, without the drip),
+  `haulOf(result)` → `{harvested?,left?}` (returned by
   `beginTransit` and `beginCharter`), `haulNote(haul)` (the sentence `/move`,
   `/charter` and `/do` add to their reply),
   `tickMining(deps)` (completes every due session, the first to end first, then
@@ -812,6 +846,8 @@ Pure; `now`/`rng` injected; no discord.js.
   `beginCharter(deps,userId,destLocationId,shipInstanceId)` (validate at a
   starport / not travelling / dest is another starport / owns ship / fuel; then,
   with no wait in between, `takeItem` fuel, end any harvest and `startTransit`).
+  `charterFuel(db,userId,shipId)` → `{inHold, carried}` (2026-12-21): the fuel is
+  taken from that ship's hold first; `/do`'s question adds the two.
 - **transit.ts** — every `transit_routes` row is a **starport**.
   `otherStarports`, `nextDestination(db,starport)` (rotation),
   `boardingFlightForRoute`, `aboardFlight`, `shuttleRefusal` (present / active /
@@ -983,7 +1019,8 @@ the content-safety layer (§7c) before it is posted.
 - **What changed, at a glance (2026-12-21).** `src/lib/changeSummary.ts`
   `summarize.*`: one builder per change (pickUp, drop, consume, harvest,
   fightWon, fightLost, raidWon, raidLost, buy, sell, gamble, giveItem,
-  giveCredits (never an amount), trade, loot, craft, depart, arrive), each
+  giveCredits (never an amount), trade, loot, craft, loadShip, unloadShip (one
+  item, or words for the lot), depart, arrive), each
   `emoji first part · part · …`, names through `plainName`, counts as `2×`.
   At most `SUMMARY_MAX` (256) characters: later parts whole or left out, a
   list (loot, craft inputs) cut after an item with "…", the first part cut at
@@ -1610,6 +1647,26 @@ the content-safety layer (§7c) before it is posted.
       it; `confirmRisky` adds pay_fine (`fine` set and affordable),
       charter (fuel and time), room create (its name), key and disband.
       `describe()` has a case for each (names, never ids).
+    - **Cargo (2026-12-21).** Tests: `src/ai/do/cargo.test.ts`.
+      - **Scene:** `cargo?: {ships, loadable, stowed}` (`cargoAt`: `cargoShips`
+        and no `cargoProblem`, not in a room); `stowed` is every hold's items
+        under one set of names, and each ship's `hold` uses those names.
+        `ownsShip?` anywhere. `sceneText` adds "In the hold of the player's own
+        ship Scout, docked here: …" per ship. Both fields are optional; without
+        them the scene and tools are byte for byte as before (pinned).
+      - **Tools:** `load_ship` and `unload_ship` `{item, quantity?, ship?,
+        manner?}`, two tools so that each `item` enum lists only what can go that
+        way. `everything` is an enum value, never a left-out item (a forgotten
+        name would move the whole pack). `ship` only with several. `check`'s
+        `what` and description gain `cargo` only with `ownsShip`. Both are in
+        clarify's `ACTIONS`.
+      - **Action:** `{kind: 'cargo', dir, item|null, quantity|null, ship|null}`.
+        `cargoShipsFor(scene, dir, item)`: the ships it could mean; one is taken,
+        several are asked about in `runDo` ("Which ship?").
+      - **Execute:** `moveCargo` with the amount there is now; the reply is
+        `movedText`, shared with `/cargo`. The facts, plain line and summary name
+        one item, or the lot; never the list, a weight or what stayed.
+      - A loot with no item named now also asks how many (`amountChoices`).
     - **Profile editor:** `/profile`'s menu loop moved to
       `src/discord/profileEditor.ts` (`runProfileEditor`). `runDoWithRetry`
       returns the outcome shown; `editorAfterDo` opens the editor on the `/do`
@@ -2322,9 +2379,14 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `private: true` wherever the list would reveal the asker's own belongings or a
   secret: `drop`, `give`, `sell`, `craft` (its list marks missing ingredients),
   `charter`'s ship pick, `trade`'s offer, `roomFlow` (`/room enter`'s room
-  pick), and `steal`. Not used by
+  pick), `steal`, all of `/cargo`, and `askAmount` (below). Not used by
   orientation or `/character` Edit: a modal can only be opened from a component
   interaction.
+- **askAmount.ts** (2026-12-21) — `askAmount(interaction, name, have, fit?, room?)`:
+  `amount:` if given, else `amountChoices` (`src/lib/amountChoices.ts`: one, half,
+  all or as many as fit; none when one is all it could be), always asked privately,
+  as "as many as you can carry" says how much they carry. For `/drop`, `/pickup`,
+  `/loot` and `/cargo`.
 - **orientation.ts** — `BEGIN_BUTTON_ID`, `greetNewMember(member)` (posts the
   Begin button in the configured `orientation_channel_id`),
   `postOrientationButton(client, db, channelId)` (2026-12-16: posts
@@ -2446,8 +2508,9 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
 
 ## 9. Commands & events
 
-- **Commands (`src/commands/`, 40):** `accuse`, `ai`, `apprehend`, `balance`,
-  `buy`, `character`, `charter`, `craft`, `do`, `drink`, `drop`, `eat`, `edit`
+- **Commands (`src/commands/`, 41):** `accuse`, `ai`, `apprehend`, `balance`,
+  `buy`, `cargo` (2026-12-21: `load`, `unload`, `view`; `item:` autocompletes in
+  `interactionCreate`; `actsInWorld` is a function here, as `view` works anywhere), `character`, `charter`, `craft`, `do`, `drink`, `drop`, `eat`, `edit`
   (2026-12-17: `defer: false`; `latestCharacterPosts` for this channel, up to 3,
   dropping records of gone messages; then `editWithForm`), `gather`,
   `give`, `gm`, `help`, `hunt`, `inventory`, `look` (2026-12-17: `runLook` —
@@ -2463,7 +2526,8 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   awaited; 10 minutes, then `CLOSED` and no components, and a form sent later
   redraws without them), `register`, `roleplay` (2026-12-19: `/rp` under another name), `room`, `rp` (2026-12-19: `/do`, roleplay only), `sell`,
   `steal`, `trade`, `wanted`, `weather`
-  (no `/board` — shuttle boarding is the departures board's button). `register` still exists as a
+  (no `/board` — shuttle boarding is the departures board's button). `/gm` is close to Discord's
+  8,000-character limit (a test guards it): a new option may mean shorter descriptions elsewhere. `register` still exists as a
   fallback but its `registerCharacter(db,{...,profile?},rng)` now also stores the
   profile (typed pronouns trimmed, blank → null, and refused by
   `pronounsProblem` unless GM-listed, 2026-12-16), `setBalance`s the starter, and resets mood; the orientation wizard is

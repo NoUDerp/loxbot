@@ -354,7 +354,7 @@ location you currently occupy.
   game's own actions — move, pick up, drop, eat or drink, hunt, gather, mine,
   look around, look someone over, buy, sell, give (items or credits), gamble, steal,
   trade, accuse, apprehend, book or cancel a shuttle seat, loot, craft, pillage, pay a fine,
-  charter one's own ship, a private room, check one's things, open the profile
+  charter one's own ship, load or unload it, a private room, check one's things, open the profile
   editor, or plain roleplay (a gesture, a line, a mood) — and the
   game runs it exactly as the
   slash command would. The Curious then narrates the result in
@@ -393,7 +393,7 @@ location you currently occupy.
       roleplay.
     - **Loot:** remains here that hold something, labelled "remains of Doran"
       ("your own remains"; two of one name numbered). No item named: a private
-      list, one item (one of a stack) per `/do`, as `/loot`. Narrated: "Kestrel
+      list, then how many of it (2026-12-21), as `/loot`. Narrated: "Kestrel
       takes a Data Shard from the remains of Doran." The dead character is not
       in the scene, so the narrator gets no pronouns for them.
     - **Craft:** a recipe that can be made here, asked first ("Craft 1× Hand
@@ -411,6 +411,18 @@ location you currently occupy.
       offers; with two ships or more and none named, which ship is asked;
       then the fuel and the flight time are asked about. The movement system's
       own lines, as `/charter`. "Take the shuttle" still books a seat.
+    - **Load and unload (2026-12-21):** at any starport, with a ship, out of
+      private rooms and not imprisoned; loading only with something to load,
+      unloading only with something in a hold. "Everything", or one item; no
+      number is all of it. With several ships and none named, asked which
+      (unloading: only those that have it). Nothing else is asked: it's free
+      and can be undone. Narrated: "Kestrel loads 3× Ferrite Ore onto their
+      Scout"; for everything "their whole pack" or "all the cargo" ("part of"
+      when some didn't fit), never the list or a weight. What moved and what
+      stayed is told privately.
+    - **Check the hold (2026-12-21):** offered to anyone with a ship, from
+      anywhere: `/cargo view`'s text, privately. Others see "Kestrel looks over
+      a cargo manifest."
     - **Room:** create (the name must be the player's own typed words, whole
       words, up to 100 characters; with none, they're asked to name it
       themselves; asked first, showing the name), enter one they hold a key to,
@@ -750,8 +762,8 @@ location you currently occupy.
   `/do`, `/i`, `/rp`, `/roleplay`, `/look`, `/move`, `/give`, `/trade`,
   `/steal`, `/accuse`, `/apprehend`, `/buy`, `/sell`, `/pickup`, `/drop`,
   `/eat`, `/drink`, `/mine`, `/gather`, `/hunt`, `/loot`, `/pillage`,
-  `/craft`, `/play`, `/payfine`, `/charter`, `/room`. The rest (`/inventory`,
-  `/balance`, `/map`, `/weather`, `/wanted`, `/profile`, `/edit`,
+  `/craft`, `/play`, `/payfine`, `/charter`, `/cargo load`, `/cargo unload`,
+  `/room`. The rest (`/inventory`, `/cargo view`, `/balance`, `/map`, `/weather`, `/wanted`, `/profile`, `/edit`,
   `/character`, `/register`, `/help`, `/ping`, `/gm`, `/ai`) work anywhere. A
   channel that is no place (a bot channel) is unchanged: actions there happen
   where the character is. A message there isn't posted as the character
@@ -912,14 +924,45 @@ exist is for **wanted** players — see [Ch. 17](#17-law--policing).)
 ## 9. Items & inventory
 
 - **Two item kinds:**
-  - **Fungible** — stack by quantity, up to an optional **max stack** cap.
+  - **Fungible** — stack by quantity.
   - **Unique** — one-of-a-kind instances carrying a **provenance history** (a log
     of events: `created`, `dropped`, `picked_up`, `given`, `traded`, `stolen`,
-    `died`, `looted`).
-- Items are held by a **holder**: a **player**, a **location** (the ground), or a
-  **corpse**. This unified model powers dropping, picking up, trading, and looting.
-- **`/inventory`** lists your stacks and unique instances. **`/drop`** moves an
-  item to your current location; **`/pickup`** takes one from the ground.
+    `died`, `looted`, `loaded`, `unloaded`).
+- Items are held by a **holder**: a **player**, a **location** (the ground), a
+  **corpse** or a **ship** (its hold, [Ch. 14](#14-starships-fuel--charter)). This
+  unified model powers dropping, picking up, trading, looting and cargo.
+- **`/inventory`** lists your stacks and unique instances, what each weighs, and
+  the total of your limit ("212 of 300 kg"); a ship shows how full its hold is.
+  Only you see it.
+
+**Weight and the carry limit (2026-12-21,** the user: "Make a full inventory
+weight; not per item … perhaps adjusted by some player stat"**).** It replaced the
+limit per item (`max-stack`), which is gone.
+- **Weight:** every item weighs 0 to 100,000 kg, to 0.01 kg, **1 kg** unless a GM
+  set it. Ships and credits weigh nothing, and nor does an item type a GM has
+  deleted.
+- **Limit:** **200 kg + 2 kg per point of Energy** (200 at 0, 300 at 50, 400 at
+  100). GMs set both numbers.
+- **Taking something is allowed** if you end within the limit, or no heavier than
+  you were (so someone over it can still swap for something lighter). Being over
+  it, from less Energy or a GM's change, takes nothing away.
+
+| Way of getting it | When it doesn't all fit |
+|---|---|
+| Mining, gathering | As many as fit; the rest lies on the ground there |
+| Hunt or raid loot | The same, each kind in turn; the reply says what was left |
+| `/pickup`, `/loot`, and both through `/do` | All there is: as many as fit. Fewer than that: that many, or refused ("That's 50 kg, and you have room for 12 kg.") |
+| Buying, crafting | Refused, nothing spent; crafting counts its inputs as gone |
+| A gift | Refused; the giver reads "Vael can't carry that.", no numbers |
+| A trade | Each side is weighed on what they give and get; if either can't carry it, nothing moves |
+| Stealing | "it's too heavy to carry off."; the attempt still counts |
+| `/gm item give` | Always works; the GM is told if it puts them over |
+
+- **`/drop`** moves items to your current location; **`/pickup`** takes them from
+  the ground, showing what each weighs. For more than one, `/drop`, `/pickup` and
+  `/loot` take `amount:` or ask privately: one, half or all ("As many as you can
+  carry (37)" when not all fit). `/buy`, `/sell`, `/give` and `/steal` still move
+  one at a time.
 
 ---
 
@@ -951,12 +994,14 @@ exist is for **wanted** players — see [Ch. 17](#17-law--policing).)
 - **A shuttle leaving** ends a session its passengers started after boarding,
   and they keep the haul (2026-12-21; before, it ran on after departure).
 - **Dying** ends it too, and the haul stays on the corpse (§15).
-- **Over the max stack** (2026-12-21): what fits is kept and the rest is lost
-  (not on the ground). The finish line says so ("finishes mining and collects
-  5 Ore, but can't carry the other 15." / "finishes mining, but can't carry any
-  more Ore: 20 lost."), as do the replies to `/move`, `/charter` and
-  their `/do`. A shuttle, `/gm player move` and death say nothing of the haul. Before,
-  such a haul was lost whole and reported as collected.
+- **Too heavy to carry** (2026-12-21): what fits is kept and the rest is left on
+  the ground where it was harvested, for anyone. The finish line says so
+  ("finishes mining and collects 5 Ore. 15 more are left on the ground." /
+  "finishes mining, but can't carry any more: 20 Ore are left on the ground."),
+  as do the replies to `/move`, `/charter` and their `/do` ("You stop harvesting
+  and pocket 4. The other 6 are left on the ground."). A shuttle, `/gm player
+  move` and death say nothing of the haul. Starting with no room for even one
+  says so first. Finishing still earns the drip credits, whatever was left.
 
 ▸ **Spec/code note:** earlier specs described the shared-node split as
 "proportional to mining time." The code splits each window's extraction **equally
@@ -972,7 +1017,9 @@ windows.
 - **`/craft`** lists the recipes craftable where you stand, shows whether you can
   afford each, and on confirmation **instantly and atomically** consumes the
   inputs and produces the outputs. No randomness. Missing inputs are reported
-  (e.g. "Missing 2× Iron Ore") and nothing is consumed.
+  (e.g. "Missing 2× Iron Ore") and nothing is consumed. The same if the outputs
+  are too heavy to carry once the inputs are gone, or if it would use up a ship
+  with cargo in its hold ("Empty the Scout's hold first.").
 
 ---
 
@@ -987,7 +1034,7 @@ windows.
 - **Stock** is finite and **lazily restocks** toward a max while idle; **selling
   adds stock without cap**.
 - **`/buy`** and **`/sell`** act one unit at a time (repeatable). Shop credit is
-  effectively unlimited.
+  effectively unlimited. `/buy` shows what each item weighs.
 
 **Where money comes from.** Characters start with **1000** credits. Beyond
 selling hauls at shops and player-to-player trade, two systems mint credits:
@@ -1062,14 +1109,38 @@ room, or both out in the place's main area ([Ch. 19](#19-private-rooms)).
 ## 14. Starships, fuel & charter
 
 - A **ship** is a unique item of kind `ship` with per-type **stats**: a **fuel
-  multiplier** and a **speed multiplier**.
+  multiplier**, a **speed multiplier** and a **hold** in kg. It must be unique:
+  `/gm ship spec` refuses an item that isn't, as nobody could fly or load it.
 - **Fuel** is a single GM-designated item.
 - **`/charter`** flies **from your current starport to any other starport**,
   solo, on demand, burning fuel (no waiting for the shuttle rotation):
   - **Fuel cost** = `ceil(source starport's base fuel cost × ship fuel multiplier)`.
   - **Flight time** = `round(source starport's flight duration × ship speed multiplier)`.
   - Rejected if you're not at a starport, own no ship, or lack fuel.
+  - The fuel comes from **that ship's hold first**, then your pack; the question
+    counts both.
 - Scheduled shuttles remain free; only your own ship burns fuel.
+- **The hold (2026-12-21,** the user: "some easy way to transfer it to ships you
+  pilot … at any starport"**).** Each ship has its own, **10,000 kg** unless a GM
+  sets it for the type. Lowering it removes nothing.
+  - **`/cargo load`** and **`/cargo unload`**: private; what to move, with
+    **Everything** first, and how many (`item:`, `amount:` skip the questions);
+    which ship, if more than one could be meant. Everything, or all there is of
+    an item, moves as many as fit and says what stayed. Fewer than that: that
+    many or none.
+  - **`/cargo view`**: each hold, from anywhere.
+  - **Where:** at a starport (even the only one), with the ship in your pack, not
+    travelling, not imprisoned. Wanted characters can.
+  - Two ships of one name read "Scout" and "Scout #2". A ship whose type has no
+    stats can't fly, but its hold (10,000 kg) can still be opened.
+  - A ship can't go into a ship. A shop won't buy, and a recipe won't use, one
+    with cargo in it; an empty one of the same type goes first.
+  - **The cargo stays with the ship** when it's given, traded, stolen, dropped or
+    left on a corpse: whoever has the ship has it.
+  - **A ship that's removed** (a GM takes it, removes its item type or makes it
+    something other than a ship) leaves its cargo with whatever held it: the
+    owner's pack, even over their limit, the ground or the corpse. Starting over
+    deletes your ships' holds with everything else you carry.
 - **Wanted characters may charter** (their own ship is their escape); **imprisoned
   characters may not** (see [Ch. 8](#8-prison--starting-state)).
 
@@ -1081,7 +1152,7 @@ room, or both out in the place's main area ([Ch. 19](#19-private-rooms)).
   and you **respawn empty** at the configured **respawn location** (falling back
   to the world spawn if unset). Death is a setback, **not** imprisonment.
 - A mining or gathering session **ends at death**, and its haul (as much as they
-  could have carried) goes to the corpse with the rest (2026-12-21; before, it
+  could have carried; the rest lies beside it) goes to the corpse with the rest (2026-12-21; before, it
   ran on and paid out after the respawn).
 - A **corpse** is a holder that **persists until looted empty**.
 - **`/loot`** lists corpses at your location; **any co-located character may loot
@@ -1102,7 +1173,9 @@ room, or both out in the place's main area ([Ch. 19](#19-private-rooms)).
   1. **Effective success = `min(1, success_chance ÷ weather combat_modifier)`** —
      harsher weather (combat_modifier > 1) makes success less likely.
   2. **Win** → consume one spawn, then roll each loot line independently
-     (`chance` per item) and deposit what drops.
+     (`chance` per item) and deposit what drops, as far as you can carry it;
+     the rest lies on the ground and the reply says what
+     ([Ch. 9](#9-items--inventory)).
   3. **Loss** → roll the **death chance**: on death you die (corpse + respawn,
      per [Ch. 15](#15-death--corpses)); otherwise you escape wounded.
 - (Internally the random draws happen in a fixed order — success, then loot, then
@@ -1372,7 +1445,8 @@ chosen.
 | `/weather` | Current weather where you stand |
 | (**🚀 Book a seat**) | Book a seat (any time) from the starport's Departures board (press again to cancel or give it up) |
 | `/charter` | Fly solo to another starport on your own ship (burns fuel) |
-| `/inventory` `/drop` `/pickup` | Manage items / ground items |
+| `/cargo load\|unload\|view` | Move things between your pack and your ship's hold (at any starport); see the hold (anywhere) |
+| `/inventory` `/drop [amount]` `/pickup [amount]` | Manage items / ground items |
 | `/mine` `/gather` | Start a harvesting session |
 | `/eat` `/drink` | Consume a food/drink item to change your mood |
 | `/play rest\|socialize\|game` | Raise mood (on a cooldown) |
@@ -1382,7 +1456,7 @@ chosen.
 | `/balance` `/buy` `/sell` | Credits and shop trade |
 | `/give` `/trade` `/steal` | Transfer, barter, or rob a co-located player |
 | `/hunt` `/pillage` | Fight a monster / raid a ruin |
-| `/loot` | Loot a corpse at your location |
+| `/loot [amount]` | Loot a corpse at your location |
 | `/wanted` `/accuse` `/apprehend` `/payfine` | Law: inspect, flag, take down, settle |
 | `/help` `/ping` | Help (an embed; with character posts on, how to edit or delete one) / liveness |
 
@@ -1406,13 +1480,13 @@ chosen.
 | `/gm map` | `detail-threshold` |
 | `/gm starport` | `add`, `remove`, `list`, `cost`, `depart` |
 | `/gm prison` | `planet`, `cell-add`, `cell-remove`, `list` |
-| `/gm item` | `define`, `remove`, `list`, `give`, `take`, `consumable` (set food/drink mood effect) |
+| `/gm item` | `define` (`weight` in kg; a redefine keeps the kind, uniqueness and weight left out), `remove`, `list`, `give`, `take`, `carry-limit` (`base`, `per-energy`), `consumable` (set food/drink mood effect) |
 | `/gm resource` | `set`, `remove`, `list` |
 | `/gm node` | `set` |
 | `/gm recipe` | `set`, `add-input`, `add-output`, `remove`, `list` |
 | `/gm shop` | `set`, `remove`, `list`, `markup`, `payout` |
 | `/gm steal` | `chance`, `cooldown` |
-| `/gm ship` | `spec`, `list` |
+| `/gm ship` | `spec` (`hold` in kg), `list` |
 | `/gm charter` | `fuel-item` |
 | `/gm encounter` | `set`, `loot`, `remove`, `list` |
 | `/gm spawn` | `set` |
@@ -1435,6 +1509,9 @@ chosen.
 | Map detail threshold | 0.5 | discovery_modifier ≥ this ⇒ full detail |
 | Transit / mining tick | 15 s | background processing cadence |
 | Wanted-role sweep | 60 s | strips expired roles |
+| Item weight | 1 kg | per item, 0–100,000 to 0.01; ships and credits weigh nothing |
+| Carry limit | 200 kg + 2 kg per Energy | 300 kg at Energy 50 |
+| Ship's hold | 10,000 kg | per ship type |
 | Steal success chance | 0.5 | |
 | Steal cooldown | 300 s | per thief |
 | Play cooldown | 300 s | between `/play` actions |
