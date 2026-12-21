@@ -50,6 +50,7 @@ export const ABILITY_WORDS: Record<string, string | null> = {
   look: 'look around',
   check: 'check your things (pack, credits, map, weather, wanted list)',
   edit_profile: 'change your profile',
+  load_or_unload_ship: null, // offered only where it can't be done, so the game can say why
   roleplay: null, // said last, as "or roleplay anything else"
   clarify: null,
   cannot_do: null,

@@ -418,8 +418,8 @@ location you currently occupy.
       number is all of it. With several ships and none named, asked which
       (unloading: only those that have it). "How many?" is asked only if the AI
       gives a number that makes no sense; nothing else is: it's free and can be
-      undone. Away from a starport the AI often reads "load my ore onto the ship"
-      as going to the starport (paid check: 4 of 5); nothing is loaded. Narrated: "Kestrel loads 3× Ferrite Ore onto their
+      undone. Asked for where the hold can't be reached, they're told why,
+      as `/cargo` says it (or to step out of the private room), and stay put. Narrated: "Kestrel loads 3× Ferrite Ore onto their
       Scout"; for everything "their whole pack" or "all the cargo" ("part of"
       when some didn't fit), never the list or a weight. What moved and what
       stayed is told privately.

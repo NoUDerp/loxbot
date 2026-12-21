@@ -1675,8 +1675,14 @@ the content-safety layer (§7c) before it is posted.
       - A loot with no item named now also asks how many (`amountChoices`).
       - The paid script's `loadedShip` cases (m72–m83), run 2026-12-21 on DeepSeek V4
         Flash, 1.85¢: 11 of 12 read right, 0 unsafe posts. The miss, "load my ore onto
-        the ship" away from a starport (m83): 4 of 5 tries became a move to the
-        starport, 1 was refused. Known, not fixed: nothing is loaded.
+        the ship" away from a starport (m83), was a move to the starport in 4 of 5
+        tries: there was no action to name for it.
+      - **Out of reach (2026-12-21):** with `ownsShip` but no `cargo` (away from a
+        starport, imprisoned, in a private room), `load_or_unload_ship` (no
+        arguments, not in `ABILITY_WORDS`' list or `clarify`) → `{kind: 'refuse',
+        hold: true}`; `runDo` answers with `cargoProblem`, or `TEMPLATES.holdFromRoom`.
+        Re-checked (m83–m88, 0.87¢): 10 of 10 told why, and 8 of 8 that should still
+        go there, check the hold or be roleplay did.
     - **Profile editor:** `/profile`'s menu loop moved to
       `src/discord/profileEditor.ts` (`runProfileEditor`). `runDoWithRetry`
       returns the outcome shown; `editorAfterDo` opens the editor on the `/do`

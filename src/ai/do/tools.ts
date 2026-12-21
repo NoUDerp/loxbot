@@ -82,7 +82,8 @@ export type DoAction =
   /** A change to the character sheet itself (2026-12-17): the player is pointed to `/profile`; nothing runs. */
   | { kind: 'edit_profile' }
   | { kind: 'clarify'; action: ActionName; options: DoAction[] }
-  | { kind: 'refuse'; explanation?: string }
+  /** `hold`: they asked for their ship's hold where it can't be reached; the game says why (2026-12-21). */
+  | { kind: 'refuse'; explanation?: string; hold?: true }
   | { kind: 'invalid'; reason: string };
 
 /** The names each action can take, from the scene. */
@@ -123,6 +124,9 @@ export function cargoShipsFor(scene: DoScene, dir: 'load' | 'unload', item: Scen
   const ships = scene.cargo?.ships ?? [];
   return dir === 'load' ? ships : ships.filter((s) => s.hold.some((i) => !item || sameItem(i.ref, item.ref)));
 }
+
+/** They have a ship, but its hold can't be reached from where they are. */
+const holdOutOfReach = (scene: DoScene): boolean => !!scene.ownsShip && !scene.cargo;
 
 const obj = (properties: Record<string, unknown>, required: string[]) => ({ type: 'object', properties, required });
 
@@ -241,6 +245,10 @@ export function doTools(scene: DoScene): ToolSpec[] {
     });
   }
   // Only while the player is wanted (2026-12-18); whether a fine can settle it is the game's to say.
+  // With no action to name, "load my ore onto the ship" became a walk to the starport (paid check, 2026-12-21: 4 of 5).
+  if (holdOutOfReach(scene)) {
+    tools.push({ name: 'load_or_unload_ship', description: "Load or unload the character's own ship: put things aboard it, or take them out of its hold. It can't be reached from here, and the game tells the player why. When they ask for this, call it: never call move to take them to the ship or a starport instead.", parameters: obj({}, []) });
+  }
   if (scene.wanted) {
     tools.push({ name: 'pay_fine', description: "Pay the fine for the character's own crime, so they are no longer wanted.", parameters: { type: 'object', properties: {} } });
   }
@@ -429,6 +437,8 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
       }
       return cargo(able.length === 1 ? able[0] : null);
     }
+    case 'load_or_unload_ship':
+      return holdOutOfReach(scene) ? { kind: 'refuse', hold: true } : { kind: 'invalid', reason: 'no such action here' };
     case 'room': {
       const action = a.action;
       if (typeof action !== 'string' || !(roomActions(scene) as string[]).includes(action)) return { kind: 'invalid', reason: 'unknown room action' };
