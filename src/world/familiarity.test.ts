@@ -4,9 +4,11 @@ import { applySchema } from '../db/schema.js';
 import { createPlayer, retirePlayer, setPlayerLocation } from '../db/repositories/players.js';
 import { upsertLocation } from '../db/repositories/locations.js';
 import { buildCharacterSheet } from './character.js';
+import { addRoomKey, createRoom } from '../db/repositories/rooms.js';
+import { enterRoomPresence } from './roomPresence.js';
 import {
-  addFamiliarity, familiarityTier, forgetFamiliarity, gainFromLook, getFamiliarity, knownBest, lookGain, noteActivity, noteInteraction,
-  noticesLook, pruneFamiliarityRecords, INTERACT_DAILY, TOGETHER_DAILY, TOGETHER_MS,
+  addFamiliarity, exchangeGain, familiarityTier, forgetFamiliarity, gainFromLook, getFamiliarity, knownBest, lookGain, noteExchange, noteTalk,
+  noticesLook, pruneFamiliarityRecords, EXCHANGE_DAILY, EXCHANGE_MAX, EXCHANGE_PER, TALK_DAILY, TALK_GAIN,
 } from './familiarity.js';
 
 /**
@@ -18,9 +20,9 @@ function world() {
   const db = new Database(':memory:');
   applySchema(db);
   for (const id of ['dock', 'bar']) upsertLocation(db, { id, planet: 'retaw', place: id, name: id, now: 0 });
-  createPlayer(db, { userId: 'a', characterName: 'Derpy', species: 'human', locationId: 'dock', now: 0 });
+  createPlayer(db, { userId: 'a', characterName: 'Marrow', species: 'human', locationId: 'dock', now: 0 });
   createPlayer(db, { userId: 'b', characterName: 'Vael', species: 'corvid', locationId: 'dock', now: 0 });
-  createPlayer(db, { userId: 'c', characterName: 'Loxen', species: 'fox', locationId: 'dock', now: 0 });
+  createPlayer(db, { userId: 'c', characterName: 'Kes', species: 'fox', locationId: 'dock', now: 0 });
   return db;
 }
 const T = Date.UTC(2026, 11, 17, 12);
@@ -44,98 +46,117 @@ describe('familiarity', () => {
   });
 });
 
-describe('time together', () => {
-  it('two characters active in the same channel within 15 minutes come to know each other, both ways, once an hour', () => {
+describe('talking (2026-12-21)', () => {
+  // The designer: "Being in the same room should also work. Like 1 point per message posted. If someone doesn't
+  // talk, and only observes, it wouldn't be that high for themselves"; the user: talking earns it.
+  it('each message adds 1 to how well the poster knows each character in their area, one way; watchers gain nothing', () => {
     const db = world();
-    noteActivity(db, 'a', at('dock'), T);
-    expect(getFamiliarity(db, 'a', 'b')).toBe(0); // alone so far
-    noteActivity(db, 'b', at('dock'), T + 5 * MIN);
-    expect([getFamiliarity(db, 'a', 'b'), getFamiliarity(db, 'b', 'a')]).toEqual([3, 3]);
-    noteActivity(db, 'a', at('dock'), T + 10 * MIN); // the same hour: nothing more
-    expect(getFamiliarity(db, 'a', 'b')).toBe(3);
-    noteActivity(db, 'a', at('dock'), T + HOUR);
-    noteActivity(db, 'b', at('dock'), T + HOUR + MIN);
-    expect(getFamiliarity(db, 'a', 'b')).toBe(6);
-    expect(getFamiliarity(db, 'a', 'c')).toBe(0); // c was there but said nothing
+    expect(noteTalk(db, 'a', at('dock'), T)).toBe(2);
+    noteTalk(db, 'a', at('dock'), T + 1);
+    expect([getFamiliarity(db, 'a', 'b'), getFamiliarity(db, 'a', 'c')]).toEqual([2 * TALK_GAIN, 2 * TALK_GAIN]);
+    expect([getFamiliarity(db, 'b', 'a'), getFamiliarity(db, 'c', 'a')]).toEqual([0, 0]);
   });
 
-  it('not with someone last active over 15 minutes ago, in another channel (a private room), or gone elsewhere', () => {
+  it('counts them whether or not they have written, but not someone elsewhere, in a room, or no longer active', () => {
     const db = world();
-    noteActivity(db, 'b', at('dock'), T);
-    noteActivity(db, 'a', at('dock'), T + TOGETHER_MS + 1);
-    expect(getFamiliarity(db, 'a', 'b')).toBe(0);
-    noteActivity(db, 'c', at('room-thread', 'dock'), T + TOGETHER_MS + 2);
-    expect(getFamiliarity(db, 'a', 'c')).toBe(0);
-    noteActivity(db, 'b', at('dock'), T + 2 * HOUR);
+    createPlayer(db, { userId: 'd', characterName: 'Doran', species: 'human', locationId: 'dock', now: 0 });
     setPlayerLocation(db, 'b', 'bar');
-    noteActivity(db, 'a', at('dock'), T + 2 * HOUR + MIN);
-    expect(getFamiliarity(db, 'a', 'b')).toBe(0);
+    createRoom(db, { threadId: 'den', locationId: 'dock', ownerId: 'c', name: 'Den' });
+    enterRoomPresence(db, 'c', 'den', T);
+    retirePlayer(db, 'd');
+    expect(noteTalk(db, 'a', at('dock'), T)).toBe(0);
+    expect([getFamiliarity(db, 'a', 'b'), getFamiliarity(db, 'a', 'c'), getFamiliarity(db, 'a', 'd')]).toEqual([0, 0, 0]);
   });
 
-  it('a line in a channel of a place the character is not in counts for nothing, and is not remembered', () => {
+  it("a line in a room's thread counts toward those in that room, only if the poster is in it", () => {
     const db = world();
-    noteActivity(db, 'b', at('dock'), T);
+    createRoom(db, { threadId: 'den', locationId: 'dock', ownerId: 'c', name: 'Den' });
+    enterRoomPresence(db, 'c', 'den', T);
+    expect(noteTalk(db, 'a', at('den', 'dock'), T)).toBe(0); // locked out: written from outside
+    expect(getFamiliarity(db, 'a', 'c')).toBe(0);
+    addRoomKey(db, 'den', 'a');
+    enterRoomPresence(db, 'a', 'den', T + 1);
+    expect(noteTalk(db, 'a', at('den', 'dock'), T + 2)).toBe(1);
+    expect([getFamiliarity(db, 'a', 'c'), getFamiliarity(db, 'a', 'b')]).toEqual([1, 0]); // b is in the main area
+  });
+
+  it('a line in a channel of a place the poster is not in counts for nothing', () => {
+    const db = world();
     setPlayerLocation(db, 'a', 'bar');
-    noteActivity(db, 'a', at('dock'), T + MIN);
+    expect(noteTalk(db, 'a', at('dock'), T)).toBe(0);
     expect(getFamiliarity(db, 'a', 'b')).toBe(0);
-    expect(db.prepare("SELECT count(*) n FROM scene_activity WHERE user_id = 'a'").get()).toEqual({ n: 0 });
   });
 
-  it(`gives at most ${TOGETHER_DAILY} a day per pair`, () => {
+  it(`gives at most ${TALK_DAILY} a day per pair; a new UTC day starts fresh`, () => {
     const db = world();
-    for (let h = 0; h < 10; h++) {
-      noteActivity(db, 'a', at('dock'), T - 11 * HOUR + h * HOUR);
-      noteActivity(db, 'b', at('dock'), T - 11 * HOUR + h * HOUR + MIN);
-    }
-    expect(getFamiliarity(db, 'a', 'b')).toBe(TOGETHER_DAILY);
+    for (let i = 0; i < 15; i++) noteTalk(db, 'a', at('dock'), T + i);
+    expect(getFamiliarity(db, 'a', 'b')).toBe(TALK_DAILY);
+    noteTalk(db, 'a', at('dock'), T + 24 * HOUR);
+    expect(getFamiliarity(db, 'a', 'b')).toBe(TALK_DAILY + 1);
   });
 });
 
-describe('interactions', () => {
-  it('a give, a trade or a /do naming them: +2 both ways, once an hour', () => {
-    const db = world();
-    noteActivity(db, 'b', at('dock'), T);
-    expect(noteInteraction(db, 'a', 'b', T + MIN)).toBe(2);
-    expect([getFamiliarity(db, 'a', 'b'), getFamiliarity(db, 'b', 'a')]).toEqual([2, 2]);
-    expect(noteInteraction(db, 'a', 'b', T + 2 * MIN)).toBe(0);
+describe('exchanges (2026-12-21)', () => {
+  // The designer: "based on the amount you exchange items for sure higher value".
+  it('exchangeGain: 1 per 50 credits worth, at least 1, at most 12', () => {
+    expect([0, -100, 49, 50, 100, 300, 599, 600, 1_000_000].map(exchangeGain)).toEqual([1, 1, 1, 1, 2, 6, 11, 12, 12]);
+    expect([EXCHANGE_PER, EXCHANGE_MAX]).toEqual([50, 12]);
   });
 
-  it("can't be farmed alone: the other must have been active in that place lately, unless they agreed (a trade)", () => {
+  it('an exchange counts both ways, with no need to have spoken first, and no hourly limit', () => {
     const db = world();
-    expect(noteInteraction(db, 'a', 'b', T)).toBe(0);
-    noteActivity(db, 'b', at('room-thread', 'dock'), T); // anywhere in the place counts
-    expect(noteInteraction(db, 'a', 'b', T + MIN)).toBe(2);
-    expect(noteInteraction(db, 'a', 'c', T, { agreed: true })).toBe(2);
-    noteActivity(db, 'b', at('dock'), T + 2 * HOUR);
+    expect(noteExchange(db, 'a', 'b', 100, T)).toBe(2);
+    expect(noteExchange(db, 'a', 'b', 100, T + 1)).toBe(2);
+    expect([getFamiliarity(db, 'a', 'b'), getFamiliarity(db, 'b', 'a')]).toEqual([4, 4]);
+    expect(getFamiliarity(db, 'a', 'c')).toBe(0);
+  });
+
+  it(`gives at most ${EXCHANGE_DAILY} a day per pair; a partial day is cut to what is left`, () => {
+    const db = world();
+    expect([0, 1, 2, 3, 4, 5].map((i) => noteExchange(db, 'a', 'b', 300, T + i))).toEqual([6, 6, 6, 2, 0, 0]);
+    expect(getFamiliarity(db, 'b', 'a')).toBe(EXCHANGE_DAILY);
+    expect(noteExchange(db, 'a', 'b', 300, T + 24 * HOUR)).toBe(6);
+  });
+
+  it('not with someone at another place, nor oneself', () => {
+    const db = world();
     setPlayerLocation(db, 'b', 'bar');
-    expect(noteInteraction(db, 'a', 'b', T + 2 * HOUR + MIN)).toBe(0);
+    expect(noteExchange(db, 'a', 'b', 600, T)).toBe(0);
+    expect(noteExchange(db, 'a', 'a', 600, T)).toBe(0);
+    expect(getFamiliarity(db, 'a', 'a')).toBe(0);
   });
 
   it('not for a character who has left meanwhile: once forgotten, nothing brings them back (review)', () => {
     const db = world();
-    noteActivity(db, 'b', at('dock'), T);
     retirePlayer(db, 'a');
     forgetFamiliarity(db, 'a');
-    expect(noteInteraction(db, 'a', 'b', T + MIN)).toBe(0);
+    expect(noteExchange(db, 'a', 'b', 600, T)).toBe(0);
     expect(db.prepare("SELECT count(*) n FROM familiarity WHERE user_id = 'a' OR other_id = 'a'").get()).toEqual({ n: 0 });
+  });
+});
+
+describe('the new gains (2026-12-21)', () => {
+  it("old 'together' and 'interact' gains from today don't use up the new caps", () => {
+    const db = world();
+    const insert = db.prepare('INSERT INTO familiarity_gains (user_id, other_id, source, key, day, at, points) VALUES (?, ?, ?, ?, ?, ?, ?)');
+    for (const [u, o] of [['a', 'b'], ['b', 'a']]) {
+      insert.run(u, o, 'together', '2026-12-17T11', '2026-12-17', T - HOUR, 9);
+      insert.run(u, o, 'interact', '2026-12-17T11', '2026-12-17', T - HOUR, 6);
+    }
+    expect(noteTalk(db, 'a', at('dock'), T)).toBe(2);
+    expect(noteExchange(db, 'a', 'b', 600, T)).toBe(12);
   });
 
   it('a database failure is logged, never thrown at the message, /do, give or trade it was counting (review)', () => {
     const db = world();
-    db.exec('DROP TABLE scene_activity');
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(() => noteActivity(db, 'a', at('dock'), T)).not.toThrow();
-    expect(noteInteraction(db, 'a', 'b', T, { agreed: true })).toBe(2); // the trade's count needs no activity
     db.exec('DROP TABLE familiarity_gains');
-    expect(noteInteraction(db, 'a', 'b', T + HOUR, { agreed: true })).toBe(0);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(() => noteTalk(db, 'a', at('dock'), T)).not.toThrow();
+    expect(noteTalk(db, 'a', at('dock'), T)).toBe(0);
+    expect(noteExchange(db, 'a', 'b', 600, T)).toBe(0);
+    expect(getFamiliarity(db, 'a', 'b')).toBe(0);
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
-  });
-
-  it(`gives at most ${INTERACT_DAILY} a day per pair`, () => {
-    const db = world();
-    for (let h = 0; h < 10; h++) noteInteraction(db, 'a', 'b', T - 11 * HOUR + h * HOUR, { agreed: true });
-    expect(getFamiliarity(db, 'a', 'b')).toBe(INTERACT_DAILY);
   });
 });
 
@@ -165,10 +186,10 @@ describe('knownBest, forgetting and pruning', () => {
     const db = world();
     addFamiliarity(db, 'a', 'b', 40);
     addFamiliarity(db, 'a', 'c', 20);
-    expect(knownBest(db, 'a')).toEqual([{ name: 'Vael', points: 40, tier: 'Familiar' }, { name: 'Loxen', points: 20, tier: 'Acquaintance' }]);
+    expect(knownBest(db, 'a')).toEqual([{ name: 'Vael', points: 40, tier: 'Familiar' }, { name: 'Kes', points: 20, tier: 'Acquaintance' }]);
     expect(buildCharacterSheet(db, 'a')?.knownBest).toEqual(knownBest(db, 'a')); // the sheet's Knows best
     retirePlayer(db, 'b');
-    expect(knownBest(db, 'a').map((k) => k.name)).toEqual(['Loxen']);
+    expect(knownBest(db, 'a').map((k) => k.name)).toEqual(['Kes']);
   });
 
   it('forgets a character both ways (starting over, leaving): knowing them and being known', () => {
@@ -176,7 +197,7 @@ describe('knownBest, forgetting and pruning', () => {
     addFamiliarity(db, 'a', 'b', 40);
     addFamiliarity(db, 'b', 'a', 30);
     addFamiliarity(db, 'c', 'b', 20);
-    noteActivity(db, 'b', at('dock'), T);
+    noteTalk(db, 'b', at('dock'), T);
     gainFromLook(db, 'c', 'b', T);
     forgetFamiliarity(db, 'b');
     expect([getFamiliarity(db, 'a', 'b'), getFamiliarity(db, 'b', 'a'), getFamiliarity(db, 'c', 'b')]).toEqual([0, 0, 0]);
@@ -187,15 +208,16 @@ describe('knownBest, forgetting and pruning', () => {
 
   it('forgets who was active where after an hour, and what counted after two days (old look records too)', () => {
     const db = world();
-    noteActivity(db, 'a', at('dock'), T);
-    noteActivity(db, 'b', at('dock'), T + MIN);
+    db.prepare("INSERT INTO scene_activity (channel_id, user_id, location_id, at) VALUES ('dock', 'a', 'dock', ?)").run(T); // left from before
+    noteTalk(db, 'a', at('dock'), T);
+    noteTalk(db, 'b', at('dock'), T + MIN);
     db.prepare("INSERT INTO skill_gains (user_id, skill, source, key, day, at, points) VALUES ('a', 'perception', 'look', 'b', '2026-12-17', ?, 4)").run(T);
     pruneFamiliarityRecords(db, T + 2 * HOUR);
     expect(db.prepare('SELECT count(*) n FROM scene_activity').get()).toEqual({ n: 0 });
-    expect(db.prepare('SELECT count(*) n FROM familiarity_gains').get()).toEqual({ n: 2 });
+    expect(db.prepare('SELECT count(*) n FROM familiarity_gains').get()).toEqual({ n: 4 }); // each told of b and c, the other way too
     pruneFamiliarityRecords(db, T + 49 * HOUR);
     expect(db.prepare('SELECT count(*) n FROM familiarity_gains').get()).toEqual({ n: 0 });
     expect(db.prepare('SELECT count(*) n FROM skill_gains').get()).toEqual({ n: 0 });
-    expect(getFamiliarity(db, 'a', 'b')).toBe(3); // the knowing stays
+    expect(getFamiliarity(db, 'a', 'b')).toBe(TALK_GAIN); // the knowing stays
   });
 });

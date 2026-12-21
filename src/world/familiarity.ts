@@ -18,6 +18,16 @@ export const TOGETHER_DAILY = 9;
 /** A give, a trade, or a /do whose posted line names them. */
 export const INTERACT_GAIN = 2;
 export const INTERACT_DAILY = 6;
+/**
+ * Talking (2026-12-21, the designer: "1 point per message posted. If someone doesn't talk, and only observes, it
+ * wouldn't be that high for themselves"; the user: talking earns it): the poster, toward each character in their area.
+ */
+export const TALK_GAIN = 1;
+export const TALK_DAILY = 10;
+/** Exchanges (2026-12-21, the designer: "based on the amount you exchange items for sure higher value"): both ways. */
+export const EXCHANGE_PER = 50;
+export const EXCHANGE_MAX = 12;
+export const EXCHANGE_DAILY = 20;
 const GAINS_KEPT_MS = 2 * 86_400_000;
 const ACTIVITY_KEPT_MS = 60 * 60_000;
 
@@ -54,16 +64,26 @@ export function familiarityTier(points: number): FamiliarityTier {
 /** What a look adds at these points: less the higher it is (+4 from 0, +1 from 75, none at 100). */
 export const lookGain = (points: number): number => Math.max(0, Math.ceil((100 - points) / 25));
 
-/** One gain, one way, unless this source and key counted already or today's share for the pair is spent. */
-function grant(db: Db, userId: string, otherId: string, source: string, key: string, points: number, daily: number, now: number): number {
+/** What an exchange of this worth in credits adds: 1 per 50, at least 1, at most 12. */
+export const exchangeGain = (worth: number): number => Math.min(EXCHANGE_MAX, Math.max(1, Math.floor(worth / EXCHANGE_PER)));
+
+/**
+ * One gain, one way, unless this source and key counted already or today's share for the pair is spent. With no key
+ * (a message, an exchange), every one counts: its key is made from the time and the count so far, never a message's.
+ */
+function grant(db: Db, userId: string, otherId: string, source: string, key: string | null, points: number, daily: number, now: number): number {
   const day = utcDay(now);
-  if (db.prepare('SELECT 1 FROM familiarity_gains WHERE user_id = ? AND other_id = ? AND source = ? AND key = ?').get(userId, otherId, source, key)) return 0;
+  if (key !== null && db.prepare('SELECT 1 FROM familiarity_gains WHERE user_id = ? AND other_id = ? AND source = ? AND key = ?').get(userId, otherId, source, key)) return 0;
   const today = (db.prepare('SELECT coalesce(sum(points), 0) n FROM familiarity_gains WHERE user_id = ? AND other_id = ? AND source = ? AND day = ?')
     .get(userId, otherId, source, day) as { n: number }).n;
   const gain = Math.min(points, daily - today);
   if (gain <= 0) return 0;
+  const made = (): string => {
+    const n = (db.prepare('SELECT count(*) n FROM familiarity_gains WHERE user_id = ? AND other_id = ? AND source = ?').get(userId, otherId, source) as { n: number }).n;
+    return `${now}.${n}`;
+  };
   db.prepare('INSERT INTO familiarity_gains (user_id, other_id, source, key, day, at, points) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(userId, otherId, source, key, day, now, gain);
+    .run(userId, otherId, source, key ?? made(), day, now, gain);
   addFamiliarity(db, userId, otherId, gain);
   return gain;
 }
@@ -83,7 +103,7 @@ function quietly<T>(fallback: T, f: () => T): T {
 }
 
 /** Both ways; what `a` gained. */
-const grantPair = (db: Db, a: string, b: string, source: string, key: string, points: number, daily: number, now: number): number =>
+const grantPair = (db: Db, a: string, b: string, source: string, key: string | null, points: number, daily: number, now: number): number =>
   db.transaction(() => {
     const gained = grant(db, a, b, source, key, points, daily, now);
     grant(db, b, a, source, key, points, daily, now);
@@ -142,6 +162,46 @@ function interaction(db: Db, a: string, b: string, now: number, opts: { agreed?:
     if (!lately) return 0;
   }
   return grantPair(db, a, b, 'interact', utcHour(now), INTERACT_GAIN, INTERACT_DAILY, now);
+}
+
+/** The area a channel is: a private room's thread, or the place's main area (null). */
+const areaOf = (db: Db, channelId: string): string | null => (getRoom(db, channelId) ? channelId : null);
+
+/**
+ * A message posted in character there, or a `/do` whose line was posted (2026-12-21): the poster comes to know each
+ * other active character in the same area a little, whether or not they have written: +1 each, 10 a day per pair. One
+ * way: someone who only watches gains nothing from it. The poster must be in that area (a room's thread from outside
+ * counts for nothing). What the poster gained, in all.
+ */
+export function noteTalk(db: Db, userId: string, where: { channelId: string; locationId: string }, now: number): number {
+  return quietly(0, () => talk(db, userId, where, now));
+}
+
+function talk(db: Db, userId: string, where: { channelId: string; locationId: string }, now: number): number {
+  if (!activeAt(db, userId, where.locationId)) return 0;
+  const area = areaOf(db, where.channelId);
+  if ((currentRoom(db, userId)?.thread_id ?? null) !== area) return 0;
+  const others = db.prepare("SELECT user_id FROM players WHERE state = 'active' AND current_location_id = ? AND user_id <> ?")
+    .all(where.locationId, userId) as { user_id: string }[];
+  return db.transaction(() => others
+    .filter((o) => (currentRoom(db, o.user_id)?.thread_id ?? null) === area)
+    .reduce((sum, o) => sum + grant(db, userId, o.user_id, 'talk', null, TALK_GAIN, TALK_DAILY, now), 0))();
+}
+
+/**
+ * Credits or things that changed hands between two characters here (2026-12-21): a gift, or a trade both agreed to.
+ * Both come to know each other by its worth in credits (`exchangeGain`), 20 a day per pair; no need to have spoken
+ * first. What `a` gained.
+ */
+export function noteExchange(db: Db, a: string, b: string, worth: number, now: number): number {
+  return quietly(0, () => {
+    if (a === b) return 0;
+    const actor = getPlayer(db, a);
+    // Someone who left meanwhile is forgotten; nothing brings them back (review).
+    const place = actor?.state === 'active' ? actor.current_location_id : null;
+    if (!place || !activeAt(db, b, place)) return 0;
+    return grantPair(db, a, b, 'exchange', null, exchangeGain(worth), EXCHANGE_DAILY, now);
+  });
 }
 
 /** A look: the looker comes to know the one looked at, the first look in a UTC day. What it added. */
