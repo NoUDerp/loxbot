@@ -141,6 +141,8 @@ export const TEMPLATES = {
   moved: "You've moved on since — that no longer applies.",
   declined: 'You think better of it.',
   busy: 'Your last action is still under way.',
+  /** Added to the reply of a /do whose question a newer /do stopped (2026-12-21). */
+  superseded: '-# Stopped: you started another action.',
   cooldown: (seconds: number) => `Give it a moment — you can act again in ${seconds}s.`,
   roomName: 'Name the room in your own words, e.g. `/do make a room called The Den`.',
   profile: 'To change your character — species, origin, demeanor, name, pronouns, bio or portrait — use `/profile`.',

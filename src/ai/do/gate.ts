@@ -31,9 +31,22 @@ export const GATE_REPLIES = {
  * A refusal; `retryAt` (the gate's clock, ms) when trying again later can work, so /do
  * offers a Try again button: the per-player wait (when it ends) and "busy" (any time).
  */
-export type Gate = { ok: true; release: () => void } | { ok: false; reply: string; retryAt?: number };
+export type Gate =
+  | {
+    ok: true;
+    release: () => void;
+    /**
+     * While this /do waits on an answer: how to stop that wait (2026-12-21). Returns the
+     * call that says it's waiting no more (answered, or stopped).
+     */
+    waiting: (stop: () => void) => () => void;
+  }
+  /** `busy`: a /do is in flight for this player; `supersedeWaitingDo` may stop it. */
+  | { ok: false; reply: string; retryAt?: number; busy?: true };
 
-const inFlight = new WeakMap<Db, Set<string>>();
+/** One player's /do in flight: how to stop its wait, if it's waiting on an answer, and when it lets go. */
+interface Slot { stop: (() => void) | null; freed: Promise<void>; free: () => void }
+const inFlight = new WeakMap<Db, Map<string, Slot>>();
 const lastUse = new WeakMap<Db, Map<string, number>>();
 const of = <T>(map: WeakMap<Db, T>, db: Db, make: () => T): T => {
   let v = map.get(db);
@@ -67,14 +80,16 @@ export function openDoGate(db: Db, userId: string, ai: AiClients | null, now: nu
   if (last !== undefined && now - last < DO_COOLDOWN_MS) {
     return { ok: false, reply: TEMPLATES.cooldown(Math.ceil((DO_COOLDOWN_MS - (now - last)) / 1000)), retryAt: last + DO_COOLDOWN_MS };
   }
-  const busy = of(inFlight, db, () => new Set());
+  const busy = of(inFlight, db, () => new Map<string, Slot>());
   // Busy can be tried again at any time (review, 2026-12-17: a retry landing here lost the player's words).
-  if (busy.has(userId)) return { ok: false, reply: TEMPLATES.busy, retryAt: now };
+  if (busy.has(userId)) return { ok: false, reply: TEMPLATES.busy, retryAt: now, busy: true };
   const hourly = getNarrationPlayerHourly(db);
   if (!hourlyQuota(db).canTake(userId, hourly, now)) return no(GATE_REPLIES.limit);
   if (!consumeNarrationBudget(db, now, userId)) return no(GATE_REPLIES.limit);
   hourlyQuota(db).tryTake(userId, hourly, now);
-  busy.add(userId);
+  let free = () => {};
+  const slot: Slot = { stop: null, freed: new Promise<void>((resolve) => { free = resolve; }), free };
+  busy.set(userId, slot);
   of(lastUse, db, () => new Map()).set(userId, now);
   let released = false;
   return {
@@ -82,9 +97,28 @@ export function openDoGate(db: Db, userId: string, ai: AiClients | null, now: nu
     release: () => {
       if (released) return;
       released = true;
-      busy.delete(userId);
+      if (busy.get(userId) === slot) busy.delete(userId);
+      slot.free();
+    },
+    waiting: (stop) => {
+      slot.stop = stop;
+      return () => { if (slot.stop === stop) slot.stop = null; };
     },
   };
+}
+
+/**
+ * A newer /do from the same player (2026-12-21, the user: "new actions should cancel pending actions
+ * that are pending on a response"): if theirs in flight is only waiting on an answer, stop that wait
+ * (it ends as no answer) and return when its slot is free; else null, and it stays "under way".
+ */
+export function supersedeWaitingDo(db: Db, userId: string): Promise<void> | null {
+  const slot = inFlight.get(db)?.get(userId);
+  if (!slot?.stop) return null;
+  const stop = slot.stop;
+  slot.stop = null;
+  stop();
+  return slot.freed;
 }
 
 /** Run `fn` inside the gate; the in-flight lock is released however it ends. */

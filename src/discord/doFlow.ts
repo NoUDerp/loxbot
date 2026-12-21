@@ -4,10 +4,11 @@
  * passed in, so this runs in tests without a client.
  */
 import type { EmbedBuilder } from 'discord.js';
-import { guideGate, openDoGate, withDoGate, GATE_REPLIES } from '../ai/do/gate.js';
+import { guideGate, openDoGate, supersedeWaitingDo, withDoGate, GATE_REPLIES } from '../ai/do/gate.js';
 import { describeScene, executeDoAction, type DoHooks } from '../ai/do/execute.js';
 import { doGuide, type DoMode } from '../ai/do/guide.js';
 import { runDo, type DoAsk } from '../ai/do/run.js';
+import { TEMPLATES } from '../ai/do/prompts.js';
 import { buildDoScene } from '../ai/do/scene.js';
 import type { AiClients } from '../ai/llmClient.js';
 import { getWorldAiName } from '../db/repositories/config.js';
@@ -107,39 +108,81 @@ export async function performDoOutcome(d: DoFlowDeps): Promise<DoOutcome> {
   if (d.typedIn) noteWhereActed(db, userId, d.typedIn, now);
   const outside = d.typedIn ? notInRoomReason(db, userId, d.typedIn) : null;
   if (outside) return { reply: `${outside} Nothing was done.` };
-  const gate = openDoGate(db, userId, ai, now);
+  let gate = openDoGate(db, userId, ai, now);
+  // Theirs in flight only waiting on an answer (2026-12-21): stop it, as no answer, and take its place once it
+  // lets go. Thinking or acting: still under way. The wait between /dos and the budget apply as usual.
+  if (!gate.ok && gate.busy) {
+    const freed = supersedeWaitingDo(db, userId);
+    if (freed && await settlesWithin(freed, SUPERSEDE_WAIT_MS)) gate = openDoGate(db, userId, ai, d.movement.now());
+  }
   if (!gate.ok) return gate.retryAt === undefined ? { reply: gate.reply } : { reply: gate.reply, retryAt: gate.retryAt };
-  return withDoGate(gate, async (): Promise<DoOutcome> => {
-    const scene = buildDoScene(db, userId, now);
-    if (!scene || !ai) return { reply: GATE_REPLIES.unregistered };
-    const result = await runDo({
-      db, scene, now, text: d.text,
-      voice: getWorldAiName(db),
-      interpreter: ai.narrator,
-      narrator: ai.narrator,
-      classifiers: ai.safety,
-      ask: d.ask,
-      execute: (action) => executeDoAction(scene, action, { movement: d.movement, now: d.movement.now(), rng: d.rng ?? Math.random, ask: d.ask, hooks: d.hooks }),
-      vehicleFare: (placeId) => vehicleFare(db, userId, placeId),
-      strikePlayer: DO_STRIKES,
-      ...(d.mode ? { mode: d.mode } : {}),
-    });
-    // In a private room, its thread (2026-12-20).
-    // A gift's recipient, pinged only if still there now the line is written (review, 2026-12-21).
-    const ping = result.ping && stillIn(db, result.ping, scene.channelId) ? result.ping : undefined;
-    const posted = result.publicPost ? await d.post(scene.channelId, result.publicPost, result.quiet, ping) : false;
-    // A visible act's short line is a glance, not time spent together (2026-12-19).
-    if (posted && !result.card && !result.quiet) {
-      // A /do others saw is time together, and doing something with those it names (2026-12-17).
-      // Not a look's notice: a look counts as /look does, on its own (review).
-      const at = d.movement.now();
-      noteActivity(db, userId, { channelId: scene.channelId, locationId: scene.locationId }, at);
-      for (const other of result.others ?? []) noteInteraction(db, userId, other, at);
+  const held = gate;
+  // Each question this /do asks can be stopped by a newer one: it ends as no answer, and the reply says why.
+  let stopped = false;
+  const waitFor = async <T>(asking: (signal: AbortSignal) => Promise<T>, noAnswer: (v: T) => boolean): Promise<T> => {
+    const controller = new AbortController();
+    const done = held.waiting(() => controller.abort());
+    try {
+      const answer = await asking(controller.signal);
+      if (controller.signal.aborted && noAnswer(answer)) stopped = true;
+      return answer;
+    } finally {
+      done();
     }
-    // A look's card is its answer, whatever was posted (2026-12-17).
-    if (result.card) return { reply: result.privateReply, embeds: [lookEmbed(result.card, getWorldAiName(db))] };
-    if (result.profileEditor) return { reply: result.privateReply, profileEditor: true };
-    if (result.privateReply) return { reply: result.privateReply, ...(result.more ? { more: result.more } : {}) };
-    return { reply: posted ? '' : NOT_POSTED };
+  };
+  const ask: DoAsk = {
+    choice: (question, labels) => waitFor((signal) => d.ask.choice(question, labels, signal), (v) => v === null),
+    yesNo: (question) => waitFor((signal) => d.ask.yesNo(question, signal), (v) => v === null),
+  };
+  const hooks: DoHooks = {
+    ...d.hooks,
+    askOther: (other, at, question, timeoutMs) => waitFor((signal) => d.hooks.askOther(other, at, question, timeoutMs, signal), (v) => v === 'timeout'),
+  };
+  const out = await withDoGate(gate, () => runAndPost({ ...d, ask, hooks }, now));
+  return stopped ? { ...out, reply: [out.reply, TEMPLATES.superseded].filter(Boolean).join('\n') } : out;
+}
+
+/** How long a newer /do waits for a stopped one to let go before saying it's still under way. */
+export const SUPERSEDE_WAIT_MS = 5_000;
+
+const settlesWithin = (p: Promise<void>, ms: number): Promise<boolean> =>
+  new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), ms);
+    void p.then(() => { clearTimeout(timer); resolve(true); });
   });
+
+/** Inside the gate: the scene, the pipeline, and the one public line. */
+async function runAndPost(d: DoFlowDeps, now: number): Promise<DoOutcome> {
+  const { db, userId, ai } = d;
+  const scene = buildDoScene(db, userId, now);
+  if (!scene || !ai) return { reply: GATE_REPLIES.unregistered };
+  const result = await runDo({
+    db, scene, now, text: d.text,
+    voice: getWorldAiName(db),
+    interpreter: ai.narrator,
+    narrator: ai.narrator,
+    classifiers: ai.safety,
+    ask: d.ask,
+    execute: (action) => executeDoAction(scene, action, { movement: d.movement, now: d.movement.now(), rng: d.rng ?? Math.random, ask: d.ask, hooks: d.hooks }),
+    vehicleFare: (placeId) => vehicleFare(db, userId, placeId),
+    strikePlayer: DO_STRIKES,
+    ...(d.mode ? { mode: d.mode } : {}),
+  });
+  // In a private room, its thread (2026-12-20).
+  // A gift's recipient, pinged only if still there now the line is written (review, 2026-12-21).
+  const ping = result.ping && stillIn(db, result.ping, scene.channelId) ? result.ping : undefined;
+  const posted = result.publicPost ? await d.post(scene.channelId, result.publicPost, result.quiet, ping) : false;
+  // A visible act's short line is a glance, not time spent together (2026-12-19).
+  if (posted && !result.card && !result.quiet) {
+    // A /do others saw is time together, and doing something with those it names (2026-12-17).
+    // Not a look's notice: a look counts as /look does, on its own (review).
+    const at = d.movement.now();
+    noteActivity(db, userId, { channelId: scene.channelId, locationId: scene.locationId }, at);
+    for (const other of result.others ?? []) noteInteraction(db, userId, other, at);
+  }
+  // A look's card is its answer, whatever was posted (2026-12-17).
+  if (result.card) return { reply: result.privateReply, embeds: [lookEmbed(result.card, getWorldAiName(db))] };
+  if (result.profileEditor) return { reply: result.privateReply, profileEditor: true };
+  if (result.privateReply) return { reply: result.privateReply, ...(result.more ? { more: result.more } : {}) };
+  return { reply: posted ? '' : NOT_POSTED };
 }
