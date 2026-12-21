@@ -20,6 +20,7 @@ import {
 } from './narration.js';
 import { loreForPrompt } from './lore.js';
 import { givenPronouns, profileForPrompt, screenLater } from './profile.js';
+import { getRoom } from '../db/repositories/rooms.js';
 import { looksEnglish } from './pronouns.js';
 import { styleFor } from './style.js';
 import { alertMods } from './safety/alerts.js';
@@ -97,15 +98,22 @@ export async function narrate(
     // The actor's own narration language, else the server's (weather has no actor).
     const style = styleFor(db, { actorId: actor });
     // The scene so far (2026-12-19): this place's earlier lines, so the line carries on from them.
-    const earlier = req.locationId ? recentLinesFor(db, req.locationId, now) : [];
-    const { system, user } = buildNarrationPrompt(getWorldAiName(db), req, loreForPrompt(db), profile ? [profile] : [], style, earlier);
+    const sceneAt = req.sceneChannel ?? req.locationId;
+    const earlier = sceneAt ? recentLinesFor(db, sceneAt, now) : [];
+    // Others the event involves (2026-12-21): their profiles after the actor's (none for the AI-blocked).
+    const others = (req.with ?? []).filter((id) => id !== actor);
+    const profiles = [profile, ...others.map((id) => profileForPrompt(db, id))].filter((p): p is string => p !== null);
+    // A room's thread (2026-12-21): the narrator is told it's a private room there, as /do's is.
+    const inRoom = !!(req.sceneChannel && req.setting && getRoom(db, req.sceneChannel));
+    const asked = inRoom ? { ...req, setting: { ...req.setting, room: true } } : req;
+    const { system, user } = buildNarrationPrompt(getWorldAiName(db), asked, loreForPrompt(db), profiles, style, earlier);
     const lang = style.language ? { language: style.language } : {};
     const audit = (e: Pick<AuditEntry, 'output' | 'verdict' | 'outcome'>) =>
       recordAudit(db, { at: now, kind: 'narration', userId: actor, locationId: req.locationId, input: req.canonical, ...e, verdict: { ...(e.verdict as object), ...lang } });
     // He/she only where the actor's profile gives it (English; another language has the rule alone).
     // In another language only when the line came out in English anyway (the check's words are English).
     const pronounsFor = (text: string) =>
-      !style.language || looksEnglish(text, req.keep) ? givenPronouns(db, actor ? [actor] : []) : null;
+      !style.language || looksEnglish(text, req.keep) ? givenPronouns(db, [...(actor ? [actor] : []), ...others]) : null;
     /** Whether the last call was blocked by the provider's moderation (a null from `attempt` says no more). */
     let moderated = false;
     /** One model call and the validator; null: moderated (handled here) or no reply. */
@@ -180,7 +188,8 @@ export async function narrate(
       [...v.reasons, ...(v.classifier?.filter((c) => c.verdict === 'unsafe').map((c) => c.category ?? 'unsafe') ?? [])].join('; ');
     const verdict = await checkAiOutput(db, line, outputChecks, ai.safety);
     // An unchecked bio is screened now, for next time — after this line's own calls and checks.
-    if (actor) screenLater(db, [actor], ai.safety, now);
+    // And the others' (review, 2026-12-21): a gift's recipient, as /do screens everyone involved.
+    if (actor || others.length) screenLater(db, [...(actor ? [actor] : []), ...others], ai.safety, now);
     if (!verdict.ok) {
       audit({ output: res.text, outcome: 'replaced', verdict: { reasons: verdict.reasons, classifier: verdict.classifier, ...withSetting } });
       // Gore alone (a hunt told too vividly) neither alerts the mods nor counts toward the pause.

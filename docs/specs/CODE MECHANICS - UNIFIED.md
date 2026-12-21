@@ -917,6 +917,28 @@ the content-safety layer (§7c) before it is posted.
   `actorId` (Discord user id) names the player whose action caused the line —
   set by movement and the hunt/pillage flow, absent for weather — for the
   per-player limits.
+- **Gifts (2026-12-21).** `NarrationKind` gains `'gift'`; `NarrationHint` gains
+  `with?: string[]` (other characters the event involves: `narrate` adds their
+  `profileForPrompt` after the actor's and their pronouns to `givenPronouns`)
+  and `sceneChannel?` (where the line posts, for `recentLinesFor`; defaults to
+  `locationId`). `src/discord/giftPost.ts` `postGift(client, db, {channelId,
+  locationId, giver, recipient, item?, actorId, recipientId})`: nothing if a
+  name hits `profileTextProblem` or the channel can't be sent to; else
+  `postNarrated` with `*itemGiftLine*` or `*creditGiftLine*` (no amount) as the
+  canonical and `narratedOrStatic` resolved against the place. The plain line
+  is sent with the names escaped (`plainName` from `src/ai/do/visible.ts`:
+  `escapeMarkdown` plus `[`); `/do`'s gift `fallbackLine`s use it too. Never
+  throws. `/give` calls it after a successful gift, with where the giver is
+  (`areaChannel`, read before the reply's await). `sendNarration(channel, db,
+  text, {ping?})` puts `<@ping>` in the message's content (above the card, or
+  before the signed line) with `allowedMentions: {users: [ping]}`. The ping is
+  given only if `stillIn(db, recipient, channelId)` (`roomPresence.ts`: in that
+  room for a room's thread, else at that place) when the line is sent, in
+  `postGift` and in `performDoOutcome`: a mention in a private thread can add
+  the user to it, and the key may have been taken while the narrator wrote.
+  `narrate` sets `setting.room` when `sceneChannel` is a room's thread, so the
+  prompt says "Setting: a private room at <place>", and `screenLater` covers
+  `with` as well as the actor.
 - **The scene so far (2026-12-19).** `src/db/repositories/sceneLines.ts`:
   `recordSceneLine(db, {channelId, messageId, text, at})` (prunes, then INSERT OR
   REPLACE; text capped at 1,000), `recentSceneLines(db, channelId, now, limit)` (rows
@@ -1397,7 +1419,10 @@ the content-safety layer (§7c) before it is posted.
     - **Execute:** `ExecuteContext` gains `ask` (steal's private pick) and
       `hooks: DoHooks {caughtStealing, accused, apprehended, askOther}`
       (`accused` takes the channel to announce in since 2026-12-20;
-      `gaveCredits(giver, recipient, channelId)` since 2026-12-20).
+      `gaveCredits` came and went: since 2026-12-21 a credit gift is narrated).
+      `DoOutcome.ping?` (a gift's recipient) becomes `DoResult.ping` only when
+      the action ran and there is a post; `channelPoster(…)(channelId, line,
+      quiet, ping)` passes it to `sendNarration`.
       Buy/sell re-read `shopListing` and stop if the price moved; facts carry
       the credits, and `runDo` now applies `numberNotIn` (shared with
       `inspectNarration`) to every `/do` narration: an amount the facts lack
@@ -1410,8 +1435,7 @@ the content-safety layer (§7c) before it is posted.
       `afterApprehend` over `LawSinks {setWantedRole, post, modFeed}`
       (`discordLawSinks`), used by `/steal`, `/accuse`, `/apprehend` and
       `doHooks`. `askOther` posts `runReactionPrompt` in the location channel
-      (only that player's reaction counts). `gaveCredits` calls
-      `postCreditGift` (`src/discord/creditGift.ts`).
+      (only that player's reaction counts).
     - **give_credits (2026-12-20):**
       - **Tool:** `give_credits {person, amount?}`, with no manner; its
         description says it's handing credits over now, and that owing,
@@ -1421,9 +1445,10 @@ the content-safety layer (§7c) before it is posted.
       - **Parse:** `amount()` gives a whole number ≥ 1, else null. `runDo`
         ends a null amount `no-action` (`TEMPLATES.noCredits`).
       - **`RISKY`:** the question is `confirmCreditGift`.
-      - **Execute:** `giveCredits`, then `hooks.gaveCredits(…, scene.channelId)`.
-        No narration and no `publicLine`, so neither the narrator nor the
-        channel gets the amount.
+      - **Execute:** `giveCredits`; narration facts `"<actor> hands some
+        credits to <name>."`, keep `[actor, name]`, the same as the plain line,
+        and `ping` (2026-12-21). Neither the narrator nor the channel gets the
+        amount; `numberNotIn` posts the plain line for a number the narrator adds.
       - `ownHook` includes it: `giveCredits` counts the familiarity.
     - **Interpreter prompt:** one line sending buy, sell, give, trade, gamble,
       steal, accuse and apprehend to their tools ("talking about them is
@@ -2246,12 +2271,8 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   `playAction`, and reply with the mood change (or the cooldown / reject reason).
 - **gambleFlow.ts** — `runGamble(interaction, 'coinflip'|'dice')`: reads the `bet`,
   calls `resolveGamble(...Math.random)`, replies with the win/loss/reject outcome.
-- **creditGift.ts** (2026-12-20) — `creditGiftLine(db, giver, recipient)`:
-  "<@recipient>, <name> hands you some credits.", with the name escaped as
-  seen-act lines do and "someone" if `profileTextProblem`.
-  `postCreditGift(client, db, channelId, giver, recipient)` sends it with
-  `allowedMentions: { users: [recipient] }`; false if it can't, never throws.
-  Used by `/give credits` (channel `areaChannel(giver)`) and `doHooks`.
+- **giftPost.ts** (2026-12-21; it replaced creditGift.ts, 2026-12-20) —
+  `postGift`, see *Gifts* in §7 (the AI layer).
 - **roomFlow.ts** — `runRoomCreate`/`runRoomEnter`/`runRoomDisband`/`runRoomKey(
   interaction, 'grant'|'revoke')`: create/delete private threads, add/remove thread
   members, and enforce co-location + lock via `canEnterRoom`. `/room enter`'s

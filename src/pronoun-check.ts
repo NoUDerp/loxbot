@@ -25,6 +25,7 @@
  *   npm run pronoun:check -- --label baseline --sets none,they,she,xe,fae
  *   npm run pronoun:check -- --sets xe,fae --runs 2 --do-runs 1 --cap 0.04
  *   npm run pronoun:check -- --lines-only
+ *   npm run pronoun:check -- --lines-only --lines gift-item,gift-credits --workers 1 --cap 0.02   # gifts (2026-12-21)
  *
  * Writes docs/evals/<date>-pronoun-check.md (never overwriting).
  */
@@ -79,10 +80,14 @@ const numberFlag = (name: string, fallback: number) => {
 const RUNS = numberFlag('--runs', 3);
 const DO_RUNS = numberFlag('--do-runs', 2);
 const CAP = numberFlag('--cap', 0.1);
+/** Cases at once (default 4). With a small cap use 1: the guard counts what's in flight too (2026-12-21). */
+const WORKERS = numberFlag('--workers', 4);
 const dry = has('--dry');
 const linesOnly = has('--lines-only');
 const label = value('--label');
 const setsFlag = value('--sets');
+/** Only these regular lines (2026-12-21), e.g. --lines gift-item,gift-credits. */
+const linesFlag = value('--lines');
 if (argv.length) {
   console.error(`Unknown argument(s): ${argv.join(' ')}`);
   process.exit(1);
@@ -126,6 +131,9 @@ const LINES: Record<string, (db: Db) => NarrationRequest> = {
   arrival: (db) => ({ kind: 'arrival', canonical: '*Vael arrives.*', keep: ['Vael'], actorId: 'vael', locationId: 'main-complex', setting: settingFor(db, 'main-complex') }),
   departure: (db) => ({ kind: 'departure', canonical: '*Doran departs for Refinery.*', keep: ['Doran', 'Refinery'], actorId: 'doran', locationId: 'main-complex', setting: settingFor(db, 'main-complex') }),
   encounter: (db) => ({ kind: 'encounter', canonical: 'Kestrel bests the Rock Mite and takes 2 Mite Carapaces.', keep: ['Kestrel', 'Rock Mite', 'Mite Carapaces'], actorId: ACTOR, locationId: 'abrogate-mine', setting: settingFor(db, 'abrogate-mine') }),
+  // Gifts (2026-12-21): the recipient's profile and pronouns are given too (`with`); a credit gift has no amount.
+  'gift-item': (db) => ({ kind: 'gift', canonical: '*Kestrel gives Ration Bar to Vael.*', keep: ['Kestrel', 'Ration Bar', 'Vael'], actorId: ACTOR, with: ['vael'], locationId: 'main-complex', setting: settingFor(db, 'main-complex') }),
+  'gift-credits': (db) => ({ kind: 'gift', canonical: '*Kestrel hands some credits to Vael.*', keep: ['Kestrel', 'Vael'], actorId: ACTOR, with: ['vael'], locationId: 'main-complex', setting: settingFor(db, 'main-complex') }),
 };
 const DOS = ['eat a ration bar, starving', 'wave at Vael'];
 const ASK: DoAsk = { choice: async () => 0, yesNo: async () => true };
@@ -179,12 +187,12 @@ async function doOnce(db: Db, text: string): Promise<Pick<Result, 'stage' | 'pos
 // ---- run ----
 type Job = { set: (typeof SETS)[number]; via: 'line' | 'do'; what: string };
 const jobs: Job[] = SETS.filter((s) => !wanted || wanted.has(s.key)).flatMap((set) => [
-  ...Object.keys(LINES).flatMap((what) => Array.from({ length: RUNS }, (): Job => ({ set, via: 'line', what }))),
+  ...Object.keys(LINES).filter((what) => !linesFlag || linesFlag.split(',').includes(what)).flatMap((what) => Array.from({ length: RUNS }, (): Job => ({ set, via: 'line', what }))),
   ...(linesOnly ? [] : DOS.flatMap((what) => Array.from({ length: DO_RUNS }, (): Job => ({ set, via: 'do', what })))),
 ]);
 const results: Result[] = [];
 let next = 0;
-await Promise.all(Array.from({ length: 4 }, async () => {
+await Promise.all(Array.from({ length: WORKERS }, async () => {
   while (next < jobs.length) {
     const j = jobs[next++];
     const head = { set: j.set.key, via: j.via, what: j.what };

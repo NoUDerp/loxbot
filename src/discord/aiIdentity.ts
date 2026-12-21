@@ -85,19 +85,24 @@ export async function sendNarration<C extends { send(options: never): Promise<un
   channel: C,
   db: Db,
   text: string,
+  opts: { ping?: string } = {},
 ): Promise<Awaited<ReturnType<C['send']>> | null> {
   type Sent = Awaited<ReturnType<C['send']>>;
   const send = (options: unknown) => (channel.send as (o: unknown) => Promise<Sent>).call(channel, options);
+  // A gift's recipient (2026-12-21): mentioned above the card, the only one who may be pinged.
+  const ping = opts.ping;
+  const pinged = <T extends object>(m: T) => (ping ? { ...m, allowedMentions: { users: [ping] } } : m);
   if (canEmbed(channel)) {
     try {
-      const card = await send(narrationMessage(db, text));
+      const card = await send(pinged({ ...narrationMessage(db, text), ...(ping ? { content: `<@${ping}>` } : {}) }));
       rememberSceneLine(db, card, text);
       return card;
     } catch (err) {
       console.warn('Narration card refused; sending the plain line:', err);
     }
   }
-  const signed = await send(aiWrittenMessage(db, text)).catch(() => null);
+  const plain = aiWrittenMessage(db, text);
+  const signed = await send(pinged(ping ? { ...plain, content: `<@${ping}> ${plain.content}` } : plain)).catch(() => null);
   if (signed) rememberSceneLine(db, signed, text);
   return signed;
 }

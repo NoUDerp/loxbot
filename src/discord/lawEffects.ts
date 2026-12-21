@@ -10,7 +10,6 @@ import { getPlayer } from '../db/repositories/players.js';
 import type { Db, MovementDeps } from '../types.js';
 import { feedWhere, feedWho, postModFeed, signAsAI } from './aiIdentity.js';
 import { runReactionPrompt, type PromptMessage } from './reactionPrompt.js';
-import { postCreditGift } from './creditGift.js';
 import { roomHooks } from './roomFlow.js';
 import { setMemberWantedRole } from './wantedRole.js';
 
@@ -78,7 +77,6 @@ export function doHooks(client: Client, guild: Guild | null, db: Db, movement: M
     accused: (accuser, target, loc, channel) => afterAccuse(db, sinks, accuser, target, loc, (content) => sinks.post(channel, content)),
     apprehended: (by, target, res) => afterApprehend(db, sinks, movement, by, target, res),
     paidFine: (userId, res) => afterPayFine(db, sinks, userId, res),
-    gaveCredits: async (giver, recipient, channel) => { await postCreditGift(client, db, channel, giver, recipient); },
     room: roomHooks(client, db),
     askOther: async (userId, locationId, question, timeoutMs) => {
       const channel = await sendable(client, locationId);

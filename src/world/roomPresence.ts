@@ -64,6 +64,15 @@ export function sameArea(db: Db, a: string, b: string): boolean {
  * room's thread at their place that they may enter puts them in it; their
  * place's channel puts them back in the main area; anywhere else changes nothing.
  */
+/**
+ * Whether a character is still where a line posts (2026-12-21): in that room, for a room's thread; else
+ * at that place. A gift's recipient is pinged only then: a mention in a private thread can add them to it.
+ */
+export function stillIn(db: Db, userId: string, channelId: string): boolean {
+  if (getRoom(db, channelId)) return currentRoom(db, userId)?.thread_id === channelId;
+  return getPlayer(db, userId)?.current_location_id === channelId;
+}
+
 export function noteWhereActed(db: Db, userId: string, channelId: string, now: number): void {
   const after = roomAfterActing(db, userId, channelId);
   if (after === undefined) return;

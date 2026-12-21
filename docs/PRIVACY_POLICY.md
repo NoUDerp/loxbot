@@ -1,6 +1,6 @@
 # Privacy Policy — loxbot
 
-**Last updated: 2026-12-20**
+**Last updated: 2026-12-21**
 
 > **Fill in the placeholders** in `[BRACKETS]` before publishing. This is a
 > plain-language template describing how loxbot actually handles data — it is
@@ -48,9 +48,12 @@ controlled by the Server operator:
   minutes for the same act in the same place. What you saw is never posted.
   The bot remembers when it last posted such a line only in memory, until it
   restarts. `/look` itself posts nothing unless the character notices you.
-- **Credits you give** — when you give credits (`/give` with `credits`, or
-  `/do`), the player you give to is pinged in the channel ("@Vael, Kestrel
-  hands you some credits."). The amount is never posted or narrated.
+- **Gifts** — when you give an item or credits (`/give`, or `/do`), a line
+  is narrated where you are ("Kestrel hands some credits to Vael."), and the
+  player you give to is pinged with it. A credit gift's amount is never posted
+  or sent to the narrator; through `/do`, what you typed (amount included) is
+  read by the AI that works out what you meant and kept in the AI log, like
+  any `/do` text.
 - **Law-system records** — "wanted" status (crime, fine, expiry) and logs used to
   enforce gameplay rules, specifically theft attempts (thief, victim, location,
   outcome, time) and accusations (accuser, target, time).
@@ -200,9 +203,10 @@ We do not share your data except:
   what, their ships, their private room's name and who holds its keys, and
   whose remains lie there). Your **character profile** — pronouns, species,
   background, demeanor and the first ~600 characters of your bio — is sent with
-  the narration of your own actions, and of another player's `/do` that names
+  the narration of your own actions, of another player's `/do` that names
   your character or gives to, trades with, steals from, accuses or
-  apprehends it, so the narrator can describe your character; your bio is
+  apprehends it, and of another player's `/give` to your character, so the
+  narrator can describe your character; your bio is
   sent to the safety checks first, together with the rest of your profile
   (name, pronouns and traits), when you save it (or when the narrator first
   needs it), and is used only if it passes. Pronouns you type yourself are

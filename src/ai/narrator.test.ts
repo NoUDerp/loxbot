@@ -18,6 +18,7 @@ import {
 } from './narration.js';
 import { narrate, settingFor } from './narrator.js';
 import { recordSceneLine } from '../db/repositories/sceneLines.js';
+import { createRoom } from '../db/repositories/rooms.js';
 import { createSharedClient, type AiClients, type Completer } from './llmClient.js';
 import type { SafetyClassifier } from './safety/classifier.js';
 import { setSafetyAlertSink } from './safety/alerts.js';
@@ -691,3 +692,73 @@ describe('narrate — the scene so far (2026-12-19)', () => {
   });
 });
 
+
+describe('narrate — a gift (2026-12-21)', () => {
+  const gift: NarrationRequest = { kind: 'gift', canonical: '*Kestrel gives Ore to Vael.*', keep: ['Kestrel', 'Ore', 'Vael'], actorId: 'u1', with: ['u2'] };
+  const both = () => {
+    const db = freshDb();
+    createPlayer(db, { userId: 'u1', characterName: 'Kestrel', species: 'human', locationId: 'L', now: 0 });
+    createPlayer(db, { userId: 'u2', characterName: 'Vael', species: 'Vrenn', locationId: 'L', now: 0 });
+    return db;
+  };
+
+  it("gives the narrator the recipient's traits after the giver's, and allows the pronouns they give", async () => {
+    const db = both();
+    setCharacterProfile(db, 'u2', { pronouns: 'she/her' });
+    const c = stub('Kestrel gives Ore to Vael, who tucks it into her coat.');
+    expect(await narrate(db, gift, ai(c), NOW)).toBe('Kestrel gives Ore to Vael, who tucks it into her coat.');
+    expect(c.calls[0].user).toContain('Event type: gift');
+    expect(c.calls[0].user.indexOf('- Kestrel (species: human)')).toBeLessThan(c.calls[0].user.indexOf('- Vael (pronouns: she/her; species: Vrenn)'));
+  });
+
+  it("without the recipient's pronouns, a he/she for them posts the plain line", async () => {
+    const db = both();
+    expect(await narrate(db, gift, ai(stub('Kestrel gives Ore to Vael, who tucks it into her coat.')), NOW)).toBeNull();
+  });
+
+  it("an AI-blocked recipient's profile isn't given", async () => {
+    const db = both();
+    setCharacterProfile(db, 'u2', { pronouns: 'she/her' });
+    setAiBlocked(db, 'u2', true);
+    const c = stub('Kestrel gives Ore to Vael.');
+    await narrate(db, gift, ai(c), NOW);
+    expect(c.calls[0].user).not.toContain('pronouns: she/her');
+  });
+
+  it("in a room, the room's own earlier lines, not the place's", async () => {
+    const db = both();
+    recordSceneLine(db, { channelId: 'L', messageId: 'a', text: 'Out in the hall, a crowd gathers.', at: NOW - 1000 });
+    recordSceneLine(db, { channelId: 't-den', messageId: 'b', text: 'A lamp gutters in the den.', at: NOW - 1000 });
+    const c = stub('Kestrel gives Ore to Vael.');
+    await narrate(db, { ...gift, locationId: 'L', sceneChannel: 't-den' }, ai(c), NOW);
+    expect(c.calls[0].user).toContain('A lamp gutters in the den.');
+    expect(c.calls[0].user).not.toContain('a crowd gathers');
+  });
+
+  it("in a room's thread, the narrator is told it's a private room at the place, as /do's is", async () => {
+    const db = both();
+    createRoom(db, { threadId: 't-den', locationId: 'L', ownerId: 'u1', name: 'Den' });
+    const c = stub('Kestrel gives Ore to Vael.');
+    await narrate(db, { ...gift, locationId: 'L', sceneChannel: 't-den', setting: { place: 'Dock', planet: 'Retaw' } }, ai(c), NOW);
+    expect(c.calls[0].user).toContain('Setting: a private room at Dock on Retaw');
+    const out = stub('Kestrel gives Ore to Vael.');
+    await narrate(db, { ...gift, locationId: 'L', sceneChannel: 'L', setting: { place: 'Dock', planet: 'Retaw' } }, ai(out), NOW + 1);
+    expect(out.calls[0].user).toContain('Setting: Dock on Retaw');
+  });
+
+  it("the recipient's unchecked bio is screened for next time, as the giver's is (review)", async () => {
+    const db = both();
+    setCharacterProfile(db, 'u2', { bio: 'Wears a coat stitched from sailcloth.' });
+    const j = judge('SAFE');
+    await narrate(db, gift, ai(stub('Kestrel gives Ore to Vael.'), [j]), NOW);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(profileStatus(db, 'u2').state).toBe('approved');
+  });
+
+  it("a credit gift's line can't bring in an amount", async () => {
+    const db = both();
+    const credits: NarrationRequest = { ...gift, canonical: '*Kestrel hands some credits to Vael.*', keep: ['Kestrel', 'Vael'] };
+    expect(await narrate(db, credits, ai(stub('Kestrel counts 20 credits into Vael\'s palm.')), NOW)).toBeNull();
+    expect(await narrate(db, credits, ai(stub('Kestrel presses a few credits into Vael\'s palm.')), NOW + 1)).toBe('Kestrel presses a few credits into Vael\'s palm.');
+  });
+});

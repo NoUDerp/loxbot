@@ -24,7 +24,8 @@ const CHECK_LINES: Record<CheckWhat, string> = {
 };
 
 /** A name as written, never as formatting: no italics broken by a "*", no masked link from "[x](…)". */
-const plain = (name: string): string => escapeMarkdown(name).replace(/\[/g, '\\[');
+export const plainName = (name: string): string => escapeMarkdown(name).replace(/\[/g, '\\[');
+const plain = plainName;
 
 /** The act as others see it, in italics; `target` is a name for a look at someone. */
 export function visibleLine(act: VisibleAct, actor: string): string {

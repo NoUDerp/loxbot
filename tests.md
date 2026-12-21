@@ -1154,15 +1154,16 @@ A has 100 credits and nothing in their pack; B is at the same place.
 
 - [ ] `/give to:@B credits:30` → a private 👍/👎: "Give 30 credits to B
   (@B)? You have 100. They are theirs to keep." 👍 → "You give 30 credits to
-  @B."; B is pinged in the place's channel: "@B, A hands you some credits."
-  No amount is posted; `/balance`: A 70, B 30.
+  @B."; a line is narrated in the place's channel, "A hands some credits to
+  B." or the narrator's version of it, pinging B (since 2026-12-21). No amount
+  is posted; `/balance`: A 70, B 30.
 - [ ] 👎, or no answer → nothing moves, nobody pinged.
 - [ ] `/give to:@B credits:500` → "You only have 70 credits." with no question.
 - [ ] B at another place, or in a room while A is out → "They aren't here with
   you." with no question.
 - [ ] Both in A's room → the ping goes to the room's thread.
-- [ ] `/do give B 20 credits` (pockets empty) → the same question; 👍 → the
-  same ping; no narration.
+- [ ] `/do give B 20 credits` (pockets empty) → the same question; 👍 → a
+  narrated line without the amount, pinging B.
 - [ ] `/do give B some money` → "How much? Say it with an amount…"; nothing
   asked.
 - [ ] `/do give B 500 credits` → "You only have …"; nothing asked.
@@ -1171,6 +1172,25 @@ A has 100 credits and nothing in their pack; B is at the same place.
   give."; give A an item first → the item picker, as before.
 - [ ] `/give to:@B credits:5` typed in an unrelated channel → the ping still
   goes to the place's channel (or the room's thread), not there.
+
+## 41. Gifts are seen (2026-12-21)
+
+A and B are at the same place; A carries a Ration Bar and has credits.
+Narration on, unless a step says off.
+
+- [ ] `/give to:@B`, pick the Ration Bar → "You give Ration Bar to @B."
+  privately; in the place's channel a narration card about A giving it to B,
+  with "@B" above the card. B gets a notification; nobody else is pinged.
+- [ ] `/gm config narration` off, then the same → the plain card "*A gives
+  Ration Bar to B.*" with the same ping.
+- [ ] `/give to:@B credits:10` → narrated without any number; B pinged.
+- [ ] Both in A's room → the line and the ping go to the room's thread, and
+  nothing is posted in the place's channel.
+- [ ] `/do give B my ration bar` → narrated as before, now with B pinged.
+- [ ] A GM adds B's name to the blocklist → `/give` still gives, but nothing
+  is posted.
+- [ ] On a phone: the ping shows above the card, and the notification opens
+  the channel.
 
 ## Regression smoke (any release)
 
