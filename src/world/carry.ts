@@ -43,6 +43,9 @@ export function howManyFit(db: Db, userId: string, itemId: string, want: number)
   return fitting(carryLimit(db, userId) - packWeight(db, userId), unitWeight(db, itemId), want);
 }
 
+/** Kilograms as a GM gives them, to 0.01 kg, as whole grams. */
+export const toGrams = (kilograms: number): number => Math.round(kilograms * 100) * 10;
+
 const inKg = (grams: number): string => (grams / 1000).toLocaleString('en-US', { maximumFractionDigits: 2 });
 /** "12 kg", "0.05 kg", "1,240 kg". */
 export const kg = (grams: number): string => `${inKg(grams)} kg`;
