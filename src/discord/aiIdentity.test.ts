@@ -241,7 +241,7 @@ describe("the bot's own name, apart from the narrator's (2026-12-17)", () => {
 describe('sendNarration with a ping (2026-12-21)', () => {
   it('the card: the mention above it, and only that user may be pinged', async () => {
     const db = freshDb();
-    const send = vi.fn(async (_o: unknown) => ({ id: 'm1', channelId: 'c1' }));
+    const send = vi.fn(async (...args: unknown[]) => ({ args, id: 'm1', channelId: 'c1' }));
     await sendNarration({ send }, db, 'Kestrel gives Ore to Vael.', { ping: 'u2' });
     const sent = send.mock.calls[0][0] as { content: string; allowedMentions: unknown; embeds: unknown[] };
     expect(sent.content).toBe('<@u2>');
@@ -259,7 +259,7 @@ describe('sendNarration with a ping (2026-12-21)', () => {
 
   it('no ping: nobody may be pinged, and no mention', async () => {
     const db = freshDb();
-    const send = vi.fn(async (_o: unknown) => ({ id: 'm1', channelId: 'c1' }));
+    const send = vi.fn(async (...args: unknown[]) => ({ args, id: 'm1', channelId: 'c1' }));
     await sendNarration({ send }, db, 'Kestrel waves.');
     const sent = send.mock.calls[0][0] as { content?: string; allowedMentions: unknown };
     expect(sent.content).toBeUndefined();
