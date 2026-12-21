@@ -11,7 +11,8 @@ import { getStack } from '../db/repositories/inventoryStacks.js';
 import { setLocationWeather } from '../db/repositories/locationWeather.js';
 import { upsertCondition } from '../db/repositories/weatherConditions.js';
 import type { MiningSessionRow } from '../types.js';
-import { cancelSession, completeSession } from './mining.js';
+import { giveItem } from './inventory.js';
+import { cancelSession, completeSession, haulNote } from './mining.js';
 
 const MIN = 60000;
 function world() {
@@ -64,9 +65,51 @@ describe('completeSession / cancelSession', () => {
     expect(r?.deposited).toBe(0);
     expect(getStack(db, 'player', 'u1', 'wood')).toBeUndefined();
   });
+  describe('a haul over the stack limit (2026-12-21)', () => {
+    /** 10 wood gathered by someone already carrying `held`, with room for `max` in all. */
+    function haul(held: number, max: number) {
+      const db = world();
+      if (held > 0) giveItem(db, { type: 'player', id: 'u1' }, 'wood', held, 0);
+      defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: max });
+      upsertNode(db, 'loc1', 'wood', 100, 0);
+      insertSession(db, sess());
+      const r = completeSession(db, 'u1', 1 * MIN);
+      return { deposited: r?.deposited, left: r?.left, carried: getStack(db, 'player', 'u1', 'wood')?.quantity ?? 0 };
+    }
+    it('puts in as many as fit, and says how many did not', () => {
+      expect(haul(3, 8)).toEqual({ deposited: 5, left: 5, carried: 8 });
+    });
+    it('puts in none when the stack is full', () => {
+      expect(haul(8, 8)).toEqual({ deposited: 0, left: 10, carried: 8 });
+    });
+    it('takes nothing away from a stack over a limit a GM lowered since', () => {
+      expect(haul(20, 8)).toEqual({ deposited: 0, left: 10, carried: 20 });
+    });
+    it('leaves none behind when it all fits exactly', () => {
+      expect(haul(0, 10)).toEqual({ deposited: 10, left: 0, carried: 10 });
+    });
+  });
+  it('claims nothing for an item that no longer exists', () => {
+    const db = world();
+    upsertNode(db, 'loc1', 'wood', 100, 0);
+    insertSession(db, sess());
+    db.prepare("DELETE FROM item_defs WHERE id = 'wood'").run();
+    expect(completeSession(db, 'u1', 1 * MIN)).toMatchObject({ deposited: 0, left: 0 });
+  });
   it('returns null when the player has no session', () => {
     const db = world();
     expect(completeSession(db, 'u1', 1000)).toBeNull();
     expect(cancelSession(db, 'u1', 1000)).toBeNull();
+  });
+});
+
+describe('haulNote: what a reply says of a harvest that leaving ended', () => {
+  it.each([
+    [{}, ''],
+    [{ harvested: 5 }, ' You stop harvesting and pocket 5.'],
+    [{ harvested: 5, leftBehind: 3 }, " You stop harvesting and pocket 5; you can't carry the other 3."],
+    [{ leftBehind: 3 }, " You stop harvesting, but can't carry any of the 3 you gathered."],
+  ])('%j', (haul, note) => {
+    expect(haulNote(haul)).toBe(note);
   });
 });

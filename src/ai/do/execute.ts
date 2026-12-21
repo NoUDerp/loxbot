@@ -23,7 +23,7 @@ import { dropInstance, dropStack, holderContents, pickUpInstance, pickUpStack } 
 import { accuse, apprehend, getWantedStatus, paidFineText, payFine } from '../../world/law.js';
 import { lookAt, noticedYou, noticeLine, shouldPostNotice, type LookSeen } from '../../world/look.js';
 import { buy, sell, shopListing } from '../../world/market.js';
-import { startSession } from '../../world/mining.js';
+import { haulNote, startSession } from '../../world/mining.js';
 import { balanceText, inventoryText, mapParts, wantedList, weatherSummary } from '../../world/playerInfo.js';
 import { consumeForMood } from '../../world/mood.js';
 import { currentRoom, leaveRoomPresence, sameArea } from '../../world/roomPresence.js';
@@ -287,7 +287,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
           privateReply: `Cannot move: ${r.reason ?? 'the way is closed'}.${shuttleHint(db, scene, action.placeId)}`,
         };
       }
-      const harvest = r.harvested ? ` You stop harvesting and pocket ${r.harvested}.` : '';
+      const harvest = haulNote(r);
       if (r.instant) return { ok: true, privateReply: `You arrive at ${action.place}.${harvest}` };
       const fare = r.fare ? ` (fare ${r.fare})` : '';
       const eta = r.arriveAt ? ` You will arrive in about ${Math.max(1, Math.round((r.arriveAt - ctx.now) / 1000))}s.` : '';

@@ -4,7 +4,7 @@ import { getNode, upsertNode } from '../db/repositories/resourceNodes.js';
 import { listSessions, listSessionsAtNode, setSessionAccrued, getSession, insertSession, deleteSession } from '../db/repositories/miningSessions.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { conditionFor } from './weatherEffects.js';
-import { giveItem } from './inventory.js';
+import { giveItem, roomFor } from './inventory.js';
 import { getItemDef } from '../db/repositories/itemDefs.js';
 import { moodFactorFor } from './mood.js';
 import { grantDrip } from './drip.js';
@@ -75,23 +75,48 @@ export interface HarvestResult {
   itemId: string;
   method: string;
   locationId: string;
+  /** How many went into the pack. */
   deposited: number;
+  /** How many were gathered but went over the item's stack limit, so weren't kept. */
+  left: number;
+}
+
+/** A harvest ended by leaving, for the reply; a count is absent when it's none. */
+export interface Haul {
+  harvested?: number;
+  leftBehind?: number;
+}
+export const haulOf = (h: HarvestResult | null): Haul => ({
+  ...(h && h.deposited > 0 ? { harvested: h.deposited } : {}),
+  ...(h && h.left > 0 ? { leftBehind: h.left } : {}),
+});
+/** What `/move`, `/charter` and `/do` add to their reply when leaving ended a harvest ('' if it came to nothing). */
+export function haulNote({ harvested = 0, leftBehind = 0 }: Haul): string {
+  if (harvested === 0) return leftBehind > 0 ? ` You stop harvesting, but can't carry any of the ${leftBehind} you gathered.` : '';
+  return ` You stop harvesting and pocket ${harvested}${leftBehind > 0 ? `; you can't carry the other ${leftBehind}` : ''}.`;
 }
 
 function settleAndDeposit(db: Db, userId: string, now: number): HarvestResult | null {
   const s = getSession(db, userId);
   if (!s) return null;
+  const holder = { type: 'player', id: userId } as const;
   let deposited = 0;
+  let left = 0;
   db.transaction(() => {
     settleNode(db, s.location_id, s.item_id, now);
     const settled = getSession(db, userId);
     const accrued = settled ? settled.accrued : 0;
     const mod = conditionFor(db, s.location_id)?.loot_modifier ?? 1.0;
-    deposited = Math.floor(accrued * mod * moodFactorFor(db, userId));
-    if (deposited > 0) giveItem(db, { type: 'player', id: userId }, s.item_id, deposited, now);
+    // Nothing is claimed of an item a GM has deleted since.
+    const gathered = getItemDef(db, s.item_id) ? Math.floor(accrued * mod * moodFactorFor(db, userId)) : 0;
+    // `giveItem` takes all or nothing, so only what fits is given: a haul over the stack limit was lost whole, and
+    // said to be pocketed (2026-12-21).
+    deposited = Math.min(gathered, roomFor(db, holder, s.item_id));
+    left = gathered - deposited;
+    if (deposited > 0) giveItem(db, holder, s.item_id, deposited, now);
     deleteSession(db, userId);
   })();
-  return { playerId: userId, itemId: s.item_id, method: s.method, locationId: s.location_id, deposited };
+  return { playerId: userId, itemId: s.item_id, method: s.method, locationId: s.location_id, deposited, left };
 }
 
 export function completeSession(db: Db, userId: string, now: number): HarvestResult | null {
@@ -110,10 +135,13 @@ export async function tickMining(deps: MiningDeps): Promise<void> {
     if (now < s.ends_at) continue;
     try {
       const r = completeSession(deps.db, s.player_id, now);
-      if (r && r.deposited > 0) {
+      if (r && r.deposited + r.left > 0) {
         const name = getItemDef(deps.db, r.itemId)?.name ?? r.itemId;
         const verb = r.method === 'mine' ? 'mining' : 'gathering';
-        await deps.announce(r.locationId, `<@${r.playerId}> finishes ${verb} and collects ${r.deposited} ${name}.`);
+        const got = r.deposited > 0
+          ? ` and collects ${r.deposited} ${name}${r.left > 0 ? `, but can't carry the other ${r.left}` : ''}`
+          : `, but can't carry any more ${name}: ${r.left} left behind`;
+        await deps.announce(r.locationId, `<@${r.playerId}> finishes ${verb}${got}.`);
       }
     } catch (error) {
       console.error(`mining tick failed for ${s.player_id}:`, error);

@@ -4,6 +4,7 @@ import { applySchema } from '../db/schema.js';
 import { upsertLocation, setLocationBiome } from '../db/repositories/locations.js';
 import { createPlayer } from '../db/repositories/players.js';
 import { setBiomeResource } from '../db/repositories/biomeResources.js';
+import { defineItem } from '../db/repositories/itemDefs.js';
 import { upsertNode } from '../db/repositories/resourceNodes.js';
 import { insertSession } from '../db/repositories/miningSessions.js';
 import type { MiningSessionRow } from '../types.js';
@@ -18,6 +19,7 @@ function world() {
   upsertLocation(db, { id: 'loc1', planet: 'P', place: 'forest', name: 'Loc', now: 0 });
   setLocationBiome(db, 'loc1', 'forest');
   // extraction 20/min, alone for 1 minute -> accrued 20. No weather -> loot_modifier 1.0.
+  defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
   setBiomeResource(db, { biome: 'forest', item_id: 'wood', method: 'gather', max_amount: 100, regen_rate: 1, extraction_rate: 20, session_seconds: 600 });
   createPlayer(db, { userId: 'u1', characterName: 'P', species: 's', locationId: 'loc1', now: 0 });
   return db;
