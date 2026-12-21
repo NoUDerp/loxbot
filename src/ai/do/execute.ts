@@ -32,6 +32,7 @@ import { GAME_NAME, TRADE_ANSWER_MS } from './risky.js';
 import type { DoScene, SceneItem } from './scene.js';
 import type { CheckWhat, DoAction } from './tools.js';
 import { mayShowAct, plainName, visibleLine, type VisibleAct } from './visible.js';
+import { summarize } from '../../lib/changeSummary.js';
 
 export interface DoOutcome {
   /** Whether the game carried the action out. */
@@ -40,8 +41,11 @@ export interface DoOutcome {
   narration?: { facts: string[]; keep: string[] };
   /** Posted instead when the narration is withheld or fails. */
   fallbackLine?: string;
-  /** Code-written subtext under the public line (e.g. a hunt's loot). */
-  subtext?: string;
+  /**
+   * What changed, at a glance (2026-12-21, `src/lib/changeSummary.ts`): code-written, in bold above the public line;
+   * it stands in for the plain line when there's no narration. Only for an action that changed the game.
+   */
+  summary?: string;
   /** Pinged with the public line, the only one who may be (2026-12-21): a gift's recipient. */
   ping?: string;
   /** Posted as written, with no narration (a look's notice): only for an action with no narration. */
@@ -121,6 +125,8 @@ function moveItem(ctx: ExecuteContext, userId: string, item: SceneItem, quantity
 const tradeItem = (i: SceneItem, quantity: number): TradeItem =>
   i.ref.kind === 'instance' ? { kind: 'instance', instanceId: i.ref.instanceId } : { kind: 'stack', itemId: i.ref.itemId, qty: quantity };
 const amountOf = (i: SceneItem, quantity: number) => counted(i.ref.kind === 'instance' ? 1 : quantity, shown(i));
+/** A hunt's or raid's loot, for its summary. */
+const drops = (db: Db, ds: readonly { itemId: string; qty: number }[]) => ds.map((d): [number, string] => [d.qty, getItemDef(db, d.itemId)?.name ?? d.itemId]);
 
 /** The place, as code describes it to the player who looked (no AI). */
 export function describeScene(s: DoScene): string {
@@ -296,6 +302,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
         ok: true,
         narration: { facts: [`${actor} ${verb} ${what} ${action.kind === 'pick_up' ? 'from the ground' : 'on the ground'}.`], keep: [actor, shown(action.item)] },
         fallbackLine: `*${actor} ${verb} ${what}.*`,
+        summary: summarize[action.kind === 'pick_up' ? 'pickUp' : 'drop'](actor, action.item.ref.kind === 'instance' ? 1 : action.quantity, shown(action.item)),
         privateReply: `${action.kind === 'pick_up' ? 'Picked up' : 'Dropped'} ${what}.`,
       };
     }
@@ -308,6 +315,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
         ok: true,
         narration: { facts: [`${actor} ${verbs} ${article(shown(action.item))}.`], keep: [actor, shown(action.item)] },
         fallbackLine: `*${actor} ${verbs} ${article(shown(action.item))}.*`,
+        summary: summarize.consume(actor, action.verb === 'drink' ? 'drink' : 'eat', shown(action.item)),
         privateReply: `You ${action.verb} the ${shown(action.item)}. (${formatDeltas(r.applied ?? {}) || 'no change'})`,
       };
     }
@@ -319,6 +327,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
         ok: true,
         narration: { facts: [`${actor} starts ${doing} ${action.resource}. It will take a while.`], keep: [actor, action.resource] },
         fallbackLine: `*${actor} starts ${doing} ${action.resource}.*`,
+        summary: summarize.harvest(actor, doing, action.resource),
         privateReply: `${doing === 'mining' ? 'Mining' : 'Gathering'} ${action.resource} — ready in ${minutes((r.endsAt ?? ctx.now) - ctx.now)}. You'll collect your share when it finishes.`,
       };
     }
@@ -335,7 +344,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
           ok: true,
           narration: { facts: [`${actor} hunts ${article(c)}, loses the fight, and barely escapes alive.`], keep: [actor, c] },
           fallbackLine: `*${actor} loses a fight with ${article(c)} and barely escapes.*`,
-          subtext: 'Defeated · escaped with their life.',
+          summary: summarize.fightLost(actor, c),
           privateReply: `You lose the fight with the ${c} but barely escape with your life.`,
         };
       }
@@ -348,7 +357,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
           keep: [actor, c],
         },
         fallbackLine: `*${actor} hunts down ${article(c)}.*`,
-        subtext: `Victory · ${lootLine}`,
+        summary: summarize.fightWon(actor, c, drops(db, out.drops)),
         privateReply: `You best the ${c}! ${lootLine}`,
       };
     }
@@ -369,6 +378,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
         ok: true,
         narration: { facts: [`${actor} ${verb} ${what} ${action.kind === 'buy' ? 'at the shop' : 'to the shop'} for ${total} credits.`], keep: [actor, action.item] },
         fallbackLine: `*${actor} ${verb} ${what}.*`,
+        summary: summarize[action.kind](actor, action.quantity, action.item, total),
         privateReply: `${action.kind === 'buy' ? 'Bought' : 'Sold'} ${what} for ${total} credits.`,
       };
     }
@@ -383,6 +393,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
         ok: true,
         narration: { facts: [`${actor} bets ${action.bet} credits on ${game}${roll} and ${result}.`], keep: [actor] },
         fallbackLine: `*${actor} bets ${action.bet} credits on ${game} and ${result}.*`,
+        summary: summarize.gamble(actor, action.bet, game, action.game === 'dice' ? out.face ?? null : null, out.outcome === 'won' ? 'wins' : 'loses', out.outcome === 'won' ? out.profit : out.loss),
         privateReply: `${out.outcome === 'won' ? `You win ${out.profit} credits` : `You lose ${out.loss} credits`}${action.game === 'dice' ? ` (rolled ${out.face})` : ''}. Balance: ${out.balance}.`,
       };
     }
@@ -395,6 +406,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
         narration: { facts: [`${actor} gives ${what} to ${action.person.name}.`], keep: [actor, action.person.name, shown(action.item)] },
         // The plain line escapes the names (review, 2026-12-21): "[x](…)" stays text, never a link.
         fallbackLine: `*${plainName(actor)} gives ${plainName(what)} to ${plainName(action.person.name)}.*`,
+        summary: summarize.giveItem(actor, action.person.name, action.item.ref.kind === 'instance' ? 1 : action.quantity, shown(action.item)),
         privateReply: `You give ${what} to ${action.person.name}.`,
         ping: action.person.userId, // they know they got something (2026-12-21)
       };
@@ -410,6 +422,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
         ok: true,
         narration: { facts: [line], keep: [actor, action.person.name] },
         fallbackLine: `*${plainName(actor)} hands some credits to ${plainName(action.person.name)}.*`,
+        summary: summarize.giveCredits(actor, action.person.name), // never the amount
         privateReply: `You give ${action.amount} credits to ${action.person.name}.`,
         ping: action.person.userId,
       };
@@ -467,6 +480,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
         ok: true,
         narration: { facts: [`${actor} trades ${offer} to ${action.person.name} for ${want}. Both agreed.`], keep: [actor, action.person.name, shown(action.offer), action.want] },
         fallbackLine: `*${actor} trades ${offer} to ${action.person.name} for ${want}.*`,
+        summary: summarize.trade(actor, action.person.name, [action.offer.ref.kind === 'instance' ? 1 : action.offerQuantity, shown(action.offer)], [action.wantQuantity, action.want]),
         privateReply: `Trade complete: you gave ${offer} and got ${want}.`,
       };
     }
@@ -477,9 +491,11 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       const corpseId = action.remains.corpseId;
       let ref: TradeItem;
       let what: string;
+      let taken: [number, string];
       if (action.item) {
         ref = tradeItem(action.item, action.quantity);
         what = amountOf(action.item, action.quantity);
+        taken = [action.item.ref.kind === 'instance' ? 1 : action.quantity, shown(action.item)];
       } else {
         const { stacks, instances } = corpseContents(db, corpseId);
         const options = [
@@ -492,6 +508,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
         if (!chosen) return { ok: false, privateReply: 'You leave the remains be (no answer).' };
         ref = chosen.ref;
         what = chosen.name;
+        taken = [1, chosen.name]; // one at a time, as /loot
       }
       const r = lootItem(db, userId, corpseId, ref, ctx.movement.now());
       if (!r.ok) return { ok: false, privateReply: `Cannot loot: ${r.reason ?? 'not possible'}` };
@@ -501,17 +518,19 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
         // The dead character is named in the line, and kept, so their name passes the same checks (review, 2026-12-18).
         narration: { facts: [`${actor} takes ${what} from ${whose}.`], keep: action.remains.own ? [actor] : [actor, action.remains.owner] },
         fallbackLine: `*${actor} takes ${what} from ${whose}.*`,
+        summary: summarize.loot(actor, ...taken, action.remains.own ? null : action.remains.owner),
         privateReply: `You take ${what} from ${action.remains.own ? 'your own remains' : whose}.`,
       };
     }
     case 'craft': {
       const r = craft(db, userId, action.recipeId, ctx.now);
       if (!r.ok) return { ok: false, privateReply: `Cannot craft: ${r.reason ?? 'not possible'}` };
-      const { inputs, outputs, made } = recipeParts(db, action.recipeId);
+      const { inputs, outputs, made, inputList, outputList } = recipeParts(db, action.recipeId);
       return {
         ok: true,
         narration: { facts: [`${actor} crafts ${outputs} from ${inputs}.`], keep: [actor, ...made] },
         fallbackLine: `*${actor} crafts ${outputs}.*`,
+        summary: summarize.craft(actor, outputList, inputList),
         privateReply: `You craft ${outputs}, using ${inputs}.`,
       };
     }
@@ -528,7 +547,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
           ok: true,
           narration: { facts: [`${actor} raids ${ruin}, is driven off, and barely escapes alive.`], keep: [actor, action.ruin] },
           fallbackLine: `*${actor} raids ${ruin} and barely escapes.*`,
-          subtext: 'Defeated · escaped with their life.',
+          summary: summarize.raidLost(actor, action.ruin),
           privateReply: `You are driven off from ${ruin} but barely escape with your life.`,
         };
       }
@@ -541,7 +560,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
           keep: [actor, action.ruin],
         },
         fallbackLine: `*${actor} raids ${ruin}.*`,
-        subtext: `Victory · ${lootLine}`,
+        summary: summarize.raidWon(actor, action.ruin, drops(db, out.drops)),
         privateReply: `You raid ${ruin}! ${lootLine}`,
       };
     }

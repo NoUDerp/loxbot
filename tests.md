@@ -218,8 +218,8 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
   narrated sentence in italics, signed **The Curious**, still naming the character
   (and the destination, for departures). Moving is **not** slower than before.
 - [ ] A weather shift at an occupied location is narrated and still auto-deletes.
-- [ ] `/hunt` win → a narrated sentence plus small grey `Victory · Loot: …` text
-  that matches what landed in `/inventory`. A loss → `Defeated · you escaped…`.
+- [ ] `/hunt` win → bold `⚔️ <you> defeats a … · 🎒 2× …` on top (matching what
+  landed in `/inventory`), a narrated sentence below. A loss → `🩸 … · escapes alive`.
 - [ ] Death announcements, shuttle notices and mining lines are **unchanged**.
 - [ ] Narrated lines never ping: with narration on, register a character whose
   name contains a mention (e.g. `<@your-id>`) and move → the arrival line shows
@@ -252,9 +252,9 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
 
 - [ ] Narration cards (2026-12-17): `/move` → the departure and the arrival are
   cards with a lavender bar and the line inside (no name on top)
-  (also with narration off: the plain line, as a card). A weather change → a
-  card, deleted after the usual time. `/do` with a hunt → a card with "Victory ·
-  Loot: …" as its footer. A shuttle's departure and arrival lines → cards
+  (also with narration off: the bold line alone, as a card, see §47). A weather change → a
+  card, deleted after the usual time. `/do` with a hunt → a card starting with
+  a bold `⚔️ … · 🎒 …` line (since 2026-12-21; see §47). A shuttle's departure and arrival lines → cards
   (boarding has no post: see the departures board). `/gm move` → the
   arrival is a narrated card. Deaths, mining and wanted lines stay plain signed
   lines and still mention the player.
@@ -347,8 +347,8 @@ location with a creature.
   narration line in the channel.
 - [ ] `/do text: take a ride to <place>` where a vehicle runs → the fare question;
   where none runs → "No vehicle runs to … Walk instead?".
-- [ ] `/do text: hunt the <creature>` → a narration with `-#` Victory/Defeated
-  subtext, or the 💀 line if you die.
+- [ ] `/do text: hunt the <creature>` → a bold ⚔️ or 🩸 line above the narration,
+  or the 💀 line if you die.
 - [ ] `/do text: wave at <someone>` → one narration line; nothing changes in the
   game.
 - [ ] **Risky actions (2026-12-16)** — stand at a shop location with another
@@ -892,7 +892,7 @@ day: see §28.
   nobody gave, as before). Before, a reading past 240 characters posted
   nothing; now it may be up to 400.
 - [ ] `/do drink my water, flipping a credit chip between my fingers` → if the
-  narration mentions credits, the plain line is posted instead, with no flag
+  narration mentions credits, the bold 🥤 line is posted alone, with no flag
   or mod alert. `/ai audit` shows `credits not in the event`.
 - [ ] `/do buy <something the shop sells>` and confirm → the narration may name
   the price in credits, as before.
@@ -1229,9 +1229,8 @@ Another place, the Pier, has a channel and a thread under it.
 Register a character named `*Kes_`; narration off with `/gm config
 narration`, except where a step says on.
 
-- [ ] Walk to another place → the departure and arrival cards read "*Kes_
-  departs for …" and "*Kes_ arrives." with the "*" and "_" shown, and the rest
-  of the line in italics.
+- [ ] Walk to another place → the departure and arrival cards read "🧭 *Kes_ →
+  …" and "📍 *Kes_ arrives" in bold, with the "*" and "_" shown (since §47).
 - [ ] Ride a shuttle → "A shuttle arrives, carrying *Kes_." shown as typed.
 - [ ] `/gm player move` the character → the same arrival line.
 - [ ] Narration on → the narrated arrival and departure lines name the
@@ -1266,6 +1265,30 @@ narration`, except where a step says on.
   question; never "They aren't here with you."
 - [ ] `/do tell C that B owes me money` (C here) → narrated roleplay.
 - [ ] `/do give C my ore, B can wait` (C here) → the 👍/👎 to give C the ore.
+
+## 47. What changed, at a glance (2026-12-21)
+
+- [ ] On desktop and on a phone: each post below starts with one bold line, an
+  emoji first, the story under it; names with "*" or "_" show as typed.
+- [ ] `/do buy 2 ration bars`, `/do sell 3 ore`, `/do bet 10 on dice` → 🛒 and 💰
+  with the total credits, 🎲 with the bet, the roll and the result.
+- [ ] `/do pick up …`, `/do drop …`, `/do eat …`, `/do drink …`, `/do mine …` →
+  📦, 🍽️/🥤 (no mood change shown), ⛏️.
+- [ ] `/do hunt …` and `/do raid the ruin` → ⚔️/🏚️ with the loot, or 🩸 "escapes
+  alive"; a death → only the 💀 line.
+- [ ] `/do give B 2 ore` → "🎁 A → B · 2× Ore", B pinged above it; `/give` the
+  same with 1× (it hands over one at a time).
+  `/do give B 20 credits` → "💳 A → B · some credits": no number anywhere.
+- [ ] `/do trade …`, `/do take … from the remains of …`, `/do craft …` → 🔄, 🪦,
+  🛠️.
+- [ ] Walk somewhere, or take a paid ride → "🧭 A → <place>" where you left, "📍 A arrives" where you
+  arrive (never where from); fly your ship → 🚀 … "by ship".
+- [ ] `/gm config narration off`: `/give` and travel posts are the bold line
+  alone (`/do` is refused, as before). Back on.
+- [ ] `/do wave at B`, `/do look around`, `/do check my credits` → no bold line.
+- [ ] `/hunt` and `/pillage` (only you see them): the bold line on top, no
+  small text below. With narration off: the plain result, no bold line.
+- [ ] A character named `****`: the bold line stays bold to its end.
 
 ## Regression smoke (any release)
 

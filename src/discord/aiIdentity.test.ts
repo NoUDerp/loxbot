@@ -41,9 +41,9 @@ describe('narrationMessage — narration as a card (2026-12-17)', () => {
     });
   });
 
-  it("moves a /do's subtext line into the card's footer", () => {
+  it('shows the text as it is: no line of it moves to a footer (since 2026-12-21)', () => {
     const msg = narrationMessage(freshDb(), 'Vael bests the Gravewolf.\n-# Victory · 2 hide');
-    expect(msg.embeds[0]).toMatchObject({ description: 'Vael bests the Gravewolf.', footer: { text: 'Victory · 2 hide' } });
+    expect(msg.embeds[0]).toEqual({ color: NARRATION_COLOR, description: 'Vael bests the Gravewolf.\n-# Victory · 2 hide' });
   });
 
   it('falls back to the signed line where the bot may not embed links', () => {
@@ -72,10 +72,10 @@ describe('sendQuietLine (2026-12-19): a visible act in small text', () => {
 describe('sendNarration records the scene so far (2026-12-19)', () => {
   const lines = (db: ReturnType<typeof freshDb>, channel = 'c1') => recentSceneLines(db, channel, Date.now() + 1000, 8);
 
-  it('records a sent line under the channel it went to, without italics or the subtext line', async () => {
+  it('records a sent line under the channel it went to, without italics', async () => {
     const db = freshDb();
     const ch = { send: vi.fn(async () => ({ id: 'm1', channelId: 'c1' })) };
-    await sendNarration(ch, db, '*Vael bests the Gravewolf.*\n-# Victory · 2 hide');
+    await sendNarration(ch, db, '*Vael bests the Gravewolf.*');
     await sendNarration({ send: vi.fn(async () => ({ id: 'm2', channelId: 'c1' })) }, db, 'Vael arrives.');
     expect(lines(db)).toEqual(['Vael bests the Gravewolf.', 'Vael arrives.']);
     expect(lines(db, 'c2')).toEqual([]);
@@ -264,5 +264,42 @@ describe('sendNarration with a ping (2026-12-21)', () => {
     const sent = send.mock.calls[0][0] as { content?: string; allowedMentions: unknown };
     expect(sent.content).toBeUndefined();
     expect(sent.allowedMentions).toEqual({ parse: [] });
+  });
+});
+
+describe('what changed, in bold on top (2026-12-21)', () => {
+  const lines = (db: ReturnType<typeof freshDb>) => recentSceneLines(db, 'c1', Date.now() + 1000, 8);
+  const S = '🎁 Kestrel → Vael · 2× Ration Bar';
+
+  it('a story with a summary: the summary first, in bold, the story below; the story alone is kept for the narrator', async () => {
+    const db = freshDb();
+    const ch = { send: vi.fn(async () => ({ id: 'm1', channelId: 'c1' })) };
+    await sendNarration(ch, db, '*Kestrel presses the bars into Vael\'s hands.*', { summary: S });
+    expect(ch.send).toHaveBeenCalledWith(narrationMessage(db, `**${S}**\n*Kestrel presses the bars into Vael's hands.*`));
+    expect(lines(db)).toEqual(["Kestrel presses the bars into Vael's hands."]);
+  });
+
+  it('the plain line standing in: the summary alone, so nothing is said twice; the plain line is still kept', async () => {
+    const db = freshDb();
+    const ch = { send: vi.fn(async () => ({ id: 'm1', channelId: 'c1' })) };
+    await sendNarration(ch, db, '*Kestrel gives 2× Ration Bar to Vael.*', { summary: S, summaryOnly: true });
+    expect(ch.send).toHaveBeenCalledWith(narrationMessage(db, `**${S}**`));
+    expect(lines(db)).toEqual(['Kestrel gives 2× Ration Bar to Vael.']);
+  });
+
+  it('the same in the signed line, where the bot may not embed links; a ping still comes first', async () => {
+    const db = freshDb();
+    const ch = { guild: { members: { me: { id: 'bot' } } }, permissionsFor: () => ({ has: () => false }), send: vi.fn(async () => ({ id: 'm3' })) };
+    await sendNarration(ch, db, '*story*', { summary: S, ping: 'u-vael' });
+    expect(ch.send).toHaveBeenCalledWith({ content: `<@u-vael> **The Curious** · **${S}**\n*story*`, allowedMentions: { users: ['u-vael'] } });
+    await sendNarration(ch, db, '*plain*', { summary: S, summaryOnly: true });
+    expect(ch.send).toHaveBeenLastCalledWith(aiWrittenMessage(db, `**${S}**`));
+  });
+
+  it('no summary: exactly as before', async () => {
+    const db = freshDb();
+    const ch = { send: vi.fn(async () => ({ id: 'm1', channelId: 'c1' })) };
+    await sendNarration(ch, db, '*Vael arrives.*', { summaryOnly: true });
+    expect(ch.send).toHaveBeenCalledWith(narrationMessage(db, '*Vael arrives.*'));
   });
 });

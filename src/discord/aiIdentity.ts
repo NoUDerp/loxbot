@@ -45,19 +45,15 @@ export function aiWrittenMessage(db: Db, text: string): { content: string; allow
 /** The colour of the bar down the left of a narration card. */
 export const NARRATION_COLOR = 0x9b87f5;
 
-const SUBTEXT = '\n-# ';
-
 /** A narration card: what Discord gets for an embed. */
 export interface NarrationCard {
   color: number;
   description: string;
-  footer?: { text: string };
 }
 
 /**
  * A narrated line, as a card that stands apart from players' chat
- * (2026-12-17): a coloured bar, the line inside, and a `/do`'s subtext line
- * ("Victory · 2 hide") as the card's small footer. No narrator's name on top:
+ * (2026-12-17): a coloured bar and the text inside. No narrator's name on top:
  * the bar marks it as narration, and the bot's own name is on the post (the
  * user, 2026-12-17: "there is no need for The Curious in that"). A
  * mention in a card never notifies, and Discord is told to ping nobody anyway.
@@ -67,11 +63,21 @@ export function narrationMessage(db: Db, text: string, embed = true):
   | { embeds: NarrationCard[]; allowedMentions: typeof NO_PINGS }
   | ReturnType<typeof aiWrittenMessage> {
   if (!embed) return aiWrittenMessage(db, text);
-  const cut = text.lastIndexOf(SUBTEXT);
-  const card: NarrationCard = cut === -1
-    ? { color: NARRATION_COLOR, description: text }
-    : { color: NARRATION_COLOR, description: text.slice(0, cut), footer: { text: text.slice(cut + SUBTEXT.length) } };
+  const card: NarrationCard = { color: NARRATION_COLOR, description: text };
   return { embeds: [card], allowedMentions: NO_PINGS };
+}
+
+/** What else a narrated post carries. */
+export interface NarrationExtras {
+  /** A gift's recipient (2026-12-21): mentioned above the card, the only one who may be pinged. */
+  ping?: string;
+  /**
+   * What changed, at a glance (2026-12-21, `src/lib/changeSummary.ts`): code-written and already escaped, shown in
+   * bold on top. Never kept for the scene so far, and never given to the narrator.
+   */
+  summary?: string;
+  /** The post is the plain line standing in for narration: the summary alone says it (no repetition). */
+  summaryOnly?: boolean;
 }
 
 /**
@@ -85,23 +91,25 @@ export async function sendNarration<C extends { send(options: never): Promise<un
   channel: C,
   db: Db,
   text: string,
-  opts: { ping?: string } = {},
+  opts: NarrationExtras = {},
 ): Promise<Awaited<ReturnType<C['send']>> | null> {
   type Sent = Awaited<ReturnType<C['send']>>;
   const send = (options: unknown) => (channel.send as (o: unknown) => Promise<Sent>).call(channel, options);
+  // What changed, in bold on top (2026-12-21); alone when the plain line stands in. The scene keeps `text`.
+  const shown = opts.summary ? (opts.summaryOnly ? `**${opts.summary}**` : `**${opts.summary}**\n${text}`) : text;
   // A gift's recipient (2026-12-21): mentioned above the card, the only one who may be pinged.
   const ping = opts.ping;
   const pinged = <T extends object>(m: T) => (ping ? { ...m, allowedMentions: { users: [ping] } } : m);
   if (canEmbed(channel)) {
     try {
-      const card = await send(pinged({ ...narrationMessage(db, text), ...(ping ? { content: `<@${ping}>` } : {}) }));
+      const card = await send(pinged({ ...narrationMessage(db, shown), ...(ping ? { content: `<@${ping}>` } : {}) }));
       rememberSceneLine(db, card, text);
       return card;
     } catch (err) {
       console.warn('Narration card refused; sending the plain line:', err);
     }
   }
-  const plain = aiWrittenMessage(db, text);
+  const plain = aiWrittenMessage(db, shown);
   const signed = await send(pinged(ping ? { ...plain, content: `<@${ping}> ${plain.content}` } : plain)).catch(() => null);
   if (signed) rememberSceneLine(db, signed, text);
   return signed;
@@ -122,10 +130,9 @@ export async function sendQuietLine<C extends { send(options: never): Promise<un
   return (channel.send as (o: unknown) => Promise<Awaited<ReturnType<C['send']>>>).call(channel, { content, allowedMentions: NO_PINGS }).catch(() => null);
 }
 
-/** What a posted narration keeps as a scene line: the line itself, without its subtext or italics. */
+/** What a posted narration keeps as a scene line: the line itself, without its italics. */
 export function sceneLineText(text: string): string {
-  const cut = text.indexOf(SUBTEXT);
-  return (cut === -1 ? text : text.slice(0, cut)).trim().replace(/^\*+|\*+$/g, '').trim();
+  return text.trim().replace(/^\*+|\*+$/g, '').trim();
 }
 
 /** The scene so far: a posted line under the channel it went to (nothing while the setting is 0 or narration is off). Never throws. */

@@ -85,8 +85,12 @@ export interface DoResult {
   privateReply: string;
   /** The other characters the /do involved (named, or the action's other party): they come to know each other when it posts. */
   others?: string[];
-  /** The channel post — narration or a plain line, plus any subtext — or null. */
+  /** The channel post — narration or a plain line — or null. */
   publicPost: string | null;
+  /** What changed, at a glance (2026-12-21): in bold above the post. Only with a post. */
+  summary?: string;
+  /** The post is the plain line: the summary alone is shown (the plain line still counts as the scene's). */
+  summaryOnly?: true;
   /** A look at someone: the `/look` card, for the private reply. */
   card?: LookSeen;
   /** More private messages after the reply (a long map). */
@@ -460,11 +464,14 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
 
   // 7. Narration from the facts, through the output pass; else the plain line.
   const facts = outcome.narration;
-  const withSubtext = (line: string) => (outcome.subtext ? `${line}\n-# ${outcome.subtext}` : line);
+  /** What changed, with the post (2026-12-21): above the story, or alone where the plain line stands in. */
+  const withSummary = (r: DoResult, only: boolean): DoResult => (outcome.summary && r.publicPost
+    ? { ...r, summary: outcome.summary, ...(only ? { summaryOnly: true as const } : {}) }
+    : r);
   const fallback = (reasons: string[]) => {
     log.narration = { reasons, ...(log.narration as object) };
-    const line = outcome.fallbackLine && !noPlainLine ? withSubtext(outcome.fallbackLine) : null;
-    return finish(line ? 'fallback' : 'silent', outcome.privateReply, line, line ? 'replaced' : 'blocked');
+    const line = outcome.fallbackLine && !noPlainLine ? outcome.fallbackLine : null;
+    return withSummary(finish(line ? 'fallback' : 'silent', outcome.privateReply, line, line ? 'replaced' : 'blocked'), true);
   };
   // A blocked name never goes to a model — and, unlike narrate()'s static line,
   // isn't posted either: a /do's public line is optional.
@@ -645,5 +652,5 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   }
   output = posted.text;
   log.narration = { ...reasonsOf(posted), ...droppedNote };
-  return finish('narrated', outcome.privateReply, withSubtext(posted.text), 'posted');
+  return withSummary(finish('narrated', outcome.privateReply, posted.text, 'posted'), false);
 }

@@ -6,10 +6,13 @@
  * message pings the recipient, and only them. A credit gift's line never has
  * the amount: the narrator isn't told it, and a number it adds posts the plain
  * line instead. A name on the blocklist: nothing is posted, as with `/do`.
+ * What changed goes on top in bold (`summarize`), alone when the plain line
+ * stands in.
  */
 import type { Client } from 'discord.js';
 import { plainName } from '../ai/do/visible.js';
 import { profileTextProblem } from '../ai/safety/blocklist.js';
+import { summarize } from '../lib/changeSummary.js';
 import { stillIn } from '../world/roomPresence.js';
 import type { Db } from '../types.js';
 import { sendNarration } from './aiIdentity.js';
@@ -46,11 +49,16 @@ export async function postGift(client: Client, db: Db, g: GiftPost, resolve: typ
     // The narrator reads the names as they are; the plain line, when posted, has them escaped.
     const canonical = `*${lineOf(g)}*`;
     const fallback = `*${lineOf(g, plainName)}*`;
+    // What changed, on top (2026-12-21); alone when the plain line stands in. /give hands over one at a time.
+    const summary = g.item === undefined ? summarize.giveCredits(g.giver, g.recipient) : summarize.giveItem(g.giver, g.recipient, 1, g.item);
     await postNarrated(
       db, g.channelId, canonical, { kind: 'gift', keep, actorId: g.actorId, with: [g.recipientId], sceneChannel: g.channelId },
       // Pinged only if still there when it posts (review): a mention in a private room's thread can add
       // someone whose key was taken while the narrator wrote.
-      async (text) => { await sendNarration(channel, db, text === canonical ? fallback : text, stillIn(db, g.recipientId, g.channelId) ? { ping: g.recipientId } : {}); },
+      async (text) => {
+        const plain = text === canonical;
+        await sendNarration(channel, db, plain ? fallback : text, { ...(stillIn(db, g.recipientId, g.channelId) ? { ping: g.recipientId } : {}), summary, summaryOnly: plain });
+      },
       (d, _channel, c, hint) => resolve(d, g.locationId, c, hint),
     );
   } catch (err) {

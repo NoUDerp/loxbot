@@ -15,7 +15,10 @@ export async function narrationFor(
 ): Promise<string | null> {
   try {
     if (!isNarrationEnabled(db)) return null;
-    return await narrate(db, { ...hint, canonical, locationId, setting: settingFor(db, locationId) }, await getAiClients());
+    // The summary is for the post only (2026-12-21): the narrator is never given it.
+    const asked: NarrationHint = { ...hint };
+    delete asked.summary;
+    return await narrate(db, { ...asked, canonical, locationId, setting: settingFor(db, locationId) }, await getAiClients());
   } catch (err) {
     console.warn('AI narration skipped:', err);
     return null;

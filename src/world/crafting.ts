@@ -9,11 +9,16 @@ import { listRecipeItems } from '../db/repositories/recipeItems.js';
 import type { Db, RecipeRow } from '../types.js';
 
 /** A recipe's two sides in words ("2× Ferrite Ore + 1× Water Flask"), and what it makes, by name. */
-export function recipeParts(db: Db, recipeId: string): { inputs: string; outputs: string; made: string[] } {
+export function recipeParts(db: Db, recipeId: string): {
+  inputs: string; outputs: string; made: string[];
+  /** Each line as [qty, name], for a summary that escapes the names (2026-12-21). */
+  inputList: [number, string][]; outputList: [number, string][];
+} {
   const lines = listRecipeItems(db, recipeId);
   const name = (id: string) => getItemDef(db, id)?.name ?? id;
-  const part = (role: string) => lines.filter((l) => l.role === role).map((l) => `${l.qty}× ${name(l.item_id)}`).join(' + ') || '—';
-  return { inputs: part('input'), outputs: part('output'), made: lines.filter((l) => l.role === 'output').map((l) => name(l.item_id)) };
+  const list = (role: string) => lines.filter((l) => l.role === role).map((l): [number, string] => [l.qty, name(l.item_id)]);
+  const part = (role: string) => list(role).map(([q, n]) => `${q}× ${n}`).join(' + ') || '—';
+  return { inputs: part('input'), outputs: part('output'), made: lines.filter((l) => l.role === 'output').map((l) => name(l.item_id)), inputList: list('input'), outputList: list('output') };
 }
 
 export function recipeValidHere(db: Db, userId: string, recipe: RecipeRow): boolean {

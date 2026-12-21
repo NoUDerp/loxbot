@@ -107,6 +107,7 @@ import type { Command, Db } from '../types.js';
 import { removeBoard } from '../discord/departuresBoard.js';
 import { arrivalLine } from '../world/movement.js';
 import { plainName } from '../lib/plainName.js';
+import { summarize } from '../lib/changeSummary.js';
 
 export function makeRouteId(hubId: string, destId: string): string {
   return `${hubId}:${destId}`;
@@ -836,7 +837,7 @@ const gm: Command = {
           }
           try {
             const who = player.character_name;
-            await deps.announce(destId, arrivalLine(who), { kind: 'arrival', keep: [who], plain: arrivalLine(who, plainName) });
+            await deps.announce(destId, arrivalLine(who), { kind: 'arrival', keep: [who], plain: arrivalLine(who, plainName), summary: summarize.arrive(who) });
           } catch (error) {
             console.error('gm move announce failed:', error);
           }

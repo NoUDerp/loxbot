@@ -50,6 +50,14 @@ describe('beginCharter', () => {
     expect(getTransit(db, 'u1')).toMatchObject({ to_id: 'dest', method: 'charter' });
     expect(getPlayer(db, 'u1')?.current_location_id).toBeNull();
   });
+  it("the departure's summary says it's by ship (2026-12-21)", async () => {
+    const db = world();
+    const shipId = createInstance(db, 'scout', 'player', 'u1', '[]');
+    giveItem(db, { type: 'player', id: 'u1' }, 'fuel', 25, 0);
+    const summaries: unknown[] = [];
+    await beginCharter({ ...stubDeps(db), announce: async (_c, _m, hint) => { summaries.push(hint?.summary); } }, 'u1', 'dest', shipId);
+    expect(summaries).toEqual([expect.stringMatching(/^🚀 .+ → .+ · by ship$/)]);
+  });
   it('rejects with insufficient fuel and consumes nothing / starts nothing', async () => {
     const db = world();
     const shipId = createInstance(db, 'scout', 'player', 'u1', '[]');

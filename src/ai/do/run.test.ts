@@ -167,9 +167,20 @@ describe('runDo', () => {
     expect(JSON.parse(row.verdict!).stage).toBe('narrated');
   });
 
-  it('adds code-written subtext under the line', async () => {
-    const { deps } = setup({ outcome: { ...drank, subtext: 'Victory · Loot: 1× Glow Gland.' } });
-    expect((await runDo(deps)).publicPost).toMatch(/\n-# Victory · Loot: 1× Glow Gland\.$/);
+  it('what changed goes with the post: above the story, alone where the plain line stands in (2026-12-21)', async () => {
+    const S = '🥤 Kestrel drinks 1× Water Flask';
+    const story = await runDo(setup({ outcome: { ...drank, summary: S } }).deps);
+    expect(story).toMatchObject({ stage: 'narrated', summary: S });
+    expect(story.publicPost).not.toContain('🥤');
+    expect(story.summaryOnly).toBeUndefined();
+    // Narration that fails a check: the plain line, shown as the summary alone.
+    const plain = await runDo(setup({ outcome: { ...drank, summary: S }, narrator: narrator('Kestrel drinks a Water Flask and finds 900 credits.').c }).deps);
+    expect(plain).toMatchObject({ stage: 'fallback', publicPost: drank.fallbackLine, summary: S, summaryOnly: true });
+    // Nothing posted: no summary either.
+    const silent = await runDo(setup({ outcome: { ...drank, fallbackLine: undefined, summary: S }, narrator: narrator('Kestrel drinks a Water Flask and finds 900 credits.').c }).deps);
+    expect(silent).toMatchObject({ stage: 'silent', publicPost: null });
+    expect(silent.summary).toBeUndefined();
+    expect((await runDo(setup({ outcome: drank }).deps)).summary).toBeUndefined();
   });
 
   it('a profile change opens the /profile editor (2026-12-18), privately: nothing runs, nothing is narrated, nothing typed is saved', async () => {

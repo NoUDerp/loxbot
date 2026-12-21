@@ -73,10 +73,12 @@ describe('executeDoAction', () => {
     const dropped = await run('drop', { item: 'Ferrite Ore', quantity: 3 });
     expect(dropped).toMatchObject({ ok: true, privateReply: 'Dropped 3× Ferrite Ore.' });
     expect(dropped.narration?.facts).toEqual(['Kestrel drops 3× Ferrite Ore on the ground.']);
+    expect(dropped.summary).toBe('📦 Kestrel drops 3× Ferrite Ore');
     expect(carried(db, 'ferrite-ore')).toBe(1);
     const picked = await run('pick_up', { item: 'Ferrite Ore', quantity: 2 });
     expect(picked.ok).toBe(true);
     expect(picked.narration?.facts).toEqual(['Kestrel picks up 2× Ferrite Ore from the ground.']);
+    expect(picked.summary).toBe('📦 Kestrel picks up 2× Ferrite Ore');
     expect(carried(db, 'ferrite-ore')).toBe(3);
   });
 
@@ -85,19 +87,20 @@ describe('executeDoAction', () => {
     const out = await run('consume', { item: 'Water Flask', verb: 'drink' });
     expect(out.ok).toBe(true);
     expect(out.narration?.facts).toEqual(['Kestrel drinks a Water Flask.']);
+    expect(out.summary).toBe('🥤 Kestrel drinks 1× Water Flask'); // the mood change stays private
     expect(out.privateReply).toContain('😊+1');
     expect(carried(db, 'water-flask')).toBe(1);
   });
 
-  it('hunts: a win lists the loot as code-written subtext; an escape says so', async () => {
+  it('hunts: a win lists the loot in the summary; an escape says so', async () => {
     const won = await setup('abrogate-mine').run('hunt', { creature: 'Rock Mite' }, [0, 0]);
     expect(won.ok).toBe(true);
-    expect(won.subtext).toMatch(/^Victory · Loot: .*1× Glow Gland.*\.$/);
+    expect(won.summary).toMatch(/^⚔️ Kestrel defeats a Rock Mite · 🎒 .*1× Glow Gland/);
     expect(won.privateReply).toContain('You best the Rock Mite!');
     expect(won.narration?.keep).toEqual(['Kestrel', 'Rock Mite']);
     expect(won.narration?.facts[0]).toBe('Kestrel hunts a Rock Mite and kills it.');
     const escaped = await setup('abrogate-mine').run('hunt', { creature: 'Rock Mite' }, [0.99, 0.99]);
-    expect(escaped.subtext).toBe('Defeated · escaped with their life.');
+    expect(escaped.summary).toBe('🩸 Kestrel loses to a Rock Mite · escapes alive');
     expect(escaped.narration?.facts).toEqual(['Kestrel hunts a Rock Mite, loses the fight, and barely escapes alive.']);
   });
 
@@ -106,6 +109,7 @@ describe('executeDoAction', () => {
     setRespawnLocationId(db, 'main-complex');
     const out = await run('hunt', { creature: 'Rock Mite' }, [0.99, 0]);
     expect(out.narration).toBeUndefined();
+    expect(out.summary).toBeUndefined(); // the death line says it
     expect(announced).toContain(`💀 <@${ACTOR}> is slain by Rock Mite. Their corpse remains.`);
     expect(getPlayer(db, ACTOR)!.current_location_id).not.toBe('abrogate-mine');
   });
@@ -117,8 +121,10 @@ describe('executeDoAction', () => {
     expect(mined).toMatchObject({ ok: true });
     expect(mined.privateReply).toContain('~5 min');
     expect(mined.narration?.facts).toEqual(['Kestrel starts mining Ferrite Ore. It will take a while.']);
+    expect(mined.summary).toBe('⛏️ Kestrel starts mining Ferrite Ore');
     const look = await run('look', {});
     expect(look.narration).toBeUndefined();
+    expect(look.summary).toBeUndefined(); // a look changes nothing
     expect(look).toMatchObject({ publicLine: '*Kestrel looks around.*', quiet: true });
     expect(look.privateReply).toContain('**Abrogate Mine**');
     expect(look.privateReply).toContain('Creatures: Rock Mite');
@@ -140,6 +146,7 @@ describe('executeDoAction', () => {
     const out = await setup().run('roleplay', { summary: 'waves at Vael.' });
     expect(out.narration?.facts).toEqual(['Kestrel waves at Vael.', 'This is roleplay: nothing changes in the game.']);
     expect(out.privateReply).toBe(''); // the posted line says it all: no "Done." (2026-12-17)
+    expect(out.summary).toBeUndefined(); // nothing changed in the game
   });
 
   it('check (2026-12-18): the commands\' own private text, never narrated; the act itself is seen (2026-12-19)', async () => {
@@ -194,6 +201,7 @@ describe('executeDoAction', () => {
         ok: true,
         narration: { facts: ['Kestrel takes 2× Data Shard from the remains of Doran.'], keep: ['Kestrel', 'Doran'] },
         fallbackLine: '*Kestrel takes 2× Data Shard from the remains of Doran.*',
+        summary: '🪦 Kestrel takes 2× Data Shard from the remains of Doran',
         privateReply: 'You take 2× Data Shard from the remains of Doran.',
       });
       expect(carried(db, 'data-shard')).toBe(2);
@@ -210,6 +218,7 @@ describe('executeDoAction', () => {
       const out = await executeDoAction(scene, action, { movement, now: NOW, rng: () => 0.5, ask, hooks: evalHooks() });
       expect(asked).toEqual(['Take what? Data Shard (×2) | Ration Bar (×1)']);
       expect(out.privateReply).toBe('You take Ration Bar from the remains of Doran.');
+      expect(out.summary).toBe('🪦 Kestrel takes 1× Ration Bar from the remains of Doran');
       expect(carried(db, 'ration-bar')).toBe(1);
       // No answer: nothing taken.
       const none: DoAsk = { choice: async () => null, yesNo: async () => true };
@@ -232,6 +241,7 @@ describe('executeDoAction', () => {
       const out = await run('loot', { remains: 'your own remains', item: 'Hand Lamp' });
       expect(out.narration?.facts).toEqual(['Kestrel takes Hand Lamp from their own remains.']);
       expect(out.narration?.keep).toEqual(['Kestrel']); // no one else to name
+      expect(out.summary).toBe('🪦 Kestrel takes 1× Hand Lamp from their own remains');
       expect(out.privateReply).toBe('You take Hand Lamp from your own remains.');
     });
 
@@ -252,6 +262,7 @@ describe('executeDoAction', () => {
         ok: true,
         narration: { facts: ['Kestrel crafts 1× Hand Lamp from 2× Ferrite Ore.'], keep: ['Kestrel', 'Hand Lamp'] },
         fallbackLine: '*Kestrel crafts 1× Hand Lamp.*',
+        summary: '🛠️ Kestrel crafts 1× Hand Lamp · uses 2× Ferrite Ore',
         privateReply: 'You craft 1× Hand Lamp, using 2× Ferrite Ore.',
       });
       expect(carried(db, 'ferrite-ore')).toBe(2);
@@ -266,16 +277,16 @@ describe('executeDoAction', () => {
       expect(carried(db, 'hand-lamp')).toBe(2);
     });
 
-    it('pillage: a win lists the loot as code-written subtext; an escape says so; the ruin is named with "the"', async () => {
+    it('pillage: a win lists the loot in the summary; an escape says so; the ruin is named with "the"', async () => {
       const won = await world('abrogate-mine').run('pillage', { ruin: 'Old Vault' }, [0, 0]);
       expect(won).toMatchObject({
         ok: true,
         narration: { facts: ['Kestrel raids the Old Vault.', 'Kestrel comes away with what it held (listed separately).'], keep: ['Kestrel', 'Old Vault'] },
-        subtext: 'Victory · Loot: 1× Glow Gland.',
+        summary: '🏚️ Kestrel raids the Old Vault · 🎒 1× Glow Gland',
         privateReply: 'You raid the Old Vault! Loot: 1× Glow Gland.',
       });
       const escaped = await world('abrogate-mine').run('pillage', { ruin: 'Old Vault' }, [0.99, 0.99]);
-      expect(escaped).toMatchObject({ ok: true, narration: { facts: ['Kestrel raids the Old Vault, is driven off, and barely escapes alive.'] }, subtext: 'Defeated · escaped with their life.' });
+      expect(escaped).toMatchObject({ ok: true, narration: { facts: ['Kestrel raids the Old Vault, is driven off, and barely escapes alive.'] }, summary: '🩸 Kestrel is driven off from the Old Vault · escapes alive' });
     });
 
     it('pillage: a death is handled as a hunt death, with nothing narrated', async () => {

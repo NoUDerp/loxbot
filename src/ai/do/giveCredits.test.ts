@@ -95,10 +95,11 @@ describe('give_credits: run', () => {
       ok: true,
       narration: { facts: ['Kestrel hands some credits to Vael.'], keep: ['Kestrel', 'Vael'] },
       fallbackLine: '*Kestrel hands some credits to Vael.*',
+      summary: '💳 Kestrel → Vael · some credits',
       privateReply: 'You give 30 credits to Vael.',
       ping: 'vael',
     });
-    expect(JSON.stringify([out.narration, out.fallbackLine])).not.toMatch(/\d/);
+    expect(JSON.stringify([out.narration, out.fallbackLine, out.summary])).not.toMatch(/\d/);
     expect([getBalance(db, ACTOR), getBalance(db, 'vael')]).toEqual([90, 30]);
     expect(log).toEqual([]);
   });
@@ -109,6 +110,7 @@ describe('give_credits: run', () => {
     const out = await run({ person: 'Vael', amount: 5 });
     expect(out.fallbackLine).toBe('*\\[K](x) hands some credits to Vael.*');
     expect(out.narration?.keep).toEqual(['[K](x)', 'Vael']);
+    expect(out.summary).toBe('💳 \\[K](x) → Vael · some credits');
     const item = setupItem();
     item.db.prepare("UPDATE players SET character_name = '*Bold*' WHERE user_id = ?").run(ACTOR);
     expect((await item.run()).fallbackLine).toBe('*\\*Bold\\* gives Ferrite Ore to Vael.*');
