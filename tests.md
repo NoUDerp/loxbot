@@ -50,6 +50,12 @@ Legend: `[ ]` to do · fill in `PASS`/`FAIL` + notes as you go.
   "finishes mining and collects 5 Ore, but can't carry the other 15.";
   `/inventory` shows a full stack. Again with it full → "can't carry any more
   Ore: … lost". Walking off early says the same in the `/move` reply.
+- [ ] `/mine` or `/gather`, then get killed (`/gm player kill`) → no "finishes
+  mining" line comes later; `/loot` on the corpse lists what was gathered.
+- [ ] Book a seat, and once boarding opens `/gather` at the starport → it ends
+  when the shuttle leaves, and `/inventory` shows the haul.
+- [ ] `/move` away → the "who's here" list of the place you left no longer has
+  you.
 - [ ] Departure notice in the origin channel, arrival notice + roster refresh in
   the destination; a timed hop's `/move` reply gives the ETA (no DM); `/move` is refused mid-transit.
 - [ ] Blocking weather (blizzard) refuses departure/arrival; adverse weather adds

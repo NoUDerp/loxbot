@@ -10,7 +10,7 @@ import { getSession, insertSession } from '../db/repositories/miningSessions.js'
 import { getStack } from '../db/repositories/inventoryStacks.js';
 import type { MiningDeps, MiningSessionRow } from '../types.js';
 import { giveItem } from './inventory.js';
-import { reconcileMining, tickMining } from './mining.js';
+import { cancelSession, reconcileMining, tickMining } from './mining.js';
 
 const MIN = 60000;
 function world() {
@@ -54,11 +54,35 @@ describe('tickMining', () => {
     giveItem(db, { type: 'player', id: 'u1' }, 'wood', 30 - room, 0);
     defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 30 });
     upsertNode(db, 'loc1', 'wood', 100, 0);
-    insertSession(db, sess('u1', 1 * MIN));
+    insertSession(db, sess('u1', 2 * MIN));
     const { deps, announces } = stubDeps(db, 2 * MIN); // 20 gathered
     await tickMining(deps);
     expect(announces).toEqual([{ channelId: 'loc1', message: line }]);
     expect(getStack(db, 'player', 'u1', 'wood')?.quantity).toBe(30);
+  });
+  it('pays for the session, not for how late it is settled: the bot was down for hours (2026-12-21)', async () => {
+    const db = world();
+    upsertNode(db, 'loc1', 'wood', 100, 0);
+    insertSession(db, sess('u1', 3 * MIN));
+    insertSession(db, sess('u2', 1 * MIN)); // shares the first minute, then leaves the node to u1
+    const { deps } = stubDeps(db, 180 * MIN);
+    await tickMining(deps);
+    expect(getStack(db, 'player', 'u2', 'wood')?.quantity).toBe(5);
+    expect(getStack(db, 'player', 'u1', 'wood')?.quantity).toBe(25);
+  });
+  it("a harvest begun while another's end is being posted goes on (2026-12-21)", async () => {
+    const db = world();
+    upsertNode(db, 'loc1', 'wood', 100, 0);
+    insertSession(db, sess('u1', 1 * MIN));
+    insertSession(db, sess('u2', 1 * MIN));
+    const { deps } = stubDeps(db, 1 * MIN);
+    let posts = 0;
+    await tickMining({ ...deps, announce: async () => {
+      posts += 1;
+      if (posts === 1) { cancelSession(db, 'u2', 1 * MIN); insertSession(db, { ...sess('u2', 11 * MIN), started_at: 1 * MIN }); }
+    } });
+    expect(posts).toBe(2);
+    expect(getSession(db, 'u2')).toMatchObject({ ends_at: 11 * MIN });
   });
   it('does not announce a zero-yield completion', async () => {
     const db = world();

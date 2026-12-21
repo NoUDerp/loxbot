@@ -1,8 +1,9 @@
 import Database from 'better-sqlite3';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { setLocationBiome, upsertLocation } from '../db/repositories/locations.js';
-import { addBalance, createPlayer, getPlayer } from '../db/repositories/players.js';
+import { addBalance, createPlayer, getBalance, getPlayer, listActivePlayersAt } from '../db/repositories/players.js';
+import { addDiscovery } from '../db/repositories/playerDiscoveries.js';
 import { upsertEdge } from '../db/repositories/routes.js';
 import { setBiomeResource } from '../db/repositories/biomeResources.js';
 import { getStack } from '../db/repositories/inventoryStacks.js';
@@ -92,6 +93,55 @@ describe('departFor', () => {
     startSession(db, 'u1', 'gather', 'wood', 0);
     expect(await departFor(deps, 'u1', 'camp')).toMatchObject({ ok: true, harvested: 5, lost: 15 });
     expect(getStack(db, 'player', 'u1', 'wood')?.quantity).toBe(5);
+  });
+
+  describe.each([['at once', 0], ['over time', 30]])('leaving is recorded before anything is posted (2026-12-21): a move that arrives %s', (_when, seconds) => {
+    function ride() {
+      const { db, deps } = setup();
+      upsertEdge(db, 'forest', 'camp', { methods: 'walk,vehicle', vehicleSeconds: seconds, vehicleFare: 40 });
+      addBalance(db, 'u1', 100);
+      addDiscovery(db, 'u1', 'camp', 0); // a first visit would pay the drip
+      return { db, deps, before: getBalance(db, 'u1') };
+    }
+    it('a harvest tried while the departure is being posted finds them gone', async () => {
+      const { db, deps } = ride();
+      const tries: boolean[] = [];
+      await departFor({ ...deps, revokeView: async () => { tries.push(startSession(db, 'u1', 'gather', 'wood', 120_000).ok); } }, 'u1', 'camp', 'vehicle');
+      expect(tries).toEqual([false]);
+      expect(getSession(db, 'u1')).toBeUndefined();
+    });
+    it('the same ride asked for twice at once is paid for once', async () => {
+      const { db, deps, before } = ride();
+      const [a, b] = await Promise.all([departFor(deps, 'u1', 'camp', 'vehicle'), departFor(deps, 'u1', 'camp', 'vehicle')]);
+      expect([a.ok, b.ok]).toEqual([true, false]);
+      expect(getBalance(db, 'u1')).toBe(before - 40);
+    });
+    it('the list of who is there, refreshed as they go, no longer has them', async () => {
+      const { db, deps } = ride();
+      const there: string[][] = [];
+      await departFor({ ...deps, refreshPresence: async (at) => { if (at === 'forest') there.push(listActivePlayersAt(db, at).map((p) => p.character_name)); } }, 'u1', 'camp', 'vehicle');
+      expect(there).toEqual([[]]);
+    });
+  });
+
+  it('a trip whose departure could not be fully shown still arrives', async () => {
+    const { db, deps } = setup();
+    upsertEdge(db, 'forest', 'camp', { walkSeconds: 30 });
+    const scheduled: number[] = [];
+    const leaving = departFor({ ...deps, schedule: (_u, ms) => { scheduled.push(ms); }, refreshPresence: async () => { throw new Error('Missing Access'); } }, 'u1', 'camp');
+    await expect(leaving).rejects.toThrow('Missing Access');
+    expect(scheduled).toEqual([30_000]);
+  });
+
+  it("a channel Discord won't open to them: they have still arrived, and are told so", async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { db, deps, announced } = setup();
+    const r = await departFor({ ...deps, grantView: async () => { throw new Error('Missing Permissions'); } }, 'u1', 'camp');
+    expect(r).toMatchObject({ ok: true, instant: true });
+    expect(getPlayer(db, 'u1')?.current_location_id).toBe('camp');
+    expect(announced).toContain('*Vael arrives.*');
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
   });
 
   it('reports the vehicle fare only where a vehicle runs', () => {

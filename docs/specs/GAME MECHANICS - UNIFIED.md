@@ -937,18 +937,25 @@ exist is for **wanted** players — see [Ch. 17](#17-law--policing).)
   among the harvesters active during that window**. Because a node is settled at
   every join/leave, a character who stays longer participates in more windows and
   ends up with more.
-- **Weather:** your final haul is `floor(accrued × loot_modifier)`, so bad
-  weather means a smaller haul.
+- **Weather and mood:** your final haul is `floor(accrued × loot_modifier ×
+  mood factor)`, so bad weather or a low mood means a smaller haul.
+- **A session pays for its own length** (2026-12-21), even when it's settled
+  late. Before, one that ended while the bot was offline paid for the whole
+  time offline. (Someone else starting or leaving at the same node first, before
+  the bot has caught up, still adds to it.)
 - **Moving, boarding a flight or chartering your ship cancels** the session and
   deposits the partial haul, but only once they really go: a refused move, ride
   (no credits for the fare, no vehicle on that route) or charter (no fuel)
   leaves it running (2026-12-21; before, a charter never ended it). Crash-safe
   across restarts.
+- **A shuttle leaving** ends a session its passengers started after boarding,
+  and they keep the haul (2026-12-21; before, it ran on after departure).
+- **Dying** ends it too, and the haul stays on the corpse (§15).
 - **Over the max stack** (2026-12-21): what fits is kept and the rest is lost
   (not on the ground). The finish line says so ("finishes mining and collects
   5 Ore, but can't carry the other 15." / "finishes mining, but can't carry any
   more Ore: 20 lost."), as do the replies to `/move`, `/charter` and
-  their `/do`. Boarding a shuttle and `/gm player move` say nothing of the haul, as before. Before,
+  their `/do`. A shuttle, `/gm player move` and death say nothing of the haul. Before,
   such a haul was lost whole and reported as collected.
 
 ▸ **Spec/code note:** earlier specs described the shared-node split as
@@ -1073,6 +1080,9 @@ room, or both out in the place's main area ([Ch. 19](#19-private-rooms)).
 - On death, your **entire inventory moves onto a corpse** at the spot you fell,
   and you **respawn empty** at the configured **respawn location** (falling back
   to the world spawn if unset). Death is a setback, **not** imprisonment.
+- A mining or gathering session **ends at death**, and its haul (as much as they
+  could have carried) goes to the corpse with the rest (2026-12-21; before, it
+  ran on and paid out after the respawn).
 - A **corpse** is a holder that **persists until looted empty**.
 - **`/loot`** lists corpses at your location; **any co-located character may loot
   any corpse** (yours if you trek back, a rival's if you reach it first). Looting

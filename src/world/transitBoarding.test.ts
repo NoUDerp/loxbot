@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
+import { getStack } from '../db/repositories/inventoryStacks.js';
 import { applySchema } from '../db/schema.js';
 import { createPlayer } from '../db/repositories/players.js';
 import { createRoute } from '../db/repositories/transitRoutes.js';
@@ -98,7 +99,8 @@ describe('boardFlight mining session', () => {
     createFlight(db, { route_id: 'hub:dest', kind: 'scheduled', phase: 'boarding', depart_at: 1000, arrive_at: 1060 });
     const result = boardFlight(db, 'u1', 'hub:dest', 1000);
     expect(result.ok).toBe(true);
-    // session must be gone after boarding
+    // session must be gone after boarding, its haul in the pack
     expect(getSession(db, 'u1')).toBeUndefined();
+    expect(getStack(db, 'player', 'u1', 'wood')?.quantity).toBe(5);
   });
 });

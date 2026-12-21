@@ -94,7 +94,10 @@ async function departFlight(deps: TransitDeps, route: TransitRouteRow, flight: F
   // Every change to the game before the first wait on Discord: a press on the board meanwhile finds
   // no shuttle boarding, rather than a seat on one that has gone (review, 2026-12-17).
   setFlightPhase(db, route.id, 'in_flight');
-  for (const u of boarded) setPlayerLocation(db, u, null);
+  for (const u of boarded) {
+    cancelSession(db, u, deps.now()); // one started after boarding: it ran on after departure (2026-12-21)
+    setPlayerLocation(db, u, null);
+  }
   for (const u of boarded) {
     try {
       await deps.revokeView(u, route.hub_location_id);

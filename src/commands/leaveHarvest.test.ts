@@ -60,6 +60,12 @@ describe('leaving in the middle of a harvest', () => {
     expect(await lastReply(move)).toBe("You arrive at pier. You stop harvesting and pocket 4; you can't carry the other 6.");
   });
 
+  it('/move says it for a trip that takes time too', async () => {
+    upsertEdge(db, 'dock', 'pier', { walkSeconds: 30 });
+    answers = ['pier'];
+    expect(await lastReply(move)).toMatch(/^You set off for pier by walk\. .*You stop harvesting and pocket 4; you can't carry the other 6\.$/);
+  });
+
   it('/charter says it too', async () => {
     createInstance(db, 'scout', 'player', 'u1', '[]');
     answers = ['pier'];

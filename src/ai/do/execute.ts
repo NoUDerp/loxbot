@@ -284,7 +284,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
           ok: false,
           narration: { facts: [`${actor} tries to set off for ${action.place} but cannot go.`, `Why: ${why}`, `${actor} stays put.`], keep: [actor, action.place] },
           fallbackLine: `*${actor} can't set off for ${action.place}.*`,
-          privateReply: `Cannot move: ${r.reason ?? 'the way is closed'}.${shuttleHint(db, scene, action.placeId)}`,
+          privateReply: `Cannot move: ${(r.reason ?? 'the way is closed').replace(/\.$/, '')}.${shuttleHint(db, scene, action.placeId)}`,
         };
       }
       const harvest = haulNote(r);

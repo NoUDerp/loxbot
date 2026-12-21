@@ -81,12 +81,22 @@ describe('executeDoAction', () => {
     expect(carried(db, 'reed')).toBe(4);
   });
 
+  it('a move that takes time says the same, after when they arrive', async () => {
+    const { db, run } = setup();
+    upsertEdge(db, 'main-complex', 'refinery', { walkSeconds: 30 });
+    defineItem(db, { id: 'reed', name: 'Reed', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
+    setLocationBiome(db, 'main-complex', 'marsh');
+    setBiomeResource(db, { biome: 'marsh', item_id: 'reed', method: 'gather', max_amount: 100, regen_rate: 1, extraction_rate: 10, session_seconds: 600 });
+    expect(startSession(db, ACTOR, 'gather', 'reed', NOW - 60_000).ok).toBe(true);
+    expect((await run('move', { destination: 'Refinery' })).privateReply).toBe('You set off for Refinery by walk. You will arrive in about 30s. You stop harvesting and pocket 10.');
+  });
+
   it("a ride the player can't pay for: only they learn why, and the fare (2026-12-21)", async () => {
     const { db, run } = setup();
     upsertEdge(db, 'main-complex', 'refinery', { methods: 'walk,vehicle', vehicleSeconds: 10, vehicleFare: 777 });
     const out = await run('move', { destination: 'Refinery', method: 'vehicle' });
     expect(out.ok).toBe(false);
-    expect(out.privateReply).toContain('You cannot afford the fare (777).');
+    expect(out.privateReply).toBe('Cannot move: You cannot afford the fare (777).');
     expect(out.narration?.facts).toEqual(['Kestrel tries to set off for Refinery but cannot go.', "Why: the ride doesn't work out.", 'Kestrel stays put.']);
     expect(out.fallbackLine).toBe("*Kestrel can't set off for Refinery.*");
     expect(getPlayer(db, ACTOR)!.current_location_id).toBe('main-complex');

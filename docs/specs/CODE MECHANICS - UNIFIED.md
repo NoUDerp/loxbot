@@ -739,7 +739,9 @@ Pure; `now`/`rng` injected; no discord.js.
   fare via `addBalance`; compute per-method duration; returns
   `{ok,reason?,cantPay?,instant?,arriveAt?,fare?,harvested?,lost?}`, `cantPay` set when the fare is
   what stops them (its `reason` names the fare, so `execute.ts` gives the narrator
-  "the ride doesn't work out." instead); duration 0 ⇒ **instant** arrival with no
+  "the ride doesn't work out." instead); every move writes the new location, and
+  `startTransit` the transit row and timer, **before its first Discord call**
+  (2026-12-21), so nothing can start a harvest or pay a second fare in between; duration 0 ⇒ **instant** arrival with no
   transit row/timer, else `startTransit`; there is no DM — `MovementDeps` has no
   `dmUser`, and `/move` puts the ETA on its own reply), `completeTransit(...)` (relocate + `recordDiscovery` +
   **arrival** announce + presence refresh), `reconcile(deps)` (startup: finish
@@ -757,12 +759,14 @@ Pure; `now`/`rng` injected; no discord.js.
   (idle: `amount = min(max, amount + regen·Δt)`; mined: `extracted = min(amount,
   extraction·Δt)`, then each active session gets `extracted / sessions.length`),
   `availableResources`, `startSession`, `completeSession` (deposit
-  `floor(accrued × loot_modifier)`, as far as `roomFor` allows, via `giveItem`;
-  `HarvestResult.deposited`/`lost`), `cancelSession` (the same, without the
-  drip), `haulOf(result)` → `{harvested?,lost?}` (returned by
+  `floor(accrued × loot_modifier × moodFactorFor)`, as far as `roomFor` allows, via
+  `giveItem`; settled no later than the session's `ends_at`;
+  `HarvestResult.deposited`/`lost`; pays the drip for any haul, even one that
+  didn't fit), `cancelSession` (the same, without the drip), `haulOf(result)` → `{harvested?,lost?}` (returned by
   `beginTransit` and `beginCharter`), `haulNote(haul)` (the sentence `/move`,
   `/charter` and `/do` add to their reply),
-  `tickMining(deps)`, `reconcileMining(deps)`.
+  `tickMining(deps)` (completes every due session, the first to end first, then
+  posts), `reconcileMining(deps)`.
 - **crafting.ts** — `recipeValidHere`, `heldQty`, `missingInputs`,
   `availableRecipes`, `craft(db,userId,recipeId,now)` (validate location/biome/
   affordability, atomic take inputs + give outputs, no rng).
@@ -806,8 +810,8 @@ Pure; `now`/`rng` injected; no discord.js.
   starports, if you're at one), `charterCost(source,ship) = { fuel: ceil(base ×
   fuelMult), durationMs: round(flight × speedMult) }` (from the source starport),
   `beginCharter(deps,userId,destLocationId,shipInstanceId)` (validate at a
-  starport / not travelling / dest is another starport / owns ship / fuel; atomic
-  `takeItem` fuel, then end any harvest, then `startTransit`).
+  starport / not travelling / dest is another starport / owns ship / fuel; then,
+  with no wait in between, `takeItem` fuel, end any harvest and `startTransit`).
 - **transit.ts** — every `transit_routes` row is a **starport**.
   `otherStarports`, `nextDestination(db,starport)` (rotation),
   `boardingFlightForRoute`, `aboardFlight`, `shuttleRefusal` (present / active /
@@ -818,8 +822,9 @@ Pure; `now`/`rng` injected; no discord.js.
   for that destination or null, active, free, not wanted, not aboard elsewhere;
   mining cancelled for those present; bookings cleared); nowhere to fly →
   schedule rolled forward and bookings cleared; depart present passengers
-  (phase `in_flight`, locations cleared and schedule advanced before any
-  Discord call, so a board press meanwhile finds nothing boarding); arrive (with
+  (phase `in_flight`, their harvests ended with `cancelSession`, locations cleared
+  and schedule advanced before any Discord call, so a board press meanwhile finds
+  nothing boarding); arrive (with
   `recordDiscovery`) + advance rotation; announces departure/named arrival only
   when someone's aboard, refreshes presence; then `deps.refreshBoard(route.id)`),
   `reconcileTransit(deps)` (also refreshes each board).
@@ -843,6 +848,7 @@ Pure; `now`/`rng` injected; no discord.js.
   (returns evacuated users). Slug helper: `slugify` in `src/lib/ids.ts`
   (alongside `canonicalPair`).
 - **death.ts** — `killPlayer(db,userId,now)` (create corpse at current location,
+  first `cancelSession` (2026-12-21: the haul goes along), then
   move all stacks via `moveStack` + instances via `moveInstanceBetween('died')`,
   relocate to respawn (`respawn_location_id ?? spawn_location_id`); rejects
   mid-transit / no-respawn; never sets `imprisoned`; returns `{ok, corpseId,

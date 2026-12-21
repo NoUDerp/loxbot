@@ -16,6 +16,7 @@ import { setEncounterLoot } from '../db/repositories/encounterLoot.js';
 import { upsertSpawn } from '../db/repositories/encounterSpawns.js';
 import type { MovementDeps } from '../types.js';
 import { beginTransit, completeTransit } from './movement.js';
+import { giveItem } from './inventory.js';
 import { completeSession, cancelSession } from './mining.js';
 import { resolveEncounter } from './encounters.js';
 
@@ -101,6 +102,17 @@ describe('drip hooks', () => {
       const before = getBalance(db, 'u1');
       const r = completeSession(db, 'u1', 1 * MIN); // extract 10, alone
       expect(r?.deposited).toBe(10);
+      expect(getBalance(db, 'u1')).toBe(before + N);
+    });
+
+    it('grants it too when none of the haul fits: the session was still finished (2026-12-21)', () => {
+      const db = world();
+      giveItem(db, { type: 'player', id: 'u1' }, 'wood', 8, 0);
+      defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 8 });
+      upsertNode(db, 'loc1', 'wood', 100, 0);
+      insertSession(db, sess());
+      const before = getBalance(db, 'u1');
+      expect(completeSession(db, 'u1', MIN)).toMatchObject({ deposited: 0, lost: 10 });
       expect(getBalance(db, 'u1')).toBe(before + N);
     });
 
