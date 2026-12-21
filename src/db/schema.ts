@@ -146,7 +146,8 @@ CREATE TABLE IF NOT EXISTS item_defs (
   value INTEGER NOT NULL DEFAULT 0,
   kind TEXT NOT NULL DEFAULT 'material',
   is_unique INTEGER NOT NULL DEFAULT 0,
-  max_stack INTEGER NOT NULL DEFAULT 0
+  max_stack INTEGER NOT NULL DEFAULT 0,
+  weight_g INTEGER NOT NULL DEFAULT 1000
 );
 CREATE TABLE IF NOT EXISTS inventory_stacks (
   holder_type TEXT NOT NULL,
@@ -222,7 +223,8 @@ CREATE TABLE IF NOT EXISTS shop_items (
 CREATE TABLE IF NOT EXISTS ship_specs (
   item_id TEXT PRIMARY KEY,
   fuel_multiplier REAL NOT NULL,
-  speed_multiplier REAL NOT NULL
+  speed_multiplier REAL NOT NULL,
+  hold_g INTEGER NOT NULL DEFAULT 10000000
 );
 CREATE TABLE IF NOT EXISTS corpses (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -436,4 +438,9 @@ export function applySchema(db: Db): void {
   if (!routeEdgeCols.includes('walk_seconds')) db.exec('ALTER TABLE routes ADD COLUMN walk_seconds INTEGER');
   if (!routeEdgeCols.includes('vehicle_seconds')) db.exec('ALTER TABLE routes ADD COLUMN vehicle_seconds INTEGER');
   if (!routeEdgeCols.includes('vehicle_fare')) db.exec('ALTER TABLE routes ADD COLUMN vehicle_fare INTEGER');
+  // Additive migration (2026-12-21): what an item weighs (1 kg) and what a ship's hold takes (10,000 kg), in grams.
+  const itemCols = (db.prepare('PRAGMA table_info(item_defs)').all() as { name: string }[]).map((c) => c.name);
+  if (!itemCols.includes('weight_g')) db.exec('ALTER TABLE item_defs ADD COLUMN weight_g INTEGER NOT NULL DEFAULT 1000');
+  const shipCols = (db.prepare('PRAGMA table_info(ship_specs)').all() as { name: string }[]).map((c) => c.name);
+  if (!shipCols.includes('hold_g')) db.exec('ALTER TABLE ship_specs ADD COLUMN hold_g INTEGER NOT NULL DEFAULT 10000000');
 }

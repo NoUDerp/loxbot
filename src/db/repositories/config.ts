@@ -80,6 +80,20 @@ export function setVehicleFareDefault(db: Db, fare: number): void {
   setConfig(db, 'vehicle_fare_default', String(fare));
 }
 
+/** What a character can carry, in kg (2026-12-21): `base`, and `perEnergy` more for each point of Energy. */
+export function getCarryLimitKg(db: Db): { base: number; perEnergy: number } {
+  const read = (key: string, fallback: number) => {
+    const v = getConfig(db, key);
+    const n = v != null ? Number(v) : NaN;
+    return Number.isFinite(n) && n >= 0 ? n : fallback;
+  };
+  return { base: read('carry_base_kg', 200), perEnergy: read('carry_per_energy_kg', 2) };
+}
+export function setCarryLimitKg(db: Db, set: { base?: number; perEnergy?: number }): void {
+  if (set.base !== undefined) setConfig(db, 'carry_base_kg', String(set.base));
+  if (set.perEnergy !== undefined) setConfig(db, 'carry_per_energy_kg', String(set.perEnergy));
+}
+
 export const getPrisonPlanet = (db: Db) => getConfig(db, 'prison_planet');
 export const setPrisonPlanet = (db: Db, planet: string) => setConfig(db, 'prison_planet', planet);
 

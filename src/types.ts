@@ -259,10 +259,13 @@ export interface ItemDefRow {
   kind: string;
   is_unique: 0 | 1;
   max_stack: number;
+  /** What one weighs, in grams (2026-12-21); a ship's is ignored (`unitWeight`). */
+  weight_g: number;
 }
 export interface StackRow { holder_type: string; holder_id: string; item_id: string; quantity: number; }
 export interface InstanceRow { instance_id: number; item_id: string; holder_type: string; holder_id: string; history: string; }
-export interface Holder { type: 'player' | 'location' | 'corpse'; id: string; }
+/** `ship`: a ship's hold (2026-12-21), by the ship's instance id, so its cargo goes wherever the ship does. */
+export interface Holder { type: 'player' | 'location' | 'corpse' | 'ship'; id: string; }
 export interface CorpseRow { id: number; location_id: string; owner_id: string; died_at: number; }
 
 export interface BiomeResourceRow {
@@ -321,7 +324,8 @@ export interface ShopItemRow {
   last_update_at: number;
 }
 
-export interface ShipSpecRow { item_id: string; fuel_multiplier: number; speed_multiplier: number; }
+/** `hold_g`: what its hold takes, in grams (2026-12-21). */
+export interface ShipSpecRow { item_id: string; fuel_multiplier: number; speed_multiplier: number; hold_g: number; }
 
 export interface BiomeEncounterRow {
   id: string;
