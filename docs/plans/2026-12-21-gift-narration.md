@@ -40,5 +40,15 @@ narrated without the amount; ping the recipient of any gift.
 - Tests: gift poster (ping, fallback, escaping, blocklist, never throws),
   `/give` item and credit posting, line narrator (recipient profile, pronouns,
   AI-blocked, room lines, numbers), `/do` ping plumbing.
-- Paid check: not yet run. It would narrate item and credit gifts with the
-  production narrator and count plain lines, numbers and pronoun misses.
+- Paid check ($0.006, DeepSeek V4 Flash, `npm run pronoun:check -- --lines-only
+  --lines gift-item,gift-credits --workers 1`; docs/evals/2026-12-21-pronoun-check.md):
+  30 lines, an item gift and a credit gift three times under each of none,
+  they/them, she/her, xe/xem, fae/faer for every character.
+  - 29 narrated. The one plain line was right: "her" with no pronouns set.
+  - Credit gifts: 0 of 15 had a number or an amount ("a handful", "a small
+    stack" of credits).
+  - Pronouns: when one was used it was the given one, or "them" for both
+    characters together; most lines use none.
+  - Repetition: "presses … into Vael's palm" in many credit lines.
+  - A first run with 4 workers skipped 26 lines: the guard counts spend in
+    flight. `--workers` was added; 1 worker keeps a small cap accurate.

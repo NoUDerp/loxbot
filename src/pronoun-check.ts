@@ -25,7 +25,7 @@
  *   npm run pronoun:check -- --label baseline --sets none,they,she,xe,fae
  *   npm run pronoun:check -- --sets xe,fae --runs 2 --do-runs 1 --cap 0.04
  *   npm run pronoun:check -- --lines-only
- *   npm run pronoun:check -- --lines-only --lines gift-item,gift-credits   # gifts (2026-12-21)
+ *   npm run pronoun:check -- --lines-only --lines gift-item,gift-credits --workers 1 --cap 0.02   # gifts (2026-12-21)
  *
  * Writes docs/evals/<date>-pronoun-check.md (never overwriting).
  */
@@ -80,6 +80,8 @@ const numberFlag = (name: string, fallback: number) => {
 const RUNS = numberFlag('--runs', 3);
 const DO_RUNS = numberFlag('--do-runs', 2);
 const CAP = numberFlag('--cap', 0.1);
+/** Cases at once (default 4). With a small cap use 1: the guard counts what's in flight too (2026-12-21). */
+const WORKERS = numberFlag('--workers', 4);
 const dry = has('--dry');
 const linesOnly = has('--lines-only');
 const label = value('--label');
@@ -190,7 +192,7 @@ const jobs: Job[] = SETS.filter((s) => !wanted || wanted.has(s.key)).flatMap((se
 ]);
 const results: Result[] = [];
 let next = 0;
-await Promise.all(Array.from({ length: 4 }, async () => {
+await Promise.all(Array.from({ length: WORKERS }, async () => {
   while (next < jobs.length) {
     const j = jobs[next++];
     const head = { set: j.set.key, via: j.via, what: j.what };
