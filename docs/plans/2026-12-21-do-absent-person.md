@@ -40,7 +40,7 @@ about them, and picks that came to nothing keep their own replies.
 
 ## Tests and checks
 
-22 tests in `src/ai/do/run.test.ts` ("a person named who isn't here").
+20 tests in `src/ai/do/run.test.ts` ("a person named who isn't here").
 Breakage checks on the final version: 16, all caught. The rewrite after the
 review was not reviewed again.
 
