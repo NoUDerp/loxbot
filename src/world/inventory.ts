@@ -27,6 +27,31 @@ export function giveItem(db: Db, holder: Holder, itemId: string, qty: number, no
   return { ok: true };
 }
 
+/** A ship's hold, by the ship's own id. */
+export const holdOf = (shipId: number): Holder => ({ type: 'ship', id: String(shipId) });
+const isLoaded = (db: Db, shipId: number): boolean => listStacks(db, 'ship', String(shipId)).length + listInstances(db, 'ship', String(shipId)).length > 0;
+
+/** Leave a ship's cargo with whatever holds the ship, whatever it weighs: before the ship goes (2026-12-21). */
+export function emptyHold(db: Db, shipId: number): void {
+  const ship = getInstance(db, shipId);
+  if (!ship) return;
+  const hold = holdOf(shipId);
+  const to = { type: ship.holder_type, id: ship.holder_id } as Holder;
+  for (const s of listStacks(db, hold.type, hold.id)) moveStack(db, hold, to, s.item_id, s.quantity);
+  for (const i of listInstances(db, hold.type, hold.id)) moveInstance(db, i.instance_id, to.type, to.id);
+}
+
+/**
+ * Why a recipe or a shop can't have so many of an item, or null (2026-12-21): it would take a ship with cargo in its
+ * hold. An empty one of the same type is used first.
+ */
+export function loadedProblem(db: Db, holder: Holder, itemId: string, qty: number): string | null {
+  const own = listInstances(db, holder.type, holder.id).filter((i) => i.item_id === itemId);
+  const empty = own.filter((i) => !isLoaded(db, i.instance_id)).length;
+  return own.length >= qty && empty < qty ? `Empty the ${getItemDef(db, itemId)?.name ?? itemId}'s hold first.` : null;
+}
+
+/** Take items out of the world. A loaded ship goes last, and leaves its cargo with the holder. */
 export function takeItem(db: Db, holder: Holder, itemId: string, qty: number): { ok: boolean; reason?: string } {
   const def = getItemDef(db, itemId);
   if (!def) return { ok: false, reason: `No such item "${itemId}".` };
@@ -34,7 +59,10 @@ export function takeItem(db: Db, holder: Holder, itemId: string, qty: number): {
   if (def.is_unique === 1) {
     const owned = listInstances(db, holder.type, holder.id).filter((i) => i.item_id === itemId);
     if (owned.length < qty) return { ok: false, reason: 'Not enough of that item.' };
-    for (let i = 0; i < qty; i++) deleteInstance(db, owned[i].instance_id);
+    const going = [...owned.filter((i) => !isLoaded(db, i.instance_id)), ...owned.filter((i) => isLoaded(db, i.instance_id))].slice(0, qty);
+    db.transaction(() => {
+      for (const i of going) { emptyHold(db, i.instance_id); deleteInstance(db, i.instance_id); }
+    })();
     return { ok: true };
   }
   const current = getStack(db, holder.type, holder.id, itemId)?.quantity ?? 0;

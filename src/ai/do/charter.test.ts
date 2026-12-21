@@ -90,6 +90,13 @@ describe('/do charter (2026-12-18)', () => {
       .toBe('Fly your Scout to Abrogate Tavern? It uses no fuel and takes about 2 minutes.');
   });
 
+  it("counts the fuel in that ship's hold with what they carry (2026-12-21)", () => {
+    const { db, parse } = setup();
+    const run = parse({ destination: 'Abrogate Tavern' }) as RunnableAction & { kind: 'charter' };
+    giveItem(db, { type: 'ship', id: String(run.ship!.instanceId) }, 'fuel', 7, 0);
+    expect(confirmRisky(db, buildDoScene(db, ACTOR, NOW)!, run)).toBe('Fly your Scout to Abrogate Tavern? It uses 10 fuel (you have 32) and takes about 2 minutes.');
+  });
+
   it('ends a harvest at the starport and says what came of it (2026-12-21)', async () => {
     const { db, movement, parse } = setup();
     defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });

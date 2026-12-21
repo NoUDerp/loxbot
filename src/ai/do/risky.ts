@@ -4,10 +4,9 @@
  * Nothing risky runs without the player's 👍 (run.ts).
  */
 import { getBalance } from '../../db/repositories/players.js';
-import { getFuelItemId, getStealChance, getWantedDurationMs, getWantedFine } from '../../db/repositories/config.js';
-import { getStack } from '../../db/repositories/inventoryStacks.js';
+import { getStealChance, getWantedDurationMs, getWantedFine } from '../../db/repositories/config.js';
 import { getRoute } from '../../db/repositories/transitRoutes.js';
-import { charterCost } from '../../world/charter.js';
+import { charterCost, charterFuel } from '../../world/charter.js';
 import type { Db } from '../../types.js';
 import { GAMBLE_GAMES, gambleProfit } from '../../world/gambling.js';
 import { confirmCreditGift } from '../../world/trading.js';
@@ -64,9 +63,8 @@ export function confirmRisky(db: Db, scene: DoScene, run: RunnableAction): strin
       const source = getRoute(db, scene.locationId);
       if (!run.ship || !source) return null;
       const { fuel, durationMs } = charterCost(source, run.ship);
-      const fuelId = getFuelItemId(db);
-      const held = fuelId ? getStack(db, 'player', scene.userId, fuelId)?.quantity ?? 0 : 0;
-      const uses = fuel > 0 ? ` It uses ${fuel} fuel (you have ${held})` : ' It uses no fuel';
+      const { inHold, carried } = charterFuel(db, scene.userId, run.ship.instanceId);
+      const uses = fuel > 0 ? ` It uses ${fuel} fuel (you have ${inHold + carried})` : ' It uses no fuel';
       return `Fly your ${run.ship.name} to ${run.destination}?${uses} and takes about ${duration(durationMs)}.`;
     }
     // A room's thread and all said in it go; a key lets someone in (2026-12-18).

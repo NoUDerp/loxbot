@@ -4,7 +4,7 @@ import { getShopItem, listShopItems, setShopStock } from '../db/repositories/sho
 import { getShopBuyMarkup, getShopSellPayout } from '../db/repositories/config.js';
 import { getPlayer, getBalance, addBalance } from '../db/repositories/players.js';
 import { ifCarried, refuseTooHeavy } from './carry.js';
-import { giveItem, takeItem } from './inventory.js';
+import { giveItem, takeItem, loadedProblem } from './inventory.js';
 import type { Db, ShopItemRow } from '../types.js';
 
 const MS_PER_MIN = 60000;
@@ -104,6 +104,8 @@ export function sell(db: Db, userId: string, itemId: string, qty: number, now: n
   settleShopStock(db, loc, itemId, now);
   const item = getShopItem(db, loc, itemId)!;
   if (!sellAvailable(db, item)) return { ok: false, reason: 'They are not buying that here.' };
+  const loaded = loadedProblem(db, { type: 'player', id: userId }, itemId, qty);
+  if (loaded) return { ok: false, reason: loaded };
   const payout = effectiveSellPrice(db, item) * qty;
   try {
     db.transaction(() => {

@@ -5,7 +5,7 @@ import { getStack } from '../db/repositories/inventoryStacks.js';
 import { listInstances } from '../db/repositories/itemInstances.js';
 import { getRecipe, listRecipes } from '../db/repositories/recipes.js';
 import { ifCarried, kg } from './carry.js';
-import { takeItem, giveItem } from './inventory.js';
+import { takeItem, giveItem, loadedProblem } from './inventory.js';
 import { listRecipeItems } from '../db/repositories/recipeItems.js';
 import type { Db, RecipeRow } from '../types.js';
 
@@ -74,6 +74,10 @@ function craftIt(db: Db, userId: string, recipeId: string, now: number): { ok: b
   const inputs = lines.filter((l) => l.role === 'input');
   const outputs = lines.filter((l) => l.role === 'output');
   const holder = { type: 'player' as const, id: userId };
+  for (const inp of inputs) {
+    const loaded = loadedProblem(db, holder, inp.item_id, inp.qty);
+    if (loaded) return { ok: false, reason: loaded };
+  }
   try {
     db.transaction(() => {
       for (const inp of inputs) {
