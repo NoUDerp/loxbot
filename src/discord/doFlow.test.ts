@@ -463,6 +463,23 @@ describe('a newer /do stops one waiting on an answer (2026-12-21)', () => {
     expect(posts.at(-1)).toContain('Kestrel waves.');
   });
 
+  it('a list question left open (the reported case: "which of these?") ends as no answer; the new one runs', async () => {
+    const signals: AbortSignal[] = [];
+    const choice = (_q: string, _labels: string[], signal?: AbortSignal) => new Promise<number | null>((resolve) => {
+      if (signal) { signals.push(signal); signal.addEventListener('abort', () => resolve(null), { once: true }); }
+    });
+    const clarify = clients({ name: 'clarify', args: { action: 'steal', options: ['Vael', 'Doran'] }, raw: '' }, null);
+    const { deps, posts, tick } = setup({ text: 'give 100 credits to someone', ai: clarify, ask: { choice, yesNo: async () => null } });
+    const first = performDoOutcome(deps);
+    await flush();
+    tick(DO_COOLDOWN_MS + 1);
+    const second = await performDoOutcome({ ...deps, text: 'wave', ai: wave });
+    expect((await first).reply).toBe(`${TEMPLATES.timedOut}\n${TEMPLATES.superseded}`);
+    expect(signals[0].aborted).toBe(true);
+    expect(second.reply).toBe('');
+    expect(posts.at(-1)).toContain('Kestrel waves.');
+  });
+
   it("one still thinking is left alone: the new one hears it's under way", async () => {
     let think: () => void = () => {};
     const slow = clients({ name: 'roleplay', args: { summary: 'Kestrel waves.' }, raw: '' }, 'Kestrel waves.');
