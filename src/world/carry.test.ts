@@ -45,6 +45,9 @@ describe('what a character can carry', () => {
     setCarryLimitKg(db, { perEnergy: 0 });
     expect(carryLimit(db, 'u1')).toBe(80_000);
     expect(getCarryLimitKg(db)).toEqual({ base: 80, perEnergy: 0 });
+    // One that makes no sense is as if it were never set.
+    setCarryLimitKg(db, { base: -1, perEnergy: NaN });
+    expect(getCarryLimitKg(db)).toEqual({ base: 200, perEnergy: 2 });
   });
 });
 

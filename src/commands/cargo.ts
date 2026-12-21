@@ -3,9 +3,9 @@ import { askAmount } from '../discord/askAmount.js';
 import { askChoice } from '../discord/reactionPrompt.js';
 import { getDb } from '../db/connection.js';
 import { getPlayer } from '../db/repositories/players.js';
-import { cargoItems, cargoProblem, cargoShips, moveCargo, type CargoShip } from '../world/cargo.js';
+import { cargoItems, cargoProblem, cargoShips, moveCargo, SHIP_IN_SHIP, type CargoItem, type CargoShip } from '../world/cargo.js';
 import { carryLimit, fitting, kg, kgOf, unitWeight, weightOf } from '../world/carry.js';
-import { holdOf } from '../world/inventory.js';
+import { holderContents, holdOf } from '../world/inventory.js';
 import { cargoText, movedText } from '../world/playerInfo.js';
 import type { Command, TradeItem } from '../types.js';
 
@@ -43,11 +43,16 @@ const cargo: Command = {
     const timedOut = () => reply(`${load ? 'Loading' : 'Unloading'} cancelled (timed out).`).catch(() => {});
 
     // What there is to move, by ship; loading, it's the same pack for each.
-    const named = interaction.options.getString('item')?.trim().toLowerCase();
-    const contents = (ship: CargoShip) => cargoItems(db, load ? { type: 'player', id: userId } : holdOf(ship.instanceId))
-      .filter((i) => !named || i.value.toLowerCase() === named || i.name.toLowerCase() === named);
+    const named = interaction.options.getString('item')?.trim();
+    const pack = { type: 'player', id: userId } as const;
+    const all = (ship: CargoShip) => cargoItems(db, load ? pack : holdOf(ship.instanceId));
+    // A suggestion they picked is that very item; anything typed by hand is a name, in any case.
+    const exact = ships.some((s) => all(s).some((i) => i.value === named));
+    const same = (name: string) => name.toLowerCase() === named?.toLowerCase();
+    const contents = (ship: CargoShip) => all(ship).filter((i: CargoItem) => !named || (exact ? i.value === named : same(i.name)));
     const able = ships.filter((s) => contents(s).length > 0);
     if (able.length === 0) {
+      if (load && named && [...holderContents(db, pack).stacks, ...holderContents(db, pack).instances].some((i) => same(i.name))) return reply(SHIP_IN_SHIP); // all they carry but ships is cargo
       if (named) return reply(load ? "You don't have that with you." : "That isn't in the hold.");
       return reply(load ? 'You have nothing to load.' : 'Nothing is in the hold.');
     }
@@ -72,7 +77,7 @@ const cargo: Command = {
 
     let what: TradeItem | 'everything' = item?.ref ?? 'everything';
     if (item && what !== 'everything' && what.kind === 'stack') {
-      const room = load ? ship.holdG - weightOf(db, holdOf(ship.instanceId)) : carryLimit(db, userId) - weightOf(db, { type: 'player', id: userId });
+      const room = load ? ship.holdG - weightOf(db, holdOf(ship.instanceId)) : carryLimit(db, userId) - weightOf(db, pack);
       const qty = await askAmount(interaction, item.name, item.have, fitting(room, unitWeight(db, item.itemId), item.have), load ? 'fit' : undefined);
       if (qty === null) { await timedOut(); return; }
       what = { ...what, qty };

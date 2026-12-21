@@ -4,6 +4,7 @@ import {
   ChannelType,
   type GuildChannel,
   type GuildMember,
+  MessageFlags,
   PermissionFlagsBits,
   SlashCommandBuilder,
 } from 'discord.js';
@@ -104,6 +105,7 @@ import {
 } from '../ai/narration.js';
 import { formatUsd } from '../ai/spend.js';
 import { readsMessages } from '../lib/intents.js';
+import { splitForDiscord } from '../world/mapView.js';
 import type { Command, Db } from '../types.js';
 import { removeBoard } from '../discord/departuresBoard.js';
 import { arrivalLine } from '../world/movement.js';
@@ -981,7 +983,7 @@ const gm: Command = {
       }
     } else if (group === 'item') {
       if (sub === 'define') {
-        // Left out, the kind, uniqueness and weight stay as they were (2026-12-21): a ship stays a ship.
+        // What's left out stays as it was (2026-12-21): a ship stays a ship, and giving an item a weight leaves its price.
         const id = interaction.options.getString('id', true);
         const name = interaction.options.getString('name', true);
         const was = getItemDef(db, id);
@@ -989,9 +991,9 @@ const gm: Command = {
         defineItem(db, {
           id,
           name,
-          description: interaction.options.getString('description') ?? '',
-          rarity: interaction.options.getString('rarity') ?? 'common',
-          value: interaction.options.getInteger('value') ?? 0,
+          description: interaction.options.getString('description') ?? was?.description ?? '',
+          rarity: interaction.options.getString('rarity') ?? was?.rarity ?? 'common',
+          value: interaction.options.getInteger('value') ?? was?.value ?? 0,
           kind: interaction.options.getString('kind') ?? was?.kind ?? 'material',
           is_unique: (interaction.options.getBoolean('unique') ?? was?.is_unique === 1) ? 1 : 0,
           weight_g: weight === null ? undefined : toGrams(weight),
@@ -1206,7 +1208,10 @@ const gm: Command = {
       message = 'Spawn pool set.';
     }
 
-    await interaction.editReply({ content: message });
+    // A long list goes on in more messages, for the GM alone.
+    const [first, ...rest] = splitForDiscord(message);
+    await interaction.editReply({ content: first });
+    for (const content of rest) await interaction.followUp({ content, flags: MessageFlags.Ephemeral });
   },
 };
 

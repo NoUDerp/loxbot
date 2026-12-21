@@ -84,6 +84,21 @@ describe('executeDoAction', () => {
     expect(corpseContents(db, corpse).stacks).toMatchObject([{ itemId: 'data-shard', quantity: 3 }]);
   });
 
+  it('loot with nothing named asks how many, up to what they can carry, and says what stays (review)', async () => {
+    const { db } = setup();
+    const corpse = createCorpse(db, { location_id: 'main-complex', owner_id: 'doran', died_at: 0 });
+    giveItem(db, { type: 'corpse', id: String(corpse) }, 'data-shard', 9, 0);
+    setCarryLimitKg(db, { base: weightOf(db, { type: 'player', id: ACTOR }) / 1000 + 2, perEnergy: 0 });
+    const here = buildDoScene(db, ACTOR, NOW)!;
+    const action = parseDoCall({ name: 'loot', args: { remains: 'remains of Doran' }, raw: '' }, here) as RunnableAction;
+    const asked: string[] = [];
+    const ask: DoAsk = { choice: async (q, labels) => { asked.push(`${q} ${labels.join(' | ')}`); return labels.length - 1; }, yesNo: async () => true };
+    const movement: MovementDeps = { db, now: () => NOW, grantView: async () => {}, revokeView: async () => {}, announce: async () => {}, schedule: () => {}, cancel: () => {} };
+    const out = await executeDoAction(here, action, { movement, now: NOW, rng: () => 0.5, ask, hooks: evalHooks() });
+    expect(asked).toEqual(['Take what? Data Shard (×9)', 'How many Data Shard? One | As many as you can carry (2)']);
+    expect(out.privateReply).toBe("You take 2× Data Shard from the remains of Doran. You can't carry the other 7.");
+  });
+
   it('a move that ends a harvest says what was pocketed, and what could not be carried (2026-12-21)', async () => {
     const { db, run } = setup();
     defineItem(db, { id: 'reed', name: 'Reed', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
@@ -373,6 +388,14 @@ describe('executeDoAction', () => {
       });
       const escaped = await world('abrogate-mine').run('pillage', { ruin: 'Old Vault' }, [0.99, 0.99]);
       expect(escaped).toMatchObject({ ok: true, narration: { facts: ['Kestrel raids the Old Vault, is driven off, and barely escapes alive.'] }, summary: '🩸 Kestrel is driven off from the Old Vault · escapes alive' });
+    });
+
+    it('pillage: loot too heavy to take is left on the ground, and the summary says so (review)', async () => {
+      const { db, run } = world('abrogate-mine');
+      setCarryLimitKg(db, { base: 0, perEnergy: 0 });
+      const won = await run('pillage', { ruin: 'Old Vault' }, [0, 0]);
+      expect(won.summary).toBe('🏚️ Kestrel raids the Old Vault · ⬇️ left on the ground: 1× Glow Gland');
+      expect(getStack(db, 'location', 'abrogate-mine', 'glow-gland')?.quantity).toBe(1);
     });
 
     it('pillage: a death is handled as a hunt death, with nothing narrated', async () => {

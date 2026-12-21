@@ -46,7 +46,9 @@ describe('picking up', () => {
     giveItem(db, ground, 'ore', 40, 0);
     expect(pickUpStack(db, 'a', 'ore', 39)).toEqual({ ok: false, reason: "That's 195 kg, and you have room for 100 kg." });
     expect([ore(player('a')), ore(ground)]).toEqual([0, 40]);
-    expect(pickUpStack(db, 'a', 'ore', 20)).toEqual({ ok: true, qty: 20, left: 0 });
+    expect(pickUpStack(db, 'a', 'ore', 19)).toEqual({ ok: true, qty: 19, left: 0 });
+    // Full now: what stays is said, whatever number they gave.
+    expect(pickUpStack(db, 'a', 'ore', 1)).toEqual({ ok: true, qty: 1, left: 20 });
   });
   it('refuses when not even one fits', () => {
     giveItem(db, player('a'), 'ore', 20, 0);

@@ -218,8 +218,8 @@ sheet. The welcome says when this applies to you.
   - `/cargo view` shows what's in your ships, from anywhere.
   - The cargo goes where the ship goes. If you give, trade or drop the ship, or
     it's stolen or left on your corpse, whoever has it next has the cargo.
-  - A ship can't be sold to a shop or used up in a recipe until its hold is
-    empty, and a ship can't go inside a ship.
+  - A recipe can't use up a ship until its hold is empty, and a ship can't go
+    inside a ship.
 
 ### Items, gathering and crafting
 - **Your belongings:** `/inventory` lists what you carry, what it weighs and
@@ -784,8 +784,8 @@ say). A message you write there isn't posted as your character either.
      `/gm ship spec`. Its `hold:` is what the ship can carry in kg (10,000 if
      you don't say).
 
-**Changing an item later.** If you define an item again, the kind, uniqueness
-and weight you leave out stay as they were. `/gm item give` works even over a
+**Changing an item later.** If you define an item again, everything you leave
+out stays as it was, so you can set just its weight. `/gm item give` works even over a
 player's limit, and tells you when it puts them over. If you take away a ship,
 remove its type or make it something other than a ship, its cargo goes to
 whoever or wherever the ship was. You can't look into a player's hold.

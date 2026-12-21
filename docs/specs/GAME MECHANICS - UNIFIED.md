@@ -1133,8 +1133,9 @@ room, or both out in the place's main area ([Ch. 19](#19-private-rooms)).
     travelling, not imprisoned. Wanted characters can.
   - Two ships of one name read "Scout" and "Scout #2". A ship whose type has no
     stats can't fly, but its hold (10,000 kg) can still be opened.
-  - A ship can't go into a ship. A shop won't buy, and a recipe won't use, one
-    with cargo in it; an empty one of the same type goes first.
+  - A ship can't go into a ship. A recipe won't use one with cargo in it; an
+    empty one of the same type goes first. (Shops buy no ships: `/sell` lists
+    only what stacks.)
   - **The cargo stays with the ship** when it's given, traded, stolen, dropped or
     left on a corpse: whoever has the ship has it.
   - **A ship that's removed** (a GM takes it, removes its item type or makes it
@@ -1480,7 +1481,7 @@ chosen.
 | `/gm map` | `detail-threshold` |
 | `/gm starport` | `add`, `remove`, `list`, `cost`, `depart` |
 | `/gm prison` | `planet`, `cell-add`, `cell-remove`, `list` |
-| `/gm item` | `define` (`weight` in kg; a redefine keeps the kind, uniqueness and weight left out), `remove`, `list`, `give`, `take`, `carry-limit` (`base`, `per-energy`), `consumable` (set food/drink mood effect) |
+| `/gm item` | `define` (`weight` in kg; a redefine keeps all that's left out), `remove`, `list`, `give`, `take`, `carry-limit` (`base`, `per-energy`), `consumable` (set food/drink mood effect) |
 | `/gm resource` | `set`, `remove`, `list` |
 | `/gm node` | `set` |
 | `/gm recipe` | `set`, `add-input`, `add-output`, `remove`, `list` |

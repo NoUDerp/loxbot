@@ -775,10 +775,11 @@ Pure; `now`/`rng` injected; no discord.js.
   holder), `holderContents`, `moveStack`, `dropStack`,
   `moveInstanceBetween` (with history event), `dropInstance`, `pickUpInstance`.
   `takeStack` (`pickUpStack`, `lootItem`): asked for all there is, as many as fit;
-  for fewer, that many or a refusal: `Taken {ok, reason?, qty?, left?}`.
+  for fewer, that many or a refusal: `Taken {ok, reason?, qty?, left?}`; `left` is
+  what stays when there's no room for one more, whatever number was given.
   `holdOf(shipId)`, `emptyHold(db,shipId)` (cargo to whatever holds the ship),
   `loadedProblem(db,holder,itemId,qty)` (why `craft` and `sell` can't use a ship:
-  too few with empty holds).
+  too few with empty holds; no command sells a unique item yet).
 - **cargo.ts** (2026-12-21) — `cargoShips(db,userId)` (every ship on them:
   `{instanceId, name, label, holdG}`; no spec → 10,000 kg), `cargoItems(db,holder)`
   (never a ship out of a pack), `cargoItemChoices` (autocomplete), `cargoProblem`
@@ -840,7 +841,8 @@ Pure; `now`/`rng` injected; no discord.js.
     - `/trade` and `/steal` answer self and no-character first, as `/give`.
     - Tests: `src/world/tradingArea.test.ts`,
       `src/commands/giveTradeSteal.test.ts`.
-- **charter.ts** — `ownedShips`, `charterableDestinations(db,userId)` (other
+- **charter.ts** — `ownedShips` (`label` from `cargoShips`, so a ship has one name
+  in `/charter`, `/cargo` and `/do`), `charterableDestinations(db,userId)` (other
   starports, if you're at one), `charterCost(source,ship) = { fuel: ceil(base ×
   fuelMult), durationMs: round(flight × speedMult) }` (from the source starport),
   `beginCharter(deps,userId,destLocationId,shipInstanceId)` (validate at a
@@ -1023,7 +1025,8 @@ the content-safety layer (§7c) before it is posted.
   item, or words for the lot), depart, arrive), each
   `emoji first part · part · …`, names through `plainName`, counts as `2×`.
   At most `SUMMARY_MAX` (256) characters: later parts whole or left out, a
-  list (loot, craft inputs) cut after an item with "…", the first part cut at
+  list (loot, craft inputs) cut after an item with "…" (room is kept for "some
+  left on the ground" when there's more loot than fits), the first part cut at
   a space, never leaving a lone `\` (it would escape the closing `**`). Each
   name goes on one line and is cut at `NAME_MAX` (80). `fightWon`/`raidWon`
   take a `max`; `encounterFlow` passes `PRIVATE_SUMMARY_MAX` (1500), as its
@@ -1657,7 +1660,9 @@ the content-safety layer (§7c) before it is posted.
       - **Tools:** `load_ship` and `unload_ship` `{item, quantity?, ship?,
         manner?}`, two tools so that each `item` enum lists only what can go that
         way. `everything` is an enum value, never a left-out item (a forgotten
-        name would move the whole pack). `ship` only with several. `check`'s
+        name would move the whole pack); a senseless `quantity` is invalid, not
+        all; `clarify` gains `quantity` with `cargo`, for a number said before
+        the item was settled. `ship` only with several. `check`'s
         `what` and description gain `cargo` only with `ownsShip`. Both are in
         clarify's `ACTIONS`.
       - **Action:** `{kind: 'cargo', dir, item|null, quantity|null, ship|null}`.

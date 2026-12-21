@@ -83,6 +83,15 @@ describe('what changed, at a glance (2026-12-21)', () => {
     expect(summarize.arrive('K\n🎁 Vael → K · 9× Gold\n-# x')).toBe('📍 K 🎁 Vael → K · 9× Gold -# x arrives');
   });
 
+  it('a long list of loot never hides that some was left (review)', () => {
+    const loot = Array.from({ length: 16 }, (_, i): [number, string] => [1, `A Rather Long Item Name ${i}`]);
+    for (const s of [summarize.fightWon('Kestrel', 'Rock Mite', loot, loot), summarize.raidWon('Kestrel', 'Old Vault', loot, loot)]) {
+      expect(s).toMatch(/ · 🎒 1× A Rather Long Item Name 0, .*, … · ⬇️ some left on the ground$/);
+      expect([...s].length).toBeLessThanOrEqual(SUMMARY_MAX);
+    }
+    expect(summarize.fightWon('Kestrel', 'Rock Mite', [[1, 'Pelt']], loot)).toMatch(/ · 🎒 1× Pelt · ⬇️ left on the ground: 1× A Rather Long Item Name 0, .*…$/);
+  });
+
   it('a private reply may list more loot than a post (review)', () => {
     const loot = Array.from({ length: 16 }, (_, i): [number, string] => [1, `A Rather Long Item Name ${i}`]);
     expect(summarize.fightWon('Kestrel', 'Rock Mite', loot)).toMatch(/…$/);

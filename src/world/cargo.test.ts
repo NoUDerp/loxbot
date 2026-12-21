@@ -16,7 +16,7 @@ import { createTransit } from '../db/repositories/transits.js';
 import { applySchema } from '../db/schema.js';
 import type { Holder, MovementDeps } from '../types.js';
 import { cargoShips, moveCargo, settleItemType } from './cargo.js';
-import { beginCharter } from './charter.js';
+import { beginCharter, ownedShips } from './charter.js';
 import { craft } from './crafting.js';
 import { killPlayer } from './death.js';
 import { markWanted } from './law.js';
@@ -54,6 +54,16 @@ beforeEach(() => {
 function starport(id: string) {
   createRoute(db, { id, hub_location_id: id, dest_location_id: '', vehicle_channel_id: `${id}-veh`, flight_duration: 60_000, departure_interval: 600_000, boarding_window: 60_000, next_departure_at: 0 });
 }
+
+describe('ship names', () => {
+  it('/charter and /cargo call a ship the same, though one of the name cannot fly (review)', () => {
+    defineItem(db, { id: 'wreck', name: 'Scout', description: '', rarity: 'common', value: 1, kind: 'ship', is_unique: 1 });
+    db.prepare('DELETE FROM item_instances').run();
+    const [grounded, flies] = ['wreck', 'scout'].map((id) => createInstance(db, id, 'player', 'u1', '[]'));
+    expect(cargoShips(db, 'u1').map((s) => [s.instanceId, s.label])).toEqual([[grounded, 'Scout'], [flies, 'Scout #2']]);
+    expect(ownedShips(db, 'u1').map((s) => [s.instanceId, s.label])).toEqual([[flies, 'Scout #2']]);
+  });
+});
 
 describe('moving cargo', () => {
   it('loads and unloads part of a stack, and a unique item with its history', () => {

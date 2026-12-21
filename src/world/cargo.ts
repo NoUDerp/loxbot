@@ -35,20 +35,22 @@ export interface CargoItem { value: string; label: string; name: string; itemId:
 /** What there is to move from a pack or a hold; never a ship out of a pack. */
 export function cargoItems(db: Db, from: Holder): CargoItem[] {
   const { stacks, instances } = holderContents(db, from);
+  const cargo = (i: { itemId: string }) => from.type === 'ship' || getItemDef(db, i.itemId)?.kind !== 'ship';
   return [
-    ...stacks.map((s): CargoItem => ({ value: `stack:${s.itemId}`, label: `${s.name} (×${s.quantity})`, name: s.name, itemId: s.itemId, have: s.quantity, ref: { kind: 'stack', itemId: s.itemId, qty: s.quantity } })),
-    ...instances.filter((i) => from.type === 'ship' || getItemDef(db, i.itemId)?.kind !== 'ship')
+    ...stacks.filter(cargo).map((s): CargoItem => ({ value: `stack:${s.itemId}`, label: `${s.name} (×${s.quantity})`, name: s.name, itemId: s.itemId, have: s.quantity, ref: { kind: 'stack', itemId: s.itemId, qty: s.quantity } })),
+    ...instances.filter(cargo)
       .map((i): CargoItem => ({ value: `instance:${i.instanceId}`, label: `${i.name} (unique)`, name: i.name, itemId: i.itemId, have: 1, ref: { kind: 'instance', instanceId: i.instanceId } })),
   ];
 }
 
-/** Suggestions for `/cargo`'s `item:`: their pack, or what's in all their ships together. */
+/** Suggestions for `/cargo`'s `item:`: their pack, or what's in any of their ships. */
 export function cargoItemChoices(db: Db, userId: string, dir: string, typed: string): { name: string; value: string }[] {
   const from: Holder[] = dir === 'load' ? [{ type: 'player', id: userId }] : cargoShips(db, userId).map((s) => holdOf(s.instanceId));
-  const found = new Map<string, CargoItem>();
+  const found = new Map<string, CargoItem & { ships: number }>();
   for (const i of from.flatMap((h) => cargoItems(db, h))) {
-    const have = i.have + (found.get(i.value)?.have ?? 0);
-    found.set(i.value, { ...i, have, label: i.ref.kind === 'stack' ? `${i.name} (×${have})` : i.label });
+    const ships = (found.get(i.value)?.ships ?? 0) + 1;
+    // Not added up: an amount is taken from one ship.
+    found.set(i.value, { ...i, ships, label: ships > 1 ? `${i.name} (in ${ships} ships)` : i.label });
   }
   return [...found.values()]
     .filter((i) => i.name.toLowerCase().includes(typed.trim().toLowerCase()) && i.value.length <= 100) // Discord's limit
@@ -63,6 +65,8 @@ export function cargoProblem(db: Db, userId: string): string | null {
   const at = player?.state === 'active' ? player.current_location_id : null;
   return at && getRoute(db, at) ? null : "You must be at a starport to reach a ship's hold.";
 }
+
+export const SHIP_IN_SHIP = "A ship can't be loaded into a ship.";
 
 export interface Moved { name: string; qty: number }
 export interface CargoResult { ok: boolean; reason?: string; moved: Moved[]; left: Moved[] }
@@ -106,7 +110,7 @@ export function moveCargo(db: Db, userId: string, shipId: number, dir: 'load' | 
 
     const item = items.find((i) => (what.kind === 'stack' ? i.ref.kind === 'stack' && i.itemId === what.itemId : i.ref.kind === 'instance' && i.ref.instanceId === what.instanceId));
     if (!item) {
-      if (load && what.kind === 'instance' && cargoShips(db, userId).some((s) => s.instanceId === what.instanceId)) return refused("A ship can't be loaded into a ship.");
+      if (load && what.kind === 'instance' && cargoShips(db, userId).some((s) => s.instanceId === what.instanceId)) return refused(SHIP_IN_SHIP);
       return refused(load ? "You don't have that with you." : "That isn't in the hold.");
     }
     const want = what.kind === 'stack' ? what.qty : 1;
@@ -117,7 +121,9 @@ export function moveCargo(db: Db, userId: string, shipId: number, dir: 'load' | 
       return refused(load ? `That's ${kg(unit * want)}, and the hold has room for ${kg(Math.max(0, room()))}.` : tooHeavy(unit * want, room()));
     }
     move(item, fit);
-    return { ok: true, moved: [{ name: item.name, qty: fit }], left: fit < want ? [{ name: item.name, qty: want - fit }] : [] };
+    // Said whenever there's no room for one more, whatever number they gave.
+    const stays = fitting(room(), unit, 1) ? 0 : item.have - fit;
+    return { ok: true, moved: [{ name: item.name, qty: fit }], left: stays > 0 ? [{ name: item.name, qty: stays }] : [] };
   })();
 }
 

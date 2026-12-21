@@ -28,9 +28,11 @@ async function run(group: string, sub: string, options: Record<string, unknown> 
     member: { permissions: { has: () => true }, roles: { cache: new Map() } },
     options: { getSubcommandGroup: () => group, getSubcommand: () => sub, getString: get, getNumber: get, getInteger: get, getBoolean: get, getUser: () => ({ id: 'u1' }), getChannel: get },
     editReply: async (o: { content: string }) => { said.push(o.content); },
+    followUp: async (o: { content: string; flags?: number }) => { more.push(o); },
   } as never);
   return said.at(-1);
 }
+let more: { content: string; flags?: number }[] = [];
 
 type Opt = { name: string; min_value?: number; max_value?: number; required?: boolean; options?: Opt[] };
 const option = (group: string, sub: string, name: string) => (gm.data.toJSON() as unknown as { options: Opt[] }).options
@@ -48,6 +50,13 @@ describe('/gm item define', () => {
     expect(getItemDef(db, 'ore')?.weight_g).toBe(0);
     expect(await run('item', 'define', { id: 'rag', name: 'Rag' })).toBe('Item defined: Rag, 1 kg.');
   });
+  it('a redefine keeps all that is left out, so giving an item a weight changes nothing else (review)', async () => {
+    await run('item', 'define', { id: 'ore', name: 'Ore', description: 'Raw and red.', rarity: 'rare', value: 50 });
+    await run('item', 'define', { id: 'ore', name: 'Ore', weight: 5 });
+    expect(getItemDef(db, 'ore')).toMatchObject({ description: 'Raw and red.', rarity: 'rare', value: 50, weight_g: 5_000 });
+    await run('item', 'define', { id: 'ore', name: 'Ore', value: 0, rarity: 'common' });
+    expect(getItemDef(db, 'ore')).toMatchObject({ description: 'Raw and red.', rarity: 'common', value: 0 });
+  });
   it('a redefine keeps the weight, kind and uniqueness that are left out', async () => {
     await run('item', 'define', { id: 'scout', name: 'Scout', kind: 'ship', unique: true, weight: 9 });
     expect(await run('item', 'define', { id: 'scout', name: 'Scout II' })).toBe('Item defined: Scout II, a ship (weighs nothing).');
@@ -56,6 +65,18 @@ describe('/gm item define', () => {
     expect(getItemDef(db, 'scout')).toMatchObject({ kind: 'gear', is_unique: 0, weight_g: 3_000 });
     await run('item', 'define', { id: 'new', name: 'New' });
     expect(getItemDef(db, 'new')).toMatchObject({ kind: 'material', is_unique: 0 });
+  });
+});
+
+describe('/gm item list', () => {
+  it('a list too long for one message goes on in more, for the GM alone (review)', async () => {
+    for (let i = 0; i < 70; i++) await run('item', 'define', { id: `item-${i}`, name: `A Rather Long Item Name ${i}` });
+    more = [];
+    const first = await run('item', 'list');
+    expect(more.length).toBeGreaterThan(0);
+    for (const part of [first!, ...more.map((m) => m.content)]) expect(part.length).toBeLessThanOrEqual(2000);
+    expect([first, ...more.map((m) => m.content)].join('\n').split('\n')).toHaveLength(70);
+    expect(more.every((m) => m.flags === 64)).toBe(true);
   });
 });
 

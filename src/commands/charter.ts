@@ -35,7 +35,7 @@ const charter: Command = {
 
     let shipId = ships[0].instanceId;
     if (ships.length > 1) {
-      const picked = await askChoice(interaction, 'Which ship?', ships.map((s) => ({ label: s.name, value: s.instanceId })), { private: true });
+      const picked = await askChoice(interaction, 'Which ship?', ships.map((s) => ({ label: s.label, value: s.instanceId })), { private: true });
       if (picked === null) { await timedOut(); return; }
       shipId = picked;
     }

@@ -94,9 +94,24 @@ describe('/cargo load', () => {
   });
   it('the most that fits is said for the hold, not for them', async () => {
     giveItem(db, me, 'ore', 50, 0);
-    await run('load', { item: 'stack:ore' }, 'As many as fit (40)');
+    expect(await run('load', { item: 'stack:ore' }, 'As many as fit (40)')).toBe('Loaded onto your Scout: 40× Ore. No room in the hold for the rest: 10× Ore.');
     expect(asked[0].labels).toEqual(['One', 'Half (25)', 'As many as fit (40)']);
     expect(ore(hold())).toBe(40);
+  });
+  it('a suggestion picked is that very item, though another is spelt the same but for its case (review)', async () => {
+    defineItem(db, { id: 'ORE', name: 'Old Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
+    giveItem(db, me, 'ORE', 3, 0);
+    giveItem(db, me, 'ore', 3, 0);
+    expect(await run('load', { item: 'stack:ore', amount: 3 })).toBe('Loaded onto your Scout: 3× Ore.');
+    expect(await run('load', { item: 'stack:ORE', amount: 3 })).toBe('Loaded onto your Scout: 3× Old Ore.');
+  });
+  it('a ship is no cargo: named, it says so; of a type that is not unique, it is not offered (review)', async () => {
+    expect(await run('load', { item: 'scout' })).toBe("A ship can't be loaded into a ship.");
+    defineItem(db, { id: 'skiff', name: 'Skiff', description: '', rarity: 'common', value: 1, kind: 'ship', is_unique: 0 });
+    giveItem(db, me, 'skiff', 2, 0);
+    expect(await run('load')).toBe('You have nothing to load.');
+    expect(await run('load', { item: 'Skiff' })).toBe("A ship can't be loaded into a ship.");
+    expect(await run('load', { item: 'Saw' })).toBe("You don't have that with you.");
   });
   it('with two ships asks which', async () => {
     const second = createInstance(db, 'scout', 'player', 'u1', '[]');
@@ -136,7 +151,7 @@ describe('/cargo load', () => {
 describe('/cargo unload', () => {
   it('asks what is in the hold, and how many they can carry', async () => {
     giveItem(db, hold(), 'ore', 40, 0);
-    expect(await run('unload', {}, 'Ore (×40)', 'As many as you can carry (20)')).toBe('Unloaded from your Scout: 20× Ore.');
+    expect(await run('unload', {}, 'Ore (×40)', 'As many as you can carry (20)')).toBe('Unloaded from your Scout: 20× Ore. Too heavy to carry, so still in the hold: 20× Ore.');
     expect(asked[0]).toMatchObject({ question: 'Unload what?', labels: ['Everything', 'Ore (×40)'], descriptions: ['As much as you can carry', '200 kg'] });
     expect([ore(me), ore(hold())]).toEqual([20, 20]);
   });
@@ -191,8 +206,16 @@ describe('autocomplete for item:', () => {
     const saw = createInstance(db, 'saw', 'player', 'u1', '[]');
     for (const s of [ship, second]) giveItem(db, hold(s), 'fuel', 5, 0);
     expect(await offered('load')).toEqual([{ name: 'Ore (×4)', value: 'stack:ore' }, { name: 'Saw (unique)', value: `instance:${saw}` }]);
-    expect(await offered('unload')).toEqual([{ name: 'Fuel (×10)', value: 'stack:fuel' }]);
+    // Not added up: an amount is taken from one ship (review).
+    expect(await offered('unload')).toEqual([{ name: 'Fuel (in 2 ships)', value: 'stack:fuel' }]);
     expect(await offered('load', 'sA')).toEqual([{ name: 'Saw (unique)', value: `instance:${saw}` }]);
     expect(getInstance(db, saw)?.holder_type).toBe('player');
+  });
+  it('leaves out an item Discord could not send back: an id over 100 characters', async () => {
+    const long = 'x'.repeat(100);
+    defineItem(db, { id: long, name: 'Longwinded', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
+    giveItem(db, me, long, 1, 0);
+    giveItem(db, me, 'ore', 1, 0);
+    expect(await offered('load')).toEqual([{ name: 'Ore (×1)', value: 'stack:ore' }]);
   });
 });

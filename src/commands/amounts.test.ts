@@ -89,7 +89,7 @@ describe('/pickup', () => {
   it('shows what each weighs, and asks how many privately: it gives away what they can carry', async () => {
     giveItem(db, { type: 'location', id: 'dock' }, 'ore', 40, 0);
     createInstance(db, 'anvil', 'location', 'dock', '[]');
-    expect(await run(pickup, null, 'Ore (×40)', 'As many as you can carry (20)')).toBe('Picked up 20× Ore.');
+    expect(await run(pickup, null, 'Ore (×40)', 'As many as you can carry (20)')).toBe("Picked up 20× Ore. You can't carry the other 20.");
     expect(asked[0]).toMatchObject({ question: 'Pick up what?', descriptions: ['5 kg each', '60 kg'], private: false });
     expect(amountQuestion()).toMatchObject({ labels: ['One', 'As many as you can carry (20)'], private: true });
   });
@@ -97,6 +97,16 @@ describe('/pickup', () => {
     giveItem(db, { type: 'location', id: 'dock' }, 'ore', 40, 0);
     expect(await run(pickup, 40, 'Ore (×40)')).toBe("Picked up 20× Ore. You can't carry the other 20.");
     expect(await run(pickup, 7, 'Ore (×20)')).toBe("Cannot pick up: That's 35 kg, and you have room for 0 kg.");
+  });
+  it('with room for just one, takes it without asking and says why no more (review)', async () => {
+    giveItem(db, { type: 'player', id: 'u1' }, 'ore', 19, 0);
+    giveItem(db, { type: 'location', id: 'dock' }, 'ore', 40, 0);
+    expect(await run(pickup, null, 'Ore (×40)')).toBe("Picked up Ore. You can't carry the other 39.");
+  });
+  it('says nothing of the rest while there is room for more of it', async () => {
+    giveItem(db, { type: 'location', id: 'dock' }, 'ore', 40, 0);
+    expect(await run(pickup, 19, 'Ore (×40)')).toBe('Picked up 19× Ore.');
+    expect(await run(pickup, 1, 'Ore (×21)')).toBe("Picked up Ore. You can't carry the other 20.");
   });
   it('with room for none, says so without asking', async () => {
     giveItem(db, { type: 'player', id: 'u1' }, 'ore', 20, 0);

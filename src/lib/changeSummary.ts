@@ -15,8 +15,8 @@ export const PRIVATE_SUMMARY_MAX = 1500;
 export const NAME_MAX = 80;
 
 type Count = readonly [qty: number, name: string];
-/** A list part: kept whole, or as many items as fit and "…". */
-interface List { prefix: string; items: string[]; sep: string }
+/** A list part: kept whole, or as many items as fit and "…". `short` is said if not one fits, and room is kept for it. */
+interface List { prefix: string; items: string[]; sep: string; short?: string }
 type Part = string | List;
 
 const len = (s: string) => [...s].length;
@@ -51,15 +51,18 @@ function fitPart(p: Part, room: number): string | null {
   const tail = `${p.sep}…`;
   let kept = 0;
   while (kept < p.items.length && len(p.prefix + p.items.slice(0, kept + 1).join(p.sep) + tail) <= room) kept++;
-  return kept ? p.prefix + p.items.slice(0, kept).join(p.sep) + tail : null;
+  if (kept) return p.prefix + p.items.slice(0, kept).join(p.sep) + tail;
+  return p.short && len(p.short) <= room ? p.short : null;
 }
 
 const line = (emoji: string, first: string, ...rest: Part[]) => lineWithin(SUMMARY_MAX, emoji, first, ...rest);
 
 function lineWithin(max: number, emoji: string, first: string, ...rest: Part[]): string {
   let out = cutHead(`${emoji} ${first}`, max);
-  for (const p of rest) {
-    const fitted = fitPart(p, max - len(out) - 3);
+  const reserved = (p: Part) => (typeof p === 'string' || !p.short ? 0 : Math.min(len(p.short), len(p.prefix + p.items.join(p.sep))) + 3);
+  for (const [i, p] of rest.entries()) {
+    const later = rest.slice(i + 1).reduce((sum, q) => sum + reserved(q), 0);
+    const fitted = fitPart(p, max - len(out) - 3 - later);
     if (fitted === null) break;
     out += ` · ${fitted}`;
   }
@@ -68,8 +71,8 @@ function lineWithin(max: number, emoji: string, first: string, ...rest: Part[]):
 
 /** What was taken, and what was too heavy to take (2026-12-21), which lies there for anyone. */
 const loot = (drops: readonly Count[], left: readonly Count[]): Part[] => {
-  const list = (prefix: string, items: readonly Count[]): Part[] => (items.length ? [{ prefix, items: items.map(counted), sep: ', ' }] : []);
-  const parts = [...list('🎒 ', drops), ...list('⬇️ left on the ground: ', left)];
+  const list = (prefix: string, items: readonly Count[], short?: string): Part[] => (items.length ? [{ prefix, items: items.map(counted), sep: ', ', short }] : []);
+  const parts = [...list('🎒 ', drops), ...list('⬇️ left on the ground: ', left, '⬇️ some left on the ground')];
   return parts.length ? parts : ['🎒 no loot'];
 };
 

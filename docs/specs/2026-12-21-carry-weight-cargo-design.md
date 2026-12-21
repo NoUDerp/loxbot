@@ -66,7 +66,8 @@ around by using a different command.
 - Every item has a weight in kg, set by a GM: 0 to 100,000, to 0.01 kg, **1 kg
   if not set**. Redefining an item keeps its weight, kind and uniqueness when
   they're left out (today a left-out kind or `unique` is reset, which would
-  quietly turn a ship into a material).
+  quietly turn a ship into a material). *(In review: it keeps the description,
+  rarity and value too, as setting a weight would otherwise reset a price to 0.)*
 - Ships and credits weigh nothing.
 - The per-item limit goes: its GM option is removed and old values are ignored.
 

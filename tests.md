@@ -1318,7 +1318,8 @@ narration`, except where a step says on.
 - [ ] After the update, `/inventory` shows a weight per item and "… of 300 kg" (at
   Energy 50); `/gm item list` shows 1 kg for items from before.
 - [ ] `/gm item define id:ore name:Ore weight:5`, again without `weight` → still 5
-  kg. The same with a ship: its kind and uniqueness stay.
+  kg; with only a new weight, its price, rarity and description stay. The same with a
+  ship: its kind and uniqueness stay.
 - [ ] `/gm item carry-limit base:50 per-energy:1` → `/inventory` says 100 kg at
   Energy 50. `/play rest` raises Energy → the limit rises with it. Set it back.
 - [ ] Over the limit (`/gm item give`: works, and says they're over): `/buy`,
@@ -1343,7 +1344,8 @@ narration`, except where a step says on.
   rest of the cargo came along.
 - [ ] Give a loaded ship away → the other player's `/cargo view` shows the cargo.
   Die with one → whoever loots the ship has the cargo.
-- [ ] `/sell` or `/craft` with a loaded ship → "Empty the Scout's hold first."
+- [ ] `/craft` something that uses up a ship, with yours loaded → "Empty the Scout's
+  hold first."
 - [ ] `/gm item take` a loaded ship → its cargo is in their pack.
 - [ ] `/do load my ore onto the ship` → "📦 A loads 40× Ore · onto their Scout", a
   story under it, and only you're told what didn't fit. `/do stow everything` → "their

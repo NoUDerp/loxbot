@@ -269,6 +269,7 @@ export function doTools(scene: DoScene): ToolSpec[] {
         action: { type: 'string', enum: tools.map((t) => t.name).filter((t) => (ACTIONS as string[]).includes(t)), description: 'The action they want' },
         options: { type: 'array', items: { type: 'string' }, minItems: 2, description: 'The candidate names, exactly as listed for that action' },
         verb: { type: 'string', enum: ['eat', 'drink'], description: 'For consume only' },
+        ...(scene.cargo ? { quantity: { type: 'integer', minimum: 1, description: 'For load_ship and unload_ship only: how many, if they said a number' } } : {}),
       }, ['action', 'options']),
     },
     {
@@ -417,8 +418,12 @@ function resolve(scene: DoScene, name: string, a: Record<string, unknown>): DoAc
       const dir = name === 'load_ship' ? 'load' as const : 'unload' as const;
       const item = norm(a.item) === EVERYTHING ? null : pick(dir === 'load' ? c.loadable : c.stowed, a.item);
       if (item === undefined) return { kind: 'invalid', reason: 'unknown item' };
+      // No number is all of it; one that makes no sense isn't.
+      const all = a.quantity === undefined || a.quantity === null || ['', 'all', EVERYTHING].includes(norm(a.quantity));
+      const quantity = all ? null : amount(a.quantity);
+      if (item && !all && quantity === null) return { kind: 'invalid', reason: 'unusable quantity' };
       const able = cargoShipsFor(scene, dir, item);
-      const cargo = (ship: SceneCargoShip | null): DoAction => withManner({ kind: 'cargo', dir, item, quantity: item ? amount(a.quantity) : null, ship });
+      const cargo = (ship: SceneCargoShip | null): DoAction => withManner({ kind: 'cargo', dir, item, quantity: item ? quantity : null, ship });
       if (c.ships.length > 1 && text(a.ship)) {
         const label = pick(c.ships.map((s) => ({ name: s.label })), a.ship)?.name;
         return label ? cargo(c.ships.find((s) => s.label === label)!) : { kind: 'invalid', reason: 'unknown ship' };
@@ -510,7 +515,7 @@ export function parseDoCall(call: ToolCall | undefined, scene: DoScene): DoActio
   if (!ACTIONS.includes(action) || !Array.isArray(call.args.options)) return { kind: 'invalid', reason: 'unusable clarify' };
   const seen = new Set<string>();
   const options = (call.args.options as unknown[])
-    .map((o) => resolve(scene, action, { [ARG[action]!]: o, verb: call.args!.verb }))
+    .map((o) => resolve(scene, action, { [ARG[action]!]: o, verb: call.args!.verb, ...(action === 'load_ship' || action === 'unload_ship' ? { quantity: call.args!.quantity } : {}) }))
     .filter((o) => o.kind !== 'invalid' && !seen.has(JSON.stringify(o)) && seen.add(JSON.stringify(o)));
   if (options.length === 0) return { kind: 'invalid', reason: 'clarify named nothing real' };
   // Even one real option is asked about: the model wasn't sure, so the player decides.

@@ -105,7 +105,7 @@ export function moveStack(db: Db, from: Holder, to: Holder, itemId: string, qty:
   return { ok: true };
 }
 
-/** What taking from a stack did: how many were taken, and how many of those asked for were too heavy and stay. */
+/** What taking from a stack did: how many were taken, and how many stay because they have no room for even one more. */
 export interface Taken { ok: boolean; reason?: string; qty?: number; left?: number }
 
 /**
@@ -119,7 +119,7 @@ export function takeStack(db: Db, from: Holder, userId: string, itemId: string, 
   const fit = qty === have ? howManyFit(db, userId, itemId, qty) : qty;
   const take = fit || qty; // none fit: tried whole, for the refusal's numbers
   const r = ifCarried(db, [userId], () => moveStack(db, from, { type: 'player', id: userId }, itemId, take), refuseTooHeavy);
-  return r.ok ? { ok: true, qty: take, left: qty - take } : r;
+  return r.ok ? { ok: true, qty: take, left: howManyFit(db, userId, itemId, 1) ? 0 : have - take } : r;
 }
 
 export function dropStack(db: Db, userId: string, itemId: string, qty: number): { ok: boolean; reason?: string } {

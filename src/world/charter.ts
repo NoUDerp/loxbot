@@ -6,6 +6,7 @@ import { getRoute, listStarports } from '../db/repositories/transitRoutes.js';
 import { getTransit } from '../db/repositories/transits.js';
 import { getStack } from '../db/repositories/inventoryStacks.js';
 import { getFuelItemId } from '../db/repositories/config.js';
+import { cargoShips } from './cargo.js';
 import { holdOf, takeItem } from './inventory.js';
 import { canBoardTransit } from './prison.js';
 import { cancelSession, haulOf, type Haul } from './mining.js';
@@ -16,18 +17,21 @@ export interface OwnedShip {
   instanceId: number;
   itemId: string;
   name: string;
+  /** "Scout", "Scout #2": as /cargo names them, so one name is one ship everywhere. */
+  label: string;
   fuelMultiplier: number;
   speedMultiplier: number;
 }
 
 export function ownedShips(db: Db, userId: string): OwnedShip[] {
+  const labels = new Map(cargoShips(db, userId).map((s) => [s.instanceId, s.label]));
   const ships: OwnedShip[] = [];
   for (const inst of listInstances(db, 'player', userId)) {
     const def = getItemDef(db, inst.item_id);
     if (!def || def.kind !== 'ship') continue;
     const spec = getShipSpec(db, inst.item_id);
     if (!spec) continue;
-    ships.push({ instanceId: inst.instance_id, itemId: inst.item_id, name: def.name, fuelMultiplier: spec.fuel_multiplier, speedMultiplier: spec.speed_multiplier });
+    ships.push({ instanceId: inst.instance_id, itemId: inst.item_id, name: def.name, label: labels.get(inst.instance_id) ?? def.name, fuelMultiplier: spec.fuel_multiplier, speedMultiplier: spec.speed_multiplier });
   }
   return ships;
 }

@@ -119,7 +119,9 @@ describe('/do load and unload: what is read from the call', () => {
     expect(parse('load_ship', { item: 'everything' })).toMatchObject({ kind: 'cargo', dir: 'load', item: null, quantity: null, ship });
     expect(parse('load_ship', { item: 'ferrite ore' })).toMatchObject({ kind: 'cargo', dir: 'load', item: { display: 'Ferrite Ore' }, quantity: null, ship });
     expect(parse('load_ship', { item: 'Ferrite Ore', quantity: 3, manner: 'grunting' })).toMatchObject({ quantity: 3, manner: 'grunting' });
-    expect(parse('load_ship', { item: 'Ferrite Ore', quantity: 'lots' })).toMatchObject({ quantity: null });
+    expect(parse('load_ship', { item: 'Ferrite Ore', quantity: 'all' })).toMatchObject({ quantity: null });
+    // A number that makes no sense is never taken to mean all of it (review).
+    for (const quantity of [0, -2, 2.5, '0', 'half']) expect(parse('load_ship', { item: 'Ferrite Ore', quantity })).toEqual({ kind: 'invalid', reason: 'unusable quantity' });
     expect(parse('unload_ship', { item: 'Data Shard', quantity: 2 })).toMatchObject({ kind: 'cargo', dir: 'unload', item: { display: 'Data Shard' }, quantity: 2, ship });
     // Nothing named is never taken to mean everything, and each side has its own things.
     expect(parse('load_ship', {})).toEqual({ kind: 'invalid', reason: 'unknown item' });
@@ -233,13 +235,13 @@ describe('/do load and unload: what happens, and who reads what', () => {
 
 describe('/do load and unload through the whole flow', () => {
   const SAFE: SafetyClassifier = { name: 's', complete: (async () => 'SAFE') as Completer };
-  async function flow(w: ReturnType<typeof setup>, call: { name: string; args: Record<string, unknown> }, pick: number | null) {
+  async function flow(w: ReturnType<typeof setup>, call: { name: string; args: Record<string, unknown> }, pick: number | null, typed = 'load it up') {
     const asked: string[] = [];
     const executed: RunnableAction[] = [];
     const interpreter = (async () => null) as Completer;
     interpreter.withTools = async () => ({ text: null, calls: [{ ...call, raw: '' }], moderated: false });
     const r = await runDo({
-      db: w.db, scene: w.scene(), now: NOW, text: 'load it up', voice: 'The Curious',
+      db: w.db, scene: w.scene(), now: NOW, text: typed, voice: 'The Curious',
       interpreter, narrator: (async () => null) as Completer, classifiers: [SAFE],
       ask: { choice: async (q, labels) => { asked.push(`${q} ${labels.join(' | ')}`); return pick; }, yesNo: async (q) => { asked.push(q); return true; } },
       execute: async (a) => { executed.push(a); return { ok: true, privateReply: 'done' }; },
@@ -274,6 +276,25 @@ describe('/do load and unload through the whole flow', () => {
     const out = await flow(w, { name: 'clarify', args: { action: 'load_ship', options: ['Ferrite Ore', 'Data Shard', 'everything'] } }, 2);
     expect(out.asked).toEqual(['Load which? Ferrite Ore (×4) | Data Shard (×2) | Everything']);
     expect(out.executed).toMatchObject([{ kind: 'cargo', dir: 'load', item: null }]);
+  });
+
+  it('a number they said is kept when which item has to be asked (review)', async () => {
+    const w = setup();
+    giveItem(w.db, PACK, 'data-shard', 40, NOW);
+    expect(w.params('clarify')!.properties.quantity).toMatchObject({ type: 'integer' });
+    expect(setup(0).params('clarify')!.properties.quantity).toBeUndefined();
+    const out = await flow(w, { name: 'clarify', args: { action: 'load_ship', options: ['Ferrite Ore', 'Data Shard'], quantity: 10 } }, 1);
+    expect(out.executed).toMatchObject([{ kind: 'cargo', item: { display: 'Data Shard' }, quantity: 10 }]);
+  });
+
+  it("a thing in the hold is never read as the person it's named after (review)", async () => {
+    const w = setup();
+    setPlayerLocation(w.db, 'doran', PORT);
+    defineItem(w.db, { id: 'idol', name: 'Doran Idol', description: '', rarity: 'rare', value: 1, kind: 'gear', is_unique: 0 });
+    giveItem(w.db, holdOf(w.ids[0]), 'idol', 1, NOW);
+    const call = { name: 'unload_ship', args: { item: 'Doran Idol' } };
+    expect((await flow(w, call, 0, 'move the Doran Idol out of the hold')).r.others ?? []).toEqual([]);
+    expect((await flow(w, call, 0, 'move the Doran Idol out of the hold for Doran')).r.others).toEqual(['doran']);
   });
 });
 

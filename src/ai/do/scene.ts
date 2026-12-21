@@ -42,7 +42,7 @@ export interface ScenePerson { name: string; userId: string; label: string; want
  */
 export interface SceneRemains { label: string; corpseId: number; owner: string; own: boolean; items: SceneItem[] }
 /** One of the player's own ships; `label` is what the model picks (numbered when two share a name). */
-export type SceneShip = OwnedShip & { label: string };
+export type SceneShip = OwnedShip;
 /** A ship whose hold can be reached here (2026-12-21), and what's in it: each item under its name in `SceneCargo.stowed`. */
 export interface SceneCargoShip { instanceId: number; name: string; label: string; hold: SceneItem[] }
 /** What can go into the holds here, and all that is in them (an item in two ships once, with how many in both). */
@@ -225,8 +225,8 @@ function charterAt(db: Db, userId: string): DoScene['charter'] {
   if (ships.length === 0 || dests.length === 0) return undefined;
   return {
     destinations: uniqueNames(dests.map((d) => ({ id: d.id, name: starportName(db, d.id) })), (d) => d.name),
-    // Two of the same ship read "Scout" and "Scout #2"; `name` stays the game's.
-    ships: uniqueNames(ships.map((sh) => ({ name: sh.name, sh })), (x) => x.name).map((x) => ({ ...x.sh, label: x.name })),
+    // Two of the same ship read "Scout" and "Scout #2", as /cargo names them; `name` stays the game's.
+    ships,
   };
 }
 
