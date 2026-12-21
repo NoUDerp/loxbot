@@ -1,6 +1,6 @@
 # Terms of Service — loxbot
 
-**Last updated: 2026-12-19**
+**Last updated: 2026-12-21**
 
 > **Fill in the placeholders** in `[BRACKETS]` before publishing. This is a
 > plain-language template tailored to how loxbot works — it is **not legal
@@ -82,7 +82,7 @@ You agree not to:
   violence isn't reported to them; graphic gore is simply left out of what's
   posted.)
 
-**`/do`.** While a server has AI narration on (the default), `/do` (or `/me`, its other name) lets you describe what your
+**`/do`.** While a server has AI narration on (the default), `/do` (or `/i`, its other name) lets you describe what your
 character does in your own words. An AI picks the matching game action and
 narrates the result; the game itself decides every outcome. `/rp` and
 `/roleplay` do the same for roleplay only, and turn down a game action. What you type is
@@ -136,7 +136,7 @@ controlled by the Server operator. This includes:
   imprisonment/"wanted" status and related logs such as theft and accusation
   records);
 - if AI narration is on, a **30-day log** of what the AI was asked to write and
-  what it wrote — including what you type into `/do`, `/me`, `/rp` or `/roleplay` — with the safety checks'
+  what it wrote — including what you type into `/do`, `/i`, `/rp` or `/roleplay` — with the safety checks'
   results, and of 🚩 reports;
 - if AI narration is on, a **one-day record** of the lines the narrator
   posted in each place, shown to the narrator so it carries on the scene (not

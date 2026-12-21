@@ -258,7 +258,7 @@ describe('performDo', () => {
 });
 
 describe('an empty /do: the guide (2026-12-19)', () => {
-  it('/do and /me: where you are, then the guide with what you can do here; no AI, nothing posted, no wait used', async () => {
+  it('/do and /i: where you are, then the guide with what you can do here; no AI, nothing posted, no wait used', async () => {
     const { db, deps, posts } = setup();
     const out = performDoGuide(db, ACTOR, 'do', NOW);
     const scene = buildDoScene(db, ACTOR, NOW)!;

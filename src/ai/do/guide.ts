@@ -13,7 +13,7 @@ import { TEMPLATES } from './prompts.js';
 import type { DoScene } from './scene.js';
 import { doTools } from './tools.js';
 
-/** `/do` and `/me` do anything; `/rp` and `/roleplay` only roleplay. */
+/** `/do` and `/i` do anything; `/rp` and `/roleplay` only roleplay. */
 export type DoMode = 'do' | 'rp';
 
 /**
@@ -69,22 +69,22 @@ export function asksForGuide(text: string): boolean {
   return !WORDS.test(text) || /^\s*help\s*[.!?]*\s*$/i.test(text);
 }
 
-/** The guide, terse, with the limits from the settings; for `/do` and `/me`, what can be done here (when at a place). */
+/** The guide, terse, with the limits from the settings; for `/do` and `/i`, what can be done here (when at a place). */
 export function doGuide(db: Db, mode: DoMode, scene: DoScene | null): string {
-  const limits = `• Up to ${PLAYER_TEXT_MAX_CHARS} characters. One at a time, then a ${DO_COOLDOWN_MS / 1000}-second pause, shared by \`/do\`, \`/me\`, \`/rp\` and \`/roleplay\`; and at most ${getNarrationPlayerHourly(db)} an hour.`;
+  const limits = `• Up to ${PLAYER_TEXT_MAX_CHARS} characters. One at a time, then a ${DO_COOLDOWN_MS / 1000}-second pause, shared by \`/do\`, \`/i\`, \`/rp\` and \`/roleplay\`; and at most ${getNarrationPlayerHourly(db)} an hour.`;
   const words = '• Your words are never posted: the narrator writes what others see.';
   if (mode === 'rp') {
     return [
       '**How `/rp` and `/roleplay` work**',
       'Say what your character does, e.g. `/rp leans on the rail and hums`. It is narrated as roleplay: nothing changes in the game.',
-      '• Anything that is a game action (moving, buying, hunting…) is turned down: use `/do` or `/me` for that.',
+      '• Anything that is a game action (moving, buying, hunting…) is turned down: use `/do` or `/i` for that.',
       words,
       limits,
     ].join('\n');
   }
   return [
-    '**How `/do` and `/me` work**',
-    'Say what your character does, in your own words, e.g. `/do head to the refinery` or `/me sharpens a knife by the fire`.',
+    '**How `/do` and `/i` work**',
+    'Say what your character does, in your own words, e.g. `/do head to the refinery` or `/i sharpen a knife by the fire`.',
     '• A game action (moving, buying, hunting…) happens for real; anything else is narrated as roleplay.',
     '• `/rp` and `/roleplay` only roleplay: they never do a game action.',
     words,

@@ -77,7 +77,7 @@ export function channelPoster(channels: { fetch(id: string): Promise<unknown> },
 const MESSAGE_MAX = 2000;
 
 /**
- * An empty `/do` (2026-12-19): for `/do` and `/me`, where you are (the look
+ * An empty `/do` (2026-12-19): for `/do` and `/i`, where you are (the look
  * around it always gave), then the guide; for `/rp` and `/roleplay`, the guide.
  * No AI, nothing posted, no wait used.
  */

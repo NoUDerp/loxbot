@@ -467,7 +467,7 @@ location you currently occupy.
     look someone over, use a private room, check your things, change your
     profile…), ending "or roleplay anything else". No names, and never the
     AI's own explanation. The same reply serves off-limits requests.
-  - **The guide (2026-12-19).** `/do` (or `/me`) with no text, only
+  - **The guide (2026-12-19).** `/do` (or `/i`) with no text, only
     punctuation, or just "help" gives, privately, the look around and a short
     guide: what the commands do, `/rp`, that words are never posted, 👍/👎 for
     risky actions, the limits from this server's settings (500 characters,
@@ -480,11 +480,11 @@ location you currently occupy.
     game actions, looking around, the checks, the profile editor, a game
     action with bad details) is turned down privately before any question or
     anything runs: "That reads as a game action (eat or drink), so `/rp` won't
-    do it. Use `/do` or `/me` for that." A refusal says "That isn't something
+    do it. Use `/do` or `/i` for that." A refusal says "That isn't something
     you can roleplay here." (no list). Roleplay is narrated as `/do` narrates
     it. They share `/do`'s gate, pause and hourly share; with no text, the
     `/rp` guide. `/ai audit` marks them "/rp".
-  - **Limits:** one `/do` at a time (a `/me`, `/rp` or `/roleplay` counts as a `/do`), then a 15-second pause; each `/do` uses one
+  - **Limits:** one `/do` at a time (an `/i`, `/rp` or `/roleplay` counts as a `/do`), then a 15-second pause; each `/do` uses one
     of the same narration allowances as above. Stopped only by the pause, or
     by your last `/do` still running, the reply (2026-12-17) quotes your words
     with a **Try again** button: pressed any time in the next 2 minutes, it
@@ -677,7 +677,7 @@ location you currently occupy.
   character isn't is refused before it runs: only they see "Your character
   isn't here, so nothing was done. They're at #place." ("They're travelling."
   in transit). Nothing changes, not even which room they're in. The actions:
-  `/do`, `/me`, `/rp`, `/roleplay`, `/look`, `/move`, `/give`, `/trade`,
+  `/do`, `/i`, `/rp`, `/roleplay`, `/look`, `/move`, `/give`, `/trade`,
   `/steal`, `/accuse`, `/apprehend`, `/buy`, `/sell`, `/pickup`, `/drop`,
   `/eat`, `/drink`, `/mine`, `/gather`, `/hunt`, `/loot`, `/pillage`,
   `/craft`, `/play`, `/payfine`, `/charter`, `/room`. The rest (`/inventory`,
@@ -1145,7 +1145,7 @@ room, or both out in the place's main area ([Ch. 19](#19-private-rooms)).
   or the room locks while its owner is away, you're back in the main area,
   and stay there: a key given back, or the owner returning, doesn't put you
   back in. Enter again, or act in its thread.
-- **What follows the room:** `/do`, `/me`, `/rp`, `/roleplay` and `/look`.
+- **What follows the room:** `/do`, `/i`, `/rp`, `/roleplay` and `/look`.
   - **People:** only people in the same room are there. In the main area,
     only those not in a room are.
   - **Lines:** narration and the small grey lines post in the room's thread.
@@ -1186,7 +1186,7 @@ room, or both out in the place's main area ([Ch. 19](#19-private-rooms)).
     accusation is the exception: it's announced where the two are, in the
     room's thread for a room, by `/accuse` or `/do`;
   - the pinned "who is here" list.
-- **Typed in a room you can't be in:** a `/do`, `/me`, `/rp`, `/roleplay`,
+- **Typed in a room you can't be in:** a `/do`, `/i`, `/rp`, `/roleplay`,
   `/look`, `/give`, `/trade`, `/steal`, `/accuse` or `/apprehend` typed in a
   room's thread when you can't be in that room is turned down privately. That covers no key, a locked
   room, or another place. It isn't run in the main area instead.
@@ -1275,7 +1275,7 @@ chosen.
 | `/profile` | Change species, origin and demeanor (picked from the server's lists; each saves at once) and, through the Edit Character form, name, pronouns, bio and portrait (2026-12-17) |
 | `/register name species` | Fallback character creation (no bio/traits/nickname) |
 | `/do text:<…>` | Say what your character does in your own words; the AI picks one game action (risky ones ask you first) and narrates it (when narration is on) |
-| `/me text:<…>` | Another name for `/do` (2026-12-19): the same text, code, limits and per-player wait (a `/me` counts as a `/do`). Discord's own built-in `/me` (italic text, no bot) also shows in the list |
+| `/i text:<…>` | Another name for `/do` (2026-12-21): the same text, code, limits and per-player wait (an `/i` counts as a `/do`). It replaced `/me` (2026-12-19): Discord's own built-in `/me` (italic text, no bot) showed beside it, and players picked the wrong one |
 | `/rp text:<…>`, `/roleplay text:<…>` | `/do` for roleplay only (2026-12-19): a game action is turned down, pointing to `/do`; shares `/do`'s limits and wait. `text` is optional on all four: none gives the guide |
 | `/move` | Travel to a linked location; choose walk (free) or vehicle (fare) where allowed |
 | `/map` | Your fog-of-war map (private reply) |
