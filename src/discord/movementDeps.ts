@@ -22,9 +22,10 @@ export function buildMovementDeps(client: Client, db: Db): MovementDeps {
         await channel.send(signAsAI(db, message)).catch(() => {});
         return;
       }
-      // A hinted line is narration (AI-written or the plain line standing in): a card, pings blocked.
+      // A hinted line is narration (AI-written or the plain line standing in): a card, pings blocked. The plain line
+      // goes out with names escaped, when the hint has that version (2026-12-21).
       await postNarrated(db, channelId, message, hint, async (text) => {
-        await sendNarration(channel, db, text);
+        await sendNarration(channel, db, text === message && hint.plain ? hint.plain : text);
       });
     },
     schedule(userId, delayMs, run) {

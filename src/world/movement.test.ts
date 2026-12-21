@@ -126,8 +126,23 @@ describe('narration hints', () => {
     await beginTransit(deps, 'u1', '2');
     const hints = vi.mocked(deps.announce).mock.calls.map(([channel, , hint]) => [channel, hint]);
     expect(hints).toEqual([
-      ['1', { kind: 'departure', keep: ['Loxen', 'abrogate-mine'], actorId: 'u1' }],
-      ['2', { kind: 'arrival', keep: ['Loxen'], actorId: 'u1' }],
+      ['1', { kind: 'departure', keep: ['Loxen', 'abrogate-mine'], actorId: 'u1', plain: '*Loxen departs for abrogate-mine.*' }],
+      ['2', { kind: 'arrival', keep: ['Loxen'], actorId: 'u1', plain: '*Loxen arrives.*' }],
+    ]);
+  });
+
+  it('the narrator gets the name as typed; the plain line posted in its place has it escaped (2026-12-21)', async () => {
+    const deps = makeDeps(1000);
+    deps.db.prepare("UPDATE players SET character_name = '**Lox** [x]' WHERE user_id = 'u1'").run();
+    upsertEdge(deps.db, '1', '2', { methods: 'walk', walkSeconds: 0 });
+    await beginTransit(deps, 'u1', '2');
+    upsertEdge(deps.db, '2', '9', { methods: 'walk', walkSeconds: 30 });
+    await beginTransit(deps, 'u1', '9');
+    const sent = vi.mocked(deps.announce).mock.calls.map(([, message, hint]) => [message, hint?.plain, hint?.keep]);
+    expect(sent).toEqual([
+      ['***Lox** [x] departs for abrogate-mine.*', '*\\*\\*Lox\\*\\* \\[x] departs for abrogate-mine.*', ['**Lox** [x]', 'abrogate-mine']],
+      ['***Lox** [x] arrives.*', '*\\*\\*Lox\\*\\* \\[x] arrives.*', ['**Lox** [x]']],
+      ['***Lox** [x] departs, heading to kepler-dock.*', '*\\*\\*Lox\\*\\* \\[x] departs, heading to kepler-dock.*', ['**Lox** [x]', 'kepler-dock']],
     ]);
   });
 });

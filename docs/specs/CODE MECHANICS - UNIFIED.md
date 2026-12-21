@@ -932,6 +932,15 @@ the content-safety layer (§7c) before it is posted.
   `actorId` (Discord user id) names the player whose action caused the line —
   set by movement and the hunt/pillage flow, absent for weather — for the
   per-player limits.
+- **Escaped arrival and departure lines (2026-12-21).** `NarrationHint.plain?`:
+  the line to post when it isn't narrated, the canonical's words with names
+  escaped. `buildMovementDeps().announce` sends `hint.plain` in place of the
+  canonical (`text === message`, narration off or the plain line standing in);
+  the narrator still gets the canonical, names as typed. `movement.ts` writes
+  each line twice through a `Shown` function (`asTyped` / `plainName`):
+  `startTransit`'s and `arriveInstantly`'s departures, and `arrivalLine(who,
+  n?)` (exported; `/gm player move` uses it too). `arriveFlight`
+  (`transit.ts`), never narrated, escapes its passengers' names directly.
 - **Gifts (2026-12-21).** `NarrationKind` gains `'gift'`; `NarrationHint` gains
   `with?: string[]` (other characters the event involves: `narrate` adds their
   `profileForPrompt` after the actor's and their pronouns to `givenPronouns`)
@@ -941,8 +950,9 @@ the content-safety layer (§7c) before it is posted.
   name hits `profileTextProblem` or the channel can't be sent to; else
   `postNarrated` with `*itemGiftLine*` or `*creditGiftLine*` (no amount) as the
   canonical and `narratedOrStatic` resolved against the place. The plain line
-  is sent with the names escaped (`plainName` from `src/ai/do/visible.ts`:
-  `escapeMarkdown` plus `[`); `/do`'s gift `fallbackLine`s use it too. Never
+  is sent with the names escaped (`plainName`, `src/lib/plainName.ts` since
+  2026-12-21, re-exported by `src/ai/do/visible.ts`: `escapeMarkdown` plus
+  `[`); `/do`'s gift `fallbackLine`s use it too. Never
   throws. `/give` calls it after a successful gift, with where the giver is
   (`areaChannel`, read before the reply's await). `sendNarration(channel, db,
   text, {ping?})` puts `<@ping>` in the message's content (above the card, or

@@ -14,6 +14,7 @@ import { clearBookings, listBookings } from '../db/repositories/shuttleBookings.
 import { cancelSession } from './mining.js';
 import { lockOwnerRooms, unlockOwnerRooms } from './rooms.js';
 import type { Db, FlightRow, TransitDeps, TransitRouteRow } from '../types.js';
+import { plainName } from '../lib/plainName.js';
 
 /** All starports other than the given one (a shuttle's possible destinations). */
 export function otherStarports(db: Db, starportId: string): TransitRouteRow[] {
@@ -130,7 +131,8 @@ async function arriveFlight(deps: TransitDeps, route: TransitRouteRow): Promise<
     }
   }
   if (passengers.length > 0) {
-    const names = passengers.map((u) => getPlayer(db, u)?.character_name ?? 'A traveler').join(', ');
+    // Never narrated, so the names are escaped here: none shows as formatting (2026-12-21).
+    const names = passengers.map((u) => plainName(getPlayer(db, u)?.character_name ?? 'A traveler')).join(', ');
     try {
       await deps.announce(route.dest_location_id, `A shuttle arrives, carrying ${names}.`);
     } catch (error) {

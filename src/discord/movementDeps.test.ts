@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { buildMovementDeps } from './movementDeps.js';
 import { NARRATION_COLOR } from './aiIdentity.js';
+import { setConfig } from '../db/repositories/config.js';
 
 describe('buildMovementDeps timer registry', () => {
   it('runs a scheduled callback, and cancel stops it', () => {
@@ -37,7 +38,7 @@ describe('buildMovementDeps announce', () => {
       ...(embedLinks === null ? {} : { guild: { members: { me } }, permissionsFor: () => ({ has: () => embedLinks }) }),
     };
     const client = { channels: { fetch: vi.fn(async () => channel) }, users: { fetch: vi.fn() } } as never;
-    return { deps: buildMovementDeps(client, db), send };
+    return { deps: buildMovementDeps(client, db), send, db };
   }
 
   it('sends a narratable line as a narration card, with pings blocked at the Discord level', async () => {
@@ -57,6 +58,24 @@ describe('buildMovementDeps announce', () => {
       content: '**The Curious** · *Vael arrives.*',
       allowedMentions: { parse: [] },
     }));
+  });
+
+  it("posts the hint's plain line, names escaped, when the line isn't narrated (2026-12-21)", async () => {
+    const { deps, send } = setup();
+    // No AI client: the static line stands in, and the escaped one is posted.
+    await deps.announce('c3', '**Kes** arrives.*', { kind: 'arrival', keep: ['*Kes'], plain: '*\\*Kes arrives.*' });
+    await vi.waitFor(() => expect(send).toHaveBeenCalledWith({
+      embeds: [{ color: NARRATION_COLOR, description: '*\\*Kes arrives.*' }],
+      allowedMentions: { parse: [] },
+    }));
+  });
+
+  it("narration off: the plain line too; a hint without one posts the line as given", async () => {
+    const { deps, send, db } = setup();
+    setConfig(db, 'narration_enabled', '0');
+    await deps.announce('c4', '**Kes** arrives.*', { kind: 'arrival', keep: ['*Kes'], plain: '*\\*Kes arrives.*' });
+    await deps.announce('c4', '*Vael arrives.*', { kind: 'arrival', keep: ['Vael'] });
+    expect(send.mock.calls.map(([p]) => (p as { embeds: { description: string }[] }).embeds[0].description)).toEqual(['*\\*Kes arrives.*', '*Vael arrives.*']);
   });
 
   it('leaves game-written lines without a hint able to mention players', async () => {
