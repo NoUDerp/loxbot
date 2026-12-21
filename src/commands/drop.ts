@@ -1,5 +1,7 @@
 import { SlashCommandBuilder } from 'discord.js';
+import { askAmount } from '../discord/askAmount.js';
 import { askChoice } from '../discord/reactionPrompt.js';
+import { countedItem } from '../lib/amountChoices.js';
 import { getDb } from '../db/connection.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { dropInstance, dropStack, holderContents } from '../world/inventory.js';
@@ -7,7 +9,8 @@ import type { Command } from '../types.js';
 
 const drop: Command = {
   actsInWorld: true,
-  data: new SlashCommandBuilder().setName('drop').setDescription('Drop an item at your current location.'),
+  data: new SlashCommandBuilder().setName('drop').setDescription('Drop an item at your current location.')
+    .addIntegerOption((o) => o.setName('amount').setDescription('How many (asked if you leave it out)').setMinValue(1)),
   async execute(interaction) {
     const db = getDb(interaction.guildId!);
     const userId = interaction.user.id;
@@ -31,10 +34,15 @@ const drop: Command = {
       return;
     }
     const [kind, ref] = picked.split(':');
-    const result = kind === 'instance'
-      ? dropInstance(db, userId, Number(ref), Date.now())
-      : dropStack(db, userId, ref, 1);
-    await interaction.editReply({ content: result.ok ? 'Dropped.' : `Cannot drop: ${result.reason}`, components: [] });
+    const stack = stacks.find((s) => s.itemId === ref);
+    const name = stack?.name ?? instances.find((i) => String(i.instanceId) === ref)?.name ?? 'the item';
+    const qty = kind === 'stack' ? await askAmount(interaction, name, stack?.quantity ?? 1) : 1;
+    if (qty === null) {
+      await interaction.editReply({ content: 'Drop cancelled (timed out).', components: [] }).catch(() => {});
+      return;
+    }
+    const result = kind === 'instance' ? dropInstance(db, userId, Number(ref), Date.now()) : dropStack(db, userId, ref, qty);
+    await interaction.editReply({ content: result.ok ? `Dropped ${countedItem(qty, name)}.` : `Cannot drop: ${result.reason}`, components: [] });
   },
 };
 

@@ -49,6 +49,9 @@ export const kg = (grams: number): string => `${(grams / 1000).toLocaleString('e
 /** Said to the player alone: it gives away how much they carry. */
 export const tooHeavy = (adds: number, room: number): string => `That's ${kg(adds)}, and you have room for ${kg(Math.max(0, room))}.`;
 
+/** The usual refusal, for the one who takes it. */
+export const refuseTooHeavy = (_userId: string, adds: number, room: number): { ok: false; reason: string } => ({ ok: false, reason: tooHeavy(adds, room) });
+
 class TooHeavy extends Error {
   constructor(readonly userId: string, readonly adds: number, readonly room: number) { super('too heavy'); }
 }

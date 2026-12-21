@@ -19,7 +19,7 @@ import { craft, recipeParts } from '../../world/crafting.js';
 import { corpseContents, lootItem } from '../../world/death.js';
 import { applyEncounterDeath, lootLine, resolveEncounter } from '../../world/encounters.js';
 import { resolveGamble } from '../../world/gambling.js';
-import { dropInstance, dropStack, holderContents, pickUpInstance, pickUpStack } from '../../world/inventory.js';
+import { dropInstance, dropStack, holderContents, pickUpInstance, pickUpStack, type Taken } from '../../world/inventory.js';
 import { accuse, apprehend, getWantedStatus, paidFineText, payFine } from '../../world/law.js';
 import { lookAt, noticedYou, noticeLine, shouldPostNotice, type LookSeen } from '../../world/look.js';
 import { buy, sell, shopListing } from '../../world/market.js';
@@ -32,7 +32,9 @@ import { GAME_NAME, TRADE_ANSWER_MS } from './risky.js';
 import type { DoScene, SceneItem } from './scene.js';
 import type { CheckWhat, DoAction } from './tools.js';
 import { mayShowAct, plainName, visibleLine, type VisibleAct } from './visible.js';
+import { amountChoices, cantCarryRest, countedItem as counted } from '../../lib/amountChoices.js';
 import { summarize } from '../../lib/changeSummary.js';
+import { howManyFit } from '../../world/carry.js';
 
 export interface DoOutcome {
   /** Whether the game carried the action out. */
@@ -108,7 +110,6 @@ export interface ExecuteContext {
   hooks: DoHooks;
 }
 
-const counted = (n: number, name: string) => (n > 1 ? `${n}× ${name}` : name);
 /** What players read: the game's own name, not the model's unique label. */
 const shown = (i: SceneItem) => i.display;
 const article = (name: string) => (/^[aeiou]/i.test(name) ? `an ${name}` : `a ${name}`);
@@ -116,7 +117,7 @@ const article = (name: string) => (/^[aeiou]/i.test(name) ? `an ${name}` : `a ${
 const the = (name: string) => (/^the\s/i.test(name) ? name : `the ${name}`);
 const minutes = (ms: number) => `~${Math.max(1, Math.round(ms / 60_000))} min`;
 
-function moveItem(ctx: ExecuteContext, userId: string, item: SceneItem, quantity: number, dir: 'pick_up' | 'drop') {
+function moveItem(ctx: ExecuteContext, userId: string, item: SceneItem, quantity: number, dir: 'pick_up' | 'drop'): Taken {
   const db = ctx.movement.db;
   if (item.ref.kind === 'instance') return dir === 'pick_up' ? pickUpInstance(db, userId, item.ref.instanceId, ctx.now) : dropInstance(db, userId, item.ref.instanceId, ctx.now);
   return dir === 'pick_up' ? pickUpStack(db, userId, item.ref.itemId, quantity) : dropStack(db, userId, item.ref.itemId, quantity);
@@ -301,15 +302,17 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
     case 'pick_up':
     case 'drop': {
       const r = moveItem(ctx, userId, action.item, action.quantity, action.kind);
-      const what = counted(action.item.ref.kind === 'instance' ? 1 : action.quantity, shown(action.item));
+      // Fewer than asked for when not all fit (2026-12-21): everyone reads what was taken, only they read the rest.
+      const qty = action.item.ref.kind === 'instance' ? 1 : r.qty ?? action.quantity;
+      const what = counted(qty, shown(action.item));
       const verb = action.kind === 'pick_up' ? 'picks up' : 'drops';
       if (!r.ok) return { ok: false, privateReply: `Cannot ${action.kind === 'pick_up' ? 'pick up' : 'drop'}: ${r.reason ?? 'not possible'}` };
       return {
         ok: true,
         narration: { facts: [`${actor} ${verb} ${what} ${action.kind === 'pick_up' ? 'from the ground' : 'on the ground'}.`], keep: [actor, shown(action.item)] },
         fallbackLine: `*${actor} ${verb} ${what}.*`,
-        summary: summarize[action.kind === 'pick_up' ? 'pickUp' : 'drop'](actor, action.item.ref.kind === 'instance' ? 1 : action.quantity, shown(action.item)),
-        privateReply: `${action.kind === 'pick_up' ? 'Picked up' : 'Dropped'} ${what}.`,
+        summary: summarize[action.kind === 'pick_up' ? 'pickUp' : 'drop'](actor, qty, shown(action.item)),
+        privateReply: `${action.kind === 'pick_up' ? 'Picked up' : 'Dropped'} ${what}.${cantCarryRest(r.left)}`,
       };
     }
     case 'consume': {
@@ -491,19 +494,17 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
     case 'look':
       return seen({ ok: true, privateReply: describeScene(scene) }, { kind: 'look' });
     case 'loot': {
-      // As /loot: no item named, the player picks from what the remains hold now, one at a time.
+      // As /loot: no item named, the player picks from what the remains hold now, and how many (2026-12-21).
       const corpseId = action.remains.corpseId;
       let ref: TradeItem;
-      let what: string;
-      let taken: [number, string];
+      let name: string;
       if (action.item) {
         ref = tradeItem(action.item, action.quantity);
-        what = amountOf(action.item, action.quantity);
-        taken = [action.item.ref.kind === 'instance' ? 1 : action.quantity, shown(action.item)];
+        name = shown(action.item);
       } else {
         const { stacks, instances } = corpseContents(db, corpseId);
         const options = [
-          ...stacks.map((st) => ({ label: `${st.name} (×${st.quantity})`, name: st.name, ref: { kind: 'stack', itemId: st.itemId, qty: 1 } as TradeItem })),
+          ...stacks.map((st) => ({ label: `${st.name} (×${st.quantity})`, name: st.name, ref: { kind: 'stack', itemId: st.itemId, qty: st.quantity } as TradeItem })),
           ...instances.map((i) => ({ label: `${i.name} (unique)`, name: i.name, ref: { kind: 'instance', instanceId: i.instanceId } as TradeItem })),
         ];
         if (options.length === 0) return { ok: false, privateReply: 'That corpse is empty.' };
@@ -511,19 +512,26 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
         const chosen = picked === null ? undefined : options[picked];
         if (!chosen) return { ok: false, privateReply: 'You leave the remains be (no answer).' };
         ref = chosen.ref;
-        what = chosen.name;
-        taken = [1, chosen.name]; // one at a time, as /loot
+        name = chosen.name;
+        if (ref.kind === 'stack') {
+          const amounts = amountChoices(ref.qty, howManyFit(db, userId, ref.itemId, ref.qty));
+          const n = amounts.length ? await ctx.ask.choice(`How many ${name}?`, amounts.map((a) => a.label)) : null;
+          if (amounts.length && n === null) return { ok: false, privateReply: 'You leave the remains be (no answer).' };
+          ref = { ...ref, qty: n === null ? 1 : amounts[n]?.value ?? 1 };
+        }
       }
       const r = lootItem(db, userId, corpseId, ref, ctx.movement.now());
       if (!r.ok) return { ok: false, privateReply: `Cannot loot: ${r.reason ?? 'not possible'}` };
+      const qty = r.qty ?? 1;
+      const what = counted(qty, name);
       const whose = action.remains.own ? 'their own remains' : `the remains of ${action.remains.owner}`;
       return {
         ok: true,
         // The dead character is named in the line, and kept, so their name passes the same checks (review, 2026-12-18).
         narration: { facts: [`${actor} takes ${what} from ${whose}.`], keep: action.remains.own ? [actor] : [actor, action.remains.owner] },
         fallbackLine: `*${actor} takes ${what} from ${whose}.*`,
-        summary: summarize.loot(actor, ...taken, action.remains.own ? null : action.remains.owner),
-        privateReply: `You take ${what} from ${action.remains.own ? 'your own remains' : whose}.`,
+        summary: summarize.loot(actor, qty, name, action.remains.own ? null : action.remains.owner),
+        privateReply: `You take ${what} from ${action.remains.own ? 'your own remains' : whose}.${cantCarryRest(r.left)}`,
       };
     }
     case 'craft': {

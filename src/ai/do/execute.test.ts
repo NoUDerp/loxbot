@@ -151,6 +151,17 @@ describe('executeDoAction', () => {
     expect(getStack(db, 'location', 'abrogate-mine', 'glow-gland')?.quantity).toBe(1);
   });
 
+  it('picks up as many as fit of all there are; everyone reads what was taken, only they read the rest (2026-12-21)', async () => {
+    const { db, run } = setup();
+    giveItem(db, { type: 'location', id: 'main-complex' }, 'ferrite-ore', 9, 0);
+    setCarryLimitKg(db, { base: weightOf(db, { type: 'player', id: ACTOR }) / 1000 + 4, perEnergy: 0 });
+    const out = await run('pick_up', { item: 'Ferrite Ore', quantity: 9 });
+    expect(out.privateReply).toBe("Picked up 4× Ferrite Ore. You can't carry the other 5.");
+    expect(out.summary).toBe('📦 Kestrel picks up 4× Ferrite Ore');
+    expect(out.narration?.facts).toEqual(['Kestrel picks up 4× Ferrite Ore from the ground.']);
+    expect(out.fallbackLine).toBe('*Kestrel picks up 4× Ferrite Ore.*');
+  });
+
   it('a death posts the 💀 line instead of a narration', async () => {
     const { db, announced, run } = setup('abrogate-mine');
     setRespawnLocationId(db, 'main-complex');
@@ -265,7 +276,7 @@ describe('executeDoAction', () => {
       expect(corpseContents(db, corpseId).stacks.map((x) => x.itemId)).toEqual(['ration-bar']);
     });
 
-    it('loot: no item named, the player picks privately (as /loot), one at a time; the empty remains go', async () => {
+    it('loot: no item named, the player picks privately what and how many (as /loot); the empty remains go', async () => {
       const { db, corpseId } = world();
       const asked: string[] = [];
       const scene = buildDoScene(db, ACTOR, NOW)!;
@@ -282,9 +293,15 @@ describe('executeDoAction', () => {
       const again = parseDoCall({ name: 'loot', args: { remains: 'remains of Doran' }, raw: '' }, buildDoScene(db, ACTOR, NOW)!) as RunnableAction;
       expect((await executeDoAction(buildDoScene(db, ACTOR, NOW)!, again, { movement, now: NOW, rng: () => 0.5, ask: none, hooks: evalHooks() })).privateReply).toBe('You leave the remains be (no answer).');
       expect(carried(db, 'data-shard')).toBe(0);
-      // One of a stack at a time (as /loot); emptied, the remains are gone.
-      const first: DoAsk = { choice: async () => 0, yesNo: async () => true };
+      // Two of them: how many is asked too (2026-12-21), and no answer to it takes none.
+      const half: DoAsk = { choice: async (q) => (q === 'Take what?' ? 0 : null), yesNo: async () => true };
+      expect((await executeDoAction(buildDoScene(db, ACTOR, NOW)!, again, { movement, now: NOW, rng: () => 0.5, ask: half, hooks: evalHooks() })).privateReply).toBe('You leave the remains be (no answer).');
+      expect(carried(db, 'data-shard')).toBe(0);
+      // Emptied, the remains are gone.
+      asked.length = 0;
+      const first: DoAsk = { choice: async (q, labels) => { asked.push(`${q} ${labels.join(' | ')}`); return 0; }, yesNo: async () => true };
       await executeDoAction(buildDoScene(db, ACTOR, NOW)!, again, { movement, now: NOW, rng: () => 0.5, ask: first, hooks: evalHooks() });
+      expect(asked).toEqual(['Take what? Data Shard (×2)', 'How many Data Shard? One | All (2)']);
       expect(carried(db, 'data-shard')).toBe(1);
       expect(getCorpse(db, corpseId)).toBeDefined();
       await executeDoAction(buildDoScene(db, ACTOR, NOW)!, again, { movement, now: NOW, rng: () => 0.5, ask: first, hooks: evalHooks() });

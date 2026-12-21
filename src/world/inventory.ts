@@ -2,6 +2,7 @@ import { getItemDef } from '../db/repositories/itemDefs.js';
 import { getStack, listStacks, setStackQuantity } from '../db/repositories/inventoryStacks.js';
 import { createInstance, deleteInstance, getInstance, listInstances, moveInstance, setInstanceHistory } from '../db/repositories/itemInstances.js';
 import { getPlayer } from '../db/repositories/players.js';
+import { howManyFit, ifCarried, refuseTooHeavy } from './carry.js';
 import type { Db, Holder } from '../types.js';
 
 export function appendHistory(history: string, event: { event: string; at: number }): string {
@@ -76,16 +77,35 @@ export function moveStack(db: Db, from: Holder, to: Holder, itemId: string, qty:
   return { ok: true };
 }
 
+/** What taking from a stack did: how many were taken, and how many of those asked for were too heavy and stay. */
+export interface Taken { ok: boolean; reason?: string; qty?: number; left?: number }
+
+/**
+ * Take from a stack on the ground or on a corpse (2026-12-21). Asked for all there is, as many as they can carry;
+ * asked for fewer, that many or none: it's a number they meant.
+ */
+export function takeStack(db: Db, from: Holder, userId: string, itemId: string, qty: number): Taken {
+  const have = getStack(db, from.type, from.id, itemId)?.quantity ?? 0;
+  if (have === 0) return { ok: false, reason: "It isn't here any more." };
+  if (qty > have) return { ok: false, reason: `There ${have === 1 ? 'is' : 'are'} only ${have}.` };
+  const fit = qty === have ? howManyFit(db, userId, itemId, qty) : qty;
+  const take = fit || qty; // none fit: tried whole, for the refusal's numbers
+  const r = ifCarried(db, [userId], () => moveStack(db, from, { type: 'player', id: userId }, itemId, take), refuseTooHeavy);
+  return r.ok ? { ok: true, qty: take, left: qty - take } : r;
+}
+
 export function dropStack(db: Db, userId: string, itemId: string, qty: number): { ok: boolean; reason?: string } {
   const loc = playerLocation(db, userId);
   if (!loc) return { ok: false, reason: 'You must be at a location to drop items.' };
+  const have = getStack(db, 'player', userId, itemId)?.quantity ?? 0;
+  if (have > 0 && qty > have) return { ok: false, reason: `You only have ${have}.` };
   return moveStack(db, { type: 'player', id: userId }, { type: 'location', id: loc }, itemId, qty);
 }
 
-export function pickUpStack(db: Db, userId: string, itemId: string, qty: number): { ok: boolean; reason?: string } {
+export function pickUpStack(db: Db, userId: string, itemId: string, qty: number): Taken {
   const loc = playerLocation(db, userId);
   if (!loc) return { ok: false, reason: 'You must be at a location to pick up items.' };
-  return moveStack(db, { type: 'location', id: loc }, { type: 'player', id: userId }, itemId, qty);
+  return takeStack(db, { type: 'location', id: loc }, userId, itemId, qty);
 }
 
 export function moveInstanceBetween(db: Db, instanceId: number, from: Holder, to: Holder, event: string, now: number): { ok: boolean; reason?: string } {
@@ -109,5 +129,5 @@ export function dropInstance(db: Db, userId: string, instanceId: number, now: nu
 export function pickUpInstance(db: Db, userId: string, instanceId: number, now: number): { ok: boolean; reason?: string } {
   const loc = playerLocation(db, userId);
   if (!loc) return { ok: false, reason: 'You must be at a location to pick up items.' };
-  return moveInstanceBetween(db, instanceId, { type: 'location', id: loc }, { type: 'player', id: userId }, 'picked_up', now);
+  return ifCarried(db, [userId], () => moveInstanceBetween(db, instanceId, { type: 'location', id: loc }, { type: 'player', id: userId }, 'picked_up', now), refuseTooHeavy);
 }
