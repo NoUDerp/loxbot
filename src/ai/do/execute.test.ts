@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { getStack } from '../../db/repositories/inventoryStacks.js';
+import { weightOf } from '../../world/carry.js';
 import { setBiomeResource } from '../../db/repositories/biomeResources.js';
 import { defineItem } from '../../db/repositories/itemDefs.js';
-import { setRespawnLocationId } from '../../db/repositories/config.js';
+import { setRespawnLocationId, setCarryLimitKg } from '../../db/repositories/config.js';
 import { setConsumableEffect } from '../../db/repositories/mood.js';
 import { addDiscovery } from '../../db/repositories/playerDiscoveries.js';
 import { getPlayer, setPlayerLocation } from '../../db/repositories/players.js';
@@ -28,7 +30,7 @@ const ASK: DoAsk = { choice: async () => 0, yesNo: async () => true };
 function setup(at = 'main-complex') {
   const db = buildWorld();
   setPlayerLocation(db, ACTOR, at);
-  defineItem(db, { id: 'water-flask', name: 'Water Flask', description: '', rarity: 'common', value: 2, kind: 'consumable', is_unique: 0, max_stack: 0 });
+  defineItem(db, { id: 'water-flask', name: 'Water Flask', description: '', rarity: 'common', value: 2, kind: 'consumable', is_unique: 0 });
   setConsumableEffect(db, 'water-flask', { d_happiness: 1, d_energy: 2, d_comfort: 0, d_sociability: 0 });
   giveItem(db, { type: 'player', id: ACTOR }, 'water-flask', 2, NOW);
   const announced: string[] = [];
@@ -72,19 +74,20 @@ describe('executeDoAction', () => {
 
   it('a move that ends a harvest says what was pocketed, and what could not be carried (2026-12-21)', async () => {
     const { db, run } = setup();
-    defineItem(db, { id: 'reed', name: 'Reed', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 4 });
+    defineItem(db, { id: 'reed', name: 'Reed', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
+    setCarryLimitKg(db, { base: weightOf(db, { type: 'player', id: ACTOR }) / 1000 + 4, perEnergy: 0 });
     setLocationBiome(db, 'main-complex', 'marsh');
     setBiomeResource(db, { biome: 'marsh', item_id: 'reed', method: 'gather', max_amount: 100, regen_rate: 1, extraction_rate: 10, session_seconds: 600 });
     expect(startSession(db, ACTOR, 'gather', 'reed', NOW - 60_000).ok).toBe(true);
     const out = await run('move', { destination: 'Refinery' });
-    expect(out.privateReply).toBe("You arrive at Refinery. You stop harvesting and pocket 4; you can't carry the other 6.");
+    expect(out.privateReply).toBe('You arrive at Refinery. You stop harvesting and pocket 4. The other 6 are left on the ground.');
     expect(carried(db, 'reed')).toBe(4);
   });
 
   it('a move that takes time says the same, after when they arrive', async () => {
     const { db, run } = setup();
     upsertEdge(db, 'main-complex', 'refinery', { walkSeconds: 30 });
-    defineItem(db, { id: 'reed', name: 'Reed', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
+    defineItem(db, { id: 'reed', name: 'Reed', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
     setLocationBiome(db, 'main-complex', 'marsh');
     setBiomeResource(db, { biome: 'marsh', item_id: 'reed', method: 'gather', max_amount: 100, regen_rate: 1, extraction_rate: 10, session_seconds: 600 });
     expect(startSession(db, ACTOR, 'gather', 'reed', NOW - 60_000).ok).toBe(true);
@@ -138,6 +141,16 @@ describe('executeDoAction', () => {
     expect(escaped.narration?.facts).toEqual(['Kestrel hunts a Rock Mite, loses the fight, and barely escapes alive.']);
   });
 
+  it('a win with loot too heavy to take leaves it on the ground, and says so (2026-12-21)', async () => {
+    const { db, run } = setup('abrogate-mine');
+    setCarryLimitKg(db, { base: 0, perEnergy: 0 });
+    const won = await run('hunt', { creature: 'Rock Mite' }, [0, 0]);
+    expect(won.summary).toMatch(/^⚔️ Kestrel defeats a Rock Mite · ⬇️ left on the ground: .*1× Glow Gland/);
+    expect(won.privateReply).toMatch(/^You best the Rock Mite! Too heavy to carry, so left on the ground: .*1× Glow Gland.*\.$/);
+    expect(won.narration?.facts[1]).toBe('What it left behind is too heavy for Kestrel to carry, and stays on the ground.');
+    expect(getStack(db, 'location', 'abrogate-mine', 'glow-gland')?.quantity).toBe(1);
+  });
+
   it('a death posts the 💀 line instead of a narration', async () => {
     const { db, announced, run } = setup('abrogate-mine');
     setRespawnLocationId(db, 'main-complex');
@@ -162,6 +175,16 @@ describe('executeDoAction', () => {
     expect(look).toMatchObject({ publicLine: '*Kestrel looks around.*', quiet: true });
     expect(look.privateReply).toContain('**Abrogate Mine**');
     expect(look.privateReply).toContain('Creatures: Rock Mite');
+  });
+
+  it('starting a harvest with no room says where it will go (2026-12-21)', async () => {
+    const { db, run } = setup('abrogate-mine');
+    setBiomeResource(db, { biome: 'tunnels', item_id: 'ferrite-ore', method: 'mine', max_amount: 50, regen_rate: 1, extraction_rate: 5, session_seconds: 300 });
+    setCarryLimitKg(db, { base: 0, perEnergy: 0 });
+    const mined = await run('mine', { resource: 'Ferrite Ore' });
+    expect(mined.ok).toBe(true);
+    expect(mined.privateReply).toMatch(/^Your pack is full, so what you gather will be left on the ground\. /);
+    expect(mined.narration?.facts).toEqual(['Kestrel starts mining Ferrite Ore. It will take a while.']); // theirs alone to know
   });
 
   it('revalidates: an item gone since the scene was built is refused, privately', async () => {

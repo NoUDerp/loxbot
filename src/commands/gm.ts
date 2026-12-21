@@ -353,7 +353,6 @@ const gm: Command = {
           .addIntegerOption((o) => o.setName('value').setDescription('Nominal value'))
           .addStringOption((o) => o.setName('kind').setDescription('Kind/tag (material, fuel, gear, key, ...)'))
           .addBooleanOption((o) => o.setName('unique').setDescription('Unique instanced item?'))
-          .addIntegerOption((o) => o.setName('max-stack').setDescription('Max stack (0 = unlimited)'))
           .addStringOption((o) => o.setName('description').setDescription('Description')))
         .addSubcommand((s) => s.setName('remove').setDescription('Remove an item type')
           .addStringOption((o) => o.setName('item').setDescription('Item id').setRequired(true)))
@@ -984,7 +983,6 @@ const gm: Command = {
           value: interaction.options.getInteger('value') ?? 0,
           kind: interaction.options.getString('kind') ?? 'material',
           is_unique: interaction.options.getBoolean('unique') ? 1 : 0,
-          max_stack: interaction.options.getInteger('max-stack') ?? 0,
         });
         message = 'Item defined.';
       } else if (sub === 'remove') {

@@ -5,7 +5,7 @@ import { upsertLocation, setLocationBiome } from '../db/repositories/locations.j
 import { createPlayer, getBalance } from '../db/repositories/players.js';
 import { upsertEdge } from '../db/repositories/routes.js';
 import { createTransit } from '../db/repositories/transits.js';
-import { setDripAmount, setDripCapPerWindow } from '../db/repositories/config.js';
+import { setDripAmount, setDripCapPerWindow, setCarryLimitKg } from '../db/repositories/config.js';
 import { setBiomeResource } from '../db/repositories/biomeResources.js';
 import { defineItem } from '../db/repositories/itemDefs.js';
 import { upsertNode } from '../db/repositories/resourceNodes.js';
@@ -86,7 +86,7 @@ describe('drip hooks', () => {
       setDripCapPerWindow(db, 1000);
       upsertLocation(db, { id: 'loc1', planet: 'P', place: 'forest', name: 'Loc', now: 0 });
       setLocationBiome(db, 'loc1', 'forest');
-      defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
+      defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
       setBiomeResource(db, { biome: 'forest', item_id: 'wood', method: 'gather', max_amount: 100, regen_rate: 1, extraction_rate: 10, session_seconds: 600 });
       createPlayer(db, { userId: 'u1', characterName: 'P', species: 's', locationId: 'loc1', now: 0 });
       return db;
@@ -108,11 +108,11 @@ describe('drip hooks', () => {
     it('grants it too when none of the haul fits: the session was still finished (2026-12-21)', () => {
       const db = world();
       giveItem(db, { type: 'player', id: 'u1' }, 'wood', 8, 0);
-      defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 8 });
+      setCarryLimitKg(db, { base: 8, perEnergy: 0 });
       upsertNode(db, 'loc1', 'wood', 100, 0);
       insertSession(db, sess());
       const before = getBalance(db, 'u1');
-      expect(completeSession(db, 'u1', MIN)).toMatchObject({ deposited: 0, lost: 10 });
+      expect(completeSession(db, 'u1', MIN)).toMatchObject({ deposited: 0, left: 10 });
       expect(getBalance(db, 'u1')).toBe(before + N);
     });
 

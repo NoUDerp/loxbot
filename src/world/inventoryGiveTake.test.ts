@@ -12,8 +12,8 @@ const player: Holder = { type: 'player', id: 'u1' };
 function world() {
   const db = new Database(':memory:');
   applySchema(db);
-  defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 10 });
-  defineItem(db, { id: 'sword', name: 'Sword', description: '', rarity: 'legendary', value: 100, kind: 'gear', is_unique: 1, max_stack: 0 });
+  defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
+  defineItem(db, { id: 'sword', name: 'Sword', description: '', rarity: 'legendary', value: 100, kind: 'gear', is_unique: 1 });
   return db;
 }
 
@@ -24,12 +24,11 @@ describe('appendHistory', () => {
 });
 
 describe('giveItem / takeItem (fungible)', () => {
-  it('stacks fungible items and rejects exceeding max_stack', () => {
+  it('stacks fungible items, however many: weight is for the caller to check', () => {
     const db = world();
     expect(giveItem(db, player, 'ore', 6, 1).ok).toBe(true);
-    expect(giveItem(db, player, 'ore', 4, 1).ok).toBe(true);    // total 10 == max_stack
-    expect(getStack(db, 'player', 'u1', 'ore')?.quantity).toBe(10);
-    expect(giveItem(db, player, 'ore', 1, 1).ok).toBe(false);    // would exceed max_stack 10
+    expect(giveItem(db, player, 'ore', 400, 1).ok).toBe(true);
+    expect(getStack(db, 'player', 'u1', 'ore')?.quantity).toBe(406);
   });
   it('rejects an unknown item id', () => {
     const db = world();

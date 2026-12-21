@@ -25,7 +25,7 @@ describe('corpses repo', () => {
   });
   it('supports corpse as an item holder (3A tables reused)', () => {
     const db = freshDb();
-    defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
+    defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
     const id = createCorpse(db, { location_id: 'loc1', owner_id: 'u1', died_at: 100 });
     giveItem(db, { type: 'corpse', id: String(id) }, 'ore', 5, 0);
     expect(holderContents(db, { type: 'corpse', id: String(id) }).stacks).toEqual([{ itemId: 'ore', quantity: 5, name: 'Ore', rarity: 'common' }]);

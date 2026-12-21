@@ -69,7 +69,7 @@ const drank: DoOutcome = {
 
 function setup(over: Partial<RunDoDeps> & { outcome?: DoOutcome } = {}) {
   const db = buildWorld();
-  defineItem(db, { id: 'water-flask', name: 'Water Flask', description: '', rarity: 'common', value: 2, kind: 'consumable', is_unique: 0, max_stack: 0 });
+  defineItem(db, { id: 'water-flask', name: 'Water Flask', description: '', rarity: 'common', value: 2, kind: 'consumable', is_unique: 0 });
   setConsumableEffect(db, 'water-flask', { d_happiness: 1, d_energy: 0, d_comfort: 0, d_sociability: 0 });
   giveItem(db, { type: 'player', id: ACTOR }, 'water-flask', 2, NOW);
   const executed: RunnableAction[] = [];

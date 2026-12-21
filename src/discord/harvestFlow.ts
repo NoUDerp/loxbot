@@ -1,7 +1,7 @@
 import type { ChatInputCommandInteraction } from 'discord.js';
 import { getDb } from '../db/connection.js';
 import { getSession } from '../db/repositories/miningSessions.js';
-import { availableResources, startSession, biomeResourceFor } from '../world/mining.js';
+import { availableResources, FULL_PACK, startSession, biomeResourceFor } from '../world/mining.js';
 import { getItemDef } from '../db/repositories/itemDefs.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { askChoice } from './reactionPrompt.js';
@@ -16,7 +16,7 @@ function begin(db: ReturnType<typeof getDb>, userId: string, method: string, ite
   if (!result.ok) return result.reason ?? 'Cannot start.';
   const name = getItemDef(db, itemId)?.name ?? itemId;
   const verb = method === 'mine' ? 'Mining' : 'Gathering';
-  return `${verb} ${name} — ready in ${etaText(result.endsAt!)}. You'll collect your share when it finishes.`;
+  return `${result.full ? FULL_PACK : ''}${verb} ${name} — ready in ${etaText(result.endsAt!)}. You'll collect your share when it finishes.`;
 }
 
 export async function runHarvest(interaction: ChatInputCommandInteraction, method: string): Promise<void> {

@@ -1,7 +1,8 @@
 /** Flying one's own ship through `/do` (2026-12-18), as /charter does. */
 import { describe, expect, it } from 'vitest';
+import { weightOf } from '../../world/carry.js';
 import { setBiomeResource } from '../../db/repositories/biomeResources.js';
-import { setFuelItemId } from '../../db/repositories/config.js';
+import { setFuelItemId, setCarryLimitKg } from '../../db/repositories/config.js';
 import { defineItem } from '../../db/repositories/itemDefs.js';
 import { createInstance } from '../../db/repositories/itemInstances.js';
 import { getStack } from '../../db/repositories/inventoryStacks.js';
@@ -34,8 +35,8 @@ function setup(ships = 1) {
   createRoute(db, port('landing-port-36'));
   createRoute(db, port('abrogate-tavern'));
   setRouteCharterFuelCost(db, 'landing-port-36', 10);
-  defineItem(db, { id: 'scout', name: 'Scout', description: '', rarity: 'rare', value: 100, kind: 'ship', is_unique: 1, max_stack: 0 });
-  defineItem(db, { id: 'fuel', name: 'Fuel', description: '', rarity: 'common', value: 5, kind: 'fuel', is_unique: 0, max_stack: 0 });
+  defineItem(db, { id: 'scout', name: 'Scout', description: '', rarity: 'rare', value: 100, kind: 'ship', is_unique: 1 });
+  defineItem(db, { id: 'fuel', name: 'Fuel', description: '', rarity: 'common', value: 5, kind: 'fuel', is_unique: 0 });
   setShipSpec(db, { item_id: 'scout', fuel_multiplier: 1, speed_multiplier: 1 });
   setFuelItemId(db, 'fuel');
   const shipIds = Array.from({ length: ships }, () => createInstance(db, 'scout', 'player', ACTOR, '[]'));
@@ -91,12 +92,13 @@ describe('/do charter (2026-12-18)', () => {
 
   it('ends a harvest at the starport and says what came of it (2026-12-21)', async () => {
     const { db, movement, parse } = setup();
-    defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 4 });
+    defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
+    setCarryLimitKg(db, { base: weightOf(db, { type: 'player', id: ACTOR }) / 1000 - 10 + 4, perEnergy: 0 }); // the fuel goes first, then 4 wood fit
     setLocationBiome(db, 'landing-port-36', 'grove');
     setBiomeResource(db, { biome: 'grove', item_id: 'wood', method: 'gather', max_amount: 100, regen_rate: 1, extraction_rate: 10, session_seconds: 600 });
     expect(startSession(db, ACTOR, 'gather', 'wood', NOW - 60_000).ok).toBe(true);
     const out = await executeDoAction(buildDoScene(db, ACTOR, NOW)!, parse({ destination: 'Abrogate Tavern' }) as RunnableAction, { movement, now: NOW, rng: () => 0.5, ask: { choice: async () => 0, yesNo: async () => true }, hooks: evalHooks() });
-    expect(out.privateReply).toBe("Chartered to Abrogate Tavern — 10 fuel, arriving in ~120s. You stop harvesting and pocket 4; you can't carry the other 6.");
+    expect(out.privateReply).toBe('Chartered to Abrogate Tavern — 10 fuel, arriving in ~120s. You stop harvesting and pocket 4. The other 6 are left on the ground.');
   });
 
   it("flies through the game's charter: the fuel is burned, the trip begins, the player is told as /charter tells them; nothing narrated", async () => {

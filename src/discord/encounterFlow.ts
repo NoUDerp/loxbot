@@ -3,7 +3,7 @@ import { getDb } from '../db/connection.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { getItemDef } from '../db/repositories/itemDefs.js';
 import { buildMovementDeps } from './movementDeps.js';
-import { availableEncounters, resolveEncounter, applyEncounterDeath } from '../world/encounters.js';
+import { availableEncounters, lootLine, resolveEncounter, applyEncounterDeath } from '../world/encounters.js';
 import { narrationFor } from './narratedLine.js';
 import { PRIVATE_SUMMARY_MAX, summarize } from '../lib/changeSummary.js';
 import { NO_PINGS } from './aiIdentity.js';
@@ -40,10 +40,8 @@ async function resolveAndReport(interaction: ChatInputCommandInteraction, method
     return narrateResult(interaction, locationId, name, line, line, (method === 'monster' ? summarize.fightLost : summarize.raidLost)(actor, name));
   }
   if (out.outcome === 'won') {
-    const loot = out.drops.map((d) => `${d.qty}× ${getItemDef(db, d.itemId)?.name ?? d.itemId}`).join(', ');
-    const lootLine = loot ? `Loot: ${loot}.` : 'You find nothing of value.';
-    const drops = out.drops.map((d): [number, string] => [d.qty, getItemDef(db, d.itemId)?.name ?? d.itemId]);
-    return narrateResult(interaction, locationId, name, `You best the ${name}! ${lootLine}`, `You best the ${name}!`, (method === 'monster' ? summarize.fightWon : summarize.raidWon)(actor, name, drops, PRIVATE_SUMMARY_MAX));
+    const counted = (loot: typeof out.drops) => loot.map((d): [number, string] => [d.qty, getItemDef(db, d.itemId)?.name ?? d.itemId]);
+    return narrateResult(interaction, locationId, name, `You best the ${name}! ${lootLine(db, out, 'You find nothing of value.')}`, `You best the ${name}!`, (method === 'monster' ? summarize.fightWon : summarize.raidWon)(actor, name, counted(out.drops), counted(out.left), PRIVATE_SUMMARY_MAX));
   }
   // died
   await applyEncounterDeath(buildMovementDeps(interaction.client, db), userId, out, name);

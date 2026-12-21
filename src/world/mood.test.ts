@@ -37,21 +37,21 @@ describe('mood core', () => {
 describe('consumeForMood', () => {
   it('rejects an item the player does not hold', () => {
     const db = db0();
-    defineItem(db, { id: 'ale', name: 'Ale', description: '', rarity: 'common', value: 1, kind: 'drink', is_unique: 0, max_stack: 99 });
+    defineItem(db, { id: 'ale', name: 'Ale', description: '', rarity: 'common', value: 1, kind: 'drink', is_unique: 0 });
     setConsumableEffect(db, 'ale', { d_happiness: 6, d_energy: -5, d_comfort: 0, d_sociability: 0 });
     expect(consumeForMood(db, 'u1', 'ale').ok).toBe(false);
   });
 
   it('rejects a non-consumable item', () => {
     const db = db0();
-    defineItem(db, { id: 'rock', name: 'Rock', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 99 });
+    defineItem(db, { id: 'rock', name: 'Rock', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
     giveItem(db, { type: 'player', id: 'u1' }, 'rock', 1, 0);
     expect(consumeForMood(db, 'u1', 'rock').ok).toBe(false);
   });
 
   it('consumes one and applies the effect', () => {
     const db = db0();
-    defineItem(db, { id: 'ale', name: 'Ale', description: '', rarity: 'common', value: 1, kind: 'drink', is_unique: 0, max_stack: 99 });
+    defineItem(db, { id: 'ale', name: 'Ale', description: '', rarity: 'common', value: 1, kind: 'drink', is_unique: 0 });
     setConsumableEffect(db, 'ale', { d_happiness: 6, d_energy: -5, d_comfort: 0, d_sociability: 0 });
     giveItem(db, { type: 'player', id: 'u1' }, 'ale', 2, 0);
     const r = consumeForMood(db, 'u1', 'ale');

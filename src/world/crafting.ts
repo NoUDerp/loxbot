@@ -4,6 +4,7 @@ import { getItemDef } from '../db/repositories/itemDefs.js';
 import { getStack } from '../db/repositories/inventoryStacks.js';
 import { listInstances } from '../db/repositories/itemInstances.js';
 import { getRecipe, listRecipes } from '../db/repositories/recipes.js';
+import { ifCarried, kg } from './carry.js';
 import { takeItem, giveItem } from './inventory.js';
 import { listRecipeItems } from '../db/repositories/recipeItems.js';
 import type { Db, RecipeRow } from '../types.js';
@@ -54,7 +55,11 @@ export function availableRecipes(db: Db, userId: string): RecipeRow[] {
   return listRecipes(db).filter((r) => !r.required_biome || r.required_biome === biome);
 }
 
+/** Refused, with nothing used up, when it leaves them with more than they can carry: what it uses counts as gone (2026-12-21). */
 export function craft(db: Db, userId: string, recipeId: string, now: number): { ok: boolean; reason?: string } {
+  return ifCarried(db, [userId], () => craftIt(db, userId, recipeId, now), (_, adds, room) => ({ ok: false, reason: `That would add ${kg(adds)}, and you have room for ${kg(Math.max(0, room))}.` }));
+}
+function craftIt(db: Db, userId: string, recipeId: string, now: number): { ok: boolean; reason?: string } {
   const recipe = getRecipe(db, recipeId);
   if (!recipe) return { ok: false, reason: 'No such recipe.' };
   if (!recipeValidHere(db, userId, recipe)) return { ok: false, reason: "You can't craft that here." };

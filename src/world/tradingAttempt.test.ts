@@ -15,7 +15,7 @@ function world() {
   const db = new Database(':memory:');
   applySchema(db);
   upsertLocation(db, { id: 'loc1', planet: 'P', place: 'sq', name: 'Square', now: 0 });
-  defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
+  defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
   createPlayer(db, { userId: 'thief', characterName: 'T', species: 's', locationId: 'loc1', now: 0 });
   createPlayer(db, { userId: 'victim', characterName: 'V', species: 's', locationId: 'loc1', now: 0 });
   giveItem(db, { type: 'player', id: 'victim' }, 'ore', 5, 0);

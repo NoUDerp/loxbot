@@ -11,7 +11,7 @@ import { giveItem } from './inventory.js';
 import { getStack } from '../db/repositories/inventoryStacks.js';
 import { setShipSpec } from '../db/repositories/shipSpecs.js';
 import { createRoute, setRouteCharterFuelCost } from '../db/repositories/transitRoutes.js';
-import { setFuelItemId } from '../db/repositories/config.js';
+import { setFuelItemId, setCarryLimitKg } from '../db/repositories/config.js';
 import { getTransit } from '../db/repositories/transits.js';
 import type { MovementDeps } from '../types.js';
 import { beginCharter } from './charter.js';
@@ -22,8 +22,8 @@ function world() {
   applySchema(db);
   upsertLocation(db, { id: 'hub', planet: 'P', place: 'port', name: 'Port', now: 0 });
   upsertLocation(db, { id: 'dest', planet: 'Q', place: 'moon', name: 'Moon', now: 0 });
-  defineItem(db, { id: 'scout', name: 'Scout', description: '', rarity: 'rare', value: 100, kind: 'ship', is_unique: 1, max_stack: 0 });
-  defineItem(db, { id: 'fuel', name: 'Fuel', description: '', rarity: 'common', value: 5, kind: 'fuel', is_unique: 0, max_stack: 0 });
+  defineItem(db, { id: 'scout', name: 'Scout', description: '', rarity: 'rare', value: 100, kind: 'ship', is_unique: 1 });
+  defineItem(db, { id: 'fuel', name: 'Fuel', description: '', rarity: 'common', value: 5, kind: 'fuel', is_unique: 0 });
   setShipSpec(db, { item_id: 'scout', fuel_multiplier: 1, speed_multiplier: 1 });
   setFuelItemId(db, 'fuel');
   // hub and dest are both starports; charter flies hub -> dest.
@@ -76,7 +76,7 @@ describe('beginCharter', () => {
       const db = world();
       const shipId = createInstance(db, 'scout', 'player', 'u1', '[]');
       giveItem(db, { type: 'player', id: 'u1' }, 'fuel', fuel, 0);
-      defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
+      defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
       setLocationBiome(db, 'hub', 'forest');
       setBiomeResource(db, { biome: 'forest', item_id: item, method: 'gather', max_amount: 100, regen_rate: 1, extraction_rate: 20, session_seconds: 600 });
       expect(startSession(db, 'u1', 'gather', item, 0).ok).toBe(true);
@@ -102,10 +102,10 @@ describe('beginCharter', () => {
     });
     it('the fuel is burned first, so gathered fuel has the room it leaves', async () => {
       const { db, fly } = harvesting(25, 'fuel');
-      defineItem(db, { id: 'fuel', name: 'Fuel', description: '', rarity: 'common', value: 5, kind: 'fuel', is_unique: 0, max_stack: 25 });
+      setCarryLimitKg(db, { base: 25, perEnergy: 0 });
       const r = await fly();
       expect(r).toMatchObject({ ok: true, harvested: 10 });
-      expect(r).not.toHaveProperty('lost');
+      expect(r).not.toHaveProperty('left');
       expect(getStack(db, 'player', 'u1', 'fuel')?.quantity).toBe(25); // 25 - 10 + 10
     });
   });

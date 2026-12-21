@@ -14,8 +14,8 @@ function world() {
   const db = new Database(':memory:');
   applySchema(db);
   upsertLocation(db, { id: 'field', planet: 'P', place: 'field', name: 'Field', now: 0 });
-  defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
-  defineItem(db, { id: 'sword', name: 'Sword', description: '', rarity: 'rare', value: 50, kind: 'gear', is_unique: 1, max_stack: 0 });
+  defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
+  defineItem(db, { id: 'sword', name: 'Sword', description: '', rarity: 'rare', value: 50, kind: 'gear', is_unique: 1 });
   createPlayer(db, { userId: 'looter', characterName: 'L', species: 's', locationId: 'field', now: 0 });
   return db;
 }

@@ -66,17 +66,21 @@ function lineWithin(max: number, emoji: string, first: string, ...rest: Part[]):
   return out;
 }
 
-/** "no loot", not "nothing of value": something may have dropped that the player had no room for. */
-const loot = (drops: readonly Count[]): Part => (drops.length ? { prefix: '🎒 ', items: drops.map(counted), sep: ', ' } : '🎒 no loot');
+/** What was taken, and what was too heavy to take (2026-12-21), which lies there for anyone. */
+const loot = (drops: readonly Count[], left: readonly Count[]): Part[] => {
+  const list = (prefix: string, items: readonly Count[]): Part[] => (items.length ? [{ prefix, items: items.map(counted), sep: ', ' }] : []);
+  const parts = [...list('🎒 ', drops), ...list('⬇️ left on the ground: ', left)];
+  return parts.length ? parts : ['🎒 no loot'];
+};
 
 export const summarize = {
   pickUp: (actor: string, qty: number, item: string) => line('📦', `${n(actor)} picks up ${counted([qty, item])}`),
   drop: (actor: string, qty: number, item: string) => line('📦', `${n(actor)} drops ${counted([qty, item])}`),
   consume: (actor: string, verb: 'eat' | 'drink', item: string) => line(verb === 'drink' ? '🥤' : '🍽️', `${n(actor)} ${verb}s ${counted([1, item])}`),
   harvest: (actor: string, doing: 'mining' | 'gathering', resource: string) => line(doing === 'mining' ? '⛏️' : '🌿', `${n(actor)} starts ${doing} ${n(resource)}`),
-  fightWon: (actor: string, creature: string, drops: readonly Count[], max = SUMMARY_MAX) => lineWithin(max, '⚔️', `${n(actor)} defeats ${article(creature)}`, loot(drops)),
+  fightWon: (actor: string, creature: string, drops: readonly Count[], left: readonly Count[] = [], max = SUMMARY_MAX) => lineWithin(max, '⚔️', `${n(actor)} defeats ${article(creature)}`, ...loot(drops, left)),
   fightLost: (actor: string, creature: string) => line('🩸', `${n(actor)} loses to ${article(creature)}`, 'escapes alive'),
-  raidWon: (actor: string, ruin: string, drops: readonly Count[], max = SUMMARY_MAX) => lineWithin(max, '🏚️', `${n(actor)} raids ${the(ruin)}`, loot(drops)),
+  raidWon: (actor: string, ruin: string, drops: readonly Count[], left: readonly Count[] = [], max = SUMMARY_MAX) => lineWithin(max, '🏚️', `${n(actor)} raids ${the(ruin)}`, ...loot(drops, left)),
   raidLost: (actor: string, ruin: string) => line('🩸', `${n(actor)} is driven off from ${the(ruin)}`, 'escapes alive'),
   buy: (actor: string, qty: number, item: string, total: number) => line('🛒', `${n(actor)} buys ${counted([qty, item])}`, `${total} credits`),
   sell: (actor: string, qty: number, item: string, total: number) => line('💰', `${n(actor)} sells ${counted([qty, item])}`, `${total} credits`),

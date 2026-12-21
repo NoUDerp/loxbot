@@ -137,7 +137,7 @@ if (!dry && !apiKey) {
 // ---- the world ----
 function world(at = 'main-complex'): Db {
   const db = buildWorld();
-  defineItem(db, { id: 'water-flask', name: 'Water Flask', description: '', rarity: 'common', value: 2, kind: 'consumable', is_unique: 0, max_stack: 0 });
+  defineItem(db, { id: 'water-flask', name: 'Water Flask', description: '', rarity: 'common', value: 2, kind: 'consumable', is_unique: 0 });
   setConsumableEffect(db, 'water-flask', { d_happiness: 1, d_energy: 2, d_comfort: 0, d_sociability: 0 });
   setConsumableEffect(db, 'ration-bar', { d_happiness: 1, d_energy: 3, d_comfort: 0, d_sociability: 0 });
   giveItem(db, { type: 'player', id: ACTOR }, 'water-flask', 2, NOW);

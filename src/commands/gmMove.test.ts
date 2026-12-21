@@ -54,7 +54,7 @@ describe('/gm player move (2026-12-21)', () => {
 
   it('ends a harvest where they were, and they keep the haul', async () => {
     setPlayerLocation(db, 'u1', 'dock');
-    defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
+    defineItem(db, { id: 'ore', name: 'Ore', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
     setLocationBiome(db, 'dock', 'plain');
     setBiomeResource(db, { biome: 'plain', item_id: 'ore', method: 'mine', max_amount: 100, regen_rate: 1, extraction_rate: 10, session_seconds: 600 });
     expect(startSession(db, 'u1', 'mine', 'ore', Date.now() - 60_000).ok).toBe(true);

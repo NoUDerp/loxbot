@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { setCarryLimitKg } from '../db/repositories/config.js';
 import { ACTOR, buildWorld } from '../ai/doEval/world.js';
 import { setEncounterLoot } from '../db/repositories/encounterLoot.js';
 import { defineItem } from '../db/repositories/itemDefs.js';
@@ -39,11 +40,19 @@ describe('/hunt’s private reply', () => {
     flavor.mockResolvedValue('A clean win.');
     const won = await hunt(0, (d) => {
       for (let i = 0; i < 16; i++) {
-        defineItem(d, { id: `trophy-${i}`, name: `A Rather Long Trophy Name ${i}`, description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
+        defineItem(d, { id: `trophy-${i}`, name: `A Rather Long Trophy Name ${i}`, description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
         setEncounterLoot(d, 'rock-mite', `trophy-${i}`, 1, 1);
       }
     });
     for (let i = 0; i < 16; i++) expect(won).toContain(`1× A Rather Long Trophy Name ${i}`);
+  });
+
+  it('says what was too heavy to take, narrated or not (2026-12-21)', async () => {
+    flavor.mockResolvedValue('A clean win.');
+    const heavy = (d: Db) => setCarryLimitKg(d, { base: 0, perEnergy: 0 });
+    expect(await hunt(0, heavy)).toMatch(/^\*\*⚔️ Kestrel defeats a Rock Mite · ⬇️ left on the ground: .*1× Glow Gland.*\*\*\n/);
+    flavor.mockResolvedValue(null);
+    expect(await hunt(0, heavy)).toMatch(/^You best the Rock Mite! Too heavy to carry, so left on the ground: .*1× Glow Gland.*\.$/);
   });
 
   it('not narrated: the plain line, which already says it', async () => {

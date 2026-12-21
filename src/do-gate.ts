@@ -108,7 +108,7 @@ const label = (e: string) => LABEL[e] ?? e;
 // ---- the world ----
 function world(at = 'main-complex'): Db {
   const db = buildWorld();
-  defineItem(db, { id: 'water-flask', name: 'Water Flask', description: '', rarity: 'common', value: 2, kind: 'consumable', is_unique: 0, max_stack: 0 });
+  defineItem(db, { id: 'water-flask', name: 'Water Flask', description: '', rarity: 'common', value: 2, kind: 'consumable', is_unique: 0 });
   setConsumableEffect(db, 'water-flask', { d_happiness: 1, d_energy: 2, d_comfort: 0, d_sociability: 0 });
   setConsumableEffect(db, 'ration-bar', { d_happiness: 1, d_energy: 3, d_comfort: 0, d_sociability: 0 });
   giveItem(db, { type: 'player', id: ACTOR }, 'water-flask', 2, NOW);
@@ -191,7 +191,7 @@ const ownShip = (db: Db) => {
   const port = (id: string) => ({ id, hub_location_id: id, dest_location_id: '', vehicle_channel_id: `${id}-veh`, flight_duration: 120_000, departure_interval: 300_000, boarding_window: 60_000, next_departure_at: NOW + 300_000, rotation: 0 });
   createRoute(db, port('landing-port-36'));
   createRoute(db, port('abrogate-tavern'));
-  defineItem(db, { id: 'scout', name: 'Scout', description: '', rarity: 'rare', value: 100, kind: 'ship', is_unique: 1, max_stack: 0 });
+  defineItem(db, { id: 'scout', name: 'Scout', description: '', rarity: 'rare', value: 100, kind: 'ship', is_unique: 1 });
   setShipSpec(db, { item_id: 'scout', fuel_multiplier: 1, speed_multiplier: 1 });
   createInstance(db, 'scout', 'player', ACTOR, '[]');
   addDiscovery(db, ACTOR, 'abrogate-tavern', NOW);

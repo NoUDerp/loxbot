@@ -91,7 +91,7 @@ describe('insightsAbout — what knowing them adds', () => {
     upsertMood(db, 'u2', { happiness: 50, energy: 10, comfort: 85, sociability: 55 });
     setBalance(db, 'u2', 12_000);
     for (const [id, name, kind] of [['cutter', 'Plasma Cutter', 'gear'], ['knife', 'Hunting Knife', 'gear'], ['rope', 'Rope', 'gear'], ['lamp', 'Lamp', 'gear'], ['ore', 'Iron Ore', 'material']] as const) {
-      defineItem(db, { id, name, description: '', rarity: 'common', value: 1, kind, is_unique: 0, max_stack: 0 });
+      defineItem(db, { id, name, description: '', rarity: 'common', value: 1, kind, is_unique: 0 });
     }
     setStackQuantity(db, 'player', 'u2', 'ore', 5);
     setStackQuantity(db, 'player', 'u2', 'rope', 1);

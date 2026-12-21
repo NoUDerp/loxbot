@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
+import { setCarryLimitKg } from '../db/repositories/config.js';
 import { applySchema } from '../db/schema.js';
 import { upsertLocation, setLocationBiome } from '../db/repositories/locations.js';
 import { createPlayer } from '../db/repositories/players.js';
@@ -20,7 +21,7 @@ function world() {
   applySchema(db);
   upsertLocation(db, { id: 'loc1', planet: 'P', place: 'forest', name: 'Loc', now: 0 });
   setLocationBiome(db, 'loc1', 'forest');
-  defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: 0 });
+  defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0 });
   setBiomeResource(db, { biome: 'forest', item_id: 'wood', method: 'gather', max_amount: 100, regen_rate: 1, extraction_rate: 10, session_seconds: 600 });
   createPlayer(db, { userId: 'u1', characterName: 'P', species: 's', locationId: 'loc1', now: 0 });
   return db;
@@ -65,28 +66,28 @@ describe('completeSession / cancelSession', () => {
     expect(r?.deposited).toBe(0);
     expect(getStack(db, 'player', 'u1', 'wood')).toBeUndefined();
   });
-  describe('a haul over the stack limit (2026-12-21)', () => {
+  describe('a haul over what they can carry (2026-12-21)', () => {
     /** 10 wood gathered by someone already carrying `held`, with room for `max` in all. */
     function haul(held: number, max: number) {
       const db = world();
       if (held > 0) giveItem(db, { type: 'player', id: 'u1' }, 'wood', held, 0);
-      defineItem(db, { id: 'wood', name: 'Wood', description: '', rarity: 'common', value: 1, kind: 'material', is_unique: 0, max_stack: max });
+      setCarryLimitKg(db, { base: max, perEnergy: 0 });
       upsertNode(db, 'loc1', 'wood', 100, 0);
       insertSession(db, sess());
       const r = completeSession(db, 'u1', 1 * MIN);
-      return { deposited: r?.deposited, lost: r?.lost, carried: getStack(db, 'player', 'u1', 'wood')?.quantity ?? 0 };
+      return { deposited: r?.deposited, left: r?.left, carried: getStack(db, 'player', 'u1', 'wood')?.quantity ?? 0, onTheGround: getStack(db, 'location', 'loc1', 'wood')?.quantity ?? 0 };
     }
-    it('puts in as many as fit, and says how many did not', () => {
-      expect(haul(3, 8)).toEqual({ deposited: 5, lost: 5, carried: 8 });
+    it('puts in as many as fit, and leaves the rest on the ground', () => {
+      expect(haul(3, 8)).toEqual({ deposited: 5, left: 5, carried: 8, onTheGround: 5 });
     });
-    it('puts in none when the stack is full', () => {
-      expect(haul(8, 8)).toEqual({ deposited: 0, lost: 10, carried: 8 });
+    it('puts in none when there is no room', () => {
+      expect(haul(8, 8)).toEqual({ deposited: 0, left: 10, carried: 8, onTheGround: 10 });
     });
-    it('takes nothing away from a stack over a limit a GM lowered since', () => {
-      expect(haul(20, 8)).toEqual({ deposited: 0, lost: 10, carried: 20 });
+    it('takes nothing away from someone over a limit a GM lowered since', () => {
+      expect(haul(20, 8)).toEqual({ deposited: 0, left: 10, carried: 20, onTheGround: 10 });
     });
-    it('loses none when it all fits exactly', () => {
-      expect(haul(0, 10)).toEqual({ deposited: 10, lost: 0, carried: 10 });
+    it('leaves none when it all fits exactly', () => {
+      expect(haul(0, 10)).toEqual({ deposited: 10, left: 0, carried: 10, onTheGround: 0 });
     });
   });
   it('claims nothing for an item that no longer exists', () => {
@@ -94,7 +95,8 @@ describe('completeSession / cancelSession', () => {
     upsertNode(db, 'loc1', 'wood', 100, 0);
     insertSession(db, sess());
     db.prepare("DELETE FROM item_defs WHERE id = 'wood'").run();
-    expect(completeSession(db, 'u1', 1 * MIN)).toMatchObject({ deposited: 0, lost: 0 });
+    expect(completeSession(db, 'u1', 1 * MIN)).toMatchObject({ deposited: 0, left: 0 });
+    expect(getStack(db, 'location', 'loc1', 'wood')).toBeUndefined();
   });
   it('returns null when the player has no session', () => {
     const db = world();
@@ -107,9 +109,10 @@ describe('haulNote: what a reply says of a harvest that leaving ended', () => {
   it.each([
     [{}, ''],
     [{ harvested: 5 }, ' You stop harvesting and pocket 5.'],
-    [{ harvested: 5, lost: 3 }, " You stop harvesting and pocket 5; you can't carry the other 3."],
-    [{ lost: 3 }, " You stop harvesting, but can't carry the 3 you gathered."],
-    [{ lost: 1 }, " You stop harvesting, but can't carry the 1 you gathered."],
+    [{ harvested: 5, left: 3 }, ' You stop harvesting and pocket 5. The other 3 are left on the ground.'],
+    [{ harvested: 5, left: 1 }, ' You stop harvesting and pocket 5. The other one is left on the ground.'],
+    [{ left: 3 }, " You stop harvesting. You can't carry the 3 you gathered, so they are left on the ground."],
+    [{ left: 1 }, " You stop harvesting. You can't carry the one you gathered, so it is left on the ground."],
   ])('%j', (haul, note) => {
     expect(haulNote(haul)).toBe(note);
   });

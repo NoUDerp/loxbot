@@ -63,7 +63,7 @@ const LOCATIONS: [id: string, planet: string, name: string][] = [
 ];
 
 function item(db: Db, id: string, name: string, value: number, rarity = 'common'): void {
-  defineItem(db, { id, name, description: '', rarity, value, kind: 'material', is_unique: 0, max_stack: 0 });
+  defineItem(db, { id, name, description: '', rarity, value, kind: 'material', is_unique: 0 });
 }
 
 export function buildWorld(): Db {

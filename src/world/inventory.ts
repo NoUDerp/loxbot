@@ -10,6 +10,7 @@ export function appendHistory(history: string, event: { event: string; at: numbe
   return JSON.stringify(events);
 }
 
+/** Put new items with a holder, whatever they weigh: a caller handing them to a player checks that first (`carry.ts`). */
 export function giveItem(db: Db, holder: Holder, itemId: string, qty: number, now: number): { ok: boolean; reason?: string } {
   const def = getItemDef(db, itemId);
   if (!def) return { ok: false, reason: `No such item "${itemId}".` };
@@ -21,20 +22,8 @@ export function giveItem(db: Db, holder: Holder, itemId: string, qty: number, no
     return { ok: true };
   }
   const current = getStack(db, holder.type, holder.id, itemId)?.quantity ?? 0;
-  const next = current + qty;
-  if (def.max_stack > 0 && next > def.max_stack) {
-    return { ok: false, reason: `That would exceed the max stack of ${def.max_stack}.` };
-  }
-  setStackQuantity(db, holder.type, holder.id, itemId, next);
+  setStackQuantity(db, holder.type, holder.id, itemId, current + qty);
   return { ok: true };
-}
-
-/** How many more of an item a holder can take: no end without a stack limit, none of an item that doesn't exist. */
-export function roomFor(db: Db, holder: Holder, itemId: string): number {
-  const def = getItemDef(db, itemId);
-  if (!def) return 0;
-  if (def.is_unique === 1 || def.max_stack <= 0) return Infinity;
-  return Math.max(0, def.max_stack - (getStack(db, holder.type, holder.id, itemId)?.quantity ?? 0));
 }
 
 export function takeItem(db: Db, holder: Holder, itemId: string, qty: number): { ok: boolean; reason?: string } {

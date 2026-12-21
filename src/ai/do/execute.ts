@@ -10,20 +10,20 @@ import { getItemDef } from '../../db/repositories/itemDefs.js';
 import { getPlayer } from '../../db/repositories/players.js';
 import { getLocation } from '../../db/repositories/locations.js';
 import { getRoute, listStarports } from '../../db/repositories/transitRoutes.js';
-import type { Db, MovementDeps, TradeItem } from '../../types.js';
+import type { Db, Loot, MovementDeps, TradeItem } from '../../types.js';
 import { bookSeat, cancelSeat, seatDestination, seatMessage, starportName } from '../../world/departures.js';
 import { formatDeltas } from '../../discord/moodFormat.js';
 import { departFor } from '../../world/depart.js';
 import { beginCharter, charterCost } from '../../world/charter.js';
 import { craft, recipeParts } from '../../world/crafting.js';
 import { corpseContents, lootItem } from '../../world/death.js';
-import { applyEncounterDeath, resolveEncounter } from '../../world/encounters.js';
+import { applyEncounterDeath, lootLine, resolveEncounter } from '../../world/encounters.js';
 import { resolveGamble } from '../../world/gambling.js';
 import { dropInstance, dropStack, holderContents, pickUpInstance, pickUpStack } from '../../world/inventory.js';
 import { accuse, apprehend, getWantedStatus, paidFineText, payFine } from '../../world/law.js';
 import { lookAt, noticedYou, noticeLine, shouldPostNotice, type LookSeen } from '../../world/look.js';
 import { buy, sell, shopListing } from '../../world/market.js';
-import { haulNote, startSession } from '../../world/mining.js';
+import { FULL_PACK, haulNote, startSession } from '../../world/mining.js';
 import { balanceText, inventoryText, mapParts, wantedList, weatherSummary } from '../../world/playerInfo.js';
 import { consumeForMood } from '../../world/mood.js';
 import { currentRoom, leaveRoomPresence, sameArea } from '../../world/roomPresence.js';
@@ -126,7 +126,11 @@ const tradeItem = (i: SceneItem, quantity: number): TradeItem =>
   i.ref.kind === 'instance' ? { kind: 'instance', instanceId: i.ref.instanceId } : { kind: 'stack', itemId: i.ref.itemId, qty: quantity };
 const amountOf = (i: SceneItem, quantity: number) => counted(i.ref.kind === 'instance' ? 1 : quantity, shown(i));
 /** A hunt's or raid's loot, for its summary. */
-const drops = (db: Db, ds: readonly { itemId: string; qty: number }[]) => ds.map((d): [number, string] => [d.qty, getItemDef(db, d.itemId)?.name ?? d.itemId]);
+const drops = (db: Db, ds: readonly Loot[]) => ds.map((d): [number, string] => [d.qty, getItemDef(db, d.itemId)?.name ?? d.itemId]);
+
+/** What the narrator is told of a win's loot: taken, too heavy to take, or none (2026-12-21). Never what it was. */
+const lootFact = (out: { drops: readonly unknown[]; left: readonly unknown[] }, taken: string, tooHeavyToTake: string, none: string) =>
+  (out.drops.length ? taken : out.left.length ? tooHeavyToTake : none);
 
 /** The place, as code describes it to the player who looked (no AI). */
 export function describeScene(s: DoScene): string {
@@ -330,7 +334,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
         narration: { facts: [`${actor} starts ${doing} ${action.resource}. It will take a while.`], keep: [actor, action.resource] },
         fallbackLine: `*${actor} starts ${doing} ${action.resource}.*`,
         summary: summarize.harvest(actor, doing, action.resource),
-        privateReply: `${doing === 'mining' ? 'Mining' : 'Gathering'} ${action.resource} — ready in ${minutes((r.endsAt ?? ctx.now) - ctx.now)}. You'll collect your share when it finishes.`,
+        privateReply: `${r.full ? FULL_PACK : ''}${doing === 'mining' ? 'Mining' : 'Gathering'} ${action.resource} — ready in ${minutes((r.endsAt ?? ctx.now) - ctx.now)}. You'll collect your share when it finishes.`,
       };
     }
     case 'hunt': {
@@ -350,17 +354,15 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
           privateReply: `You lose the fight with the ${c} but barely escape with your life.`,
         };
       }
-      const loot = out.drops.map((d) => `${d.qty}× ${getItemDef(db, d.itemId)?.name ?? d.itemId}`).join(', ');
-      const lootLine = loot ? `Loot: ${loot}.` : 'Nothing of value.';
       return {
         ok: true,
         narration: {
-          facts: [`${actor} hunts ${article(c)} and kills it.`, loot ? `${actor} collects what it left behind (listed separately).` : 'It leaves nothing of value.'],
+          facts: [`${actor} hunts ${article(c)} and kills it.`, lootFact(out, `${actor} collects what it left behind (listed separately).`, `What it left behind is too heavy for ${actor} to carry, and stays on the ground.`, 'It leaves nothing of value.')],
           keep: [actor, c],
         },
         fallbackLine: `*${actor} hunts down ${article(c)}.*`,
-        summary: summarize.fightWon(actor, c, drops(db, out.drops)),
-        privateReply: `You best the ${c}! ${lootLine}`,
+        summary: summarize.fightWon(actor, c, drops(db, out.drops), drops(db, out.left)),
+        privateReply: `You best the ${c}! ${lootLine(db, out, 'Nothing of value.')}`,
       };
     }
     case 'buy':
@@ -553,17 +555,15 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
           privateReply: `You are driven off from ${ruin} but barely escape with your life.`,
         };
       }
-      const loot = out.drops.map((d) => `${d.qty}× ${getItemDef(db, d.itemId)?.name ?? d.itemId}`).join(', ');
-      const lootLine = loot ? `Loot: ${loot}.` : 'Nothing of value.';
       return {
         ok: true,
         narration: {
-          facts: [`${actor} raids ${ruin}.`, loot ? `${actor} comes away with what it held (listed separately).` : 'It holds nothing of value.'],
+          facts: [`${actor} raids ${ruin}.`, lootFact(out, `${actor} comes away with what it held (listed separately).`, `What it holds is too heavy for ${actor} to carry, and stays on the ground.`, 'It holds nothing of value.')],
           keep: [actor, action.ruin],
         },
         fallbackLine: `*${actor} raids ${ruin}.*`,
-        summary: summarize.raidWon(actor, action.ruin, drops(db, out.drops)),
-        privateReply: `You raid ${ruin}! ${lootLine}`,
+        summary: summarize.raidWon(actor, action.ruin, drops(db, out.drops), drops(db, out.left)),
+        privateReply: `You raid ${ruin}! ${lootLine(db, out, 'Nothing of value.')}`,
       };
     }
     case 'charter': {

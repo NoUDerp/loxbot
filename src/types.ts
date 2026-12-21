@@ -258,7 +258,6 @@ export interface ItemDefRow {
   value: number;
   kind: string;
   is_unique: 0 | 1;
-  max_stack: number;
   /** What one weighs, in grams (2026-12-21); a ship's is ignored (`unitWeight`). */
   weight_g: number;
 }
@@ -340,10 +339,13 @@ export interface BiomeEncounterRow {
 export interface EncounterLootRow { encounter_id: string; item_id: string; drop_chance: number; qty: number; }
 export interface EncounterSpawnRow { location_id: string; encounter_id: string; count: number; last_update_at: number; }
 
+/** So many of an item, from a win. */
+export interface Loot { itemId: string; qty: number }
 export type EncounterOutcome =
   | { outcome: 'rejected'; reason: string }
   | { outcome: 'escaped' }
-  | { outcome: 'won'; drops: { itemId: string; qty: number }[] }
+  /** `left`: loot too heavy to carry, on the ground there (2026-12-21). */
+  | { outcome: 'won'; drops: Loot[]; left: Loot[] }
   | { outcome: 'died'; corpseId: number; fromLocationId: string; respawnLocationId: string };
 
 export interface WantedRow {

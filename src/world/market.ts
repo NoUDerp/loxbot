@@ -3,6 +3,7 @@ import { isWanted } from './law.js';
 import { getShopItem, listShopItems, setShopStock } from '../db/repositories/shopItems.js';
 import { getShopBuyMarkup, getShopSellPayout } from '../db/repositories/config.js';
 import { getPlayer, getBalance, addBalance } from '../db/repositories/players.js';
+import { ifCarried, tooHeavy } from './carry.js';
 import { giveItem, takeItem } from './inventory.js';
 import type { Db, ShopItemRow } from '../types.js';
 
@@ -61,7 +62,11 @@ export function shopListing(db: Db, locationId: string, now: number): ShopListin
   });
 }
 
+/** Refused, with nothing spent, when it's more than they can carry (2026-12-21). */
 export function buy(db: Db, userId: string, itemId: string, qty: number, now: number): { ok: boolean; reason?: string } {
+  return ifCarried(db, [userId], () => buyIt(db, userId, itemId, qty, now), (_, adds, room) => ({ ok: false, reason: tooHeavy(adds, room) }));
+}
+function buyIt(db: Db, userId: string, itemId: string, qty: number, now: number): { ok: boolean; reason?: string } {
   const player = getPlayer(db, userId);
   if (!player || player.state !== 'active' || !player.current_location_id) return { ok: false, reason: 'You must be at a shop to buy.' };
   if (isWanted(db, userId, now)) return { ok: false, reason: "Merchants won't deal with a wanted criminal." };
