@@ -16,6 +16,7 @@ describe('characterEmbed', () => {
 
   it('says how to come to know someone when the character knows no one yet', () => {
     const embed = characterEmbed(sheet([])).toJSON();
-    expect(embed.fields?.find((f) => f.name === 'Knows best')?.value).toMatch(/^\*No one yet/);
+    // How knowing grows now (2026-12-21, review): talking, gifts and trades, looks; never "time together".
+    expect(embed.fields?.find((f) => f.name === 'Knows best')?.value).toBe('*No one yet: talking, gifts and trades, and looking build it.*');
   });
 });

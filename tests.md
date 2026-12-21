@@ -1348,6 +1348,8 @@ narration`, except where a step says on.
 
 ## 49. Knowing each other from talk and exchanges (2026-12-21)
 
+- [ ] `/character` for someone who knows no one → "*No one yet: talking, gifts
+  and trades, and looking build it.*"
 - [ ] Two characters in the same place, B silent. A writes three in-character
   lines → A's `/look` at B says 3 more than before (minus this look's own gain
   in the footer), and B's look at A shows no gain from them.
@@ -1365,7 +1367,8 @@ narration`, except where a step says on.
 - [ ] `/gm item define id:cell name:Cell value:100`; give one Cell → +2 each
   way; an item worth 0 → +1. A completed `/trade` → by what went both ways. A
   refused give (too heavy, not enough) → nothing.
-- [ ] `/do give vael 600 credits` → +12 each way, once (not twice).
+- [ ] `/do give vael 600 credits` → +12 each way once (not twice), and +1 more
+  for the giver: its posted line counts as talk (13 and 12).
 - [ ] Points earned before the update are still there (`/character` → Knows
   best).
 

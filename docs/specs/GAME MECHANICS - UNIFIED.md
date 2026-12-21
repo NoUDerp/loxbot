@@ -710,7 +710,8 @@ location you currently occupy.
 
   Lines use names, never pronouns. The look card's footer says "You know Vael:
   23 (Acquaintance) · +4 from this look"; `/character` lists the three active
-  characters you know best (**Knows best**).
+  characters you know best (**Knows best**; with no one yet: "*No one yet:
+  talking, gifts and trades, and looking build it.*").
 - **Growth (2026-12-21, the game designer's notes).** The designer: "I think it
   should be based on the amount you exchange items for sure higher value.
   Looking helps like a few points. Being in the same room should also work.
@@ -734,8 +735,9 @@ location you currently occupy.
   arrive only with `CHARACTER_POSTS` on (the Message Content intent); without
   it, talk comes from posted `/do` lines alone. A `/do` look counts as `/look`
   does, its notice line included (no talk). A visible act's short line (look
-  around, check) is no talk. A give or trade through `/do` counts once, as an
-  exchange. Pins, forwards and voice messages aren't writing. At most 34 a day
+  around, check) is no talk. A give or trade through `/do` counts once as an
+  exchange, and its posted line as talk too (`/do give vael 600 credits`: the
+  giver +13, Vael +12). Pins, forwards and voice messages aren't writing. At most 34 a day
   per pair. Talk and a daily look give about 14 a day: Acquaintance on day 2,
   Familiar day 3, Well known day 5, Known inside out day 6; with the full 20 a
   day from exchanges, about three days to the top. Points earned before are
