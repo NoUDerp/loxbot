@@ -1667,6 +1667,7 @@ the content-safety layer (§7c) before it is posted.
         `movedText`, shared with `/cargo`. The facts, plain line and summary name
         one item, or the lot; never the list, a weight or what stayed.
       - A loot with no item named now also asks how many (`amountChoices`).
+      - The paid script's `loadedShip` cases (m72–m83) cover the readings; not yet run.
     - **Profile editor:** `/profile`'s menu loop moved to
       `src/discord/profileEditor.ts` (`runProfileEditor`). `runDoWithRetry`
       returns the outcome shown; `editorAfterDo` opens the editor on the `/do`
