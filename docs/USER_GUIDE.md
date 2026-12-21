@@ -447,6 +447,11 @@ detail of a long `/do` makes it into the line.
   as "which item?" or "pay the fare?" come to you privately.
 - **One action at a time:** "walk to the market and buy bread" does only the
   walk.
+- **Only people here with you.** Giving, trading, stealing, accusing,
+  arresting or looking someone over through `/do` works only on someone in
+  the same spot as you. Name someone who isn't, and you're told "<name>
+  isn't here with you." Nothing happens, and you're never offered someone
+  else instead. Talking about them is still roleplay.
 - **Limits:** one `/do` at a time, then a 15-second pause (an `/i`, `/rp` or
   `/roleplay` counts as a `/do`). If you're too
   quick, or your last `/do` is still going, the reply has a **Try again**

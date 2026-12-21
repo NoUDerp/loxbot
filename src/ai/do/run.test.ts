@@ -1439,6 +1439,13 @@ describe('a person named who isn\'t here (2026-12-21: "give <name> 100 credits" 
     expect(executed).toMatchObject([{ kind: 'give', person: { userId: 'vael' } }]);
   });
 
+  it('someone here who is named is never told to be elsewhere, whoever the AI aimed at', async () => {
+    const { deps, executed } = away({ text: 'steal from vael', interpreter: interpreter('steal', { person: 'Doran' }).c, outcome: drank });
+    const out = await runDo(deps);
+    expect(out.stage).not.toBe('not-here');
+    expect(executed).toMatchObject([{ kind: 'steal' }]);
+  });
+
   it('roleplay about someone who isn\'t here is still roleplay', async () => {
     const { deps, executed } = away({ text: 'think about marrow', interpreter: interpreter('roleplay', { summary: 'Kestrel thinks about Marrow.' }).c, narrator: narrator('Kestrel thinks about Marrow.').c });
     await runDo(deps);
@@ -1458,8 +1465,9 @@ describe('a person named who isn\'t here (2026-12-21: "give <name> 100 credits" 
   });
 
   it('a name that is only a word in the scene (a place, an item) is never a person', async () => {
-    const { db, deps, asked } = away({ text: 'steal from the mine', interpreter: interpreter('clarify', { action: 'steal', options: ['Vael', 'Doran'] }).c });
-    createPlayer(db, { userId: 'mine', characterName: 'Abrogate', species: 'human', locationId: 'abrogate-mine', now: 0 });
+    // Ferrite Ore is carried here: "ferrite" is the item's word, not the character's name.
+    const { db, deps, asked } = away({ text: 'steal some ferrite ore', interpreter: interpreter('clarify', { action: 'steal', options: ['Vael', 'Doran'] }).c });
+    createPlayer(db, { userId: 'ferrite', characterName: 'Ferrite', species: 'human', locationId: 'abrogate-mine', now: 0 });
     await runDo(deps);
     expect(asked[0]).toContain('Vael | Doran');
   });

@@ -1253,6 +1253,17 @@ narration`, except where a step says on.
   `/do` left waiting on 👍/👎, then a new `/do` after 15 s → the limit
   reply; the first question still works.
 
+## 46. Someone named who isn't here (2026-12-21)
+
+- [ ] B at another place. A: `/do give B 100 credits` → "B isn't here with
+  you." No question, no credits move, nothing posted.
+- [ ] Same with `/do steal from B`, `/do look B over`, `/do hand B my ore`:
+  the same reply, never a "steal from whom?" among those here.
+- [ ] B in a private room at A's place, A outside: `/do give B 5 credits` →
+  the same reply; the room isn't named.
+- [ ] `/do tell C that B owes me money` (C here) → narrated roleplay.
+- [ ] `/do give C my ore, B can wait` (C here) → the 👍/👎 to give C the ore.
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

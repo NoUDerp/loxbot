@@ -360,7 +360,8 @@ location you currently occupy.
     confirmation follows a look). A look meant to be seen (a glare, a nod), or
     one with speech or another gesture ("look at Vael and shrug"), stays
     roleplay; someone who isn't here is refused. These last are the model's
-    instructions, not code checks. Before this, such a look became the place list, nothing, or a
+    instructions, not code checks (but see "someone named who isn't here"
+    below, which code enforces for every action at a person). Before this, such a look became the place list, nothing, or a
     narrated roleplay line that told everyone (AI log, 2026-12-17).
   - **More actions (2026-12-18).** Each runs the command's own game code.
     - **Check:** "what am I carrying?", credits, "my map", the weather here,
@@ -492,6 +493,18 @@ location you currently occupy.
     you can roleplay here." (no list). Roleplay is narrated as `/do` narrates
     it. They share `/do`'s gate, pause and hourly share; with no text, the
     `/rp` guide. `/ai audit` marks them "/rp".
+  - **Someone named who isn't here** (2026-12-21, live report: "give <name>
+    100 credits", with that character at another place, became "steal from
+    whom?" among those here). When the player's words name a living character
+    (their full name, or a part no one else shares; a place's, item's or
+    creature's words never count) who isn't in the player's area (another
+    place, a private room, or travelling), and the AI's pick is aimed at a
+    person (give, credits, trade, steal, accuse, apprehend, look over) or asks
+    which person, and the person it's aimed at isn't one the words name, the
+    reply is "<name> isn't here with you." and nothing runs. The name is shown
+    as registered, never as formatting. Code decides; the AI is never asked to
+    guess. Roleplay about them, room keys (a key is taken back from anyone),
+    and an action at someone here who is named run as before.
   - **A newer `/do` stops one waiting on an answer** (2026-12-21, the user:
     "new actions should cancel pending actions that are pending on a
     response"; a dismissed private question held `/do` for its 60 s). If the
