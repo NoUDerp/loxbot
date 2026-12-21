@@ -8,7 +8,7 @@ import { giveItem } from './inventory.js';
 import { getStack } from '../db/repositories/inventoryStacks.js';
 import { createInstance, getInstance } from '../db/repositories/itemInstances.js';
 import { executeTrade } from './trading.js';
-import { getFamiliarity, INTERACT_GAIN } from './familiarity.js';
+import { exchangeGain, getFamiliarity } from './familiarity.js';
 
 function world() {
   const db = new Database(':memory:');
@@ -33,8 +33,16 @@ describe('executeTrade', () => {
     expect(getStack(db, 'player', 'a', 'ore')).toBeUndefined();
     expect(getInstance(db, sword)).toMatchObject({ holder_type: 'player', holder_id: 'a' });
     expect(JSON.parse(getInstance(db, sword)!.history)).toEqual([{ event: 'traded', at: 7 }]);
-    // Both agreed to it: they come to know each other, with no need to have spoken first (2026-12-17).
-    expect([getFamiliarity(db, 'a', 'b'), getFamiliarity(db, 'b', 'a')]).toEqual([INTERACT_GAIN, INTERACT_GAIN]);
+    // Both agreed to it: they come to know each other by what went both ways, 5 ore and a sword (2026-12-21).
+    expect([getFamiliarity(db, 'a', 'b'), getFamiliarity(db, 'b', 'a')]).toEqual([exchangeGain(5 + 50), exchangeGain(5 + 50)]);
+    expect(exchangeGain(5 + 50)).toBe(1);
+  });
+  it('a valuable trade counts for more: the worth of both sides (2026-12-21)', () => {
+    const db = world();
+    giveItem(db, { type: 'player', id: 'a' }, 'gem', 30, 0); // 270
+    const sword = createInstance(db, 'sword', 'player', 'b', '[]'); // 50
+    expect(executeTrade(db, 'a', 'b', [{ kind: 'stack', itemId: 'gem', qty: 30 }], [{ kind: 'instance', instanceId: sword }], 7).ok).toBe(true);
+    expect([getFamiliarity(db, 'a', 'b'), getFamiliarity(db, 'b', 'a')]).toEqual([6, 6]);
   });
   it('rejects and moves nothing when the target lacks a wanted item', () => {
     const db = world();

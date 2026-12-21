@@ -1,13 +1,14 @@
 import { addBalance, getBalance, getPlayer } from '../db/repositories/players.js';
 import { getStack } from '../db/repositories/inventoryStacks.js';
 import { getInstance } from '../db/repositories/itemInstances.js';
+import { getItemDef } from '../db/repositories/itemDefs.js';
 import { plainName } from '../lib/plainName.js';
 import { ifCarried } from './carry.js';
 import { holderContents, moveInstanceBetween, moveStack } from './inventory.js';
 import { insertTheftAttempt, lastStealAt } from '../db/repositories/theftLog.js';
 import { getStealChance, getStealCooldownSeconds, getWantedFine } from '../db/repositories/config.js';
 import { markWanted } from './law.js';
-import { noteInteraction } from './familiarity.js';
+import { noteExchange } from './familiarity.js';
 import { sameArea } from './roomPresence.js';
 import type { Db, Holder, StealOutcome, TradeItem } from '../types.js';
 
@@ -42,11 +43,22 @@ export function moveOne(db: Db, from: Holder, to: Holder, ref: TradeItem, event:
  */
 const cantCarry = (db: Db) => (userId: string): { ok: boolean; reason?: string } => ({ ok: false, reason: `${plainName(getPlayer(db, userId)?.character_name ?? 'They')} can't carry that.` });
 
+/**
+ * What a thing is worth, in credits, for knowing each other by an exchange (2026-12-21): its item value (a GM's, 0 by
+ * default) times the quantity; a unique item its value. Unknown, or a value below 0, is 0.
+ */
+export function tradeItemWorth(db: Db, ref: TradeItem): number {
+  const itemId = ref.kind === 'stack' ? ref.itemId : getInstance(db, ref.instanceId)?.item_id;
+  const value = Math.max(0, (itemId === undefined ? undefined : getItemDef(db, itemId))?.value ?? 0);
+  return ref.kind === 'stack' ? value * ref.qty : value;
+}
+
 export function giveOne(db: Db, fromUserId: string, toUserId: string, ref: TradeItem, now: number): { ok: boolean; reason?: string } {
   if (!sharedLocation(db, fromUserId, toUserId)) return { ok: false, reason: NOT_TOGETHER };
+  const worth = tradeItemWorth(db, ref);
   const res = ifCarried(db, [toUserId], () => moveOne(db, { type: 'player', id: fromUserId }, { type: 'player', id: toUserId }, ref, 'given', now), cantCarry(db));
-  // Something done together: they come to know each other a little, if the other was around lately (2026-12-17).
-  if (res.ok) noteInteraction(db, fromUserId, toUserId, now);
+  // An exchange: they come to know each other by what it's worth (2026-12-21).
+  if (res.ok) noteExchange(db, fromUserId, toUserId, worth, now);
   return res;
 }
 
@@ -83,7 +95,7 @@ export function giveCredits(db: Db, fromUserId: string, toUserId: string, amount
     addBalance(db, toUserId, amount);
     return { ok: true };
   })();
-  if (res.ok) noteInteraction(db, fromUserId, toUserId, now);
+  if (res.ok) noteExchange(db, fromUserId, toUserId, amount, now);
   return res;
 }
 
@@ -106,14 +118,15 @@ export function executeTrade(
   const t: Holder = { type: 'player', id: targetId };
   for (const g of give) if (!holderHas(db, p, g)) return { ok: false, reason: 'You no longer have what you offered.' };
   for (const w of want) if (!holderHas(db, t, w)) return { ok: false, reason: 'They no longer have what you asked for.' };
+  const worth = [...give, ...want].reduce((sum, ref) => sum + tradeItemWorth(db, ref), 0);
   const done = ifCarried(db, [proposerId, targetId], (): { ok: boolean; reason?: string } => {
     for (const g of give) moveOne(db, p, t, g, 'traded', now);
     for (const w of want) moveOne(db, t, p, w, 'traded', now);
     return { ok: true };
   }, cantCarry(db));
   if (!done.ok) return done;
-  // Both agreed to it: they come to know each other a little (2026-12-17); after the trade is done.
-  noteInteraction(db, proposerId, targetId, now, { agreed: true });
+  // Both agreed to it: they come to know each other by what went both ways (2026-12-21); after the trade is done.
+  noteExchange(db, proposerId, targetId, worth, now);
   return { ok: true };
 }
 
