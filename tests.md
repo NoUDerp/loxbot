@@ -953,18 +953,19 @@ On a server with AI narration on. Answer each question 👍 unless it says other
   minutes. `/do dye my hair blue` → narrated roleplay.
 - [ ] `/payfine` and `/room` still work as before (they share the new code).
 
-## 33. `/me`, another name for `/do` (2026-12-19)
+## 33. `/i`, another name for `/do` (2026-12-21; it was `/me`, 2026-12-19)
 
-- [ ] After a restart, typing `/me` lists the bot's `/me` (with the bot's
-  icon) beside Discord's built-in one. `/help` lists `/me`.
-- [ ] `/me text: drink my water` → the same as `/do text: drink my water`:
-  narrated, the item used.
-- [ ] `/me` right after a `/do` → the 15-second wait applies (and the other
-  way round); let the **Try again** button lapse on a `/me` → "Not sent. Use
-  `/me` again when you're ready."
-- [ ] `/me` with over 500 characters → Discord won't send it.
+- [ ] After a restart, typing `/i` lists the bot's `/i`; typing `/me` lists
+  only Discord's built-in one. `/help` lists `/i`.
+- [ ] `/i text: drink my water` → the same as `/do text: drink my water`:
+  narrated, the item used. `/i text: run around in circles` → narrated
+  roleplay.
+- [ ] `/i` right after a `/do` → the 15-second wait applies (and the other
+  way round); let the **Try again** button lapse on an `/i` → "Not sent. Use
+  `/i` again when you're ready."
+- [ ] `/i` with over 500 characters → Discord won't send it.
 - [ ] With `/do` turned off for a role or channel in Server Settings →
-  Integrations, `/me` still works there until you turn it off too (the guide
+  Integrations, `/i` still works there until you turn it off too (the guide
   tells GMs so).
 - [ ] `npm run dev` starts the bot (it used to stop while loading commands,
   on their test files).
@@ -1004,7 +1005,7 @@ On a server with AI narration on. Answer each question 👍 unless it says other
 ## 35. Seen acts, the `/do` guide, "Here you can" and `/rp` (2026-12-19)
 
 - [ ] After a restart, `/rp` and `/roleplay` appear in the command list; `/do`,
-  `/me`, `/rp` and `/roleplay` all take no text.
+  `/i`, `/rp` and `/roleplay` all take no text.
 - [ ] `/do text: look around` → the private description, and in the channel a
   small grey "*Name looks around.*" (no card, no bot name in front, nobody
   pinged). Check it reads as small text on desktop and on a phone.

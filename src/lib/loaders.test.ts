@@ -28,7 +28,7 @@ describe('loadCommands', () => {
     expect(commands).toHaveLength(sources('commands').length);
     const names = commands.map((c) => c.data.name);
     expect(new Set(names).size).toBe(names.length);
-    expect(names).toEqual(expect.arrayContaining(['do', 'me']));
+    expect(names).toEqual(expect.arrayContaining(['do', 'i']));
   });
 });
 

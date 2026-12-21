@@ -16,7 +16,7 @@ const RP_COMMANDS = new Set(['rp', 'roleplay']);
 export const modeFor = (commandName: string): DoMode => (RP_COMMANDS.has(commandName) ? 'rp' : 'do');
 
 /**
- * `/do`'s shape under a name: `/me` (src/commands/me.ts), `/rp` and `/roleplay`
+ * `/do`'s shape under a name: `/i` (src/commands/i.ts), `/rp` and `/roleplay`
  * (2026-12-19) take the same text. Optional since 2026-12-19: none gives the guide.
  */
 export function doCommandData(name: string, description: string) {

@@ -161,11 +161,11 @@ describe('runDoWithRetry — Try again after the per-player wait (2026-12-17)', 
     expect(shown.at(-1)).toEqual({ content: "Not sent. Use `/do` again when you're ready.\n> drop two ore", button: null });
   });
 
-  it('a /me with no press says to use /me again (2026-12-19)', async () => {
-    const { interaction, shown } = fake([null], false, 'me');
+  it('an /i with no press says to use /i again (2026-12-21; /me before)', async () => {
+    const { interaction, shown } = fake([null], false, 'i');
     const attempt = vi.fn(async (): Promise<DoOutcome> => ({ reply: WAIT, retryAt: 10_000 }));
     await runDoWithRetry(interaction, 'drop two ore', attempt, clock(0));
-    expect(shown.at(-1)).toEqual({ content: "Not sent. Use `/me` again when you're ready.\n> drop two ore", button: null });
+    expect(shown.at(-1)).toEqual({ content: "Not sent. Use `/i` again when you're ready.\n> drop two ore", button: null });
   });
 
   it('a second wait offers the button again, up to a limit; then the wait is shown with the words and no button', async () => {

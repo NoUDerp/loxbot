@@ -29,6 +29,6 @@ describe('/rp and /roleplay', () => {
     expect(modeFor('rp')).toBe('rp');
     expect(modeFor('roleplay')).toBe('rp');
     expect(modeFor('do')).toBe('do');
-    expect(modeFor('me')).toBe('do');
+    expect(modeFor('i')).toBe('do');
   });
 });

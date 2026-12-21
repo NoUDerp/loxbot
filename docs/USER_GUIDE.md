@@ -64,8 +64,8 @@ disappears.
 
 **5. Do things.** Every action has a slash command: `/inventory`, `/mine`,
 `/hunt`, `/buy`, and so on. If the server has AI narration on, you can also
-describe an action in your own words with `/do` (or `/me`, which is the
-same: pick the bot's, not Discord's own `/me`), for example
+describe an action in your own words with `/do` (or `/i`, which is the
+same: `/i run around in circles`), for example
 `/do text: head over to the refinery`. `/do` with nothing after it shows a
 short guide and what you can do where you are. `/rp` (or `/roleplay`) is for
 roleplay alone: it never does a game action.
@@ -286,7 +286,7 @@ sheet. The welcome says when this applies to you.
     channel: one in the room's thread takes you back in. If your key is taken
     back, or the room locks while its owner is away, you're out until you
     enter again.
-  - **Who you see:** in a room, `/do`, `/me`, `/rp`, `/roleplay` and `/look`
+  - **Who you see:** in a room, `/do`, `/i`, `/rp`, `/roleplay` and `/look`
     see only the people in that room. People outside don't see you there, and
     the narrator's lines go to the room's thread.
   - **What works there:** the same planet and place, but indoors. Through
@@ -307,7 +307,7 @@ sheet. The welcome says when this applies to you.
   - **Other commands:** `/buy`, `/hunt` and the rest still work from anywhere
     at the place, and `/room revoke` works on anyone, wherever they are. Arrivals, departures and the law's other announcements, including
     a caught thief's, still post in the place's channel.
-  - **A room you can't be in:** a `/do`, `/me`, `/rp`, `/roleplay`, `/look`,
+  - **A room you can't be in:** a `/do`, `/i`, `/rp`, `/roleplay`, `/look`,
     `/give`, `/trade`, `/steal`, `/accuse`, `/apprehend` or `/room key` typed
     in a room's thread while you can't be in it is turned down privately. For
     example, its owner is away and it's locked, or your key was taken back.
@@ -371,10 +371,10 @@ own lines and messages stay English. In a language with another alphabet you may
 plain English line instead. Russian and Persian aren't supported yet.
 
 **`/do` — act in your own words.** For example: `/do text: drink my water`. You
-can type up to 500 characters, in any language. `/me` is another name for
-`/do`: it does exactly the same, with the same limits. Discord also has its
-own built-in `/me`, which only posts your text in italics as an ordinary
-message; pick the one with the bot's icon. The narrator works from the
+can type up to 500 characters, in any language. `/i` is another name for
+`/do`: it does exactly the same, with the same limits (`/i sharpen a knife by
+the fire`). It used to be `/me`, but Discord has its own `/me`, which only
+posts your text in italics. The narrator works from the
 AI's short reading of what you do and how, about 30 words, so not every
 detail of a long `/do` makes it into the line.
 - **What it can do:** the AI picks **one** game action and the game runs it
@@ -433,7 +433,7 @@ detail of a long `/do` makes it into the line.
   here, it says "That isn't something you can do here." and lists the kinds
   of thing you can do here, for example "move to another place, buy, sell, …
   or roleplay anything else".
-- **A guide:** `/do` or `/me` with no text, only punctuation, or just "help"
+- **A guide:** `/do` or `/i` with no text, only punctuation, or just "help"
   shows where you are (as looking around does) and a short guide: what the
   commands do, the limits, and what you can do here. Only you see it. It uses
   no AI, posts nothing and doesn't start the pause.
@@ -441,7 +441,7 @@ detail of a long `/do` makes it into the line.
   as "which item?" or "pay the fare?" come to you privately.
 - **One action at a time:** "walk to the market and buy bread" does only the
   walk.
-- **Limits:** one `/do` at a time, then a 15-second pause (a `/me`, `/rp` or
+- **Limits:** one `/do` at a time, then a 15-second pause (an `/i`, `/rp` or
   `/roleplay` counts as a `/do`). If you're too
   quick, or your last `/do` is still going, the reply has a **Try again**
   button. Press it, even before the pause is over, and your same words are
@@ -479,7 +479,7 @@ roleplay alone. "`/rp text: leans on the rail and hums`" is narrated in the
 channel like any `/do` roleplay, and nothing changes in the game. If what you
 wrote reads as a game action (moving, buying, looking around, checking your
 things, opening your profile…), nothing happens and you're told privately
-which action it read, so you can use `/do` or `/me` instead. Something that
+which action it read, so you can use `/do` or `/i` instead. Something that
 can't happen at all says "That isn't something you can roleplay here." `/rp`
 with no text shows a short guide. It has `/do`'s limits, the same pause and
 the same rules on what may be narrated.
@@ -586,7 +586,7 @@ and each player can turn it off for themselves.
   post. The mods get a private link to it, and the 🚩 disappears again so your
   report stays discreet.
 - **What is sent to AI providers:** while AI is on, character and place names,
-  profiles, `/do`, `/me`, `/rp` and `/roleplay` text, your own private room's name (with a `/do`),
+  profiles, `/do`, `/i`, `/rp` and `/roleplay` text, your own private room's name (with a `/do`),
   recent narration lines from the same place (or the same room) and the
   server's lore go to OpenRouter and the AI
   provider it routes to. The bot uses only providers that don't keep or train
@@ -612,7 +612,7 @@ Full details: [Privacy Policy](PRIVACY_POLICY.md) and
 | `/look who:<…>` | Look another character in your place (or your room) over; you notice more the better you know them |
 | `/register` | Fallback character creation (no bio or traits) |
 | `/do text:<…>` | Act in your own words (when AI narration is on); with no text, a short guide |
-| `/me text:<…>` | The same as `/do` |
+| `/i text:<…>` | The same as `/do` |
 | `/rp text:<…>` | Roleplay only: a game action is turned down (when AI narration is on) |
 | `/roleplay text:<…>` | The same as `/rp` |
 | `/move` | Travel to a linked place |
@@ -653,7 +653,7 @@ tools, which are under `/ai`.
 **Acting where your character is.** If you can see every place's channel, an
 action typed in a place where your character isn't, or in a thread there, is
 turned down: only you see "Your character isn't here, so nothing was done.
-They're at #place.", and nothing happens. This covers `/do`, `/me`, `/rp`,
+They're at #place.", and nothing happens. This covers `/do`, `/i`, `/rp`,
 `/roleplay`, `/look`, `/move`, `/give`, `/trade`, `/steal`, `/accuse`,
 `/apprehend`, `/buy`, `/sell`, `/pickup`, `/drop`, `/eat`, `/drink`, `/mine`,
 `/gather`, `/hunt`, `/loot`, `/pillage`, `/craft`, `/play`, `/payfine`,
@@ -734,11 +734,13 @@ say). A message you write there isn't posted as your character either.
   narrator sees (`scene-lines`, 0 to 8, default 5; 0 turns it off), and with
   no options shows the status.
 - `/gm player ai-block` keeps one player's actions away from the AI.
-- `/me` is another name for `/do`, and `/rp` and `/roleplay` are `/do` for
-  roleplay only. `/ai audit` lists all four as a `/do`, and marks an `/rp` or
-  `/roleplay` with "/rp". If you've limited who can use `/do`, or where, in
-  Discord's **Server Settings → Integrations**, set the same for `/me`, `/rp`
-  and `/roleplay`: Discord keeps those settings for each command separately.
+- `/i` is another name for `/do` (it replaced `/me`, which Discord already
+  has), and `/rp` and `/roleplay` are `/do` for roleplay only. `/ai audit`
+  lists all four as a `/do`, and marks an `/rp` or `/roleplay` with "/rp". If
+  you've limited who can use `/do`, or where, in Discord's **Server Settings →
+  Integrations**, set the same for `/i`, `/rp` and `/roleplay`: Discord keeps
+  those settings for each command separately, so a limit you set on `/me`
+  doesn't carry over.
 
 ### Character posts
 They're on by default. For them to work:

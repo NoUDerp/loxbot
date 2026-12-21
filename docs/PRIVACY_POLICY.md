@@ -1,6 +1,6 @@
 # Privacy Policy — loxbot
 
-**Last updated: 2026-12-20**
+**Last updated: 2026-12-21**
 
 > **Fill in the placeholders** in `[BRACKETS]` before publishing. This is a
 > plain-language template describing how loxbot actually handles data — it is
@@ -67,7 +67,7 @@ a **role** reflecting in-game status (e.g. a "wanted" role).
   or replaced, the time, the channel, and the user ID of the player whose action
   it described. GMs can read it. It is deleted automatically after **30 days**
   (see Section 6).
-- **What you type into `/do`** (or `/me`, its other name, or `/rp` and `/roleplay`, its roleplay-only form), in the same log and for the same 30 days: your
+- **What you type into `/do`** (or `/i`, its other name, or `/rp` and `/roleplay`, its roleplay-only form), in the same log and for the same 30 days: your
   text, the action the AI took it to mean, any question it asked you and your
   answer's result, what was posted, and the safety checks' results — kept even
   when your text was refused. Your `/do` text is never posted in the channel;
@@ -123,7 +123,7 @@ message's text).
 ## 2. What we do NOT collect
 
 - We do **not** store the **content of your chat messages**. (What you type into
-  the bot as part of the game — a character name or bio, or a `/do`, `/me`, `/rp` or `/roleplay` action — is
+  the bot as part of the game — a character name or bio, or a `/do`, `/i`, `/rp` or `/roleplay` action — is
   stored as described in Section 1. With character posts on, the bot reads your
   messages in game channels to repost them, but keeps only the record described
   in Section 1, not the text.)
@@ -191,7 +191,7 @@ We do not share your data except:
 - **when AI narration is on:** the game's description of each event — including
   character names, place names and the weather — is sent to **OpenRouter**
   (openrouter.ai) and the AI provider it routes the request to, which write the
-  narration and run the safety checks on it. When you use **`/do`** (or **`/me`**, **`/rp`** or **`/roleplay`**), what you type
+  narration and run the safety checks on it. When you use **`/do`** (or **`/i`**, **`/rp`** or **`/roleplay`**), what you type
   is sent the same way — first to the safety checks, then, if it passes, to the
   AI that works out what you meant — together with a summary of your character's
   situation (their name, where they are, and whether that is inside a private

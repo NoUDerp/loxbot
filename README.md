@@ -124,7 +124,7 @@ characters present, and tracks players moving between them.
   vehicle; bad weather can block travel or add a flat delay. The destination channel appears for you on arrival. A public notice
   posts in the place you leave and the place you arrive. Each occupied location
   keeps a pinned **"who is here"** roster that updates as people come and go.
-- `/do text:<what your character does>` (or `/me`, the same command) — while AI narration is on (the default),
+- `/do text:<what your character does>` (or `/i`, the same command) — while AI narration is on (the default),
   say it in your own words ("heading over to the refinery", "drink my water",
   "hunt the rock mite"). The AI picks one of the game's safe actions, the game
   runs it, and The Curious narrates the result in the channel. Your own words are

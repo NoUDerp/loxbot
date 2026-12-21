@@ -130,7 +130,7 @@ export const TEMPLATES = {
   /** `/rp` and `/roleplay` (2026-12-19): a refusal, and a reading that is a game action. */
   rpRefused: "That isn't something you can roleplay here.",
   rpGameAction: (words: string | null) =>
-    `That reads as a game action${words ? ` (${words})` : ''}, so \`/rp\` won't do it. Use \`/do\` or \`/me\` for that.`,
+    `That reads as a game action${words ? ` (${words})` : ''}, so \`/rp\` won't do it. Use \`/do\` or \`/i\` for that.`,
   ask: 'Could you say that more exactly — which place, item or creature?',
   failed: "That didn't come through. Try saying it another way, or use the game's own commands.",
   unavailable: "The world can't take free-form actions right now — use the game's own commands.",

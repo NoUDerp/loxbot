@@ -60,13 +60,14 @@ describe('the /do guide (2026-12-19)', () => {
     expect(refusedReply(scene)).toBe(`${TEMPLATES.refused}\n${abilitiesHere(scene)}`);
   });
 
-  it('/do and /me: what they do, /rp, the limits from the settings, and what can be done here', () => {
+  it('/do and /i: what they do, /rp, the limits from the settings, and what can be done here', () => {
     const db = buildWorld();
     setNarrationPlayerHourly(db, 12);
     const scene = buildDoScene(db, ACTOR, NOW)!;
     const guide = doGuide(db, 'do', scene);
     expect(guide).toContain('`/do`');
-    expect(guide).toContain('`/me`');
+    expect(guide).toContain('`/i`');
+    expect(guide).not.toContain('/me');
     expect(guide).toContain('`/rp`');
     expect(guide).toContain('`/roleplay`');
     expect(guide).toContain(`${PLAYER_TEXT_MAX_CHARS} characters`);

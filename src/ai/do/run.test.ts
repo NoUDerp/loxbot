@@ -112,7 +112,7 @@ describe('/rp and /roleplay: roleplay only (2026-12-19)', () => {
     const { deps, executed, asked, audit } = rp({});
     const out = await runDo(deps);
     expect(out).toEqual({ stage: 'rp-game-action', privateReply: TEMPLATES.rpGameAction('eat or drink'), publicPost: null });
-    expect(out.privateReply).toBe("That reads as a game action (eat or drink), so `/rp` won't do it. Use `/do` or `/me` for that.");
+    expect(out.privateReply).toBe("That reads as a game action (eat or drink), so `/rp` won't do it. Use `/do` or `/i` for that.");
     expect(executed).toHaveLength(0);
     expect(asked).toHaveLength(0);
     expect(audit()).toMatchObject({ outcome: 'private' });
@@ -140,7 +140,7 @@ describe('/rp and /roleplay: roleplay only (2026-12-19)', () => {
       expect(odd.privateReply, action).toBe(TEMPLATES.rpGameAction(null));
     }
     // An action without words still says it's a game action.
-    expect(TEMPLATES.rpGameAction(null)).toBe("That reads as a game action, so `/rp` won't do it. Use `/do` or `/me` for that.");
+    expect(TEMPLATES.rpGameAction(null)).toBe("That reads as a game action, so `/rp` won't do it. Use `/do` or `/i` for that.");
   });
 
   it('a refusal says it can\'t be roleplayed here, with no list; no tool or an unusable roleplay: the usual reply', async () => {

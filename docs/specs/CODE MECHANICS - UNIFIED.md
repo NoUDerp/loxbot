@@ -355,7 +355,7 @@ and before deferring: a reason is sent with `interaction.reply` (ephemeral)
 and the command doesn't run. The parent comes from `interaction.channel`
 when it is a thread. A check that throws is logged and the command runs.
 `src/events/notHere.test.ts` lists every command on one side or the other, so
-a new command fails it until it is placed. `/me`, `/rp`, `/roleplay` spread
+a new command fails it until it is placed. `/i`, `/rp`, `/roleplay` spread
 `/do`'s command and inherit the flag.
 - `handleCharacterPost`, under the same conditions as `noteActivity`. It is
   wrapped in try/catch.
@@ -1363,13 +1363,15 @@ the content-safety layer (§7c) before it is posted.
     the command reads it once, so every attempt (and a **Try again**) has it.
     The `text` option is optional (none → the guide, before the gate, with
     `editReply` + `followUp`s). `src/commands/rp.ts` and `roleplay.ts` are
-    `{ ...doCommand, data: doCommandData(name, …) }`. **`/me`** (2026-12-19, `src/commands/me.ts`) is
-    `{ ...doCommand, data: doCommandData('me', …) }`: `doCommandData(name,
+    `{ ...doCommand, data: doCommandData(name, …) }`. **`/i`** (2026-12-21, `src/commands/i.ts`;
+    it replaced `/me`, 2026-12-19, which Discord has built in) is
+    `{ ...doCommand, data: doCommandData('i', …) }`: `doCommandData(name,
     description)` builds the shared shape (the `text` option, optional since the guide, up to
     `PLAYER_TEXT_MAX_CHARS`), so the two share `execute`, the per-player gate and
-    the AI log (a `/me` is logged as kind `do`); nothing else in the bot checks
+    the AI log (an `/i` is logged as kind `do`); nothing else in the bot checks
     for the name `do`. Discord's per-command permission overrides are kept
-    per command, so `/me` doesn't inherit `/do`'s.
+    per command, so `/i` doesn't inherit `/do`'s. The command sync drops `/me` from
+    Discord on the next startup, with any overrides set on it.
   - **`src/discord/doRetry.ts`** (2026-12-17) — `runDoWithRetry(interaction,
     text, attempt, clock)`: shows the reply with its `embeds` (none clears
     any); an empty reply with no embeds is deleted; with `retryAt`, adds the quoted
