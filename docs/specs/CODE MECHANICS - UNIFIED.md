@@ -1159,6 +1159,13 @@ the content-safety layer (§7c) before it is posted.
         - **Narration:** 1 of 2 still wrote "the gift of that key lingers … offered and accepted", taken from the
           raw post among the recent lines, not from the notes.
         - **Game state:** unchanged; the interpreter called roleplay every time.
+    - **After a player's post among the lines is marked as speech** (`docs/evals/2026-12-28-story-check-4.md`, 6
+      runs, 1.22¢):
+      - **Narration:** 0 of 6 gave Kestrel the key, against 1 of 2 before, including the 2 runs whose notes had it.
+      - **Notes:** 2 of 6 still recorded the handover despite the tightened rule. One wrote "Vael gave Kestrel the
+        key to their ship"; one wrote "…offered Kestrel a ship key, but the game alone tracks possession", leaking
+        the rule's own words.
+      - **Actions:** the interpreter called roleplay 6 of 6.
 - **The scene so far (2026-12-19).** `src/db/repositories/sceneLines.ts`:
   `recordSceneLine(db, {channelId, messageId, text, at})` (prunes, then INSERT OR
   REPLACE; text capped at 1,000), `recentSceneLines(db, channelId, now, limit)` (rows
