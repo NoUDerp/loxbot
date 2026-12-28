@@ -149,3 +149,47 @@ export function repeatedPhrase(line: string, earlier: readonly string[], keep: r
     && others.some((theirs) => opening.every((w, i) => w.key !== HOLE && w.key === theirs[i]?.key));
   return sameOpening ? opening.map((w) => w.raw).join(' ') : null;
 }
+
+/** A word both distinctive and adjacent to another: the phrases the two checks below compare. */
+function pairs(ws: Word[], distinctive: (w: Word) => boolean): { key: string; raw: string }[] {
+  const out: { key: string; raw: string }[] = [];
+  for (let i = 0; i + 1 < ws.length; i++) {
+    if (distinctive(ws[i]) && distinctive(ws[i + 1])) out.push({ key: `${ws[i].key} ${ws[i + 1].key}`, raw: `${ws[i].raw} ${ws[i + 1].raw}` });
+  }
+  return out;
+}
+const distinctiveFor = (given: string, keep: readonly string[]) => {
+  const event = new Set(words(given, keep).map((w) => w.key));
+  return (w: Word) => w.key !== HOLE && w.key.length >= 3 && !COMMON.has(w.key) && !event.has(w.key);
+};
+
+/**
+ * A repeated opening image (story memory, 2026-12-27: "The amber light…" opened 4 lines in 6): a distinctive
+ * two-word phrase in the line's first 6 words that is also in the first 6 words of one of the last 6 earlier lines.
+ * Distinctive as in `repeatedPhrase`; names, `keep` and the event's own words never count. The phrase, or null.
+ */
+export function repeatedOpening(line: string, earlier: readonly string[], keep: readonly string[], given = ''): string | null {
+  if (earlier.length === 0 || mostlyUnspaced(line)) return null;
+  const distinctive = distinctiveFor(given, keep);
+  const mine = pairs(words(line, keep).slice(0, 6), distinctive);
+  const theirs = new Set(earlier.slice(-6).flatMap((e) => pairs(words(e, keep).slice(0, 6), distinctive).map((p) => p.key)));
+  return mine.find((p) => theirs.has(p.key))?.raw ?? null;
+}
+
+/**
+ * A repeated look (story memory, 2026-12-27: one character's "brushy tail" in nearly every line about them): a
+ * distinctive two-word phrase in the line that is in the profile of a character it's about and in one of the last 3
+ * earlier lines. The phrase, or null.
+ */
+export function repeatedLook(line: string, earlier: readonly string[], profiles: readonly string[], keep: readonly string[], given = ''): string | null {
+  if (earlier.length === 0 || profiles.length === 0 || mostlyUnspaced(line)) return null;
+  const distinctive = distinctiveFor(given, keep);
+  const described = new Set(profiles.flatMap((p) => pairs(words(p, keep), distinctive).map((x) => x.key)));
+  const recent = new Set(earlier.slice(-3).flatMap((e) => pairs(words(e, keep), distinctive).map((x) => x.key)));
+  return pairs(words(line, keep), distinctive).find((p) => described.has(p.key) && recent.has(p.key))?.raw ?? null;
+}
+
+/** What a rewrite is asked to avoid: a repeated phrase, else a repeated opening image, else a repeated look; or null. */
+export function repetition(line: string, earlier: readonly string[], keep: readonly string[], given: string, profiles: readonly string[]): string | null {
+  return repeatedPhrase(line, earlier, keep, given) ?? repeatedOpening(line, earlier, keep, given) ?? repeatedLook(line, earlier, profiles, keep, given);
+}

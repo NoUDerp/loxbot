@@ -565,6 +565,20 @@ describe('narrate — the scene so far (2026-12-19)', () => {
   const verdictOf = (db: ReturnType<typeof freshDb>, outcome: string) =>
     JSON.parse(listAudit(db, { limit: 10 }).find((r) => r.outcome === outcome)?.verdict ?? '{}') as Record<string, unknown>;
 
+  it('a repeated opening image gets one rewrite; a player\'s post with the same words does not count (story memory, 2026-12-27)', async () => {
+    const db = freshDb();
+    at(db, ['The amber light shudders over the bay.']);
+    const c = sequence('The amber light catches Vael as they arrive.', fresh);
+    expect(await narrate(db, here, ai(c), NOW)).toBe(fresh);
+    expect(c.calls).toHaveLength(2);
+    expect(c.calls[1]!.user).toBe(`${c.calls[0]!.user}\n\n${repeatNote('amber light')}`);
+    const db2 = freshDb();
+    recordSceneLine(db2, { channelId: 'L1', messageId: 'p1', text: 'Kes: The amber light shudders over the bay.', at: NOW - 1, kind: 'player', authorId: 'u-kes' });
+    const c2 = sequence('The amber light catches Vael as they arrive.', fresh);
+    expect(await narrate(db2, here, ai(c2), NOW)).toBe('The amber light catches Vael as they arrive.');
+    expect(c2.calls).toHaveLength(1);
+  });
+
   it("gives the narrator the place's earlier lines, oldest first, with the rule", async () => {
     const db = freshDb();
     at(db, ['Rain hammers the walkway.', 'Kestrel shoulders a crate.']);

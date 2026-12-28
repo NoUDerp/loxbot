@@ -5,7 +5,7 @@ import { createPlayer, setCharacterProfile } from '../db/repositories/players.js
 import { recordSceneLine } from '../db/repositories/sceneLines.js';
 import { addServerTerm } from './safety/blocklist.js';
 import { setAiBlocked, setSceneLineCount } from './narration.js';
-import { SCENE_LINE_MAX_CHARS, characterNames, placeNames, repeatedPhrase } from './recentLines.js';
+import { SCENE_LINE_MAX_CHARS, characterNames, placeNames, repeatedLook, repeatedOpening, repeatedPhrase, repetition } from './recentLines.js';
 import { memoryFor } from './storyMemory.js';
 
 /** Story memory (2026-12-27): `memoryFor` took over from recentLinesFor; its recent lines, as these tests know them. */
@@ -180,3 +180,30 @@ describe('characterNames', () => {
   });
 });
 
+describe('the stronger repeat check (story memory, 2026-12-27)', () => {
+  it('a repeated opening image: a distinctive two-word phrase in the first 6 words of the line and of one of the last 6', () => {
+    expect(repeatedOpening('The amber light catches his device.', ['The amber light shudders as he leans in.'], [])).toBe('amber light');
+    expect(repeatedOpening('A dusty light catches his device.', ['The amber light shudders as he leans in.'], [])).toBeNull();
+    expect(repeatedOpening('Kestrel Vane steps in.', ['Kestrel Vane waves.'], ['Kestrel Vane'])).toBeNull();
+    // Only openings: the phrase deep in either line doesn't count.
+    expect(repeatedOpening('Rain falls on the walkway outside, the amber light low.', ['The amber light shudders.'], [])).toBeNull();
+    // Only the last 6 lines.
+    expect(repeatedOpening('The amber light catches him.', ['The amber light shudders.', 'a.', 'b.', 'c.', 'd.', 'e.', 'f.'], [])).toBeNull();
+    // The event's own words never count.
+    expect(repeatedOpening('The pressure door groans again.', ['The pressure door slams shut.'], [], 'Kes shuts the pressure door.')).toBeNull();
+  });
+
+  it("a repeated look: a profile's two-word phrase also in one of the last 3 lines", () => {
+    expect(repeatedLook("Kes's brushy tail sways.", ['His brushy tail swept the floor.'], ['Kes: a fox with a brushy tail'], ['Kes'])).toBe('brushy tail');
+    expect(repeatedLook("Kes's brushy tail sways.", ['His brushy tail swept the floor.'], ['Kes: a fox'], ['Kes'])).toBeNull();
+    expect(repeatedLook("Kes's brushy tail sways.", ['His brushy tail swept the floor.', 'a.', 'b.', 'c.'], ['Kes: a fox with a brushy tail'], ['Kes'])).toBeNull();
+  });
+
+  it('repetition: the phrase check first, then the opening, then the look', () => {
+    const earlier = ['The amber light shudders while the damp salt air of the docking bay rolls in.'];
+    expect(repetition('Vael arrives as the damp salt air of the docking bay hangs heavy.', earlier, ['Vael'], '', [])).toBe('the damp salt air of the docking bay');
+    expect(repetition('The amber light catches Vael.', earlier, ['Vael'], '', [])).toBe('amber light');
+    expect(repetition("Kes's brushy tail sways.", ['His brushy tail swept the floor.'], ['Kes'], '', ['Kes: a brushy tail'])).toBe('brushy tail');
+    expect(repetition('Vael arrives, shaking rain from a grey coat.', earlier, ['Vael'], '', [])).toBeNull();
+  });
+});

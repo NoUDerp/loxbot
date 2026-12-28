@@ -1243,6 +1243,18 @@ describe('runDo — the scene so far (2026-12-19)', () => {
     expect(off.seen[0]!.user).not.toContain('Earlier here');
   });
 
+  it("a repeated look from a character's profile gets one rewrite (story memory, 2026-12-27)", async () => {
+    const looks = 'Kestrel drinks a Water Flask, weathered knuckles wrapped around it.';
+    const n = narrations(looks, fresh);
+    const { db, deps } = setup({ narrator: n.c });
+    setCharacterProfile(db, ACTOR, { bio: 'Kestrel has weathered knuckles from years at the docks.' });
+    await screenProfile(db, ACTOR, [classifier()], NOW);
+    seed(db, deps.scene.locationId, ['Kestrel flexes weathered knuckles by the rail.']);
+    expect((await runDo(deps)).publicPost).toBe(fresh);
+    expect(n.seen).toHaveLength(2);
+    expect(n.seen[1]!.user).toContain(repeatNote('weathered knuckles'));
+  });
+
   it('asks once for a rewrite of a narration that repeats an earlier line, and posts it', async () => {
     const n = narrations(repeating, fresh);
     const { db, deps, audit } = setup({ narrator: n.c });

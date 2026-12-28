@@ -29,7 +29,7 @@ import { classifiersReady } from './safety/classifier.js';
 import { checkAiOutput, onlyGore } from './safety/guard.js';
 import { isAiPaused, recordFlag } from './safety/strikes.js';
 import { HOUR_MS, RollingQuota } from './throttle.js';
-import { characterNames, placeNames, repeatedPhrase } from './recentLines.js';
+import { characterNames, placeNames, repetition } from './recentLines.js';
 import { EMPTY_MEMORY, memoryFor, presentNames } from './storyMemory.js';
 
 // One hourly quota per server database, so player limits never cross servers.
@@ -214,7 +214,7 @@ export async function narrate(
     let repeat: Record<string, unknown> | undefined;
     const ignore = [...req.keep, ...placeNames(s), ...characterNames(db)];
     const given = [req.canonical, ...req.keep].join(' ');
-    const repeated = repeatedPhrase(verdict.text, earlier, ignore, given);
+    const repeated = repetition(verdict.text, earlier, ignore, given, profiles);
     if (repeated) {
       const again = !retried && !setting?.retried && !hitsBaseline(res.text) && !hitsServerTerm(db, res.text)
         && isNarrationEnabled(db) && !isAiPaused(db, now) && !(actor && isAiBlocked(db, actor))
@@ -226,7 +226,7 @@ export async function narrate(
         const why = !second ? (moderated ? 'provider moderation' : 'no reply')
           : !second.line ? second.reason
           : settingNameIn(second.line, s, needed, { capitals: !style.language }) ? 'named the setting'
-          : repeatedPhrase(second.line, earlier, ignore, given) ? 'still repeats'
+          : repetition(second.line, earlier, ignore, given, profiles) ? 'still repeats'
           : null;
         const v2 = why === null ? await checkAiOutput(db, second!.line!, outputChecks, ai.safety) : null;
         if (v2?.ok) {

@@ -36,7 +36,7 @@ import { ABILITY_WORDS, refusedReply, type DoMode } from './guide.js';
 import { clarifyQuestion, confirmCraft, confirmDrop, confirmVehicle, interpreterPrompt, narratorPrompt, optionLabel, TEMPLATES } from './prompts.js';
 import { sceneText, type DoScene } from './scene.js';
 import { cargoShipsFor, doTools, parseDoCall, type DoAction } from './tools.js';
-import { characterNames, FRESH_DETAIL_DEFAULT, placeNames, repeatedPhrase } from '../recentLines.js';
+import { characterNames, FRESH_DETAIL_DEFAULT, placeNames, repetition } from '../recentLines.js';
 import { memoryFor, presentNames } from '../storyMemory.js';
 
 /**
@@ -630,7 +630,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   // any other for the cap and the daily share.
   let posted = v;
   const ignore = [...names, ...placeNames(scene), ...characterNames(db)];
-  const repeated = repeatedPhrase(v.text, earlier, ignore, given);
+  const repeated = repetition(v.text, earlier, ignore, given, profiles);
   if (repeated) {
     const again = !settingRetried && !othersRetried && !hitsBaseline(output ?? '') && !hitsServerTerm(db, output ?? '')
       && isNarrationEnabled(db) && !isAiPaused(db, now) && !isAiBlocked(db, scene.userId)
@@ -644,7 +644,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
       const why = second.moderated ? 'provider moderation' : !next ? 'no narration'
         : 'reasons' in next ? next.reasons.join('; ')
         : settingNameIn(next.text, scene, needed, capitals) ? 'named the setting'
-        : repeatedPhrase(next.text, earlier, ignore, given) ? 'still repeats'
+        : repetition(next.text, earlier, ignore, given, profiles) ? 'still repeats'
         : null;
       const v2 = why === null && next && !('reasons' in next) ? await checkAiOutput(db, next.text, outputChecks, d.classifiers) : null;
       if (v2?.ok) {
