@@ -13,7 +13,7 @@ loxbot runs a Discord server as a living science-fiction world, **Stellarmeshed*
 You play one character. Each place in the world is a channel, and you see only
 the place where your character is standing right now.
 
-> **Last updated:** 2026-12-21. If something here doesn't match what the bot
+> **Last updated:** 2026-12-28. If something here doesn't match what the bot
 > does, the bot wins. Please tell a GM so the guide can be fixed.
 
 **Contents**
@@ -397,17 +397,31 @@ settings, you won't see the cards.
 **Each server's narrator.** The GMs may give the narrator its own voice, such
 as gruff, poetic or wry, and choose how much description it adds.
 
-**The scene so far.** So that it carries on instead of starting fresh each
-time, the narrator is shown up to 5 lines it posted in the same place in the
-last 2 hours, oldest first. It is asked not to repeat their openings, images
-or descriptions of how someone looks. They are context only: nothing in them
-happens again, and nobody gets, pays or finds anything because of them. A
-new line may still mention what an earlier one described, such as a key
-someone was handed, but nothing in the game changes. Only
-posted narration is shown, not what anyone typed into `/do`, though a line may
-quote what a character said. A line stops being shown once its message is
-deleted or 🚩 reported. The AI that reads your `/do` and picks the action never
-sees them.
+**Story memory.** So that the story carries on, however long you're away, the
+narrator remembers each place with no time limit:
+- **Recent lines:** up to 12 of the place's latest lines, however old: its
+  own narration, and players' posts reposted as their characters (only from
+  players with **Post as character** on).
+- **Story notes:** every few lines, the narrator sums up what has happened in
+  the place in a few points, such as a creature that hid in someone's phone.
+  A private room has its own, used only in that room.
+- **World events:** one line per place about something notable, which
+  narrators elsewhere, private rooms included, may hear of as rumours. Nothing
+  from a private room is ever shared this way.
+- **Who is here:** the narrator is told who is really present, so someone who
+  left doesn't take part.
+
+It is asked not to repeat their openings, images or descriptions of how
+someone looks; a line that does gets one rewrite. All of it is context only:
+nothing in it happens again, and nobody gets, pays or finds anything because
+of it. What anyone has comes only from the game. The AI that reads your `/do`
+is given the place's notes and last few lines too, so carrying on a scene
+("make the creature in my phone dance") is read as roleplay. A post is safety
+checked before the narrator first sees it, and one that fails is left out. A
+line stops being used once its message is deleted or 🚩 reported; editing a
+post updates it (notes already written keep what they said until the next
+update or a GM edit). A 🚩 on a line already in a place's notes clears them,
+and they are rebuilt from the lines left.
 
 **Narration language.** Narration is in the server's language: English unless
 the GMs chose another. You can pick your own with `/character language`; it
@@ -622,6 +636,8 @@ and each player can turn it off for themselves.
 - **What happens:**
   - Your message in a game channel, or in a room there, is reposted under your
     character's name and portrait, and your original is deleted.
+  - The narrator remembers it as part of the scene (see **Story memory**). With
+    the switch off, your messages are neither reposted nor remembered.
   - Attachments come along.
   - A reply shows whom it answers.
   - Reposted messages never ping anyone.
@@ -685,10 +701,12 @@ and each player can turn it off for themselves.
   on what they receive.
 - **The AI log:** every AI exchange is kept for 30 days for the server's GMs,
   as a record if something is reported.
-- **Recent narration:** each narrated line is kept for a day, so the
-  narrator can see the scene so far. A line whose message is deleted or 🚩
-  reported is forgotten at once. Starting over doesn't remove lines that name
-  your old character; they expire within the day.
+- **Story memory:** the newest 50 lines of each place are kept: the
+  narration, and, while your **Post as character** switch is on, the text of
+  your reposted posts. A line whose message is deleted or 🚩 reported is
+  forgotten at once, and your own lines go when you start over or leave. The
+  story notes and world events are kept until a GM clears them, and may name
+  characters and places. All of it is sent to the AI provider with narration.
 
 Full details: [Privacy Policy](PRIVACY_POLICY.md) and
 [Terms of Service](TERMS_OF_SERVICE.md).
@@ -823,6 +841,17 @@ whoever or wherever the ship was. You can't look into a player's hold.
 - `/ai lore template|set|show|clear` manages the world lore the narrator draws
   on. Lore is a `.md` or `.txt` file of up to 16,000 characters, and it is
   checked before it is saved.
+- `/ai story show|edit|clear` handles the narrator's story memory.
+  - `show place:` gives a place's story notes (when, and by the narrator or
+    which GM) and its world line; with no place, every place's world line.
+  - `edit place:` shows them with an **Edit** button. The form takes the notes,
+    one point per line (up to 8 and 120 words), and the world line (none for a
+    private room). It is checked like the narrator's own notes before it is
+    saved.
+  - `clear` clears one place's notes and world line, or, with no place and a
+    confirm, every place's. The recent lines stay.
+  - The narrator keeps the notes itself: at most 100 updates a day, and none
+    once 80% of the day's AI calls are used.
 - `/ai voice set|show|clear` sets the narrator's voice in your own words: how
   it speaks, such as tone, mood, vocabulary or humour, in up to 500
   characters. It replaces the built-in "benevolent and curious" manner, and it
@@ -835,9 +864,9 @@ whoever or wherever the ship was. You can't look into a player's hold.
   (`/character language`) wins for narration about them, and players can make
   it on any server. With no options, `/ai style` shows the current settings.
 - `/gm config narration` turns narration on or off, sets the daily and
-  per-player limits and how many earlier lines from the same place the
-  narrator sees (`scene-lines`, 0 to 8, default 5; 0 turns it off), and with
-  no options shows the status.
+  per-player limits and how many recent lines from a place the narrator sees,
+  with no time limit (`scene-lines`, 0 to 20, default 12; 0 turns off the
+  recent lines and the story notes), and with no options shows the status.
 - `/gm player ai-block` keeps one player's actions away from the AI.
 - `/i` is another name for `/do` (it replaced `/me`, which Discord already
   has), and `/rp` and `/roleplay` are `/do` for roleplay only. `/ai audit`

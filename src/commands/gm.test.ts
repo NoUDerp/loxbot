@@ -52,10 +52,10 @@ describe('/gm stays within Discord\'s limits (review, 2026-12-17: it was at 7,91
 });
 
 describe('/gm config narration scene-lines (the scene so far, 2026-12-19)', () => {
-  it('takes 0 to 8 earlier lines', () => {
+  it('takes 0 to 20 recent lines (story memory, 2026-12-27)', () => {
     type Opt = { name: string; type: number; min_value?: number; max_value?: number; options?: Opt[] };
     const json = gm.data.toJSON() as unknown as { options: Opt[] };
     const narration = json.options.find((o) => o.name === 'config')!.options!.find((o) => o.name === 'narration')!;
-    expect(narration.options!.find((o) => o.name === 'scene-lines')).toMatchObject({ min_value: 0, max_value: 8 });
+    expect(narration.options!.find((o) => o.name === 'scene-lines')).toMatchObject({ min_value: 0, max_value: 20 });
   });
 });

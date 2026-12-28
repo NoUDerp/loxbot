@@ -35,12 +35,12 @@ async function narration(ints: Record<string, number | null>): Promise<string> {
 
 describe('/gm config narration scene-lines (the scene so far, 2026-12-19)', () => {
   it('saves the count and says it; with no options, only shows it', async () => {
-    expect(await narration({})).toContain('up to 5 earlier lines');
-    expect(await narration({ 'scene-lines': 2 })).toContain('up to 2 earlier lines');
+    expect(await narration({})).toContain('up to 12 recent lines');
+    expect(await narration({ 'scene-lines': 2 })).toContain('up to 2 recent lines');
     expect(getSceneLineCount(db)).toBe(2);
-    expect(await narration({ 'scene-lines': 0 })).toContain('sees no earlier lines');
+    expect(await narration({ 'scene-lines': 0 })).toContain('sees no earlier lines and no story notes');
     expect(getSceneLineCount(db)).toBe(0);
-    expect(await narration({})).toContain('sees no earlier lines');
+    expect(await narration({})).toContain('sees no earlier lines and no story notes');
   });
 });
 
@@ -56,6 +56,6 @@ describe('/ai status (the scene so far, 2026-12-19)', () => {
     };
     await narration({ 'scene-lines': 3 });
     await ai.execute(interaction as never);
-    expect(reply).toContain('The narrator sees up to 3 earlier lines from the same place');
+    expect(reply).toContain('The narrator sees up to 3 recent lines from the same place and its story notes, with no time limit.');
   });
 });

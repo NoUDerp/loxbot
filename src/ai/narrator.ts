@@ -29,7 +29,8 @@ import { classifiersReady } from './safety/classifier.js';
 import { checkAiOutput, onlyGore } from './safety/guard.js';
 import { isAiPaused, recordFlag } from './safety/strikes.js';
 import { HOUR_MS, RollingQuota } from './throttle.js';
-import { characterNames, placeNames, recentLinesFor, repeatedPhrase } from './recentLines.js';
+import { characterNames, placeNames, repetition } from './recentLines.js';
+import { EMPTY_MEMORY, memoryFor, presentNames } from './storyMemory.js';
 
 // One hourly quota per server database, so player limits never cross servers.
 const playerQuotas = new WeakMap<Db, RollingQuota>();
@@ -85,6 +86,14 @@ export async function narrate(
     const hourly = getNarrationPlayerHourly(db);
     // A blocked name never goes to a model (the static line still names it).
     if (req.keep.some((k) => profileTextProblem(db, k))) return null;
+    if (actor && isAiBlocked(db, actor)) return null;
+    // Story memory (2026-12-27; the scene so far, 2026-12-19): the place's recent lines, notes and world events,
+    // and who is here. Read before the checks below: screening players' lines awaits, and nothing may await
+    // between those checks and the call.
+    const sceneAt = req.sceneChannel ?? req.locationId;
+    const memory = sceneAt && classifiersReady(ai.safety) ? await memoryFor(db, { channelId: sceneAt, room: !!getRoom(db, sceneAt) }, ai.safety, now) : EMPTY_MEMORY;
+    const earlier = memory.narration;
+    const here = req.locationId ? presentNames(db, req.locationId, req.sceneChannel, [...(actor ? [actor] : []), ...(req.with ?? [])]) : [];
     // Check everything first, then spend the counters. From the ready() checks
     // to the call there is no await, so the counters can't be spent on a call
     // the completer then skips — or on text no classifier could clear.
@@ -97,16 +106,13 @@ export async function narrate(
     const profile = actor ? profileForPrompt(db, actor) : null;
     // The actor's own narration language, else the server's (weather has no actor).
     const style = styleFor(db, { actorId: actor });
-    // The scene so far (2026-12-19): this place's earlier lines, so the line carries on from them.
-    const sceneAt = req.sceneChannel ?? req.locationId;
-    const earlier = sceneAt ? recentLinesFor(db, sceneAt, now) : [];
     // Others the event involves (2026-12-21): their profiles after the actor's (none for the AI-blocked).
     const others = (req.with ?? []).filter((id) => id !== actor);
     const profiles = [profile, ...others.map((id) => profileForPrompt(db, id))].filter((p): p is string => p !== null);
     // A room's thread (2026-12-21): the narrator is told it's a private room there, as /do's is.
     const inRoom = !!(req.sceneChannel && req.setting && getRoom(db, req.sceneChannel));
     const asked = inRoom ? { ...req, setting: { ...req.setting, room: true } } : req;
-    const { system, user } = buildNarrationPrompt(getWorldAiName(db), asked, loreForPrompt(db), profiles, style, earlier);
+    const { system, user } = buildNarrationPrompt(getWorldAiName(db), asked, loreForPrompt(db), profiles, style, { lines: memory.lines, notes: memory.notes, world: memory.world, here });
     const lang = style.language ? { language: style.language } : {};
     const audit = (e: Pick<AuditEntry, 'output' | 'verdict' | 'outcome'>) =>
       recordAudit(db, { at: now, kind: 'narration', userId: actor, locationId: req.locationId, input: req.canonical, ...e, verdict: { ...(e.verdict as object), ...lang } });
@@ -208,7 +214,7 @@ export async function narrate(
     let repeat: Record<string, unknown> | undefined;
     const ignore = [...req.keep, ...placeNames(s), ...characterNames(db)];
     const given = [req.canonical, ...req.keep].join(' ');
-    const repeated = repeatedPhrase(verdict.text, earlier, ignore, given);
+    const repeated = repetition(verdict.text, earlier, ignore, given, profiles);
     if (repeated) {
       const again = !retried && !setting?.retried && !hitsBaseline(res.text) && !hitsServerTerm(db, res.text)
         && isNarrationEnabled(db) && !isAiPaused(db, now) && !(actor && isAiBlocked(db, actor))
@@ -220,7 +226,7 @@ export async function narrate(
         const why = !second ? (moderated ? 'provider moderation' : 'no reply')
           : !second.line ? second.reason
           : settingNameIn(second.line, s, needed, { capitals: !style.language }) ? 'named the setting'
-          : repeatedPhrase(second.line, earlier, ignore, given) ? 'still repeats'
+          : repetition(second.line, earlier, ignore, given, profiles) ? 'still repeats'
           : null;
         const v2 = why === null ? await checkAiOutput(db, second!.line!, outputChecks, ai.safety) : null;
         if (v2?.ok) {

@@ -2,6 +2,7 @@ import { ChannelType, PermissionFlagsBits, type Client, type Guild } from 'disco
 import { getSceneLineCount, isNarrationEnabled } from '../ai/narration.js';
 import { getBotName, getModFeedChannelId, getSafetyAiName, getWorldAiName } from '../db/repositories/config.js';
 import { recordSceneLine } from '../db/repositories/sceneLines.js';
+import { foldLater } from '../ai/storyFold.js';
 import { getPlayer } from '../db/repositories/players.js';
 import type { Db } from '../types.js';
 
@@ -142,7 +143,11 @@ function rememberSceneLine(db: Db, sent: unknown, text: string): void {
     if (typeof m.id !== 'string' || typeof m.channelId !== 'string') return;
     if (getSceneLineCount(db) === 0 || !isNarrationEnabled(db)) return;
     const line = sceneLineText(text);
-    if (line) recordSceneLine(db, { channelId: m.channelId, messageId: m.id, text: line, at: Date.now() });
+    if (line) {
+      recordSceneLine(db, { channelId: m.channelId, messageId: m.id, text: line, at: Date.now() });
+      // Story memory (2026-12-27): fold the place's lines into its notes when it's time; in the background.
+      foldLater(db, m.channelId);
+    }
   } catch (err) {
     console.warn('Scene line not recorded:', err);
   }

@@ -126,6 +126,9 @@ describe("the sheet's switch", () => {
     expect(on.note).toMatch(/anyone there can see/);
     // Discord's own Edit and Delete don't work on a repost: say what does (2026-12-17).
     expect(on.note).toContain('To edit or delete a post, right-click or long-press it → **Apps**; `/edit` edits your latest; react ❌ to delete.');
+    // Story memory (2026-12-27): the switch also decides what the narrator remembers.
+    expect(on.note).toContain('The narrator remembers your posts too, as part of the scene.');
+    expect(postAsButton('Vael', false).note).toBe("Press **Post as…** to have your messages in game channels reposted under your character's name and portrait, and remembered by the narrator as part of the scene.");
   });
 
   it("doesn't claim posting while the bot can't read messages: the switch is kept for when it can", () => {

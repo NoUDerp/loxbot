@@ -6,6 +6,7 @@ import { aboardFlight } from './transit.js';
 import { registerCharacter } from '../commands/register.js';
 import { isWanted } from './law.js';
 import { forgetFamiliarity } from './familiarity.js';
+import { forgetPlayerLines } from '../db/repositories/sceneLines.js';
 
 /**
  * Starting over from scratch (2026-12-16): a player with a character presses
@@ -91,6 +92,7 @@ export function startOver(db: Db, input: Parameters<typeof registerCharacter>[1]
       db.prepare('DELETE FROM skill_gains WHERE user_id = ?').run(u);
       db.prepare("DELETE FROM skill_gains WHERE source = 'look' AND key = ?").run(u); // others' looks at the old character
       forgetFamiliarity(db, u);
+      forgetPlayerLines(db, u); // their posts in the scene (story memory, 2026-12-27); the narration stays
       db.prepare('DELETE FROM players WHERE user_id = ?').run(u);
       const res = registerCharacter(db, input, rng);
       if (!res.ok) throw new Refused(res);

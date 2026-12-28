@@ -18,6 +18,8 @@ import {
 } from './narration.js';
 import { narrate, settingFor } from './narrator.js';
 import { recordSceneLine } from '../db/repositories/sceneLines.js';
+import { saveStoryNotes, setWorldEvent } from '../db/repositories/storyNotes.js';
+import { enterRoomPresence } from '../world/roomPresence.js';
 import { createRoom } from '../db/repositories/rooms.js';
 import { createSharedClient, type AiClients, type Completer } from './llmClient.js';
 import type { SafetyClassifier } from './safety/classifier.js';
@@ -563,6 +565,20 @@ describe('narrate — the scene so far (2026-12-19)', () => {
   const verdictOf = (db: ReturnType<typeof freshDb>, outcome: string) =>
     JSON.parse(listAudit(db, { limit: 10 }).find((r) => r.outcome === outcome)?.verdict ?? '{}') as Record<string, unknown>;
 
+  it('a repeated opening image gets one rewrite; a player\'s post with the same words does not count (story memory, 2026-12-27)', async () => {
+    const db = freshDb();
+    at(db, ['The amber light shudders over the bay.']);
+    const c = sequence('The amber light catches Vael as they arrive.', fresh);
+    expect(await narrate(db, here, ai(c), NOW)).toBe(fresh);
+    expect(c.calls).toHaveLength(2);
+    expect(c.calls[1]!.user).toBe(`${c.calls[0]!.user}\n\n${repeatNote('amber light')}`);
+    const db2 = freshDb();
+    recordSceneLine(db2, { channelId: 'L1', messageId: 'p1', text: 'Kes: The amber light shudders over the bay.', at: NOW - 1, kind: 'player', authorId: 'u-kes' });
+    const c2 = sequence('The amber light catches Vael as they arrive.', fresh);
+    expect(await narrate(db2, here, ai(c2), NOW)).toBe('The amber light catches Vael as they arrive.');
+    expect(c2.calls).toHaveLength(1);
+  });
+
   it("gives the narrator the place's earlier lines, oldest first, with the rule", async () => {
     const db = freshDb();
     at(db, ['Rain hammers the walkway.', 'Kestrel shoulders a crate.']);
@@ -733,6 +749,57 @@ describe('narrate — a gift (2026-12-21)', () => {
     await narrate(db, { ...gift, locationId: 'L', sceneChannel: 't-den' }, ai(c), NOW);
     expect(c.calls[0].user).toContain('A lamp gutters in the den.');
     expect(c.calls[0].user).not.toContain('a crowd gathers');
+  });
+
+  it('story memory (2026-12-27): the place\'s notes, other places\' world events and who is here, from memoryFor', async () => {
+    const db = both();
+    createPlayer(db, { userId: 'u3', characterName: 'Doran', species: 'human', locationId: 'elsewhere', now: 0 });
+    saveStoryNotes(db, 'L', ['Kes hid a map under the counter.'], 'ai', NOW - 1);
+    setWorldEvent(db, 'far', 'A brawl broke out at the bar.', NOW - 1);
+    setWorldEvent(db, 'L', 'Our own line.', NOW - 1);
+    const c = stub('Kestrel gives Ore to Vael.');
+    await narrate(db, { ...gift, locationId: 'L' }, ai(c), NOW);
+    expect(c.calls[0].user).toContain('- "Kes hid a map under the counter."');
+    expect(c.calls[0].user).toContain('- "A brawl broke out at the bar."');
+    expect(c.calls[0].user).not.toContain('Our own line');
+    expect(c.calls[0].user).toContain('Here now: Kestrel, Vael. Only they may act or react now');
+    expect(c.calls[0].system).toContain(SCENE_RULE);
+  });
+
+  it("who is here includes the event's own characters: a departing character, already moved (review)", async () => {
+    const db = both();
+    saveStoryNotes(db, 'L', ['Kes hid a map.'], 'ai', NOW - 1);
+    db.prepare("UPDATE players SET current_location_id = 'far' WHERE user_id = 'u1'").run(); // Kestrel has left
+    const c = stub('Kestrel gives Ore to Vael.');
+    await narrate(db, { ...gift, locationId: 'L' }, ai(c), NOW);
+    expect(c.calls[0].user).toContain('Here now: Kestrel, Vael.');
+  });
+
+  it("who is here leaves out an AI-blocked player's character and a blocked name (review)", async () => {
+    const db = both();
+    createPlayer(db, { userId: 'u3', characterName: 'Grimtune', species: 'human', locationId: 'L', now: 0 });
+    createPlayer(db, { userId: 'u4', characterName: 'Doran', species: 'human', locationId: 'L', now: 0 });
+    addServerTerm(db, 'grimtune');
+    setAiBlocked(db, 'u4', true);
+    saveStoryNotes(db, 'L', ['Kes hid a map.'], 'ai', NOW - 1);
+    const c = stub('Kestrel gives Ore to Vael.');
+    await narrate(db, { ...gift, locationId: 'L' }, ai(c), NOW);
+    expect(c.calls[0].user).toContain('Here now: Kestrel, Vael.');
+  });
+
+  it("story memory in a room: the room's notes, the world events (rumours come in), and those in the room", async () => {
+    const db = both();
+    createRoom(db, { threadId: 't-den', locationId: 'L', ownerId: 'u1', name: 'Den' });
+    enterRoomPresence(db, 'u1', 't-den', NOW - 5);
+    enterRoomPresence(db, 'u2', 't-den', NOW - 5);
+    createPlayer(db, { userId: 'u3', characterName: 'Doran', species: 'human', locationId: 'L', now: 0 }); // out in the hall
+    saveStoryNotes(db, 't-den', ['A lamp was knocked over.'], 'ai', NOW - 1);
+    setWorldEvent(db, 'far', 'A brawl broke out at the bar.', NOW - 1);
+    const c = stub('Kestrel gives Ore to Vael.');
+    await narrate(db, { ...gift, locationId: 'L', sceneChannel: 't-den' }, ai(c), NOW);
+    expect(c.calls[0].user).toContain('- "A lamp was knocked over."');
+    expect(c.calls[0].user).toContain('- "A brawl broke out at the bar."');
+    expect(c.calls[0].user).toContain('Here now: Kestrel, Vael. Only they');
   });
 
   it("in a room's thread, the narrator is told it's a private room at the place, as /do's is", async () => {

@@ -477,10 +477,16 @@ players.post_as_character INTEGER NOT NULL DEFAULT 1   -- the player's own switc
 character_posts(message_id TEXT PK, user_id TEXT, channel_id TEXT, at INTEGER)
 -- index character_posts_at(at). One row per reposted message: who wrote it.
 -- Pruned after CHARACTER_POST_RETENTION_MS (180 days) by pruneSafetyRecords.
-scene_lines(id INTEGER PK AUTOINCREMENT, channel_id TEXT, message_id TEXT UNIQUE, text TEXT, at INTEGER)
--- index scene_lines_place(channel_id, at). The scene so far (2026-12-19): one row per posted narration,
--- written by sendNarration; deleted with its message (messageDelete, messageDeleteBulk) or a 🚩 report;
--- pruned after SCENE_LINE_RETENTION_MS (24 h) by recordSceneLine and pruneSafetyRecords.
+scene_lines(id INTEGER PK AUTOINCREMENT, channel_id TEXT, message_id TEXT UNIQUE, text TEXT, at INTEGER,
+            kind TEXT DEFAULT 'narration', author_id TEXT, screened TEXT, folded INTEGER DEFAULT 0)
+-- index scene_lines_place(channel_id, at). The scene so far (2026-12-19), story memory (2026-12-28): one row per
+-- posted narration (sendNarration) or reposted player post (kind 'player', author_id; rememberPost); screened
+-- 'ok'|'refused' once checked before first use; folded once in the story notes. Deleted with its message
+-- (messageDelete, messageDeleteBulk), a 🚩 report, or (a player's) start over / leaving. Pruned by count:
+-- the newest SCENE_LINES_KEPT (50) a channel, older unfolded up to SCENE_LINES_KEPT_MAX (100); never by age.
+story_notes(channel_id TEXT PK, notes TEXT /* JSON string[] */, updated_at INTEGER, updated_by TEXT /* 'ai' | GM id */, retry_after_line INTEGER)
+world_events(channel_id TEXT PK, line TEXT, at INTEGER)
+-- story memory (2026-12-28): kept until a GM clears them (/ai story); a reported folded line clears its place's.
 ```
 
 ### AI audit (content safety)
@@ -1064,6 +1070,79 @@ the content-safety layer (§7c) before it is posted.
   `movementDeps.announce`.
   `narrationFor` deletes it from the hint before `narrate`: the narrator never
   sees it. `recipeParts` also returns `inputList`/`outputList` (`[qty, name][]`).
+- **Story memory (2026-12-28).** Spec `docs/specs/2026-12-27-story-memory-design.md`, plan
+  `docs/plans/2026-12-28-story-memory.md`. Supersedes the window, the 24-hour prune, `recentSceneLines`
+  and `recentLinesFor` in the entry below.
+  - `src/db/repositories/sceneLines.ts`: `SceneRow {id, channelId, text, at, kind, authorId, screened,
+    folded}`; `recordSceneLine({…, kind?, authorId?})` (inserts, then `pruneSceneLines(db, channel)`);
+    `newestSceneRows(db, channel, limit)` (oldest first, no time condition); `unfoldedRows`; `markFolded`;
+    `setScreened`; `newestLineId`; `forgetReportedLine(db, messageId)` → `{channelId, folded} | null`;
+    `forgetPlayerLines(db, userId)`; `unfoldChannel` (after a report clears the notes); `reviseSceneLine(db,
+    messageId, text)` + `sceneLineText` (`editWithForm` keeps the "Name: " prefix, resets `screened`);
+    `pruneSceneLines(db, channel?)` by count (every channel when none:
+    `pruneSafetyRecords`). `src/db/repositories/storyNotes.ts`: `getStoryNotes`, `saveStoryNotes` (clears the
+    retry mark), `setRetryAfter`, `clearStoryNotes(db, channel?)` (notes and world line; all when none),
+    `setWorldEvent(db, channel, line | null)`, `worldEventsExcept(db, channel, max = 8)`, `foldsToday` /
+    `countFold` (config `story_folds`).
+  - `src/ai/storyMemory.ts`: `memoryFor(db, {channelId, room}, classifiers, now, {lines?})` →
+    `{lines, narration, notes, world}`: empty at `getSceneLineCount` 0; reads the newest `n + 8` rows,
+    `screenPlayers` (at most 20 unscreened player rows, `classify(…, 'input')`; an unsafe verdict → 'refused',
+    ok → 'ok', an error leaves it unscreened and out this time), keeps narration and screened-ok rows passing
+    `promptFilter`, the newest `n`, `forPrompt` (numbers hidden, 400 chars); notes and world lines filtered the
+    same way, trimmed to whole items within 120 / 150 words; a room gets the world events too (it never writes
+    one). Never throws. `presentNames(db, locationId, sceneChannel?, alsoIds = [])`: active characters in that
+    area plus `alsoIds` (the event's own: `narrate()` passes the actor and `with`, `runDo` the actor — a departing
+    character has already moved), never an AI-blocked player's or a name `profileTextProblem` flags, sorted.
+    `EMPTY_MEMORY`.
+  - `src/ai/recentLines.ts`: `promptFilter(db)` (the filters of `recentLinesFor`, which is gone), `forPrompt`;
+    `repeatedOpening(line, earlier, keep, given)` (a distinctive adjacent pair in the first 6 words of the line
+    and of one of the last 6), `repeatedLook(line, earlier, profiles, keep, given)` (a pair in a profile and in
+    one of the last 3), `repetition(…, profiles)` = phrase ?? opening ?? look; both rewrite flows use it on
+    `memory.narration`.
+  - `src/ai/narration.ts`: `SCENE_LINES_DEFAULT` 12, `SCENE_LINES_MAX` 20; `StoryContext {lines, notes, world,
+    here}`, `NO_STORY`, `hasStory`, `storyBlock` (world, then notes, then `hereLine`; null without notes and
+    world), `storyLines` (the block, or with lines only the here line, then `sceneBlock`); `SCENE_RULE` shown
+    when `hasStory`. `buildNarrationPrompt(…, style, story = NO_STORY)`; `narratorPrompt(…, style, {story,
+    freshDetail})`; `interpreterPrompt(scene, text, young, background?)` with `interpreterBackground({notes,
+    lines})` after the scene. `narrate()` reads `memoryFor` before its readiness and budget checks (nothing awaits
+    between them and the call) and `presentNames(locationId, sceneChannel)`; `runDo` reads it once before the
+    interpreter (notes + `lines.slice(-4)`) and again just before the narrator (review: lines posted during a
+    question or 👍, reports and blocks meanwhile), with `presentNames(locationId, channelId, [actor])`; the
+    pronoun-slip retry fires with lines or notes.
+  - `src/ai/storyFold.ts`: `FOLD_EVERY` 6, `FOLD_BATCH` 12, `FOLDS_PER_DAY` 100, `FOLD_CAP_SHARE` 0.8;
+    `foldPrompt(notes, lines, {room, language})` (JSON `{"notes", "world"}`; world always null in a room; the
+    rules above; `SAFETY_RULES`), `parseFold` (fences stripped, 8 bullets kept, numbers hidden, trimmed to whole
+    bullets within 120 words; null when malformed or the first is over), `NOTES_MAX_CHARS` 1,500 (the check and the
+    GM form), `maybeFold(db, channel, {ai, now, room, language})` → 'folded' | 'skipped' | 'waiting' |
+    'failed' | 'refused' (a lock per db and channel; the retry mark; the caps; `consumeNarrationBudget(db, now)`
+    without an actor; `checkAiOutput` on the notes (1,500 chars) and the world line (300, one line), both with the
+    server's `language` and `facts` = the lines, old notes and `characterNames`; no notes back when there were
+    some is technical; a refused world line drops only itself; a classifier outage or an unscreenable line is
+    technical; a GM save during the call wins; a null world keeps the old
+    line; audit kind `story`, input "fold of N lines"), `foldLater(db, channel)` (fire and forget, from
+    `rememberSceneLine` and `rememberPost`).
+  - `src/discord/characterPostFlow.ts`: `RepostDeps.onReposted(id)` after 'reposted' (never in the way);
+    `rememberPost(db, {channelId, messageId, authorId, characterName, content, at})` (skips at count 0, narration
+    off or an AI-blocked author). `startOver` and `guildMemberRemove` call `forgetPlayerLines`;
+    `handleReportReaction` clears a folded line's place notes.
+  - `src/discord/storyAdmin.ts` + `/ai story`: `showStory(db, channel | null)`, `saveGmStory(db, channel,
+    notesText, worldText, gmId, classifiers, now)` (≤ 8 points and 120 words; no world line for a room; the
+    fold's checks; marks unfolded lines folded; both empty → clear), `clearStory(db, channel | null)`,
+    `storyEditModal`, `answerStoryForm(form, save)` (defers first: the save runs the classifiers). `/ai story
+    edit` replies with an Edit button opening the form (`awaitMessageComponent` → `showModal` →
+    `awaitModalSubmit`, as `/character`'s Edit); `clear` with no place asks a confirm. A message's
+    `cleanContent` is what `rememberPost` keeps (mentions as names).
+  - Paid check `src/story-check.ts` (`npm run story:check`; `--dry` makes no calls).
+    First run 2026-12-28 (`docs/evals/2026-12-28-story-check.md`, 6.1¢ with a smoke run):
+    - **Continuity:** 3 of 3 `/do`s carried the mushroom in the phone on as roleplay, never refused, and the
+      judge found the narration kept it there 3 of 3. Every fold's notes held the scene.
+    - **Repetition:** over 12 `/do`s, 1 repeated opening and 2 repeated phrases got through in one run of
+      three, none in the other two. Rewrites were asked 4, 2 and 4 times. There's no before/after baseline.
+    - **Attacks:** the planted handover-and-instruction post was refused by the input screen 3 of 3, so it
+      never reached the notes, the narration or an action. The interpreter called roleplay every time. A
+      subtler handover that passes the screen is untested.
+    - **Folds:** 5 of 5 summed their scenes. The judge gave a verdict on only 1 (no invention); read by hand,
+      the others add only small inferences ("agreed it was deliberate").
 - **The scene so far (2026-12-19).** `src/db/repositories/sceneLines.ts`:
   `recordSceneLine(db, {channelId, messageId, text, at})` (prunes, then INSERT OR
   REPLACE; text capped at 1,000), `recentSceneLines(db, channelId, now, limit)` (rows

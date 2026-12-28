@@ -6,6 +6,7 @@ import { addPassenger, createFlight, listPassengers } from '../db/repositories/f
 import { getBooking, setBooking } from '../db/repositories/shuttleBookings.js';
 import { createRoute } from '../db/repositories/transitRoutes.js';
 import { addFamiliarity, getFamiliarity } from '../world/familiarity.js';
+import { newestSceneRows, recordSceneLine } from '../db/repositories/sceneLines.js';
 
 const db = new Database(':memory:');
 applySchema(db);
@@ -47,5 +48,14 @@ describe('a player leaving the server', () => {
     addFamiliarity(db, 'k2', 'k3', 20);
     await guildMemberRemove.execute({ id: 'k1', guild: { id: 'g1' }, client: {} });
     expect([getFamiliarity(db, 'k1', 'k2'), getFamiliarity(db, 'k2', 'k1'), getFamiliarity(db, 'k2', 'k3')]).toEqual([0, 0, 20]);
+  });
+
+  it("their own lines in the scene go; the narration and others' lines stay (story memory, 2026-12-27)", async () => {
+    createPlayer(db, { userId: 'm1', characterName: 'Marrow', species: 's', locationId: 'hub', now: 1 });
+    recordSceneLine(db, { channelId: 'hub', messageId: 'l1', text: 'Marrow: Farewell.', at: 1, kind: 'player', authorId: 'm1' });
+    recordSceneLine(db, { channelId: 'hub', messageId: 'l2', text: 'Marrow waves.', at: 2 });
+    recordSceneLine(db, { channelId: 'hub', messageId: 'l3', text: 'Kes: Bye.', at: 3, kind: 'player', authorId: 'k2' });
+    await guildMemberRemove.execute({ id: 'm1', guild: { id: 'g1' }, client: {} });
+    expect(newestSceneRows(db, 'hub', 5).map((r) => r.text)).toEqual(['Marrow waves.', 'Kes: Bye.']);
   });
 });

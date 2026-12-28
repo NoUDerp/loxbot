@@ -3,7 +3,7 @@ import { Collection } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { findCharacterPost, recordCharacterPost } from '../db/repositories/characterPosts.js';
-import { recentSceneLines, recordSceneLine } from '../db/repositories/sceneLines.js';
+import { newestSceneRows, recordSceneLine } from '../db/repositories/sceneLines.js';
 
 const db = new Database(':memory:');
 applySchema(db);
@@ -28,8 +28,8 @@ describe('deleting narration lines in Discord (the scene so far, 2026-12-19)', (
     const now = Date.now();
     for (const id of ['n1', 'n2', 'n3', 'n4']) recordSceneLine(db, { channelId: 'p1', messageId: id, text: id, at: now });
     await messageDelete.execute({ id: 'n1', guildId: 'g1', partial: true });
-    expect(recentSceneLines(db, 'p1', now, 8)).toEqual(['n2', 'n3', 'n4']);
+    expect(newestSceneRows(db, 'p1', 8).map((r) => r.text)).toEqual(['n2', 'n3', 'n4']);
     await messageDeleteBulk.execute(new Collection([['n2', { id: 'n2', guildId: 'g1' }], ['n3', { id: 'n3', guildId: 'g1' }]]));
-    expect(recentSceneLines(db, 'p1', now, 8)).toEqual(['n4']);
+    expect(newestSceneRows(db, 'p1', 8).map((r) => r.text)).toEqual(['n4']);
   });
 });

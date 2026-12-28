@@ -12,6 +12,7 @@ import { createRoute } from '../db/repositories/transitRoutes.js';
 import { upsertWanted } from '../db/repositories/wanted.js';
 import { registerCharacter } from '../commands/register.js';
 import { KEPT_TABLES, WIPED_TABLES, startOver, startOverProblem } from './startOver.js';
+import { newestSceneRows, recordSceneLine } from '../db/repositories/sceneLines.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const LATER = 1000;
@@ -55,6 +56,15 @@ describe('startOver — what a fresh start clears', () => {
     expect(startOver(db, fresh, () => 0)).toMatchObject({ ok: true });
     expect(db.prepare("SELECT holder_id FROM inventory_stacks WHERE holder_type = 'ship' ORDER BY holder_id").pluck().all()).toEqual([String(other), String(dropped)]);
     expect(db.prepare("SELECT holder_id FROM item_instances WHERE holder_type = 'ship' ORDER BY holder_id").pluck().all()).toEqual([String(other), String(dropped)]);
+  });
+
+  it("their own lines in the scene go; the narration and others' lines stay (story memory, 2026-12-27)", () => {
+    const db = world();
+    recordSceneLine(db, { channelId: 'spawn', messageId: 'l1', text: 'Old: Hello.', at: 1, kind: 'player', authorId: 'u1' });
+    recordSceneLine(db, { channelId: 'spawn', messageId: 'l2', text: 'Old waves.', at: 2 });
+    recordSceneLine(db, { channelId: 'spawn', messageId: 'l3', text: 'Kes: Hi.', at: 3, kind: 'player', authorId: 'u2' });
+    expect(startOver(db, fresh, () => 0)).toMatchObject({ ok: true });
+    expect(newestSceneRows(db, 'spawn', 5).map((r) => r.text)).toEqual(['Old waves.', 'Kes: Hi.']);
   });
 
   it('keeps a player\'s "off" for character posts: a new character does not switch it back on', () => {

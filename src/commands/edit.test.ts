@@ -52,6 +52,15 @@ describe('/edit — your latest character post here (2026-12-17)', () => {
     expect(f.sub.editReply).toHaveBeenCalledWith({ content: 'Edited.' });
   });
 
+  it("an edited post's line in the narrator's memory takes the new text, and is screened again (story memory, review)", async () => {
+    const { newestSceneRows, recordSceneLine, setScreened } = await import('../db/repositories/sceneLines.js');
+    recordCharacterPost(db, { messageId: 'mem', userId: 'writer', channelId: 'c1', at: 5 });
+    recordSceneLine(db, { channelId: 'c1', messageId: 'mem', text: 'Marrow: Teh typo.', at: 5, kind: 'player', authorId: 'writer' });
+    setScreened(db, newestSceneRows(db, 'c1', 1)[0].id, 'ok');
+    await fake({ messages: { mem: post('mem', 'Teh typo.') }, submit: 'The typo.' }).run();
+    expect(newestSceneRows(db, 'c1', 1)[0]).toMatchObject({ text: 'Marrow: The typo.', screened: null });
+  });
+
   it('says so when there is nothing of yours here to edit', async () => {
     recordCharacterPost(db, { messageId: 'theirs', userId: 'someone', channelId: 'c1', at: 1 });
     const f = fake({ messages: {} });

@@ -9,6 +9,7 @@ import {
   type ChatInputCommandInteraction, type Message, type MessageContextMenuCommandInteraction,
 } from 'discord.js';
 import { forgetCharacterPost } from '../db/repositories/characterPosts.js';
+import { reviseSceneLine, sceneLineText } from '../db/repositories/sceneLines.js';
 import type { Db } from '../types.js';
 import { editProblem, MAX_POST_CHARS, splitReplyHeader } from '../world/characterPosts.js';
 import { hookForPost, postPlace } from './characterPostFlow.js';
@@ -56,5 +57,15 @@ export async function editWithForm(
   const edited = hook
     ? await hook.editMessage(message.id, { content: header ? `${header}\n${text}` : text, threadId: postPlace(message).threadId }).then(() => true, () => false)
     : false;
+  // Story memory (review): the narrator's line for this post takes the new text, screened again before its next use.
+  if (edited) {
+    try {
+      const was = sceneLineText(db, message.id);
+      const name = was?.includes(': ') ? was.slice(0, was.indexOf(': ')) : null;
+      if (was !== null && name) reviseSceneLine(db, message.id, `${name}: ${text.trim()}`);
+    } catch (err) {
+      console.warn("An edited post's scene line was not updated:", err);
+    }
+  }
   await sub.editReply({ content: edited ? 'Edited.' : "That post can't be edited any more." });
 }

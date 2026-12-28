@@ -1377,6 +1377,36 @@ narration`, except where a step says on.
 - [ ] Points earned before the update are still there (`/character` → Knows
   best).
 
+## 50. Story memory (2026-12-28)
+
+- [ ] `/gm config narration` → "The narrator sees up to 12 recent lines from the
+  same place and its story notes, with no time limit." `scene-lines:0` → "no
+  earlier lines and no story notes".
+- [ ] In one place, play a scene (a few `/do`s and character posts), wait three
+  hours or more, then carry it on with a `/do` ("make the creature in my phone
+  dance") → read as roleplay, not refused; the narration keeps the story.
+- [ ] After about 6 lines in a place, `/ai story show place:#that-place` → a
+  few points about what happened, "by the narrator"; `/ai story show` → its
+  world line among the others. `/ai audit` shows a `story` row.
+- [ ] A narration in another place may mention the first place's world line as
+  a rumour; one in a private room never gives a world line of its own.
+- [ ] With **Post as character** off, your messages aren't reposted and the
+  narrator never quotes them. With it on, a post shows up in what the narrator
+  knows (a later narration may refer to it).
+- [ ] Delete a reposted post → it's no longer remembered. 🚩 a narration line
+  that was already summarized → `/ai story show` for that place says no notes.
+- [ ] Start over → your old posts are no longer remembered; the narration stays.
+- [ ] `/ai story edit place:#that-place` → press **Edit**, change a point, save
+  → "Saved the story notes…"; `show` says "by @you". 9 points → refused, saying
+  so. A world line for a private room → refused.
+- [ ] `/ai story clear` (no place) → asks to confirm; **Cancel** → nothing
+  cleared; **Clear everything** → every place's notes and world events gone.
+- [ ] Two narrations in a row in one place don't open on the same image ("The
+  amber light…"), and a character's look ("brushy tail") isn't in every line.
+- [ ] Someone who left the place isn't described as taking part.
+- [ ] Edit a reposted post (`/edit`) → the narrator's memory has the new text.
+- [ ] A narration in a private room may mention another place's world event.
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

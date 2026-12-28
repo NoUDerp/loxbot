@@ -8,7 +8,7 @@ import { addRoomKey, createRoom } from '../db/repositories/rooms.js';
 import { enterRoomPresence, leaveRoomPresence } from '../world/roomPresence.js';
 import { addServerTerm } from '../ai/safety/blocklist.js';
 import { setNarrationEnabled, setSceneLineCount } from '../ai/narration.js';
-import { recentSceneLines } from '../db/repositories/sceneLines.js';
+import { newestSceneRows } from '../db/repositories/sceneLines.js';
 import { signAsAI } from './aiIdentity.js';
 import { creditGiftLine, itemGiftLine, postGift } from './giftPost.js';
 
@@ -118,7 +118,7 @@ describe('postGift', () => {
     await postGift(c, d, { ...gift, giver: '_K_', item: '**Ore**', recipient: '[V](x)' }, async (_d, _l, canonical) => canonical);
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
     expect(send.mock.calls[0][0]).toMatchObject({ embeds: [{ description: '**🎁 \\_K\\_ → \\[V](x) · 1× \\*\\*Ore\\*\\***\n*\\_K\\_ gives \\*\\*Ore\\*\\* to \\[V](x).*' }] });
-    expect(recentSceneLines(d, 't-den', Date.now() + 1000, 8)).toEqual(['\\_K\\_ gives \\*\\*Ore\\*\\* to \\[V](x).']);
+    expect(newestSceneRows(d, 't-den', 8).map((r) => r.text)).toEqual(['\\_K\\_ gives \\*\\*Ore\\*\\* to \\[V](x).']);
   });
 
   it("can't send, or no client channels: nothing, never a throw", async () => {

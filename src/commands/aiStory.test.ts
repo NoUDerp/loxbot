@@ -1,0 +1,126 @@
+import Database from 'better-sqlite3';
+import { describe, expect, it } from 'vitest';
+import { applySchema } from '../db/schema.js';
+import { createRoom } from '../db/repositories/rooms.js';
+import { recordSceneLine, unfoldedRows } from '../db/repositories/sceneLines.js';
+import { getStoryNotes, saveStoryNotes, setWorldEvent, worldEventsExcept } from '../db/repositories/storyNotes.js';
+import type { Completer, SafetyClassifier } from '../ai/llmClient.js';
+import { answerStoryForm, clearStory, saveGmStory, showStory, storyEditModal } from '../discord/storyAdmin.js';
+
+/** Story memory (2026-12-27): `/ai story show`, `edit` and `clear`. */
+const NOW = Date.UTC(2026, 11, 28, 12);
+function world() {
+  const db = new Database(':memory:');
+  applySchema(db);
+  return db;
+}
+const judge = (unsafe = false): SafetyClassifier[] => [{ name: 'j', complete: (async () => (unsafe ? 'UNSAFE: hate' : 'SAFE')) as Completer }];
+
+describe('/ai story show', () => {
+  it("a place's notes, when and by whom, and its world line", () => {
+    const db = world();
+    expect(showStory(db, 'dock')).toBe('No story notes for <#dock> yet.');
+    saveStoryNotes(db, 'dock', ['Kes found a map.', 'A storm passed.'], 'ai', NOW);
+    setWorldEvent(db, 'dock', 'A map turned up at the dock.', NOW);
+    expect(showStory(db, 'dock')).toBe([
+      `**Story notes for <#dock>** · updated <t:${NOW / 1000}:R> by the narrator`,
+      '- Kes found a map.',
+      '- A storm passed.',
+      'World line: A map turned up at the dock.',
+    ].join('\n'));
+    saveStoryNotes(db, 'dock', ['Edited.'], 'gm-1', NOW);
+    expect(showStory(db, 'dock')).toContain('by <@gm-1>');
+  });
+
+  it("without a place: every place's world line, newest first", () => {
+    const db = world();
+    expect(showStory(db, null)).toBe('No world events yet.');
+    setWorldEvent(db, 'a', 'First.', NOW);
+    setWorldEvent(db, 'b', 'Second.', NOW + 1);
+    expect(showStory(db, null)).toBe('**World events**, newest first:\n- <#b>: Second.\n- <#a>: First.');
+  });
+});
+
+describe('/ai story edit (saveGmStory)', () => {
+  it('saves the notes and world line as the GM, and marks the unfolded lines folded', async () => {
+    const db = world();
+    recordSceneLine(db, { channelId: 'dock', messageId: 'm1', text: 'Kes waves.', at: NOW });
+    const reply = await saveGmStory(db, 'dock', '- Kes found a map.\n\n• A storm passed.', 'A map turned up.', 'gm-1', judge(), NOW);
+    expect(reply).toBe('Saved the story notes for <#dock> (2 points) and its world line.');
+    expect(getStoryNotes(db, 'dock')).toMatchObject({ notes: ['Kes found a map.', 'A storm passed.'], updatedBy: 'gm-1' });
+    expect(worldEventsExcept(db, 'x')).toEqual([{ channelId: 'dock', line: 'A map turned up.', at: NOW }]);
+    expect(unfoldedRows(db, 'dock', 5)).toEqual([]);
+    expect(await saveGmStory(db, 'dock', 'Only notes now.', '', 'gm-1', judge(), NOW)).toBe('Saved the story notes for <#dock> (1 point); it has no world line.');
+    expect(worldEventsExcept(db, 'x')).toEqual([]);
+    expect(await saveGmStory(db, 'dock', '', '', 'gm-1', judge(), NOW)).toBe('Cleared the story notes and world line for <#dock>. Its recent lines stay.');
+    expect(getStoryNotes(db, 'dock')).toBeNull();
+  });
+
+  it("a non-English server's edit and a character's own name pass the checks (review)", async () => {
+    const db = world();
+    const { createPlayer } = await import('../db/repositories/players.js');
+    const { setServerLanguage } = await import('../ai/style.js');
+    createPlayer(db, { userId: 'u-c', characterName: 'Claude', species: 'otter', locationId: 'dock', now: 0 });
+    setServerLanguage(db, 'Spanish');
+    expect(await saveGmStory(db, 'dock', 'El zorro se llama Kes.\nClaude saludó.', '', 'gm-1', judge(), NOW)).toMatch(/^Saved/);
+  });
+
+  it('refuses more than 8 points or 120 words, a world line for a private room, an unsafe edit, or no safety check', async () => {
+    const db = world();
+    createRoom(db, { threadId: 'den', locationId: 'dock', ownerId: 'u1', name: 'Den' });
+    const nine = Array.from({ length: 9 }, (_, i) => `Point ${'abcdefghi'[i]}.`).join('\n');
+    expect(await saveGmStory(db, 'dock', nine, '', 'gm-1', judge(), NOW)).toBe('At most 8 points, one per line: that has 9. Nothing was saved.');
+    expect(await saveGmStory(db, 'dock', 'word '.repeat(121), '', 'gm-1', judge(), NOW)).toBe('At most 120 words: that has 121. Nothing was saved.');
+    expect(await saveGmStory(db, 'den', 'A lamp fell.', 'Rumour.', 'gm-1', judge(), NOW)).toBe('A private room never gives a world line: leave it empty. Nothing was saved.');
+    expect(await saveGmStory(db, 'dock', 'Something hateful.', '', 'gm-1', judge(true), NOW)).toMatch(/^That wasn't saved: the safety check refused it \(/);
+    expect(await saveGmStory(db, 'dock', 'Fine.', '', 'gm-1', [], NOW)).toBe("The safety check isn't available right now, so nothing was saved.");
+    expect(getStoryNotes(db, 'dock')).toBeNull();
+    expect(await saveGmStory(db, 'den', 'A lamp fell.', '', 'gm-1', judge(), NOW)).toBe('Saved the story notes for <#den> (1 point); a private room has no world line.');
+  });
+});
+
+describe('the edit form (review)', () => {
+  it("answers within Discord's 3 seconds: deferred first, then the result", async () => {
+    const order: string[] = [];
+    const form = {
+      deferReply: async () => { order.push('defer'); },
+      editReply: async (o: { content: string }) => { order.push(`edit: ${o.content}`); },
+    };
+    await answerStoryForm(form as never, async () => { order.push('save'); return 'Saved.'; });
+    expect(order).toEqual(['defer', 'save', 'edit: Saved.']);
+  });
+
+  it('opens with notes as long as a fold may save (1,500 characters), as in a language without spaces', () => {
+    const db = world();
+    saveStoryNotes(db, 'dock', Array.from({ length: 7 }, () => '狐'.repeat(200)), 'ai', NOW);
+    const json = storyEditModal(db, 'dock', 'f1').toJSON() as unknown as { components: { components: { value?: string; max_length?: number }[] }[] };
+    expect(json.components[0].components[0]).toMatchObject({ max_length: 1500 });
+    expect(json.components[0].components[0].value).toHaveLength(1406);
+  });
+});
+
+describe('/ai story clear', () => {
+  it('clears one place, or everything', () => {
+    const db = world();
+    saveStoryNotes(db, 'a', ['A.'], 'ai', NOW);
+    saveStoryNotes(db, 'b', ['B.'], 'ai', NOW);
+    setWorldEvent(db, 'b', 'B happened.', NOW);
+    expect(clearStory(db, 'a')).toBe('Cleared the story notes and world line for <#a>. Its recent lines stay.');
+    expect([getStoryNotes(db, 'a'), getStoryNotes(db, 'b')?.notes]).toEqual([null, ['B.']]);
+    expect(clearStory(db, null)).toBe("Cleared every place's story notes and the world events. Recent lines stay.");
+    expect([getStoryNotes(db, 'b'), worldEventsExcept(db, 'x')]).toEqual([null, []]);
+  });
+});
+
+describe('the /ai story command', () => {
+  it('has show, edit and clear, taking a text channel or a thread; edit needs the place', async () => {
+    const ai = (await import('./ai.js')).default;
+    type Opt = { name: string; type: number; required?: boolean; channel_types?: number[]; options?: Opt[] };
+    const story = (ai.data.toJSON() as unknown as { options: Opt[] }).options.find((o) => o.name === 'story')!;
+    expect(story.options!.map((o) => o.name)).toEqual(['show', 'edit', 'clear']);
+    const place = (sub: string) => story.options!.find((o) => o.name === sub)!.options!.find((o) => o.name === 'place')!;
+    expect(place('edit')).toMatchObject({ required: true, channel_types: [0, 11, 12] });
+    expect(place('show').required).toBeFalsy();
+    expect(place('clear').required).toBeFalsy();
+  });
+});

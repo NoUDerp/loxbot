@@ -9,6 +9,7 @@ import { deleteBooking } from '../db/repositories/shuttleBookings.js';
 import { findPassengerRoute, removePassenger } from '../db/repositories/flights.js';
 import type { BotEvent } from '../lib/loadEvents.js';
 import { forgetFamiliarity } from '../world/familiarity.js';
+import { forgetPlayerLines } from '../db/repositories/sceneLines.js';
 
 const guildMemberRemove: BotEvent = {
   name: Events.GuildMemberRemove,
@@ -35,6 +36,8 @@ const guildMemberRemove: BotEvent = {
     retirePlayer(db, member.id);
     // A character made on rejoining is new: a stranger to everyone, and everyone to it (2026-12-17).
     forgetFamiliarity(db, member.id);
+    // Their posts in the scene go too (story memory, 2026-12-27); the narration stays.
+    forgetPlayerLines(db, member.id);
     if (lastLocation) await refreshPresence(member.client, db, lastLocation).catch(() => {});
   },
 };

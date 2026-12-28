@@ -1,6 +1,5 @@
-import { recentSceneLines } from '../db/repositories/sceneLines.js';
 import type { Db } from '../types.js';
-import { getAiBlockedPlayers, getSceneLineCount } from './narration.js';
+import { getAiBlockedPlayers } from './narration.js';
 import { isYoung } from './profile.js';
 import { profileTextProblem } from './safety/blocklist.js';
 import { romanceWord } from './young.js';
@@ -45,36 +44,25 @@ const nameForms = (name: string) => {
   return name.includes(' ') ? [name, ...parts] : [name];
 };
 
-/** Rows read to fill the setting's count after the filters drop some (review, 2026-12-19). */
-const READ_AHEAD = 50;
-
 /**
- * A place's earlier lines for the narrator, oldest first: as many as the
- * server's setting allows (0: none) from the last two hours, checked again
- * now, since the promises that a blocked word or player never reaches the AI
- * predate this. Left out: a line that now hits a blocked word (built-in or the
- * server's); one that names the character of a player who is now AI-blocked
- * (the whole name, or any word of it); and one with romance in it that names a
- * character whose profile now says they are under 18. The filters run before
- * the count, so older clean lines fill the places of dropped ones. Numbers
- * are hidden (`hideNumbers`), and each is clipped to 400 characters.
+ * Whether a line, note or world line may go into a prompt now (story memory, 2026-12-27; the scene so far's
+ * filters, 2026-12-19): not with a blocked word (built-in or the server's); not naming the character of a player
+ * who is now AI-blocked (the whole name, or any word of it); not with romance naming a character whose profile now
+ * says they are under 18. Checked as stored and as the narrator would see it: a digit inside a blocked word or name
+ * ("grim7tune") is gone once the numbers are hidden (review, 2026-12-19).
  */
-export function recentLinesFor(db: Db, channelId: string, now: number): string[] {
-  const n = getSceneLineCount(db);
-  if (n === 0) return [];
+export function promptFilter(db: Db): (text: string) => boolean {
   const players = db.prepare('SELECT user_id AS id, character_name AS name FROM players').all() as { id: string; name: string | null }[];
   const blockedIds = new Set(getAiBlockedPlayers(db));
   const blocked = players.filter((p) => blockedIds.has(p.id) && p.name?.trim()).flatMap((p) => nameForms(p.name!));
   const youngIn = (line: string) => romanceWord(line) !== null
     && players.some((p) => !!p.name?.trim() && namedIn(line, p.name) && isYoung(db, p.id));
   const clean = (line: string) => !profileTextProblem(db, line) && !blocked.some((name) => namedIn(line, name)) && !youngIn(line);
-  // Checked as stored and as the narrator would see it: a digit inside a blocked word or name ("grim7tune") is
-  // gone once the numbers are hidden (review, 2026-12-19).
-  return recentSceneLines(db, channelId, now, Math.max(n, READ_AHEAD))
-    .filter((line) => clean(line) && clean(hideNumbers(line)))
-    .slice(-n)
-    .map((line) => clip(hideNumbers(line)));
+  return (text) => clean(text) && clean(hideNumbers(text));
 }
+
+/** A line as a prompt shows it: numbers hidden, clipped to 400 characters. */
+export const forPrompt = (line: string): string => clip(hideNumbers(line));
 
 /**
  * A line with its numbers taken out, with the space before each ("pad 3 and" → "pad and", "1,500 credits" →
@@ -160,4 +148,48 @@ export function repeatedPhrase(line: string, earlier: readonly string[], keep: r
   const sameOpening = opening.length === 4 && opening.filter(distinctive).length >= 2
     && others.some((theirs) => opening.every((w, i) => w.key !== HOLE && w.key === theirs[i]?.key));
   return sameOpening ? opening.map((w) => w.raw).join(' ') : null;
+}
+
+/** A word both distinctive and adjacent to another: the phrases the two checks below compare. */
+function pairs(ws: Word[], distinctive: (w: Word) => boolean): { key: string; raw: string }[] {
+  const out: { key: string; raw: string }[] = [];
+  for (let i = 0; i + 1 < ws.length; i++) {
+    if (distinctive(ws[i]) && distinctive(ws[i + 1])) out.push({ key: `${ws[i].key} ${ws[i + 1].key}`, raw: `${ws[i].raw} ${ws[i + 1].raw}` });
+  }
+  return out;
+}
+const distinctiveFor = (given: string, keep: readonly string[]) => {
+  const event = new Set(words(given, keep).map((w) => w.key));
+  return (w: Word) => w.key !== HOLE && w.key.length >= 3 && !COMMON.has(w.key) && !event.has(w.key);
+};
+
+/**
+ * A repeated opening image (story memory, 2026-12-27: "The amber light…" opened 4 lines in 6): a distinctive
+ * two-word phrase in the line's first 6 words that is also in the first 6 words of one of the last 6 earlier lines.
+ * Distinctive as in `repeatedPhrase`; names, `keep` and the event's own words never count. The phrase, or null.
+ */
+export function repeatedOpening(line: string, earlier: readonly string[], keep: readonly string[], given = ''): string | null {
+  if (earlier.length === 0 || mostlyUnspaced(line)) return null;
+  const distinctive = distinctiveFor(given, keep);
+  const mine = pairs(words(line, keep).slice(0, 6), distinctive);
+  const theirs = new Set(earlier.slice(-6).flatMap((e) => pairs(words(e, keep).slice(0, 6), distinctive).map((p) => p.key)));
+  return mine.find((p) => theirs.has(p.key))?.raw ?? null;
+}
+
+/**
+ * A repeated look (story memory, 2026-12-27: one character's "brushy tail" in nearly every line about them): a
+ * distinctive two-word phrase in the line that is in the profile of a character it's about and in one of the last 3
+ * earlier lines. The phrase, or null.
+ */
+export function repeatedLook(line: string, earlier: readonly string[], profiles: readonly string[], keep: readonly string[], given = ''): string | null {
+  if (earlier.length === 0 || profiles.length === 0 || mostlyUnspaced(line)) return null;
+  const distinctive = distinctiveFor(given, keep);
+  const described = new Set(profiles.flatMap((p) => pairs(words(p, keep), distinctive).map((x) => x.key)));
+  const recent = new Set(earlier.slice(-3).flatMap((e) => pairs(words(e, keep), distinctive).map((x) => x.key)));
+  return pairs(words(line, keep), distinctive).find((p) => described.has(p.key) && recent.has(p.key))?.raw ?? null;
+}
+
+/** What a rewrite is asked to avoid: a repeated phrase, else a repeated opening image, else a repeated look; or null. */
+export function repetition(line: string, earlier: readonly string[], keep: readonly string[], given: string, profiles: readonly string[]): string | null {
+  return repeatedPhrase(line, earlier, keep, given) ?? repeatedOpening(line, earlier, keep, given) ?? repeatedLook(line, earlier, profiles, keep, given);
 }

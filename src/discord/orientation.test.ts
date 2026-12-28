@@ -209,7 +209,7 @@ describe('runOrientation — starting over, all the way through', () => {
       "You've started over. Welcome, Mira.\n\nYou're in <#spawn>: go there to begin. Its pinned roster shows who's here; "
       + '`/move` takes you onward, `/map` shows the places you\'ve found, and `/character` shows your sheet.'
       // Character posts are on by default, and the player kept theirs on.
-      + '\n\nYour messages in game channels are reposted as your character. Start one with `\\` to speak as yourself, or turn it off on `/character`.',
+      + '\n\nYour messages in game channels are reposted as your character, and the narrator remembers them as part of the scene. Start one with `\\` to speak as yourself, or turn it off on `/character`.',
     );
   });
 });

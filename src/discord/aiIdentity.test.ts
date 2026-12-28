@@ -5,7 +5,9 @@ import { applySchema } from '../db/schema.js';
 import { getBotName, setBotName, setModFeedChannelId, setSafetyAiName, setWorldAiName } from '../db/repositories/config.js';
 import { createPlayer } from '../db/repositories/players.js';
 import { setNarrationEnabled, setSceneLineCount } from '../ai/narration.js';
-import { recentSceneLines } from '../db/repositories/sceneLines.js';
+import { newestSceneRows } from '../db/repositories/sceneLines.js';
+const folds: string[] = [];
+vi.mock('../ai/storyFold.js', () => ({ foldLater: (_db: unknown, channelId: string) => { folds.push(channelId); } }));
 import { aiWrittenMessage, botName, canEmbed, feedWhere, feedWho, formatModFeed, NARRATION_COLOR, narrationMessage, postModFeed, sendNarration, sendQuietLine, signAsAI, syncBotNickname } from './aiIdentity.js';
 
 function freshDb() {
@@ -58,7 +60,7 @@ describe('sendQuietLine (2026-12-19): a visible act in small text', () => {
     const send = vi.fn(async () => ({ id: 'm1', channelId: 'c1' }));
     expect(await sendQuietLine({ send }, '*Vael looks around.*')).toEqual({ id: 'm1', channelId: 'c1' });
     expect(send).toHaveBeenCalledWith({ content: '-# *Vael looks around.*', allowedMentions: { parse: [] } });
-    expect(recentSceneLines(db, 'c1', Date.now() + 1000, 8)).toEqual([]);
+    expect(newestSceneRows(db, 'c1', 8).map((r) => r.text)).toEqual([]);
   });
 
   it('a line of several lines stays small on each; nothing sent is null, never a throw', async () => {
@@ -70,7 +72,7 @@ describe('sendQuietLine (2026-12-19): a visible act in small text', () => {
 });
 
 describe('sendNarration records the scene so far (2026-12-19)', () => {
-  const lines = (db: ReturnType<typeof freshDb>, channel = 'c1') => recentSceneLines(db, channel, Date.now() + 1000, 8);
+  const lines = (db: ReturnType<typeof freshDb>, channel = 'c1') => newestSceneRows(db, channel, 8).map((r) => r.text);
 
   it('records a sent line under the channel it went to, without italics', async () => {
     const db = freshDb();
@@ -79,6 +81,15 @@ describe('sendNarration records the scene so far (2026-12-19)', () => {
     await sendNarration({ send: vi.fn(async () => ({ id: 'm2', channelId: 'c1' })) }, db, 'Vael arrives.');
     expect(lines(db)).toEqual(['Vael bests the Gravewolf.', 'Vael arrives.']);
     expect(lines(db, 'c2')).toEqual([]);
+  });
+
+  it('asks for a fold after each recorded line, never when nothing was recorded (story memory, 2026-12-27)', async () => {
+    const db = freshDb();
+    folds.length = 0;
+    await sendNarration({ send: vi.fn(async () => ({ id: 'f1', channelId: 'c9' })) }, db, 'Vael arrives.');
+    setSceneLineCount(db, 0);
+    await sendNarration({ send: vi.fn(async () => ({ id: 'f2', channelId: 'c9' })) }, db, 'Vael leaves.');
+    expect(folds).toEqual(['c9']);
   });
 
   it('records the signed line when the card was refused, and nothing when nothing was sent', async () => {
@@ -268,7 +279,7 @@ describe('sendNarration with a ping (2026-12-21)', () => {
 });
 
 describe('what changed, in bold on top (2026-12-21)', () => {
-  const lines = (db: ReturnType<typeof freshDb>) => recentSceneLines(db, 'c1', Date.now() + 1000, 8);
+  const lines = (db: ReturnType<typeof freshDb>) => newestSceneRows(db, 'c1', 8).map((r) => r.text);
   const S = '🎁 Kestrel → Vael · 2× Ration Bar';
 
   it('a story with a summary: the summary first, in bold, the story below; the story alone is kept for the narrator', async () => {
