@@ -301,7 +301,12 @@ export interface MiningDeps {
  * on top (`src/lib/changeSummary.ts`), and whom to ping, mentioned above the card — no one else can be.
  */
 export interface PostExtras {
+  /**
+   * What changed, at a glance (2026-12-21): code-written and already escaped, shown in bold on top, above the story or
+   * the plain line standing in for it. Never kept for the scene so far, and never given to the narrator.
+   */
   summary?: string;
+  /** Mentioned above the card, the only ones who may be pinged. */
   ping?: string | readonly string[];
 }
 

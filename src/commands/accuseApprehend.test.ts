@@ -48,7 +48,7 @@ function run(as: string, channelId: string, other: string) {
     guildId: 'g1', channelId, user: { id: as }, client: {}, guild: null,
     options: { getUser: () => ({ id: other, username: other, toString: () => `<@${other}>` }) },
     editReply: vi.fn(async () => {}),
-    followUp: vi.fn(async () => {}),
+    followUp: vi.fn(async () => ({ id: `fu-${channelId}`, channelId })),
   };
   const last = () => (interaction.editReply.mock.calls.at(-1) as unknown as [{ content: string }])[0].content;
   return { interaction: interaction as never, raw: interaction, last };
@@ -66,6 +66,9 @@ describe('/accuse follows the room', () => {
     const post = (law.afterAccuse.mock.calls[0] as unknown[])[5] as (c: { text: string; summary: string; pings: string[] }) => Promise<unknown>;
     await post({ text: '*Kes accuses Vael.*', summary: '⚖️ Kes accuses Vael · Vael is now wanted', pings: ['u1', 'u2'] });
     // A card with its icon line, pinging both (2026-12-28).
+    // It's part of the scene, as the /do accusation is (review minor, 2026-12-28).
+    const { newestSceneRows } = await import('../db/repositories/sceneLines.js');
+    expect(newestSceneRows(db, 'den', 5).map((l) => l.text)).toEqual(['Kes accuses Vael.']); // kept as narration is, without italics
     expect(r.raw.followUp).toHaveBeenCalledWith(expect.objectContaining({
       content: '<@u1> <@u2>',
       allowedMentions: { users: ['u1', 'u2'] },

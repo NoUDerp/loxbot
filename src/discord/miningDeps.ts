@@ -3,7 +3,7 @@ import type { Db, MiningDeps } from '../types.js';
 import { sendNarration } from './aiIdentity.js';
 
 export function buildMiningDeps(client: Client, db: Db): MiningDeps {
-  const deps: MiningDeps = {
+  return {
     db,
     now: () => Date.now(),
     // A card with its icon line, pinging the player (2026-12-28; it was a signed line @mentioning them).
@@ -15,5 +15,4 @@ export function buildMiningDeps(client: Client, db: Db): MiningDeps {
       }
     },
   };
-  return deps;
 }

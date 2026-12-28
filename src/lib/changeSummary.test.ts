@@ -129,6 +129,8 @@ describe('icons on every post that changes something (2026-12-28)', () => {
     expect(summarize.apprehend('Kes', 'Vael')).toBe('⚖️ Kes apprehends Vael · their remains stay here');
     expect(summarize.weather('Rain', '🌧️')).toBe('🌧️ Weather → Rain');
     expect(summarize.weather('Haze', null)).toBe('🌦️ Weather → Haze');
+    // A GM's emoji is free text: escaped, so a * can't break the bold (review minor).
+    expect(summarize.weather('Haze', '*')).toBe('\\* Weather → Haze');
     expect(summarize.accuse('*Kes*', 'Vael')).toBe('⚖️ \\*Kes\\* accuses Vael · Vael is now wanted');
   });
 });

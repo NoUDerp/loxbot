@@ -4,7 +4,7 @@ import { getBotName, getModFeedChannelId, getSafetyAiName, getWorldAiName } from
 import { recordSceneLine } from '../db/repositories/sceneLines.js';
 import { foldLater } from '../ai/storyFold.js';
 import { getPlayer } from '../db/repositories/players.js';
-import type { Db } from '../types.js';
+import type { Db, PostExtras } from '../types.js';
 
 /** The bot's server nickname: a GM's bot name (`/gm config bot-name`), else the narrator's name. Discord's limit is 32, counted in characters. */
 export const botName = (db: Db): string => [...(getBotName(db) ?? getWorldAiName(db))].slice(0, 32).join('');
@@ -68,16 +68,11 @@ export function narrationMessage(db: Db, text: string, embed = true):
   return { embeds: [card], allowedMentions: NO_PINGS };
 }
 
-/** What else a narrated post carries. */
-export interface NarrationExtras {
-  /** A gift's recipient (2026-12-21), or the people a law line names (2026-12-28): mentioned above the card, the only ones who may be pinged. */
-  ping?: string | readonly string[];
-  /**
-   * What changed, at a glance (2026-12-21, `src/lib/changeSummary.ts`): code-written and already escaped, shown in
-   * bold on top, above the story or the plain line standing in for it. Never kept for the scene so far, and never
-   * given to the narrator.
-   */
-  summary?: string;
+/**
+ * What else a narrated post carries: its icon line and pings (`PostExtras`, types.ts: a gift's recipient, 2026-12-21;
+ * the people a law line names, 2026-12-28), and whether story memory keeps it.
+ */
+export interface NarrationExtras extends PostExtras {
   /** False: not kept for story memory (2026-12-28: a mining or gathering end, review). */
   remember?: boolean;
 }
@@ -151,7 +146,7 @@ export function sceneLineText(text: string): string {
 }
 
 /** The scene so far: a posted line under the channel it went to (nothing while the setting is 0 or narration is off). Never throws. */
-function rememberSceneLine(db: Db, sent: unknown, text: string): void {
+export function rememberSceneLine(db: Db, sent: unknown, text: string): void {
   try {
     if (!sent || typeof sent !== 'object') return;
     const m = sent as { id?: unknown; channelId?: unknown };

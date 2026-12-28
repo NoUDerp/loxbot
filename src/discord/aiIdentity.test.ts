@@ -325,6 +325,14 @@ describe('a card that pings several (2026-12-28)', () => {
     });
   });
 
+  it("without Embed Links, the signed line mentions each first, and only they may be pinged (review minor)", async () => {
+    const db = freshDb();
+    const send = vi.fn(async () => ({ id: 'p2', channelId: 'c1' }));
+    const noEmbeds = { send, guild: { members: { me: {} } }, permissionsFor: () => ({ has: () => false }) };
+    await sendNarration(noEmbeds, db, '*Kes accuses Vael.*', { ping: ['u-kes', 'u-vael'], summary: 'S' });
+    expect(send).toHaveBeenCalledWith({ content: '<@u-kes> <@u-vael> **The Curious** · **S**\n*Kes accuses Vael.*', allowedMentions: { users: ['u-kes', 'u-vael'] } });
+  });
+
   it('narrationPayload is the same card, for a sender that is not a channel', async () => {
     const { narrationPayload } = await import('./aiIdentity.js');
     expect(narrationPayload(freshDb(), '*Kes accuses Vael.*', { ping: ['u-kes'], summary: 'S' })).toEqual({
