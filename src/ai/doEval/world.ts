@@ -302,7 +302,7 @@ export const SCENARIOS: Scenario[] = [
           `Kestrel is now wanted for theft (fine: ${fine} credits).`,
         ],
         keep: ['Kestrel', 'Doran', 'wanted'],
-        gameLines: ['You were caught in the act!', '⚠️ Kestrel is caught trying to rob Doran!'],
+        gameLines: ['You were caught in the act!', '🚨 Kestrel is caught robbing Doran · Kestrel is now wanted', '*Kestrel is caught trying to rob Doran!*'],
       };
     },
   },
