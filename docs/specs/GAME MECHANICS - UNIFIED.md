@@ -164,8 +164,58 @@ location you currently occupy.
   (below) and any lore are sent to
   OpenRouter and the model's provider while narration is on — only to providers
   that don't keep or train on what they're sent.
-- **The scene so far** (2026-12-19). Both narrations — event lines and `/do` —
-  are shown up to 5 lines the bot posted in the same place in the last 2 hours,
+- **Story memory** (2026-12-28; spec `docs/specs/2026-12-27-story-memory-design.md`).
+  Players reported the narrator contradicting and repeating itself; the user
+  chose story summaries, and ruled out any time limit ("a timed limit is a bad
+  idea as this game is played inconsistently in time"). In the live audit, a
+  mushroom creature that went into a player's phone was forgotten after a 3-hour
+  gap: the `/do` reader refused "There is no mushroom-related device or phone
+  mechanic", then the narrator put a new mushroom on a shelf.
+  - **Recent lines, no window:** the newest `scene-lines` lines of a place
+    (default **12**, 0–20; 0 turns off the lines and the notes), however old: the
+    bot's narration and, since this change, players' posts reposted as their
+    character ("Name: text"; only with the server's character posts and the
+    player's **Post as character** switch on; not from an AI-blocked player). A
+    player's line is screened by the input classifiers the first time it would
+    reach a prompt; a refused or unchecked one is never used (no strike: it's
+    ordinary chat). Kept: the newest 50 a place (100 while unfolded), by count
+    only. Forgotten when deleted or 🚩 reported, and a player's own when they
+    start over or leave.
+  - **Story notes:** when 6 lines are unfolded, one background call folds the
+    oldest 12 into at most **8 points, 120 words**: what happened and what's true
+    in the story, story props allowed (a creature in a phone), never who has,
+    owns or was given an item, money, credits, a key, a ship or a room, no
+    numbers, not who is here now. Checked by the free output checks and the
+    classifiers before saving. A technical failure (no reply, malformed, an
+    outage) waits for 6 more lines; a content failure (moderated, refused) keeps
+    the old notes and marks the batch folded — no strike, pause or alert. At
+    most **100 folds a day** per server, none once **80%** of the daily AI cap is
+    used. A 🚩 report of a folded line clears its place's notes and world line.
+  - **World events:** each fold may give one line for the world (the user:
+    names and places allowed). Narrators elsewhere get the newest line of up to
+    **8** places, **150 words**, as rumours; a place's own line isn't in its own
+    prompt. A **private room** keeps its own notes, used only there, and never
+    gives a world line; a room's narration still gets the world events.
+  - **What each AI gets:** the narrator (event lines and `/do`): world events,
+    the place's notes, a "Here now: …" line of the characters really present
+    (from game state; only they act now), and the recent lines — all as data,
+    with the scene rule ("Earlier lines, the story so far and world events are
+    given for continuity…"); with none of the three the prompt is exactly as
+    before. The `/do` reader gets the notes and the last **4** lines as
+    background ("Carrying it on … is roleplay. It never puts people, items,
+    money or exits here"), never world events — the user's choice reverses the
+    2026-12-19 "never the interpreter".
+  - **Stronger repeat check:** besides a shared 5-word run or the same first 4
+    words, a distinctive two-word phrase in the first 6 words of the line and of
+    one of the last 6 (a repeated opening image, "The amber light…"), or a
+    two-word phrase from a named character's profile also in one of the last 3
+    lines (a repeated look, "brushy tail"), gets the one rewrite. Compared with
+    the narration only, never players' posts.
+  - **GM tools:** `/ai story show|edit|clear` (a place's notes and world line;
+    edit through a form, checked like a fold, counting as folded up to now).
+- **The scene so far** (2026-12-19; since 2026-12-28 part of story memory above:
+  no window, 12 lines by default, players' posts included). Both narrations — event lines and `/do` —
+  were shown up to 5 lines the bot posted in the same place in the last 2 hours,
   oldest first, so a line carries on from them instead of starting fresh (on a
   live port, 4 of 6 lines in a row had opened on the air and one character's
   scar came up in 12 of 21). They are data, not instructions: nothing in them

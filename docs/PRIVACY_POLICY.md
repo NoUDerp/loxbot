@@ -1,6 +1,6 @@
 # Privacy Policy — loxbot
 
-**Last updated: 2026-12-21**
+**Last updated: 2026-12-28**
 
 > **Fill in the placeholders** in `[BRACKETS]` before publishing. This is a
 > plain-language template describing how loxbot actually handles data — it is
@@ -82,12 +82,23 @@ a **role** reflecting in-game status (e.g. a "wanted" role).
   your bio didn't pass — plus, with your character, a fingerprint of the
   profile last checked and how many checks you have used today. GMs can read
   the log.
-- **Recent narration lines** — each line the narrator posts, with the channel
-  it was posted in, the message ID and the time, kept for **one day** so the
-  narrator can carry on the scene (Section 7). A line is deleted at once when
-  its message is deleted or reported with 🚩. Only the posted narration is
-  kept here, not what a player typed into `/do`, though a narration may quote
-  what a character said.
+- **Recent scene lines** (story memory, since 2026-12-28) — each line the
+  narrator posts, and, **while your Post as character switch is on**, the text
+  of each of your messages the bot reposts as your character, with your
+  character's name, your user ID, the channel, the message ID and the time.
+  They let the narrator carry on the scene (Section 7). The newest **50 lines
+  of each place** are kept (up to 100 while some aren't yet summarized), with
+  no time limit; older ones are deleted. A line is deleted at once when its
+  message is deleted or reported with 🚩, and your own lines when you start
+  over or leave the Server. What you type into `/do` is not kept here, though
+  a narration may quote what a character said.
+- **Story notes and world events** — a short summary of what has happened in
+  each place (at most 8 points), and one line per place about notable events
+  that narrators elsewhere may hear of, written by the AI from the scene lines
+  (or by a GM). They may name characters and places, and are kept **until a GM
+  clears them** (`/ai story clear`); a line reported with 🚩 that was already
+  summarized clears its place's notes. A private room's notes are used only in
+  that room and never give a world event.
 - **Safety counters** — how many times in the last hour a player's or the
   server's AI text was flagged, used to pause AI automatically.
 - **World lore a GM uploads** (`/ai lore set`), kept until a GM clears it, with
@@ -107,8 +118,12 @@ the server's game channels, reposts each one under your character's name and
 portrait image, and deletes your original. It keeps, for **180 days**, a record
 of which reposted message is yours (the message ID, your user ID, the channel and
 the time) so that people can see who posted it ("Who posted this?"), you can edit
-or delete it, and a 🚩 report reaches the right person. It does **not** keep the
-text: the reposted message itself stays in Discord like any other message.
+or delete it, and a 🚩 report reaches the right person. That record does **not**
+keep the text: the reposted message itself stays in Discord like any other message.
+While your switch is on, the text of each reposted message is also kept as a
+**recent scene line** for the narrator (see Section 1, and Section 7 for what
+is sent to the AI provider); turn the switch off and your messages are no
+longer reposted or remembered.
 Messages that start with `\`, `((` or `//` are left alone. Your **portrait image**
 link becomes public in those channels as the reposted message's avatar.
 
@@ -167,17 +182,19 @@ the game you are playing.
   old character's game data is **deleted**: its name, profile, money, items,
   places found, rooms, skills, and how well it knew others and others knew it
   (with other players' records of looking at it). Records about you, not the character, stay as described above: the AI
-  log and reports, the character-post record and recent narration lines
-  (deleted on their schedules),
+  log and reports, the character-post record, the narrator's own scene lines and
+  the story notes (deleted on their schedules, or by a GM),
   the theft and accusation history and any past wanted record (kept while the
   game runs), the remains your old character left behind, your narration
   language and your character-posts switch.
 - The **AI log and reports** are deleted automatically once they are **30 days**
   old (checked every hour, and whenever the log is written or read). Safety
   counters only cover the last hour and are cleared every hour.
-- **Recent narration lines** are deleted once they are **one day** old
-  (checked every hour, and whenever a line is recorded), or at once when
-  their message is deleted or reported.
+- **Recent scene lines** are kept by count, not by age: the newest 50 of each
+  place (up to 100 while some aren't summarized yet; checked every hour and
+  whenever a line is recorded). A line goes at once when its message is
+  deleted or reported, and your own lines when you start over or leave.
+- **Story notes and world events** are kept until a GM changes or clears them.
 - The **record of who posted which character post** is deleted automatically
   once it is **180 days** old (the reposted messages themselves stay in Discord
   until someone deletes them).
@@ -211,10 +228,16 @@ We do not share your data except:
   (name, pronouns and traits), when you save it (or when the narrator first
   needs it), and is used only if it passes. Pronouns you type yourself are
   checked the same way even without a bio, unless they are plain pronoun
-  words (like they/them or xe/xem). Up to 5 narration lines the bot posted in
-  the same place (in a private room, in that room) in the last two hours (a GM can set 0 to 8) are sent with each
-  narration request there, so the narrator carries on the scene; they are
-  never sent to the AI that works out what a `/do` meant. If a GM has uploaded world lore, it is sent with
+  words (like they/them or xe/xem). Story memory (since 2026-12-28): with each
+  narration request in a place, up to 12 of its recent scene lines (a GM can
+  set 0 to 20), however old — the bot's narration and players' reposted posts,
+  with character names — its story notes, the world events of other places,
+  and the names of the characters there now. The AI that works out what a
+  `/do` meant gets the place's story notes and its last 4 lines (never the
+  world events). A reposted post is sent to the safety checks before its first
+  use, and one they refuse is never used. To keep the notes, a few scene lines
+  at a time are sent to the AI to be summarized, and the summary is sent to the
+  safety checks before it is kept. If a GM has uploaded world lore, it is sent with
   each narration request, and an upload is sent to the safety checks before it
   is saved. No Discord IDs are sent. loxbot asks
   OpenRouter to use only providers that do not store requests or train on them,

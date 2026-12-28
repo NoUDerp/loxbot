@@ -155,10 +155,10 @@ export function postAsButton(name: string, on: boolean, reading = true): { label
   return on
     ? {
         label: `Posting as ${name} ✓`.slice(0, 80), on,
-        note: `Your messages in game channels are reposted as **${inert(name)}** (with your portrait, which anyone there can see). Start one with \`\\\`, \`((\` or \`//\` to speak as yourself. To edit or delete a post, right-click or long-press it → **Apps**; \`/edit\` edits your latest; react ❌ to delete. Press the button to stop.`,
+        note: `Your messages in game channels are reposted as **${inert(name)}** (with your portrait, which anyone there can see). Start one with \`\\\`, \`((\` or \`//\` to speak as yourself. To edit or delete a post, right-click or long-press it → **Apps**; \`/edit\` edits your latest; react ❌ to delete. The narrator remembers your posts too, as part of the scene. Press the button to stop.`,
       }
     : {
         label: `Post as ${name}`.slice(0, 80), on,
-        note: `Press **Post as…** to have your messages in game channels reposted under your character's name and portrait.`,
+        note: `Press **Post as…** to have your messages in game channels reposted under your character's name and portrait, and remembered by the narrator as part of the scene.`,
       };
 }

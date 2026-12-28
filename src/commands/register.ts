@@ -75,7 +75,7 @@ export function whereToStart(spawnId: string, imprisoned: boolean, postsAsCharac
       + "`/move` takes you onward, `/map` shows the places you've found, and `/character` shows your sheet.";
   // Character posts are on by default (2026-12-17): say so before a first message vanishes.
   return postsAsCharacter
-    ? `${where}\n\nYour messages in game channels are reposted as your character. Start one with \`\\\` to speak as yourself, or turn it off on \`/character\`.`
+    ? `${where}\n\nYour messages in game channels are reposted as your character, and the narrator remembers them as part of the scene. Start one with \`\\\` to speak as yourself, or turn it off on \`/character\`.`
     : where;
 }
 
