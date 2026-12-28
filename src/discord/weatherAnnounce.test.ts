@@ -23,4 +23,19 @@ describe('a weather change', () => {
       allowedMentions: { parse: [] },
     });
   });
+
+  it("escapes a GM's emoji in the line too, so a * can't turn the rest into italics (2026-12-28)", async () => {
+    const db = new Database(':memory:');
+    applySchema(db);
+    setNarrationEnabled(db, false);
+    createPlayer(db, { userId: 'u1', characterName: 'Marrow', species: 'human', locationId: 'dock', now: 0 });
+    upsertCondition(db, { name: 'Haze', emoji: '*', travel_multiplier: 1, blocks_travel: 0, combat_modifier: 0, loot_modifier: 0, discovery_modifier: 0, description: '' });
+    const send = vi.fn(async () => ({ id: 'w2', channelId: 'dock', delete: async () => {} }));
+    const client = { channels: { fetch: vi.fn(async () => ({ isSendable: () => true, send })) } };
+    await announceChange(client as never, db, 'dock', 'Haze');
+    expect(send).toHaveBeenCalledWith({
+      embeds: [{ color: NARRATION_COLOR, description: '**\\* Weather → Haze**\nThe weather shifts to **Haze** \\*.' }],
+      allowedMentions: { parse: [] },
+    });
+  });
 });
