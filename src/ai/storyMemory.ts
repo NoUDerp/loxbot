@@ -54,7 +54,7 @@ function withinWords(items: string[], max: number): string[] {
 }
 
 /** Screen players' lines not yet screened, newest first, at most `SCREEN_MAX`; store each verdict. */
-async function screenPlayers(db: Db, rows: SceneRow[], classifiers: SafetyClassifier[]): Promise<void> {
+export async function screenPlayers(db: Db, rows: SceneRow[], classifiers: SafetyClassifier[]): Promise<void> {
   const pending = rows.filter((r) => r.kind === 'player' && r.screened === null).slice(-SCREEN_MAX);
   await Promise.all(pending.map(async (r) => {
     try {

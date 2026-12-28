@@ -15,6 +15,8 @@ const db = new Database(':memory:');
 applySchema(db);
 vi.mock('../db/connection.js', () => ({ getDb: () => db }));
 vi.mock('./aiIdentity.js', () => ({ postModFeed: vi.fn(async () => {}) }));
+const folds: string[] = [];
+vi.mock('../ai/storyFold.js', () => ({ foldLater: (_db: unknown, channelId: string) => { folds.push(channelId); } }));
 const { handleCharacterPost } = await import('./characterPostFlow.js');
 const messageDelete = (await import('../events/messageDelete.js')).default;
 
@@ -59,6 +61,7 @@ describe("remembering a player's reposted post", () => {
     expect(await handle(m)).toBe('reposted');
     const copy = sent.at(-1)!;
     expect(lines()).toMatchObject([{ text: 'Marrow: Anyone seen the courier?', kind: 'player', authorId: 'u1', at: NOW }]);
+    expect(folds.at(-1)).toBe('dock'); // a fold is asked for after it
     messageDelete.execute({ id: m.id, guildId: 'g1' });
     expect(lines()).toHaveLength(1);
     messageDelete.execute({ id: copy, guildId: 'g1' });

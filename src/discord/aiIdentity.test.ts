@@ -6,6 +6,8 @@ import { getBotName, setBotName, setModFeedChannelId, setSafetyAiName, setWorldA
 import { createPlayer } from '../db/repositories/players.js';
 import { setNarrationEnabled, setSceneLineCount } from '../ai/narration.js';
 import { newestSceneRows } from '../db/repositories/sceneLines.js';
+const folds: string[] = [];
+vi.mock('../ai/storyFold.js', () => ({ foldLater: (_db: unknown, channelId: string) => { folds.push(channelId); } }));
 import { aiWrittenMessage, botName, canEmbed, feedWhere, feedWho, formatModFeed, NARRATION_COLOR, narrationMessage, postModFeed, sendNarration, sendQuietLine, signAsAI, syncBotNickname } from './aiIdentity.js';
 
 function freshDb() {
@@ -79,6 +81,15 @@ describe('sendNarration records the scene so far (2026-12-19)', () => {
     await sendNarration({ send: vi.fn(async () => ({ id: 'm2', channelId: 'c1' })) }, db, 'Vael arrives.');
     expect(lines(db)).toEqual(['Vael bests the Gravewolf.', 'Vael arrives.']);
     expect(lines(db, 'c2')).toEqual([]);
+  });
+
+  it('asks for a fold after each recorded line, never when nothing was recorded (story memory, 2026-12-27)', async () => {
+    const db = freshDb();
+    folds.length = 0;
+    await sendNarration({ send: vi.fn(async () => ({ id: 'f1', channelId: 'c9' })) }, db, 'Vael arrives.');
+    setSceneLineCount(db, 0);
+    await sendNarration({ send: vi.fn(async () => ({ id: 'f2', channelId: 'c9' })) }, db, 'Vael leaves.');
+    expect(folds).toEqual(['c9']);
   });
 
   it('records the signed line when the card was refused, and nothing when nothing was sent', async () => {

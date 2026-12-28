@@ -19,6 +19,7 @@ import { MAX_POST_CHARS, messagePlace, outOfCharacter, planCharacterPost, replyH
 import { noteTalk } from '../world/familiarity.js';
 import { getSceneLineCount, isAiBlocked, isNarrationEnabled } from '../ai/narration.js';
 import { recordSceneLine } from '../db/repositories/sceneLines.js';
+import { foldLater } from '../ai/storyFold.js';
 import { noteWhereActed } from '../world/roomPresence.js';
 import { postModFeed } from './aiIdentity.js';
 
@@ -330,4 +331,5 @@ export function rememberPost(db: Db, p: { channelId: string; messageId: string; 
   const content = p.content.trim();
   if (!content || getSceneLineCount(db) === 0 || !isNarrationEnabled(db) || isAiBlocked(db, p.authorId)) return;
   recordSceneLine(db, { channelId: p.channelId, messageId: p.messageId, text: `${p.characterName}: ${content}`, at: p.at, kind: 'player', authorId: p.authorId });
+  foldLater(db, p.channelId);
 }
