@@ -42,12 +42,12 @@ describe('the law after-effects shared by the commands and /do', () => {
     await afterAccuse(db, s, ACTOR, 'vael', 'main-complex');
     expect(calls).toEqual([
       'role vael true',
-      'post main-complex: *Kestrel accuses Vael. They are now wanted.* [⚖️ Kestrel accuses Vael · Vael is now wanted] ping kestrel,vael',
+      'post main-complex: *Kestrel accuses Vael.* [⚖️ Kestrel accuses Vael · Vael is now wanted] ping kestrel,vael',
       'feed: 📣 Report: Kestrel (<@kestrel>) accuses Vael (<@vael>) at <#main-complex> — now wanted.',
     ]);
     const followed: string[] = [];
     await afterAccuse(db, sinks().s, ACTOR, 'vael', 'main-complex', async (c) => { followed.push(`${c.text} [${c.summary}]`); });
-    expect(followed).toEqual(['*Kestrel accuses Vael. They are now wanted.* [⚖️ Kestrel accuses Vael · Vael is now wanted]']);
+    expect(followed).toEqual(['*Kestrel accuses Vael.* [⚖️ Kestrel accuses Vael · Vael is now wanted]']);
   });
 
   it('an apprehension: the views swap, the role comes off, the announcement and the rosters, the mod feed', async () => {
@@ -114,8 +114,24 @@ describe('the law after-effects shared by the commands and /do', () => {
     await hooks.accused(ACTOR, 'vael', 'main-complex', 't-den');
     expect(calls).toEqual([
       'role vael true',
-      'post t-den: *Kestrel accuses Vael. They are now wanted.* [⚖️ Kestrel accuses Vael · Vael is now wanted] ping kestrel,vael',
+      'post t-den: *Kestrel accuses Vael.* [⚖️ Kestrel accuses Vael · Vael is now wanted] ping kestrel,vael',
       'feed: 📣 Report: Kestrel (<@kestrel>) accuses Vael (<@vael>) at <#main-complex> — now wanted.',
     ]);
+  });
+});
+
+describe('the real law sink (review, 2026-12-28)', () => {
+  it('posts a card with its icon line, pinging only the people on it', async () => {
+    const { discordLawSinks } = await import('./lawEffects.js');
+    const { vi } = await import('vitest');
+    const db = buildWorld();
+    const send = vi.fn(async () => ({ id: 'l1', channelId: 'main-complex' }));
+    const client = { channels: { fetch: vi.fn(async () => ({ isSendable: () => true, send })) } };
+    await discordLawSinks(client as never, null, db).post('main-complex', { text: '*Kestrel accuses Vael.*', summary: '⚖️ Kestrel accuses Vael · Vael is now wanted', pings: ['kestrel', 'vael'] });
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({
+      content: '<@kestrel> <@vael>',
+      allowedMentions: { users: ['kestrel', 'vael'] },
+      embeds: [expect.objectContaining({ description: '**⚖️ Kestrel accuses Vael · Vael is now wanted**\n*Kestrel accuses Vael.*' })],
+    }));
   });
 });

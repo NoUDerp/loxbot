@@ -1416,7 +1416,13 @@ narration`, except where a step says on.
 - [ ] `/mine` and wait: "⛏️ <name> finishes mining · N× <ore>" as a card, and you're
   pinged. With a full pack: "· ⬇️ N× <ore> left on the ground".
 - [ ] Die to a creature: "💀 <name> is slain by a <creature> · their remains stay
-  here" as a card in that place; you're pinged.
+  here" as a card in that place; you're pinged (the card comes before you lose
+  sight of the place). Die pillaging a ruin: "slain at the <ruin>".
+- [ ] A shuttle with a 90-second flight: its channel says "lands in 90s", matching
+  "arriving in 90s" under it.
+- [ ] `/trade` done: the public result is a card "🔄 <you> ⇄ <them> · …", pinging no
+  one. An accusation's card line says only "<a> accuses <b>." (the icon line says
+  "now wanted").
 - [ ] Get caught stealing: "🚨 <you> is caught robbing <them> · <you> is now
   wanted", both pinged. `/accuse` someone: "⚖️ … accuses … · … is now wanted",
   both pinged. `/apprehend` a wanted character: "⚖️ … apprehends …".

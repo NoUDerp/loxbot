@@ -44,7 +44,7 @@ async function resolveAndReport(interaction: ChatInputCommandInteraction, method
     return narrateResult(interaction, locationId, name, `You best the ${name}! ${lootLine(db, out, 'You find nothing of value.')}`, `You best the ${name}!`, (method === 'monster' ? summarize.fightWon : summarize.raidWon)(actor, name, counted(out.drops), counted(out.left), PRIVATE_SUMMARY_MAX));
   }
   // died
-  await applyEncounterDeath(buildMovementDeps(interaction.client, db), userId, out, name);
+  await applyEncounterDeath(buildMovementDeps(interaction.client, db), userId, out, name, method === 'monster' ? 'creature' : 'ruin');
   return 'You are slain. You awaken at the respawn point — your corpse lies where you fell.';
 }
 

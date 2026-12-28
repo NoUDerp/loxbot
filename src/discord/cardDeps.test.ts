@@ -19,7 +19,11 @@ const db = () => {
 describe('cards from the mining and movement posters', () => {
   it("a harvest's end: a card with its icon line, pinging the player", async () => {
     const c = client();
-    await buildMiningDeps(c.client, db()).announce('c1', '*Marrow finishes mining.*', { summary: '⛏️ Marrow finishes mining', ping: 'u1' });
+    const d = db();
+    await buildMiningDeps(c.client, d).announce('c1', '*Marrow finishes mining.*', { summary: '⛏️ Marrow finishes mining', ping: 'u1' });
+    // Not kept for story memory (review): mining spots would fill it, and set off folds, with game lines.
+    const { newestSceneRows } = await import('../db/repositories/sceneLines.js');
+    expect(newestSceneRows(d, 'c1', 5)).toEqual([]);
     expect(c.send).toHaveBeenCalledWith({
       embeds: [{ color: NARRATION_COLOR, description: '**⛏️ Marrow finishes mining**\n*Marrow finishes mining.*' }],
       allowedMentions: { users: ['u1'] },

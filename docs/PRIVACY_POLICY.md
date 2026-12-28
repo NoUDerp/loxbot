@@ -83,7 +83,8 @@ a **role** reflecting in-game status (e.g. a "wanted" role).
   profile last checked and how many checks you have used today. GMs can read
   the log.
 - **Recent scene lines** (story memory, since 2026-12-28) — each line the
-  narrator posts, and, **while your Post as character switch is on**, the text
+  narrator posts (including the game's own notices of shuttles, deaths, the law
+  and the weather, but not a harvest's end), and, **while your Post as character switch is on**, the text
   of each of your messages the bot reposts as your character, with your
   character's name, your user ID, the channel, the message ID and the time.
   They let the narrator carry on the scene (Section 7). The newest **50 lines

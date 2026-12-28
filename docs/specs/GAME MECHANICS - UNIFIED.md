@@ -94,16 +94,29 @@ location you currently occupy.
       from Hub · Kes, Vael");
     - a harvest that ends ("⛏️ Marrow finishes mining · 3× Ferrite Ore · ⬇️ 2×
       Ferrite Ore left on the ground");
-    - a death ("💀 Marrow is slain by a Rock Mite · their remains stay here");
+    - a death ("💀 Marrow is slain by a Rock Mite · their remains stay here";
+      in a ruin, "slain at the Abandoned Outpost"), posted before the dead
+      character's view of the place goes, so the ping reaches them;
     - a theft caught ("🚨 Kes is caught robbing Vael · Kes is now wanted");
     - an accusation ("⚖️ Kes accuses Vael · Vael is now wanted");
     - an arrest ("⚖️ Kes apprehends Vael · their remains stay here");
-    - the weather ("🌧️ Weather → Rain", the condition's emoji, else 🌦️).
+    - the weather ("🌧️ Weather → Rain", the condition's emoji, else 🌦️);
+    - a `/trade` done ("🔄 Kes ⇄ Vael · 2× Ore for 1× Lamp", its public result
+      as a card, pinging no one, as before).
+
+    The in-flight line counts in seconds under 5 minutes, as the line under it
+    does, then in whole minutes. A status ("now wanted") is only in the icon
+    line, never the card's line, which story memory keeps: a fine paid or an
+    expiry would leave the memory wrong. A mining or gathering end isn't kept
+    for story memory: a busy spot would fill it, and set off summaries, with
+    game lines. (Review, 2026-12-28.)
 
     The harvest, death and law lines were signed lines that @mentioned players.
     As cards, their lines name the characters, and the same people are still
-    pinged above the card (both, for a theft or an accusation). Being cards,
-    they are part of the scene, so the narrator and story memory know them.
+    pinged above the card (both, for a theft or an accusation; the apprehender,
+    for an arrest). Being cards, they are part of the scene, so the narrator and
+    story memory know them (not a mining or gathering end). An AI-blocked
+    player's name is caught as these lines write it, escaped, as well as typed.
     Names and items show as typed, on one
     line, cut at 80 characters; the whole line is at most 256 (a longer loot
     list ends in "…"; the private reply lists it all). The narrator is never given it, and the scene so far keeps

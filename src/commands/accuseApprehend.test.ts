@@ -64,12 +64,12 @@ describe('/accuse follows the room', () => {
     expect(law.afterAccuse).toHaveBeenCalledTimes(1);
     // Its announcement is the command's follow-up: posted in the thread it was typed in.
     const post = (law.afterAccuse.mock.calls[0] as unknown[])[5] as (c: { text: string; summary: string; pings: string[] }) => Promise<unknown>;
-    await post({ text: '*Kes accuses Vael. They are now wanted.*', summary: '⚖️ Kes accuses Vael · Vael is now wanted', pings: ['u1', 'u2'] });
+    await post({ text: '*Kes accuses Vael.*', summary: '⚖️ Kes accuses Vael · Vael is now wanted', pings: ['u1', 'u2'] });
     // A card with its icon line, pinging both (2026-12-28).
     expect(r.raw.followUp).toHaveBeenCalledWith(expect.objectContaining({
       content: '<@u1> <@u2>',
       allowedMentions: { users: ['u1', 'u2'] },
-      embeds: [expect.objectContaining({ description: '**⚖️ Kes accuses Vael · Vael is now wanted**\n*Kes accuses Vael. They are now wanted.*' })],
+      embeds: [expect.objectContaining({ description: '**⚖️ Kes accuses Vael · Vael is now wanted**\n*Kes accuses Vael.*' })],
     }));
   });
 
