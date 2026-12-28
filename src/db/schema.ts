@@ -387,14 +387,37 @@ CREATE TABLE IF NOT EXISTS scene_lines (
   channel_id TEXT NOT NULL,
   message_id TEXT NOT NULL UNIQUE,
   text TEXT NOT NULL,
-  at INTEGER NOT NULL
+  at INTEGER NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'narration',
+  author_id TEXT,
+  screened TEXT,
+  folded INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS scene_lines_place ON scene_lines (channel_id, at);
+-- Story memory (2026-12-27): a place's story notes (a JSON array of bullets) and its line in the world events.
+CREATE TABLE IF NOT EXISTS story_notes (
+  channel_id TEXT PRIMARY KEY,
+  notes TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  updated_by TEXT NOT NULL,
+  retry_after_line INTEGER
+);
+CREATE TABLE IF NOT EXISTS world_events (
+  channel_id TEXT PRIMARY KEY,
+  line TEXT NOT NULL,
+  at INTEGER NOT NULL
+);
 `;
 
 /** Create all tables if they do not exist. Safe to call repeatedly. */
 export function applySchema(db: Db): void {
   db.exec(SCHEMA);
+  // Additive migration (2026-12-27, story memory): a scene line's kind, author, screening verdict and folded flag.
+  const sceneCols = (db.prepare('PRAGMA table_info(scene_lines)').all() as { name: string }[]).map((c) => c.name);
+  if (!sceneCols.includes('kind')) db.exec("ALTER TABLE scene_lines ADD COLUMN kind TEXT NOT NULL DEFAULT 'narration'");
+  if (!sceneCols.includes('author_id')) db.exec('ALTER TABLE scene_lines ADD COLUMN author_id TEXT');
+  if (!sceneCols.includes('screened')) db.exec('ALTER TABLE scene_lines ADD COLUMN screened TEXT');
+  if (!sceneCols.includes('folded')) db.exec('ALTER TABLE scene_lines ADD COLUMN folded INTEGER NOT NULL DEFAULT 0');
   // Additive migration: add locations.biome if an older DB predates it.
   const hasBiome = (db.prepare('PRAGMA table_info(locations)').all() as { name: string }[])
     .some((c) => c.name === 'biome');

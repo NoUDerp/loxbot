@@ -5,7 +5,7 @@ import { applySchema } from '../db/schema.js';
 import { getBotName, setBotName, setModFeedChannelId, setSafetyAiName, setWorldAiName } from '../db/repositories/config.js';
 import { createPlayer } from '../db/repositories/players.js';
 import { setNarrationEnabled, setSceneLineCount } from '../ai/narration.js';
-import { recentSceneLines } from '../db/repositories/sceneLines.js';
+import { newestSceneRows } from '../db/repositories/sceneLines.js';
 import { aiWrittenMessage, botName, canEmbed, feedWhere, feedWho, formatModFeed, NARRATION_COLOR, narrationMessage, postModFeed, sendNarration, sendQuietLine, signAsAI, syncBotNickname } from './aiIdentity.js';
 
 function freshDb() {
@@ -58,7 +58,7 @@ describe('sendQuietLine (2026-12-19): a visible act in small text', () => {
     const send = vi.fn(async () => ({ id: 'm1', channelId: 'c1' }));
     expect(await sendQuietLine({ send }, '*Vael looks around.*')).toEqual({ id: 'm1', channelId: 'c1' });
     expect(send).toHaveBeenCalledWith({ content: '-# *Vael looks around.*', allowedMentions: { parse: [] } });
-    expect(recentSceneLines(db, 'c1', Date.now() + 1000, 8)).toEqual([]);
+    expect(newestSceneRows(db, 'c1', 8).map((r) => r.text)).toEqual([]);
   });
 
   it('a line of several lines stays small on each; nothing sent is null, never a throw', async () => {
@@ -70,7 +70,7 @@ describe('sendQuietLine (2026-12-19): a visible act in small text', () => {
 });
 
 describe('sendNarration records the scene so far (2026-12-19)', () => {
-  const lines = (db: ReturnType<typeof freshDb>, channel = 'c1') => recentSceneLines(db, channel, Date.now() + 1000, 8);
+  const lines = (db: ReturnType<typeof freshDb>, channel = 'c1') => newestSceneRows(db, channel, 8).map((r) => r.text);
 
   it('records a sent line under the channel it went to, without italics', async () => {
     const db = freshDb();
@@ -268,7 +268,7 @@ describe('sendNarration with a ping (2026-12-21)', () => {
 });
 
 describe('what changed, in bold on top (2026-12-21)', () => {
-  const lines = (db: ReturnType<typeof freshDb>) => recentSceneLines(db, 'c1', Date.now() + 1000, 8);
+  const lines = (db: ReturnType<typeof freshDb>) => newestSceneRows(db, 'c1', 8).map((r) => r.text);
   const S = '🎁 Kestrel → Vael · 2× Ration Bar';
 
   it('a story with a summary: the summary first, in bold, the story below; the story alone is kept for the narrator', async () => {

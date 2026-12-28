@@ -1,4 +1,4 @@
-import { recentSceneLines } from '../db/repositories/sceneLines.js';
+import { newestSceneRows } from '../db/repositories/sceneLines.js';
 import type { Db } from '../types.js';
 import { getAiBlockedPlayers, getSceneLineCount } from './narration.js';
 import { isYoung } from './profile.js';
@@ -70,7 +70,8 @@ export function recentLinesFor(db: Db, channelId: string, now: number): string[]
   const clean = (line: string) => !profileTextProblem(db, line) && !blocked.some((name) => namedIn(line, name)) && !youngIn(line);
   // Checked as stored and as the narrator would see it: a digit inside a blocked word or name ("grim7tune") is
   // gone once the numbers are hidden (review, 2026-12-19).
-  return recentSceneLines(db, channelId, now, Math.max(n, READ_AHEAD))
+  void now;
+  return newestSceneRows(db, channelId, Math.max(n, READ_AHEAD)).map((r) => r.text)
     .filter((line) => clean(line) && clean(hideNumbers(line)))
     .slice(-n)
     .map((line) => clip(hideNumbers(line)));

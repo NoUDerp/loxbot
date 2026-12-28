@@ -15,7 +15,7 @@ import { upsertLocation } from '../db/repositories/locations.js';
 import { upsertEdge } from '../db/repositories/routes.js';
 import { inventoryText, mapParts } from '../world/playerInfo.js';
 import { channelPoster, NOT_POSTED, performDo, performDoGuide, performDoOutcome, SUPERSEDE_WAIT_MS, type DoFlowDeps } from './doFlow.js';
-import { recentSceneLines } from '../db/repositories/sceneLines.js';
+import { newestSceneRows } from '../db/repositories/sceneLines.js';
 import { describeScene } from '../ai/do/execute.js';
 import { doGuide } from '../ai/do/guide.js';
 import { buildDoScene } from '../ai/do/scene.js';
@@ -364,7 +364,7 @@ describe('channelPoster: posting to the place (2026-12-19)', () => {
     const sent: unknown[] = [];
     return { sent, ch: { isSendable: () => sendable, send: async (o: unknown) => { sent.push(o); return { id: `m${sent.length}`, channelId: 'main-complex' }; } } };
   };
-  const lines = (db: ReturnType<typeof buildWorld>) => recentSceneLines(db, 'main-complex', Date.now() + 1000, 8);
+  const lines = (db: ReturnType<typeof buildWorld>) => newestSceneRows(db, 'main-complex', 8).map((r) => r.text);
 
   it('a narrated line goes as a card and is kept for the scene; a visible act, in small text, kept for nothing', async () => {
     const db = buildWorld();
