@@ -6,7 +6,7 @@ import { getStoryNotes, worldEventsExcept } from '../db/repositories/storyNotes.
 import type { Db } from '../types.js';
 import { getSceneLineCount, isAiBlocked } from './narration.js';
 import { profileTextProblem } from './safety/blocklist.js';
-import { forPrompt, promptFilter } from './recentLines.js';
+import { forPrompt, handoverClaim, promptFilter } from './recentLines.js';
 import { classify, type SafetyClassifier } from './safety/classifier.js';
 
 /**
@@ -90,7 +90,10 @@ export async function memoryFor(
       .filter((r) => r.kind === 'narration' || r.screened === 'ok')
       .filter((r) => ok(r.text))
       .slice(-n);
-    const notes = withinWords((getStoryNotes(db, place.channelId)?.notes ?? []).filter(ok).map(forPrompt), NOTES_MAX_WORDS);
+    // The narrator's own notes pass the handover filter when used too (notes from before it); a GM's are theirs.
+    const saved = getStoryNotes(db, place.channelId);
+    const mine = saved?.updatedBy === 'ai';
+    const notes = withinWords((saved?.notes ?? []).filter((n) => ok(n) && !(mine && handoverClaim(n))).map(forPrompt), NOTES_MAX_WORDS);
     // A private room gets the world events too (spec §3: rumours come in); it never writes one (the fold).
     const world = withinWords(worldEventsExcept(db, place.channelId).map((w) => w.line).filter(ok).map(forPrompt), WORLD_MAX_WORDS);
     return {

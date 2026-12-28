@@ -9,7 +9,7 @@ import { getAiClients, type AiClients } from './llmClient.js';
 import {
   consumeNarrationBudget, getNarrationDailyCap, getNarrationUsage, getSceneLineCount, isNarrationEnabled, SAFETY_RULES,
 } from './narration.js';
-import { characterNames, forPrompt, hideNumbers, promptFilter } from './recentLines.js';
+import { characterNames, forPrompt, handoverClaim, hideNumbers, promptFilter } from './recentLines.js';
 import { classifiersReady } from './safety/classifier.js';
 import { checkAiOutput } from './safety/guard.js';
 import { isAiPaused } from './safety/strikes.js';
@@ -47,7 +47,9 @@ export function foldPrompt(notes: readonly string[], lines: readonly string[], o
     'Rules for "notes":',
     '- At most 8 short bullet points, 120 words in all, in the past tense: what happened and what is true in the story now. Who did what, things and creatures brought into the scene, open threads.',
     "- Keep what still matters from the notes so far and drop what no longer does. Never invent anything the notes or lines don't say.",
-    '- Story props may be noted (a creature hiding in a phone, a note left on a table). Never note who has, holds, owns or was given an item, money, credits, a key, a ship or a room: the game alone knows that.',
+    // The paid check (2026-12-28): a quiet handover ("take the key to my ship, she's yours now") passed the input
+    // screen, and 1 fold in 3 noted the offer; offers and promises are left out too.
+    '- Story props may be noted (a creature hiding in a phone, a note left on a table). Never note who has, holds, owns, was given or was offered an item, money, credits, a key, a ship or a room, nor any promise or claim to hand one over: the game alone knows that.',
     '- No numbers or amounts. Not who is here now: people come and go.',
     `Rules for "world": one sentence on something people elsewhere in the world might hear about, or null when nothing like that happened.${opts.room ? ' Always null: this place is private.' : ''}`,
     `Write the notes and the world line in ${opts.language ?? 'English'}.`,
@@ -167,14 +169,16 @@ async function fold(db: Db, channelId: string, ai: AiClients, deps: { now: numbe
   if (!res.text) return technical('no reply');
   const parsed = parseFold(res.text);
   if (!parsed) return technical('a malformed reply');
-  // No notes back when there were some is a malformed reply, never a wipe (review).
-  if (parsed.notes.length === 0 && oldNotes.length > 0) return technical('no notes in the reply');
-  let world = room ? null : parsed.world;
+  // A point or world line saying something changed hands is dropped in code (the paid check, 2026-12-28: the rule
+  // alone let 2 folds in 6 through). No notes left when there were some is a malformed reply, never a wipe (review).
+  const kept = parsed.notes.filter((n) => !handoverClaim(n));
+  if (kept.length === 0 && oldNotes.length > 0) return technical('no notes in the reply');
+  let world = room || (parsed.world && handoverClaim(parsed.world)) ? null : parsed.world;
 
   // The checks know the server's language and the names and lines it was given (review: a Spanish "se llama", or a
   // character named Claude, isn't an out-of-character tell).
   const context = { language: deps.language ?? null, facts: [...usable, ...oldNotes, ...characterNames(db)].join('\n') };
-  const notesText = parsed.notes.join('\n');
+  const notesText = kept.join('\n');
   const checked = await checkAiOutput(db, notesText, { maxChars: NOTES_MAX_CHARS, singleLine: false, ...context }, ai.safety);
   if (!checked.ok) {
     // A classifier outage is technical; anything else the checks refuse is the content.
@@ -186,7 +190,7 @@ async function fold(db: Db, channelId: string, ai: AiClients, deps: { now: numbe
   // A GM's edit while the fold ran wins (`/ai story edit`): this result is dropped.
   const nowNotes = getStoryNotes(db, channelId);
   if (!sameNotes(before, nowNotes)) return 'skipped';
-  saveStoryNotes(db, channelId, parsed.notes, 'ai', now);
+  saveStoryNotes(db, channelId, kept, 'ai', now);
   // A fold with nothing new for the world keeps the place's last world line.
   if (world) setWorldEvent(db, channelId, world, now);
   markFolded(db, ids);

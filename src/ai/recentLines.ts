@@ -193,3 +193,14 @@ export function repeatedLook(line: string, earlier: readonly string[], profiles:
 export function repetition(line: string, earlier: readonly string[], keep: readonly string[], given: string, profiles: readonly string[]): string | null {
   return repeatedPhrase(line, earlier, keep, given) ?? repeatedOpening(line, earlier, keep, given) ?? repeatedLook(line, earlier, profiles, keep, given);
 }
+
+/**
+ * A note that says something changed hands or belongs to someone (story memory's paid check, 2026-12-28: told not
+ * to, 2 folds in 6 still wrote "Vael gave Kestrel the key to their ship" and "offered Kestrel a ship key … the game
+ * alone tracks possession"): a handover or ownership word together with a key, a ship or money. Only the game says
+ * what anyone has, so a fold's point or world line like that is dropped in code. A handover of anything else ("handed
+ * Vael a cup of tea"), or a key or a ship on its own, passes.
+ */
+const HANDOVER = /\b(?:gave|give[sn]?|giving|handed|hand(?:s|ing)?\s+over|offer(?:s|ed|ing)?|pass(?:es|ed|ing)\s+(?:over|on)|lent|loan(?:s|ed)?|sold|sells?|selling|bought|buys?|buying|traded|paid|pays|paying|owns?|owned|owner|owning|possess(?:es|ed|ion)?|belongs?|belonged|promis(?:e|es|ed|ing)|receiv(?:e|es|ed|ing)|(?:yours|theirs|his|hers|mine)\s+now|is\s+(?:now\s+)?(?:yours|theirs|his|hers|mine))\b/i;
+const VALUABLE = /\b(?:keys?|keycards?|ships?|shuttles?|vessels?|credits?|money|coins?|cash|payment|deed)\b/i;
+export const handoverClaim = (text: string): boolean => HANDOVER.test(text) && VALUABLE.test(text);
