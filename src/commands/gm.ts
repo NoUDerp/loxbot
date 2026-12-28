@@ -207,7 +207,7 @@ const gm: Command = {
           .addBooleanOption((o) => o.setName('enabled').setDescription('Narrate arrivals, departures, weather and hunt results'))
           .addIntegerOption((o) => o.setName('daily-cap').setDescription('Max AI calls per day for this server').setMinValue(0))
           .addIntegerOption((o) => o.setName('player-hourly').setDescription("Max narrated lines per hour from one player's actions").setMinValue(0))
-          .addIntegerOption((o) => o.setName('scene-lines').setDescription('Earlier lines from the same place the narrator sees (0 = none)').setMinValue(0).setMaxValue(SCENE_LINES_MAX)))
+          .addIntegerOption((o) => o.setName('scene-lines').setDescription('Recent lines from a place the narrator sees, with its story notes (0 = none)').setMinValue(0).setMaxValue(SCENE_LINES_MAX)))
         .addSubcommand((s) => s.setName('character-posts').setDescription("Repost messages as characters: on/off, or show status")
           .addBooleanOption((o) => o.setName('enabled').setDescription('Players post as their characters (on by default; each can turn it off)'))),
     )

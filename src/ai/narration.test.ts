@@ -331,19 +331,19 @@ describe('retryNote — the one retry after a missing name or a long line (2026-
 });
 
 describe('the scene so far setting (2026-12-19)', () => {
-  it('defaults to 5 earlier lines, and takes 0 (off) to 8', async () => {
+  it('defaults to 12 recent lines, and takes 0 (off) to 20 (story memory, 2026-12-27)', async () => {
     const { getSceneLineCount, setSceneLineCount, SCENE_LINES_MAX } = await import('./narration.js');
     const Database = (await import('better-sqlite3')).default;
     const { applySchema } = await import('../db/schema.js');
     const db = new Database(':memory:');
     applySchema(db);
-    expect(getSceneLineCount(db)).toBe(5);
+    expect(getSceneLineCount(db)).toBe(12); // story memory, 2026-12-27
     setSceneLineCount(db, 0);
     expect(getSceneLineCount(db)).toBe(0);
-    setSceneLineCount(db, 8);
-    expect(getSceneLineCount(db)).toBe(8);
-    expect(SCENE_LINES_MAX).toBe(8);
-    expect(() => setSceneLineCount(db, 9)).toThrow();
+    setSceneLineCount(db, 20);
+    expect(getSceneLineCount(db)).toBe(20);
+    expect(SCENE_LINES_MAX).toBe(20);
+    expect(() => setSceneLineCount(db, 21)).toThrow();
     expect(() => setSceneLineCount(db, -1)).toThrow();
   });
 });
@@ -391,10 +391,10 @@ describe('sceneLinesStatus (2026-12-19)', () => {
     const { applySchema } = await import('../db/schema.js');
     const db = new Database(':memory:');
     applySchema(db);
-    expect(sceneLinesStatus(db)).toBe('The narrator sees up to 5 earlier lines from the same place (the last 2 hours).');
+    expect(sceneLinesStatus(db)).toBe('The narrator sees up to 12 recent lines from the same place and its story notes, with no time limit.');
     setSceneLineCount(db, 1);
-    expect(sceneLinesStatus(db)).toBe('The narrator sees up to 1 earlier line from the same place (the last 2 hours).');
+    expect(sceneLinesStatus(db)).toBe('The narrator sees up to 1 recent line from the same place and its story notes, with no time limit.');
     setSceneLineCount(db, 0);
-    expect(sceneLinesStatus(db)).toBe("The narrator sees no earlier lines (scene-lines is 0).");
+    expect(sceneLinesStatus(db)).toBe('The narrator sees no earlier lines and no story notes (scene-lines is 0).');
   });
 });

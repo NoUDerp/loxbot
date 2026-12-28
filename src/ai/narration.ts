@@ -149,9 +149,12 @@ export const setNarrationPlayerHourly = (db: Db, n: number): void =>
   setConfig(db, 'narration_player_hourly', String(Math.max(0, Math.floor(n))));
 
 /** Players a GM has cut off from the AI (their actions are never sent to the model). */
-/** The scene so far (2026-12-19): how many earlier lines from a place the narrator gets; 0 turns it off. */
-export const SCENE_LINES_DEFAULT = 5;
-export const SCENE_LINES_MAX = 8;
+/**
+ * The scene so far (2026-12-19): how many recent lines from a place the narrator gets; 0 turns it off, and with it
+ * the story notes (story memory, 2026-12-27: no time limit, 12 by default, up to 20).
+ */
+export const SCENE_LINES_DEFAULT = 12;
+export const SCENE_LINES_MAX = 20;
 export function getSceneLineCount(db: Db): number {
   const n = Number(getConfig(db, 'narration_scene_lines') ?? NaN);
   return Number.isInteger(n) && n >= 0 && n <= SCENE_LINES_MAX ? n : SCENE_LINES_DEFAULT;
@@ -160,8 +163,8 @@ export function getSceneLineCount(db: Db): number {
 export function sceneLinesStatus(db: Db): string {
   const n = getSceneLineCount(db);
   return n === 0
-    ? 'The narrator sees no earlier lines (scene-lines is 0).'
-    : `The narrator sees up to ${n} earlier line${n === 1 ? '' : 's'} from the same place (the last 2 hours).`;
+    ? 'The narrator sees no earlier lines and no story notes (scene-lines is 0).'
+    : `The narrator sees up to ${n} recent line${n === 1 ? '' : 's'} from the same place and its story notes, with no time limit.`;
 }
 export function setSceneLineCount(db: Db, n: number): void {
   if (!Number.isInteger(n) || n < 0 || n > SCENE_LINES_MAX) throw new Error(`scene lines must be 0 to ${SCENE_LINES_MAX}`);

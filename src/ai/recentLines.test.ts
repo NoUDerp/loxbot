@@ -21,6 +21,7 @@ describe('recentLinesFor', () => {
   it("gives the place's last lines, as many as the setting says; none at 0", () => {
     const db = fresh();
     add(db, ['one', 'two', 'three', 'four', 'five', 'six']);
+    setSceneLineCount(db, 5);
     expect(recentLinesFor(db, 'port', NOW)).toEqual(['two', 'three', 'four', 'five', 'six']);
     setSceneLineCount(db, 2);
     expect(recentLinesFor(db, 'port', NOW)).toEqual(['five', 'six']);

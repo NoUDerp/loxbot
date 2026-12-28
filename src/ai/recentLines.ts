@@ -1,5 +1,5 @@
-import { newestSceneRows } from '../db/repositories/sceneLines.js';
 import type { Db } from '../types.js';
+import { newestSceneRows } from '../db/repositories/sceneLines.js';
 import { getAiBlockedPlayers, getSceneLineCount } from './narration.js';
 import { isYoung } from './profile.js';
 import { profileTextProblem } from './safety/blocklist.js';
@@ -45,36 +45,33 @@ const nameForms = (name: string) => {
   return name.includes(' ') ? [name, ...parts] : [name];
 };
 
-/** Rows read to fill the setting's count after the filters drop some (review, 2026-12-19). */
-const READ_AHEAD = 50;
-
 /**
- * A place's earlier lines for the narrator, oldest first: as many as the
- * server's setting allows (0: none) from the last two hours, checked again
- * now, since the promises that a blocked word or player never reaches the AI
- * predate this. Left out: a line that now hits a blocked word (built-in or the
- * server's); one that names the character of a player who is now AI-blocked
- * (the whole name, or any word of it); and one with romance in it that names a
- * character whose profile now says they are under 18. The filters run before
- * the count, so older clean lines fill the places of dropped ones. Numbers
- * are hidden (`hideNumbers`), and each is clipped to 400 characters.
+ * Whether a line, note or world line may go into a prompt now (story memory, 2026-12-27; the scene so far's
+ * filters, 2026-12-19): not with a blocked word (built-in or the server's); not naming the character of a player
+ * who is now AI-blocked (the whole name, or any word of it); not with romance naming a character whose profile now
+ * says they are under 18. Checked as stored and as the narrator would see it: a digit inside a blocked word or name
+ * ("grim7tune") is gone once the numbers are hidden (review, 2026-12-19).
  */
-export function recentLinesFor(db: Db, channelId: string, now: number): string[] {
-  const n = getSceneLineCount(db);
-  if (n === 0) return [];
+export function promptFilter(db: Db): (text: string) => boolean {
   const players = db.prepare('SELECT user_id AS id, character_name AS name FROM players').all() as { id: string; name: string | null }[];
   const blockedIds = new Set(getAiBlockedPlayers(db));
   const blocked = players.filter((p) => blockedIds.has(p.id) && p.name?.trim()).flatMap((p) => nameForms(p.name!));
   const youngIn = (line: string) => romanceWord(line) !== null
     && players.some((p) => !!p.name?.trim() && namedIn(line, p.name) && isYoung(db, p.id));
   const clean = (line: string) => !profileTextProblem(db, line) && !blocked.some((name) => namedIn(line, name)) && !youngIn(line);
-  // Checked as stored and as the narrator would see it: a digit inside a blocked word or name ("grim7tune") is
-  // gone once the numbers are hidden (review, 2026-12-19).
+  return (text) => clean(text) && clean(hideNumbers(text));
+}
+
+/** A line as a prompt shows it: numbers hidden, clipped to 400 characters. */
+export const forPrompt = (line: string): string => clip(hideNumbers(line));
+
+/** Until Task 4 of the story memory plan moves its callers to `memoryFor`: the same recent lines, unscreened ones left out. */
+export function recentLinesFor(db: Db, channelId: string, now: number): string[] {
   void now;
-  return newestSceneRows(db, channelId, Math.max(n, READ_AHEAD)).map((r) => r.text)
-    .filter((line) => clean(line) && clean(hideNumbers(line)))
-    .slice(-n)
-    .map((line) => clip(hideNumbers(line)));
+  const n = getSceneLineCount(db);
+  if (n === 0) return [];
+  const ok = promptFilter(db);
+  return newestSceneRows(db, channelId, n + 8).filter((r) => (r.kind === 'narration' || r.screened === 'ok') && ok(r.text)).slice(-n).map((r) => forPrompt(r.text));
 }
 
 /**
