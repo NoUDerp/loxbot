@@ -207,7 +207,7 @@
 
 - [ ] **Step 1: Write failing tests.**
   - `repeatedOpening('The amber light catches his device.', ['The amber light shudders as he leans in.'], [])` → `'amber light'`. Null for `'A dusty light…'`. Null when only names match.
-  - `repeatedLook('Loxen's brushy tail sways.', ['His brushy tail swept the floor.'], ['Loxen: a fox with a brushy tail'], ['Loxen'])` → `'brushy tail'`. Null when the phrase isn't in the profile, or isn't in the last 3 lines.
+  - `repeatedLook('Kes's brushy tail sways.', ['His brushy tail swept the floor.'], ['Kes: a fox with a brushy tail'], ['Kes'])` → `'brushy tail'`. Null when the phrase isn't in the profile, or isn't in the last 3 lines.
   - A narration flow test: an opening repeat triggers one rewrite with the repeat note, and a player's line containing the phrase doesn't count.
 - [ ] **Step 2:** Run. Expected: FAIL.
 - [ ] **Step 3:** Implement.
