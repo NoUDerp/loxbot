@@ -1,3 +1,4 @@
+import { summarize } from '../lib/changeSummary.js';
 import { getPlayer, setPlayerLocation } from '../db/repositories/players.js';
 import { getLocation } from '../db/repositories/locations.js';
 import { isWanted } from './law.js';
@@ -110,8 +111,9 @@ async function departFlight(deps: TransitDeps, route: TransitRouteRow, flight: F
   }
   const dest = getLocation(db, route.dest_location_id)?.name ?? 'another starport';
   try {
-    await deps.announce(route.hub_location_id, `The shuttle to ${dest} departs.`);
-    await deps.announce(route.vehicle_channel_id, `Departing — arriving in ${Math.round(route.flight_duration / 1000)}s.`);
+    // Icons on every post that changes something (2026-12-28).
+    await deps.announce(route.hub_location_id, `The shuttle to ${dest} departs.`, { summary: summarize.shuttleDeparts(dest, boarded.length) });
+    await deps.announce(route.vehicle_channel_id, `Departing — arriving in ${Math.round(route.flight_duration / 1000)}s.`, { summary: summarize.shuttleInFlight(dest, route.flight_duration) });
   } catch (error) {
     console.error(`transit depart announce failed for ${route.id}:`, error);
   }
@@ -136,8 +138,11 @@ async function arriveFlight(deps: TransitDeps, route: TransitRouteRow): Promise<
   if (passengers.length > 0) {
     // Never narrated, so the names are escaped here: none shows as formatting (2026-12-21).
     const names = passengers.map((u) => plainName(getPlayer(db, u)?.character_name ?? 'A traveler')).join(', ');
+    const from = getLocation(db, route.hub_location_id)?.name ?? 'another starport';
     try {
-      await deps.announce(route.dest_location_id, `A shuttle arrives, carrying ${names}.`);
+      await deps.announce(route.dest_location_id, `A shuttle arrives, carrying ${names}.`, {
+        summary: summarize.shuttleArrives(from, passengers.map((u) => getPlayer(db, u)?.character_name ?? 'A traveler')),
+      });
     } catch (error) {
       console.error(`transit arrive announce failed for ${route.id}:`, error);
     }

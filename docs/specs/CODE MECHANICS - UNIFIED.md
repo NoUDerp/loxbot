@@ -1052,7 +1052,10 @@ the content-safety layer (§7c) before it is posted.
   `summarize.*`: one builder per change (pickUp, drop, consume, harvest,
   fightWon, fightLost, raidWon, raidLost, buy, sell, gamble, giveItem,
   giveCredits (never an amount), trade, loot, craft, loadShip, unloadShip (one
-  item, or words for the lot), depart, arrive), each
+  item, or words for the lot), depart, arrive; since 2026-12-28 shuttleDeparts(dest, aboard),
+  shuttleInFlight(dest, ms) ("lands in Ns" under a minute, else "N min"), shuttleArrives(from, names) (a list,
+  "N aboard" if none fits), harvestDone(actor, doing, kept, left), slain, caughtStealing, accuse, apprehend,
+  weather(condition, emoji) (🌦️ without one)), each
   `emoji first part · part · …`, names through `plainName`, counts as `2×`.
   At most `SUMMARY_MAX` (256) characters: later parts whole or left out, a
   list (loot, craft inputs) cut after an item with "…" (room is kept for "some
@@ -1067,7 +1070,19 @@ the content-safety layer (§7c) before it is posted.
   by `execute.ts` (`DoOutcome.summary`), `giftPost.ts` (qty 1: `/give` hands
   over one at a time), `encounterFlow.ts`, and `NarrationHint.summary`, set by
   `movement.ts` (departures, arrivals) and `/gm player move`, posted by
-  `movementDeps.announce`.
+  `movementDeps.announce`. Since 2026-12-28 (plan `docs/plans/2026-12-28-icons-everywhere.md`):
+  - `PostExtras {summary?, ping?}` (`types.ts`) is the optional third argument of `TransitDeps.announce`
+    (`transit.ts` passes the shuttle summaries) and `MiningDeps.announce` (`miningDeps` now sends a card through
+    `sendNarration`; `tickMining` posts "*Name finishes …*", `harvestDone`, pinging the player).
+  - `MovementDeps.card?(channelId, text, extras)` is a card never narrated by the AI; `applyEncounterDeath` posts
+    "*Name is slain by X. Their corpse remains.*" with `slain`, pinging them, falling back to `announce` without
+    `card`.
+  - `LawSinks.post(channelId, LawCard {text, summary, pings})` sends a card (`afterCaughtStealing` pings both,
+    `afterAccuse` both, `afterApprehend` the apprehender, and posts through the sink instead of
+    `movement.announce`). `/accuse`'s follow-up sends `narrationPayload`.
+  - `weatherDisplay.announceChange` passes `weather`.
+  - `NarrationExtras.ping` takes one id or a list: each is mentioned above the card, and only they may be pinged.
+    `narrationPayload(db, text, extras)` builds the card message for any sender.
   `narrationFor` deletes it from the hint before `narrate`: the narrator never
   sees it. `recipeParts` also returns `inputList`/`outputList` (`[qty, name][]`).
 - **Story memory (2026-12-28).** Spec `docs/specs/2026-12-27-story-memory-design.md`, plan

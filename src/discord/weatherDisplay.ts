@@ -6,6 +6,7 @@ import { getCondition } from '../db/repositories/weatherConditions.js';
 import type { Db } from '../types.js';
 import { aiFooter, sendNarration } from './aiIdentity.js';
 import { postNarrated } from './narratedLine.js';
+import { summarize } from '../lib/changeSummary.js';
 
 const DEFAULT_TTL_SECONDS = 600;
 const deletionTimers = new Map<string, NodeJS.Timeout>();
@@ -63,7 +64,8 @@ export async function announceChange(client: Client, db: Db, locationId: string,
   const ttl = Number(getConfig(db, 'weather_announcement_ttl_seconds') ?? DEFAULT_TTL_SECONDS);
   const canonical = `The weather shifts to **${conditionName}**${emoji}.`;
   await postNarrated(db, locationId, canonical, { kind: 'weather', keep: [conditionName] }, async (text) => {
-    const sent = await sendNarration(channel as unknown as { send(o: unknown): Promise<{ id: string; delete(): Promise<unknown> }> }, db, text);
+    // Its icon line on top (2026-12-28).
+    const sent = await sendNarration(channel as unknown as { send(o: unknown): Promise<{ id: string; delete(): Promise<unknown> }> }, db, text, { summary: summarize.weather(conditionName, cond?.emoji ?? null) });
     if (!sent) return;
     const prior = deletionTimers.get(locationId);
     if (prior) clearTimeout(prior);

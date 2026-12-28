@@ -1,3 +1,5 @@
+import { plainName } from '../lib/plainName.js';
+import { summarize } from '../lib/changeSummary.js';
 import { getLocation } from '../db/repositories/locations.js';
 import { getBiomeResource, listBiomeResources } from '../db/repositories/biomeResources.js';
 import { getNode, upsertNode } from '../db/repositories/resourceNodes.js';
@@ -154,12 +156,18 @@ export async function tickMining(deps: MiningDeps): Promise<void> {
   for (const r of finished) {
     try {
       const name = getItemDef(deps.db, r.itemId)?.name ?? r.itemId;
+      const shown = plainName(name);
       const verb = r.method === 'mine' ? 'mining' : 'gathering';
       const lies = `${r.left === 1 ? 'is' : 'are'} left on the ground.`;
       const got = r.deposited > 0
-        ? ` and collects ${r.deposited} ${name}.${r.left > 0 ? ` ${r.left} more ${lies}` : ''}`
-        : `, but can't carry any more: ${r.left} ${name} ${lies}`;
-      await deps.announce(r.locationId, `<@${r.playerId}> finishes ${verb}${got}`);
+        ? ` and collects ${r.deposited} ${shown}.${r.left > 0 ? ` ${r.left} more ${lies}` : ''}`
+        : `, but can't carry any more: ${r.left} ${shown} ${lies}`;
+      // A card with its icon line, pinging the player (2026-12-28; it was a signed line @mentioning them).
+      const who = getPlayer(deps.db, r.playerId)?.character_name ?? 'Someone';
+      await deps.announce(r.locationId, `*${plainName(who)} finishes ${verb}${got}*`, {
+        summary: summarize.harvestDone(who, verb, r.deposited > 0 ? [r.deposited, name] : null, r.left > 0 ? [r.left, name] : null),
+        ping: r.playerId,
+      });
     } catch (error) {
       console.error(`mining finish not posted for ${r.playerId}:`, error);
     }

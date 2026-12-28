@@ -1,3 +1,5 @@
+import { plainName } from '../lib/plainName.js';
+import { summarize } from '../lib/changeSummary.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { getLocation } from '../db/repositories/locations.js';
 import { getBiomeEncounter, listBiomeEncounters } from '../db/repositories/biomeEncounters.js';
@@ -105,7 +107,11 @@ export async function applyEncounterDeath(
 ): Promise<void> {
   await deps.revokeView(userId, death.fromLocationId);
   await deps.grantView(userId, death.respawnLocationId);
-  await deps.announce(death.fromLocationId, `💀 <@${userId}> is slain by ${creature}. Their corpse remains.`);
+  // A card with its icon line, pinging them (2026-12-28; it was a signed line @mentioning them).
+  const who = getPlayer(deps.db, userId)?.character_name ?? 'Someone';
+  const text = `*${plainName(who)} is slain by ${plainName(creature)}. Their corpse remains.*`;
+  if (deps.card) await deps.card(death.fromLocationId, text, { summary: summarize.slain(who, creature), ping: userId });
+  else await deps.announce(death.fromLocationId, text);
   await deps.refreshPresence?.(death.fromLocationId);
   await deps.refreshPresence?.(death.respawnLocationId);
 }

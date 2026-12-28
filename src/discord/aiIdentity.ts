@@ -70,14 +70,28 @@ export function narrationMessage(db: Db, text: string, embed = true):
 
 /** What else a narrated post carries. */
 export interface NarrationExtras {
-  /** A gift's recipient (2026-12-21): mentioned above the card, the only one who may be pinged. */
-  ping?: string;
+  /** A gift's recipient (2026-12-21), or the people a law line names (2026-12-28): mentioned above the card, the only ones who may be pinged. */
+  ping?: string | readonly string[];
   /**
    * What changed, at a glance (2026-12-21, `src/lib/changeSummary.ts`): code-written and already escaped, shown in
    * bold on top, above the story or the plain line standing in for it. Never kept for the scene so far, and never
    * given to the narrator.
    */
   summary?: string;
+}
+
+const pingList = (ping: NarrationExtras['ping']): string[] => (ping === undefined ? [] : typeof ping === 'string' ? [ping] : [...ping]);
+const mentions = (ids: readonly string[]) => ids.map((id) => `<@${id}>`).join(' ');
+
+/**
+ * A narrated line's card message, its icon line on top and its pings above it, for any sender (a channel, or
+ * `/accuse`'s follow-up). Only those pinged may be.
+ */
+export function narrationPayload(db: Db, text: string, opts: NarrationExtras = {}) {
+  const shown = opts.summary ? `**${opts.summary}**\n${text}` : text;
+  const pings = pingList(opts.ping);
+  const card = narrationMessage(db, shown);
+  return pings.length ? { ...card, allowedMentions: { users: pings }, content: mentions(pings) } : card;
 }
 
 /**
@@ -97,12 +111,11 @@ export async function sendNarration<C extends { send(options: never): Promise<un
   const send = (options: unknown) => (channel.send as (o: unknown) => Promise<Sent>).call(channel, options);
   // What changed, in bold on top (2026-12-21). The scene keeps `text`.
   const shown = opts.summary ? `**${opts.summary}**\n${text}` : text;
-  // A gift's recipient (2026-12-21): mentioned above the card, the only one who may be pinged.
-  const ping = opts.ping;
-  const pinged = <T extends object>(m: T) => (ping ? { ...m, allowedMentions: { users: [ping] } } : m);
+  const pings = pingList(opts.ping);
+  const pinged = <T extends object>(m: T) => (pings.length ? { ...m, allowedMentions: { users: pings } } : m);
   if (canEmbed(channel)) {
     try {
-      const card = await send(pinged({ ...narrationMessage(db, shown), ...(ping ? { content: `<@${ping}>` } : {}) }));
+      const card = await send(narrationPayload(db, text, opts));
       rememberSceneLine(db, card, text);
       return card;
     } catch (err) {
@@ -110,7 +123,7 @@ export async function sendNarration<C extends { send(options: never): Promise<un
     }
   }
   const plain = aiWrittenMessage(db, shown);
-  const signed = await send(pinged(ping ? { ...plain, content: `<@${ping}> ${plain.content}` } : plain)).catch(() => null);
+  const signed = await send(pinged(pings.length ? { ...plain, content: `${mentions(pings)} ${plain.content}` } : plain)).catch(() => null);
   if (signed) rememberSceneLine(db, signed, text);
   return signed;
 }

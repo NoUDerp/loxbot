@@ -1,0 +1,26 @@
+import Database from 'better-sqlite3';
+import { describe, expect, it, vi } from 'vitest';
+import { applySchema } from '../db/schema.js';
+import { createPlayer } from '../db/repositories/players.js';
+import { upsertCondition } from '../db/repositories/weatherConditions.js';
+import { setNarrationEnabled } from '../ai/narration.js';
+import { NARRATION_COLOR } from './aiIdentity.js';
+import { announceChange } from './weatherDisplay.js';
+
+/** Icons on every post that changes something (2026-12-28): a weather change carries its own. */
+describe('a weather change', () => {
+  it('is a card with the condition\'s icon line on top', async () => {
+    const db = new Database(':memory:');
+    applySchema(db);
+    setNarrationEnabled(db, false);
+    createPlayer(db, { userId: 'u1', characterName: 'Marrow', species: 'human', locationId: 'dock', now: 0 });
+    upsertCondition(db, { name: 'Rain', emoji: '🌧️', travel_multiplier: 1, blocks_travel: 0, combat_modifier: 0, loot_modifier: 0, discovery_modifier: 0, description: '' });
+    const send = vi.fn(async () => ({ id: 'w1', channelId: 'dock', delete: async () => {} }));
+    const client = { channels: { fetch: vi.fn(async () => ({ isSendable: () => true, send })) } };
+    await announceChange(client as never, db, 'dock', 'Rain');
+    expect(send).toHaveBeenCalledWith({
+      embeds: [{ color: NARRATION_COLOR, description: '**🌧️ Weather → Rain**\nThe weather shifts to **Rain** 🌧️.' }],
+      allowedMentions: { parse: [] },
+    });
+  });
+});

@@ -195,7 +195,7 @@ describe('executeDoAction', () => {
     const out = await run('hunt', { creature: 'Rock Mite' }, [0.99, 0]);
     expect(out.narration).toBeUndefined();
     expect(out.summary).toBeUndefined(); // the death line says it
-    expect(announced).toContain(`💀 <@${ACTOR}> is slain by Rock Mite. Their corpse remains.`);
+    expect(announced).toContain('*Kestrel is slain by Rock Mite. Their corpse remains.*');
     expect(getPlayer(db, ACTOR)!.current_location_id).not.toBe('abrogate-mine');
   });
 

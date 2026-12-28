@@ -14,10 +14,10 @@ export function buildTransitDeps(client: Client, db: Db): TransitDeps {
     grantView,
     revokeView,
     // Shuttle lines are narration (character names, never mentions): cards. Boarding is on the departures board.
-    async announce(channelId, message) {
+    async announce(channelId, message, extras) {
       const channel = await client.channels.fetch(channelId).catch(() => null);
       if (channel && 'isSendable' in channel && channel.isSendable()) {
-        await sendNarration(channel, db, message);
+        await sendNarration(channel, db, message, extras ?? {});
       }
     },
     async refreshPresence(locationId) {

@@ -106,4 +106,15 @@ export const summarize = {
   /** Where to, never where from. Only a ship is told apart, as the plain line does: 🧭 is on foot or a paid ride. */
   depart: (actor: string, where: string, byShip: boolean) => line(byShip ? '🚀' : '🧭', `${n(actor)} → ${n(where)}`, ...(byShip ? ['by ship'] : [])),
   arrive: (actor: string) => line('📍', `${n(actor)} arrives`),
+  // Icons on every post that changes something (2026-12-28).
+  shuttleDeparts: (dest: string, aboard: number) => line('🚀', `Shuttle → ${n(dest)}`, `${aboard} aboard`),
+  shuttleInFlight: (dest: string, ms: number) => line('🚀', `Shuttle → ${n(dest)}`, `lands in ${ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))}s` : `${Math.round(ms / 60_000)} min`}`),
+  shuttleArrives: (from: string, names: readonly string[]) => line('🛬', `Shuttle from ${n(from)}`, { prefix: '', items: names.map(n), sep: ', ', short: `${names.length} aboard` }),
+  harvestDone: (actor: string, doing: 'mining' | 'gathering', kept: Count | null, left: Count | null) =>
+    line(doing === 'mining' ? '⛏️' : '🌿', `${n(actor)} finishes ${doing}`, ...(kept ? [counted(kept)] : []), ...(left ? [`⬇️ ${counted(left)} left on the ground`] : [])),
+  slain: (actor: string, creature: string) => line('💀', `${n(actor)} is slain by ${article(creature)}`, 'their remains stay here'),
+  caughtStealing: (thief: string, victim: string) => line('🚨', `${n(thief)} is caught robbing ${n(victim)}`, `${n(thief)} is now wanted`),
+  accuse: (accuser: string, target: string) => line('⚖️', `${n(accuser)} accuses ${n(target)}`, `${n(target)} is now wanted`),
+  apprehend: (by: string, target: string) => line('⚖️', `${n(by)} apprehends ${n(target)}`, 'their remains stay here'),
+  weather: (condition: string, emoji: string | null) => line(emoji?.trim() || '🌦️', `Weather → ${n(condition)}`),
 };

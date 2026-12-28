@@ -29,8 +29,8 @@ function sess(playerId: string, endsAt: number): MiningSessionRow {
   return { player_id: playerId, location_id: 'loc1', item_id: 'wood', method: 'gather', started_at: 0, ends_at: endsAt, accrued: 0 };
 }
 function stubDeps(db: Database.Database, now: number) {
-  const announces: { channelId: string; message: string }[] = [];
-  const deps: MiningDeps = { db, now: () => now, announce: async (channelId, message) => { announces.push({ channelId, message }); } };
+  const announces: { channelId: string; message: string; summary?: string; ping?: string | readonly string[] }[] = [];
+  const deps: MiningDeps = { db, now: () => now, announce: async (channelId, message, extras) => { announces.push({ channelId, message, ...(extras ?? {}) }); } };
   return { deps, announces };
 }
 
@@ -48,10 +48,10 @@ describe('tickMining', () => {
     expect(announces.some((a) => a.channelId === 'loc1')).toBe(true);
   });
   it.each([
-    [15, '<@u1> finishes gathering and collects 15 Wood. 5 more are left on the ground.'],
-    [19, '<@u1> finishes gathering and collects 19 Wood. 1 more is left on the ground.'],
-    [0, "<@u1> finishes gathering, but can't carry any more: 20 Wood are left on the ground."],
-  ])('with room for %i of 20, says what was left, and there it lies (2026-12-21)', async (room, line) => {
+    [15, '*P finishes gathering and collects 15 Wood. 5 more are left on the ground.*', '🌿 P finishes gathering · 15× Wood · ⬇️ 5× Wood left on the ground'],
+    [19, '*P finishes gathering and collects 19 Wood. 1 more is left on the ground.*', '🌿 P finishes gathering · 19× Wood · ⬇️ 1× Wood left on the ground'],
+    [0, "*P finishes gathering, but can't carry any more: 20 Wood are left on the ground.*", '🌿 P finishes gathering · ⬇️ 20× Wood left on the ground'],
+  ])('with room for %i of 20, says what was left, and there it lies: a card with the icon line, pinging the player (2026-12-21, 2026-12-28)', async (room, line, summary) => {
     const db = world();
     giveItem(db, { type: 'player', id: 'u1' }, 'wood', 30 - room, 0);
     setCarryLimitKg(db, { base: 30, perEnergy: 0 });
@@ -59,7 +59,7 @@ describe('tickMining', () => {
     insertSession(db, sess('u1', 2 * MIN));
     const { deps, announces } = stubDeps(db, 2 * MIN); // 20 gathered
     await tickMining(deps);
-    expect(announces).toEqual([{ channelId: 'loc1', message: line }]);
+    expect(announces).toEqual([{ channelId: 'loc1', message: line, summary, ping: 'u1' }]);
     expect(getStack(db, 'player', 'u1', 'wood')?.quantity).toBe(30);
     expect(getStack(db, 'location', 'loc1', 'wood')?.quantity).toBe(20 - room);
   });

@@ -8,7 +8,7 @@ function sinks() {
   const calls: string[] = [];
   const s: LawSinks = {
     setWantedRole: async (id, on) => { calls.push(`role ${id} ${on}`); },
-    post: async (ch, c) => { calls.push(`post ${ch}: ${c}`); },
+    post: async (ch, c) => { calls.push(`post ${ch}: ${c.text} [${c.summary}] ping ${c.pings.join(',')}`); },
     modFeed: async (t) => { calls.push(`feed: ${t}`); },
   };
   return { s, calls };
@@ -21,7 +21,7 @@ describe('the law after-effects shared by the commands and /do', () => {
     await afterCaughtStealing(db, s, ACTOR, 'doran', 'main-complex');
     expect(calls).toEqual([
       'role kestrel true',
-      'post main-complex: **The Curious** · ⚠️ <@kestrel> is caught trying to rob <@doran>!',
+      'post main-complex: *Kestrel is caught trying to rob Doran!* [🚨 Kestrel is caught robbing Doran · Kestrel is now wanted] ping kestrel,doran',
       'feed: ⚠️ Theft: Kestrel (<@kestrel>) caught robbing Doran (<@doran>) at <#main-complex>.',
     ]);
   });
@@ -42,12 +42,12 @@ describe('the law after-effects shared by the commands and /do', () => {
     await afterAccuse(db, s, ACTOR, 'vael', 'main-complex');
     expect(calls).toEqual([
       'role vael true',
-      'post main-complex: <@kestrel> accuses <@vael> — they are now WANTED.',
+      'post main-complex: *Kestrel accuses Vael. They are now wanted.* [⚖️ Kestrel accuses Vael · Vael is now wanted] ping kestrel,vael',
       'feed: 📣 Report: Kestrel (<@kestrel>) accuses Vael (<@vael>) at <#main-complex> — now wanted.',
     ]);
     const followed: string[] = [];
-    await afterAccuse(db, sinks().s, ACTOR, 'vael', 'main-complex', async (c) => { followed.push(c); });
-    expect(followed).toEqual(['<@kestrel> accuses <@vael> — they are now WANTED.']);
+    await afterAccuse(db, sinks().s, ACTOR, 'vael', 'main-complex', async (c) => { followed.push(`${c.text} [${c.summary}]`); });
+    expect(followed).toEqual(['*Kestrel accuses Vael. They are now wanted.* [⚖️ Kestrel accuses Vael · Vael is now wanted]']);
   });
 
   it('an apprehension: the views swap, the role comes off, the announcement and the rosters, the mod feed', async () => {
@@ -64,7 +64,7 @@ describe('the law after-effects shared by the commands and /do', () => {
     await afterApprehend(db, s, movement, ACTOR, 'doran', { fromLocationId: 'main-complex', respawnLocationId: 'living-quarters' });
     expect(calls).toEqual([
       'revoke doran main-complex', 'grant doran living-quarters', 'role doran false',
-      'announce main-complex: ⚖️ <@kestrel> apprehends the wanted Doran. Their corpse remains where they fell.',
+      'post main-complex: *Kestrel apprehends the wanted Doran. Their corpse remains where they fell.* [⚖️ Kestrel apprehends Doran · their remains stay here] ping kestrel',
       'roster main-complex', 'roster living-quarters',
       'feed: ⚖️ Apprehend: Kestrel (<@kestrel>) took down Doran (<@doran>) at <#main-complex>.',
     ]);
@@ -114,7 +114,7 @@ describe('the law after-effects shared by the commands and /do', () => {
     await hooks.accused(ACTOR, 'vael', 'main-complex', 't-den');
     expect(calls).toEqual([
       'role vael true',
-      'post t-den: <@kestrel> accuses <@vael> — they are now WANTED.',
+      'post t-den: *Kestrel accuses Vael. They are now wanted.* [⚖️ Kestrel accuses Vael · Vael is now wanted] ping kestrel,vael',
       'feed: 📣 Report: Kestrel (<@kestrel>) accuses Vael (<@vael>) at <#main-complex> — now wanted.',
     ]);
   });

@@ -86,8 +86,25 @@ location you currently occupy.
     result, as before). A win with nothing gained says "no loot". Never for roleplay, looks,
     checks or a failed action, and never what the post may not say: a credit
     gift is "some credits"; mood, fares, fines and a successful theft stay
-    private. Law, death, mining-finished, shuttle and weather notices already
-    say what happened and have none. Names and items show as typed, on one
+    private. Since 2026-12-28 (the user: "shuttle departure messages (and
+    possibly some others) don't have an icon"; "yes, build it with cards") the
+    other notices of a change have one too, as narration cards:
+    - the shuttle leaving ("🚀 Shuttle → Port · 2 aboard"), in flight (its own
+      channel: "🚀 Shuttle → Port · lands in 2 min") and landing ("🛬 Shuttle
+      from Hub · Kes, Vael");
+    - a harvest that ends ("⛏️ Marrow finishes mining · 3× Ferrite Ore · ⬇️ 2×
+      Ferrite Ore left on the ground");
+    - a death ("💀 Marrow is slain by a Rock Mite · their remains stay here");
+    - a theft caught ("🚨 Kes is caught robbing Vael · Kes is now wanted");
+    - an accusation ("⚖️ Kes accuses Vael · Vael is now wanted");
+    - an arrest ("⚖️ Kes apprehends Vael · their remains stay here");
+    - the weather ("🌧️ Weather → Rain", the condition's emoji, else 🌦️).
+
+    The harvest, death and law lines were signed lines that @mentioned players.
+    As cards, their lines name the characters, and the same people are still
+    pinged above the card (both, for a theft or an accusation). Being cards,
+    they are part of the scene, so the narrator and story memory know them.
+    Names and items show as typed, on one
     line, cut at 80 characters; the whole line is at most 256 (a longer loot
     list ends in "…"; the private reply lists it all). The narrator is never given it, and the scene so far keeps
     the story or plain line, never the summary.

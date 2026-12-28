@@ -39,7 +39,7 @@ function makeDeps(now: number): TransitDeps & { calls: string[] } {
     now: () => current,
     grantView: vi.fn(async (u, c) => void calls.push(`grant:${u}:${c}`)),
     revokeView: vi.fn(async (u, c) => void calls.push(`revoke:${u}:${c}`)),
-    announce: vi.fn(async (c, m) => void calls.push(`announce:${c}:${m}`)),
+    announce: vi.fn(async (c, m, extras?: { summary?: string }) => void calls.push(`announce:${c}:${m}${extras?.summary ? ` [${extras.summary}]` : ''}`)),
     _set: (t: number) => { current = t; },
   } as never;
 }
@@ -120,8 +120,8 @@ describe('tickTransit (starports)', () => {
     expect(deps.calls).toContain('revoke:u1:hub');
     expect(deps.calls).toContain('grant:u1:veh');
     expect(getRoute(deps.db, 'hub')?.next_departure_at).toBe(1300);
-    expect(deps.calls.some((c) => /^announce:veh:Departing — arriving in \d+s\.$/.test(c))).toBe(true);
-    expect(deps.calls.some((c) => /^announce:hub:The shuttle to .* departs\.$/.test(c))).toBe(true);
+    expect(deps.calls.some((c) => /^announce:veh:Departing — arriving in \d+s\. \[🚀 Shuttle → .* · lands in .+\]$/.test(c))).toBe(true);
+    expect(deps.calls.some((c) => /^announce:hub:The shuttle to .* departs\. \[🚀 Shuttle → .* · \d+ aboard\]$/.test(c))).toBe(true);
   });
 
   it('drops a manifested player who left the hub before departure', async () => {
@@ -153,7 +153,7 @@ describe('tickTransit (starports)', () => {
     await tickTransit(deps);
     (deps as never as { _set: (t: number) => void })._set(1060);
     await tickTransit(deps);
-    expect(deps.calls).toContain('announce:dest:A shuttle arrives, carrying \\*Kes\\_.');
+    expect(deps.calls).toContain('announce:dest:A shuttle arrives, carrying \\*Kes\\_. [🛬 Shuttle from another starport · \\*Kes\\_]');
   });
 
   it('arrives passengers at the destination starport and revokes the vehicle', async () => {
@@ -168,7 +168,7 @@ describe('tickTransit (starports)', () => {
     expect(getFlight(deps.db, 'hub')).toBeUndefined();
     expect(deps.calls).toContain('grant:u1:dest');
     expect(deps.calls).toContain('revoke:u1:veh');
-    expect(deps.calls).toContain('announce:dest:A shuttle arrives, carrying Lox.');
+    expect(deps.calls).toContain('announce:dest:A shuttle arrives, carrying Lox. [🛬 Shuttle from another starport · Lox]');
     // Landing counts as standing there: discovered.
     expect(deps.db.prepare("SELECT 1 FROM player_discoveries WHERE user_id = 'u1' AND location_id = 'dest'").get()).toBeTruthy();
   });
