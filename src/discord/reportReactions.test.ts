@@ -2,7 +2,8 @@ import Database from 'better-sqlite3';
 import { describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { listAudit, recordAudit } from '../db/repositories/aiAudit.js';
-import { newestSceneRows, recordSceneLine } from '../db/repositories/sceneLines.js';
+import { markFolded, newestSceneRows, recordSceneLine } from '../db/repositories/sceneLines.js';
+import { getStoryNotes, saveStoryNotes, setWorldEvent, worldEventsExcept } from '../db/repositories/storyNotes.js';
 import { setModFeedChannelId } from '../db/repositories/config.js';
 
 const db = new Database(':memory:');
@@ -37,6 +38,19 @@ describe('handleReportReaction', () => {
     const { reaction } = fakeReaction({ messageId: 'scene-r1' });
     await handleReportReaction(reaction, reporter('scene-reporter'));
     expect(newestSceneRows(db, 'c1', 8).map((r) => r.text)).toEqual(['Vael sits.']);
+  });
+
+  it("a reported line that was folded clears its place's notes and world line; one not folded leaves them (story memory, 2026-12-27)", async () => {
+    const now = Date.now();
+    recordSceneLine(db, { channelId: 'c-notes', messageId: 'folded-1', text: 'Kes waves.', at: now });
+    recordSceneLine(db, { channelId: 'c-notes', messageId: 'fresh-1', text: 'Kes sits.', at: now });
+    markFolded(db, [newestSceneRows(db, 'c-notes', 2)[0].id]);
+    saveStoryNotes(db, 'c-notes', ['Kes waved.'], 'ai', now);
+    setWorldEvent(db, 'c-notes', 'Kes waved at the docks.', now);
+    await handleReportReaction(fakeReaction({ messageId: 'fresh-1' }).reaction, reporter('notes-reporter'));
+    expect(getStoryNotes(db, 'c-notes')?.notes).toEqual(['Kes waved.']);
+    await handleReportReaction(fakeReaction({ messageId: 'folded-1' }).reaction, reporter('notes-reporter'));
+    expect([getStoryNotes(db, 'c-notes'), worldEventsExcept(db, 'x')]).toEqual([null, []]);
   });
 
   it("forgets a reported line even past the reporter's hourly report limit (review, 2026-12-19)", async () => {

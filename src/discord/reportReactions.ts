@@ -5,7 +5,8 @@ import { findCharacterPost } from '../db/repositories/characterPosts.js';
 import { isOwnWebhookPost } from './characterPostFlow.js';
 import { HOUR_MS, RollingQuota } from '../ai/throttle.js';
 import { feedWhere, feedWho, postModFeed } from './aiIdentity.js';
-import { forgetSceneLine } from '../db/repositories/sceneLines.js';
+import { forgetReportedLine } from '../db/repositories/sceneLines.js';
+import { clearStoryNotes } from '../db/repositories/storyNotes.js';
 
 /**
  * Reporting a bot message (Discord Developer Policy: apps must give users a
@@ -48,8 +49,10 @@ export async function handleReportReaction(
 
   const db = getDb(guildId);
   // A reported line stops shaping the narrator's next lines here at once (the scene so far, 2026-12-19) —
-  // before the hourly limit, which only keeps the mod-feed from being flooded (review).
-  forgetSceneLine(db, message.id);
+  // before the hourly limit, which only keeps the mod-feed from being flooded (review). One already folded into the
+  // place's story notes clears them and its world line (story memory, 2026-12-27): the next fold starts afresh.
+  const gone = forgetReportedLine(db, message.id);
+  if (gone?.folded) clearStoryNotes(db, gone.channelId);
 
   const key = `${message.id}:${user.id}`;
   if (seen.has(key) || !quota.tryTake(user.id, REPORTS_PER_HOUR, now)) return;

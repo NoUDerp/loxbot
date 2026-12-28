@@ -17,6 +17,8 @@ import { getCharacterProfile } from '../db/repositories/players.js';
 import type { Db } from '../types.js';
 import { MAX_POST_CHARS, messagePlace, outOfCharacter, planCharacterPost, replyHeader, type IncomingMessage } from '../world/characterPosts.js';
 import { noteTalk } from '../world/familiarity.js';
+import { getSceneLineCount, isAiBlocked, isNarrationEnabled } from '../ai/narration.js';
+import { recordSceneLine } from '../db/repositories/sceneLines.js';
 import { noteWhereActed } from '../world/roomPresence.js';
 import { postModFeed } from './aiIdentity.js';
 
@@ -141,6 +143,8 @@ export interface RepostDeps {
   /** Where the original was: the channel, or the thread. */
   postedIn: string;
   deleteOriginal(): Promise<unknown>;
+  /** Once reposted (story memory, 2026-12-27): the copy's message id. Never in the way of the post. */
+  onReposted?: (messageId: string) => void;
 }
 
 export type RepostOutcome = 'reposted' | 'send failed' | 'original kept' | 'left as typed';
@@ -166,7 +170,6 @@ export async function repost(d: RepostDeps): Promise<RepostOutcome> {
     try {
       recordCharacterPost(d.db, { messageId: sent.id, userId: d.authorId, channelId: d.postedIn, at: d.now });
       await d.deleteOriginal();
-      return 'reposted';
     } catch (err) {
       // Unrecorded or undeletable: the copy goes, so there are never two and never an orphan.
       console.warn('Character post not recorded or original not deleted; removing the copy:', err);
@@ -174,6 +177,12 @@ export async function repost(d: RepostDeps): Promise<RepostOutcome> {
       await sent.hook.deleteMessage(sent.id, send.threadId).catch((e) => console.warn('Copy not removed either:', e));
       return 'original kept';
     }
+    try {
+      d.onReposted?.(sent.id);
+    } catch (err) {
+      console.warn('A reposted post was not remembered:', err);
+    }
+    return 'reposted';
   });
 }
 
@@ -307,5 +316,18 @@ export async function handleCharacterPost(m: Message, now: number = Date.now()):
     authorId: m.author.id,
     postedIn: m.channelId,
     deleteOriginal: () => m.delete(),
+    // The scene (story memory, 2026-12-27): the post as written, under the copy that stays.
+    onReposted: (id) => rememberPost(db, { channelId: m.channelId, messageId: id, authorId: m.author.id, characterName: plan.name, content: m.content, at: now }),
   });
+}
+
+/**
+ * A player's post reposted as their character becomes a line of the scene (story memory, 2026-12-27; the user:
+ * only players who have "post as character" on): "Name: text", with its author, under the copy's message. Not while
+ * scene-lines is 0 or narration is off, nor from an AI-blocked player.
+ */
+export function rememberPost(db: Db, p: { channelId: string; messageId: string; authorId: string; characterName: string; content: string; at: number }): void {
+  const content = p.content.trim();
+  if (!content || getSceneLineCount(db) === 0 || !isNarrationEnabled(db) || isAiBlocked(db, p.authorId)) return;
+  recordSceneLine(db, { channelId: p.channelId, messageId: p.messageId, text: `${p.characterName}: ${content}`, at: p.at, kind: 'player', authorId: p.authorId });
 }
