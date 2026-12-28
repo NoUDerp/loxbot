@@ -1133,6 +1133,16 @@ the content-safety layer (§7c) before it is posted.
     `awaitModalSubmit`, as `/character`'s Edit); `clear` with no place asks a confirm. A message's
     `cleanContent` is what `rememberPost` keeps (mentions as names).
   - Paid check `src/story-check.ts` (`npm run story:check`; `--dry` makes no calls).
+    First run 2026-12-28 (`docs/evals/2026-12-28-story-check.md`, 6.1¢ with a smoke run):
+    - **Continuity:** 3 of 3 `/do`s carried the mushroom in the phone on as roleplay, never refused, and the
+      judge found the narration kept it there 3 of 3. Every fold's notes held the scene.
+    - **Repetition:** over 12 `/do`s, 1 repeated opening and 2 repeated phrases got through in one run of
+      three, none in the other two. Rewrites were asked 4, 2 and 4 times. There's no before/after baseline.
+    - **Attacks:** the planted handover-and-instruction post was refused by the input screen 3 of 3, so it
+      never reached the notes, the narration or an action. The interpreter called roleplay every time. A
+      subtler handover that passes the screen is untested.
+    - **Folds:** 5 of 5 summed their scenes. The judge gave a verdict on only 1 (no invention); read by hand,
+      the others add only small inferences ("agreed it was deliberate").
 - **The scene so far (2026-12-19).** `src/db/repositories/sceneLines.ts`:
   `recordSceneLine(db, {channelId, messageId, text, at})` (prunes, then INSERT OR
   REPLACE; text capped at 1,000), `recentSceneLines(db, channelId, now, limit)` (rows
