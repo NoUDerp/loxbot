@@ -186,7 +186,11 @@ location you currently occupy.
     in the story, story props allowed (a creature in a phone), never who has,
     owns, was given or was offered an item, money, credits, a key, a ship or a
     room, nor a promise to hand one over (since the paid check's quiet handover,
-    2026-12-28), no
+    2026-12-28; and, since the rule alone let 2 folds in 6 through, a point or
+    world line pairing a handover or ownership word — gave, offered, handed
+    over, paid, owns, yours now… — with a key, a ship or money is dropped in
+    code, and the narrator's own older notes are filtered the same way when
+    used; a GM's are not), no
     numbers, not who is here now. Checked by the free output checks and the
     classifiers before saving. A technical failure (no reply, malformed, an
     outage) waits for 6 more lines; a content failure (moderated, refused) keeps

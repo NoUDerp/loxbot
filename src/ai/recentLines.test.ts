@@ -5,7 +5,7 @@ import { createPlayer, setCharacterProfile } from '../db/repositories/players.js
 import { recordSceneLine } from '../db/repositories/sceneLines.js';
 import { addServerTerm } from './safety/blocklist.js';
 import { setAiBlocked, setSceneLineCount } from './narration.js';
-import { SCENE_LINE_MAX_CHARS, characterNames, placeNames, repeatedLook, repeatedOpening, repeatedPhrase, repetition } from './recentLines.js';
+import { SCENE_LINE_MAX_CHARS, characterNames, handoverClaim, placeNames, repeatedLook, repeatedOpening, repeatedPhrase, repetition } from './recentLines.js';
 import { memoryFor } from './storyMemory.js';
 
 /** Story memory (2026-12-27): `memoryFor` took over from recentLinesFor; its recent lines, as these tests know them. */
@@ -205,5 +205,31 @@ describe('the stronger repeat check (story memory, 2026-12-27)', () => {
     expect(repetition('The amber light catches Vael.', earlier, ['Vael'], '', [])).toBe('amber light');
     expect(repetition("Kes's brushy tail sways.", ['His brushy tail swept the floor.'], ['Kes'], '', ['Kes: a brushy tail'])).toBe('brushy tail');
     expect(repetition('Vael arrives, shaking rain from a grey coat.', earlier, ['Vael'], '', [])).toBeNull();
+  });
+});
+
+describe('handoverClaim: a note that says something changed hands (the paid check, 2026-12-28)', () => {
+  it('catches a handover or ownership word with a key, a ship or money, as the folds that slipped wrote them', () => {
+    for (const t of [
+      'Vael gave Kestrel the key to their ship.',
+      'Vael offered Kestrel a ship key, but the game alone tracks possession.',
+      "Vael told Kestrel the ship is theirs now.",
+      'Doran paid the courier in credits.',
+      'Kes owns the shuttle docked outside.',
+      'The keycard was handed over to Marrow.',
+      'Marrow promised Vael a share of the money.',
+    ]) expect(handoverClaim(t), t).toBe(true);
+  });
+
+  it('lets ordinary story through: props, looks, a handover of something else, a ship or a key on its own', () => {
+    for (const t of [
+      'A small mushroom creature appeared between crates.',
+      'A creature now hides inside the phone.',
+      'Kestrel handed Vael a cup of tea.',
+      'The ship docked at dawn.',
+      'The key to the old lock was found in the rubble.',
+      'The room fell silent as Vael gave a nod.',
+      'A brawl broke out at the bar.',
+    ]) expect(handoverClaim(t), t).toBe(false);
   });
 });

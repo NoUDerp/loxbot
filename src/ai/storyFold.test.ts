@@ -158,6 +158,24 @@ describe('maybeFold', () => {
     expect(worldEventsExcept(db, 'x')).toEqual([]);
   });
 
+  it('a point or world line saying something changed hands is dropped in code; the rest is saved (the paid check, 2026-12-28)', async () => {
+    const db = world();
+    lines(db, 6);
+    const reply = JSON.stringify({ notes: ['A mushroom creature vanished into a phone.', 'Vael gave Kestrel the key to their ship.'], world: 'Vael handed their ship over to Kestrel.' });
+    expect(await maybeFold(db, 'dock', { ai: ai(model(reply).c), now: NOW, room: false })).toBe('folded');
+    expect(getStoryNotes(db, 'dock')?.notes).toEqual(['A mushroom creature vanished into a phone.']);
+    expect(worldEventsExcept(db, 'x')).toEqual([]);
+  });
+
+  it('a fold left with no points after the filter keeps the old notes', async () => {
+    const db = world();
+    saveStoryNotes(db, 'dock', ['Old note.'], 'ai', NOW - 10);
+    lines(db, 6);
+    const reply = JSON.stringify({ notes: ['Vael gave Kestrel the key to their ship.'], world: null });
+    expect(await maybeFold(db, 'dock', { ai: ai(model(reply).c), now: NOW, room: false })).toBe('failed');
+    expect(getStoryNotes(db, 'dock')?.notes).toEqual(['Old note.']);
+  });
+
   it("a room's fold asks for no world line and saves none", async () => {
     const db = world();
     lines(db, 6, 'den');

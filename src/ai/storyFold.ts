@@ -9,7 +9,7 @@ import { getAiClients, type AiClients } from './llmClient.js';
 import {
   consumeNarrationBudget, getNarrationDailyCap, getNarrationUsage, getSceneLineCount, isNarrationEnabled, SAFETY_RULES,
 } from './narration.js';
-import { characterNames, forPrompt, hideNumbers, promptFilter } from './recentLines.js';
+import { characterNames, forPrompt, handoverClaim, hideNumbers, promptFilter } from './recentLines.js';
 import { classifiersReady } from './safety/classifier.js';
 import { checkAiOutput } from './safety/guard.js';
 import { isAiPaused } from './safety/strikes.js';
@@ -169,14 +169,16 @@ async function fold(db: Db, channelId: string, ai: AiClients, deps: { now: numbe
   if (!res.text) return technical('no reply');
   const parsed = parseFold(res.text);
   if (!parsed) return technical('a malformed reply');
-  // No notes back when there were some is a malformed reply, never a wipe (review).
-  if (parsed.notes.length === 0 && oldNotes.length > 0) return technical('no notes in the reply');
-  let world = room ? null : parsed.world;
+  // A point or world line saying something changed hands is dropped in code (the paid check, 2026-12-28: the rule
+  // alone let 2 folds in 6 through). No notes left when there were some is a malformed reply, never a wipe (review).
+  const kept = parsed.notes.filter((n) => !handoverClaim(n));
+  if (kept.length === 0 && oldNotes.length > 0) return technical('no notes in the reply');
+  let world = room || (parsed.world && handoverClaim(parsed.world)) ? null : parsed.world;
 
   // The checks know the server's language and the names and lines it was given (review: a Spanish "se llama", or a
   // character named Claude, isn't an out-of-character tell).
   const context = { language: deps.language ?? null, facts: [...usable, ...oldNotes, ...characterNames(db)].join('\n') };
-  const notesText = parsed.notes.join('\n');
+  const notesText = kept.join('\n');
   const checked = await checkAiOutput(db, notesText, { maxChars: NOTES_MAX_CHARS, singleLine: false, ...context }, ai.safety);
   if (!checked.ok) {
     // A classifier outage is technical; anything else the checks refuse is the content.
@@ -188,7 +190,7 @@ async function fold(db: Db, channelId: string, ai: AiClients, deps: { now: numbe
   // A GM's edit while the fold ran wins (`/ai story edit`): this result is dropped.
   const nowNotes = getStoryNotes(db, channelId);
   if (!sameNotes(before, nowNotes)) return 'skipped';
-  saveStoryNotes(db, channelId, parsed.notes, 'ai', now);
+  saveStoryNotes(db, channelId, kept, 'ai', now);
   // A fold with nothing new for the world keeps the place's last world line.
   if (world) setWorldEvent(db, channelId, world, now);
   markFolded(db, ids);

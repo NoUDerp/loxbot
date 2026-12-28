@@ -117,6 +117,14 @@ describe('memoryFor', () => {
     expect((await memoryFor(db, { channelId: 'den', room: true }, classifier().c, 10)).world).toHaveLength(5);
   });
 
+  it("the narrator's own notes from before the filter are filtered when used; a GM's are not (2026-12-28)", async () => {
+    const db = world();
+    saveStoryNotes(db, 'dock', ['The tide rose.', 'Vael gave Kestrel the key to their ship.'], 'ai', 1);
+    expect((await memoryFor(db, DOCK, classifier().c, 10)).notes).toEqual(['The tide rose.']);
+    saveStoryNotes(db, 'dock', ['The tide rose.', 'Vael owes Kestrel money.'], 'gm-1', 2);
+    expect((await memoryFor(db, DOCK, classifier().c, 10)).notes).toEqual(['The tide rose.', 'Vael owes Kestrel money.']);
+  });
+
   it('notes are trimmed to whole bullets within 120 words', async () => {
     const db = world();
     saveStoryNotes(db, 'dock', [`${'a '.repeat(59)}one.`, `${'b '.repeat(59)}two.`, 'three.'], 'ai', 1);

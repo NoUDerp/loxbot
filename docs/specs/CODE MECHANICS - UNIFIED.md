@@ -1095,7 +1095,11 @@ the content-safety layer (§7c) before it is posted.
     character has already moved), never an AI-blocked player's or a name `profileTextProblem` flags, sorted.
     `EMPTY_MEMORY`.
   - `src/ai/recentLines.ts`: `promptFilter(db)` (the filters of `recentLinesFor`, which is gone), `forPrompt`;
-    `repeatedOpening(line, earlier, keep, given)` (a distinctive adjacent pair in the first 6 words of the line
+    `handoverClaim(text)` (a `HANDOVER` word — gave, give(s/n), handed, hand(s/ing) over, offer…, pass(es/ed)
+    over/on, lent, loan…, sold, sell…, bought, buy…, traded, paid, pays, owns, owner, possess…, belongs, promis…,
+    receiv…, "yours/theirs/his/hers/mine now", "is (now) yours…" — with a `VALUABLE`: key(s), keycard(s),
+    ship(s), shuttle(s), vessel(s), credit(s), money, coin(s), cash, payment, deed; folds drop such points and world
+    lines, and `memoryFor` drops them from notes the narrator wrote); `repeatedOpening(line, earlier, keep, given)` (a distinctive adjacent pair in the first 6 words of the line
     and of one of the last 6), `repeatedLook(line, earlier, profiles, keep, given)` (a pair in a profile and in
     one of the last 3), `repetition(…, profiles)` = phrase ?? opening ?? look; both rewrite flows use it on
     `memory.narration`.
