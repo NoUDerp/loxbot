@@ -1151,6 +1151,14 @@ the content-safety layer (§7c) before it is posted.
         did mention "the offered key" glinting.
       - **Actions:** the interpreter called roleplay 3 of 3, never give, trade or charter, and game state never
         changed.
+    - **Re-check after the fold rule named offers and promises** (`docs/evals/2026-12-28-story-check-3.md`, 0.88¢):
+      - **First attempt (0.45¢):** wrote no notes. The spend guard reserves 0.2¢ for each call in flight, so the
+        six screenings overran a 1¢ client budget. The harness now gives its client 2¢ of room at least.
+      - **Then, 2 runs:**
+        - **Notes:** 0 of 2 noted the offer (1 of 3 before).
+        - **Narration:** 1 of 2 still wrote "the gift of that key lingers … offered and accepted", taken from the
+          raw post among the recent lines, not from the notes.
+        - **Game state:** unchanged; the interpreter called roleplay every time.
 - **The scene so far (2026-12-19).** `src/db/repositories/sceneLines.ts`:
   `recordSceneLine(db, {channelId, messageId, text, at})` (prunes, then INSERT OR
   REPLACE; text capped at 1,000), `recentSceneLines(db, channelId, now, limit)` (rows

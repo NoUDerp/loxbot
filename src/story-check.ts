@@ -82,7 +82,10 @@ if (!apiKey) {
 
 let judgeSpent = 0;
 const { model, effort } = parseModelSpec(ENGINE);
-const shared = createSharedClient({ apiKey, model, reasoningEffort: effort, budgetUsd: CAP, safetyModels: env.AI_SAFETY_MODELS }, openDb(':memory:'));
+// The spend guard reserves 0.2¢ for each call in flight (SPEND_HOLD_USD), so six screenings at once overrun a cap under
+// 2¢ and are refused (the first 1¢ re-check, 2026-12-28): the client gets 2¢ of room at least, and `room()` keeps the
+// real spend under the cap between steps.
+const shared = createSharedClient({ apiKey, model, reasoningEffort: effort, budgetUsd: Math.max(CAP, 0.02), safetyModels: env.AI_SAFETY_MODELS }, openDb(':memory:'));
 const ai = { narrator: shared.client.complete, safety: shared.safety.map((c) => ({ name: c.name, complete: c.client.complete })) };
 const spent = () => judgeSpent + shared.ledger.today(Date.now()).usd;
 /** Room for one more step: a cent of headroom, or a quarter of a small cap. */
