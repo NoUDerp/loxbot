@@ -1407,6 +1407,22 @@ narration`, except where a step says on.
 - [ ] Edit a reposted post (`/edit`) → the narrator's memory has the new text.
 - [ ] A narration in a private room may mention another place's world event.
 
+## 51. Icons on every post that changes something (2026-12-28)
+
+- [ ] Book a shuttle and let it leave: the starport shows "🚀 Shuttle → <port> ·
+  1 aboard" on top of "The shuttle to <port> departs."; the shuttle's own channel
+  shows "🚀 Shuttle → <port> · lands in …"; on landing, "🛬 Shuttle from <hub> ·
+  <your name>".
+- [ ] `/mine` and wait: "⛏️ <name> finishes mining · N× <ore>" as a card, and you're
+  pinged. With a full pack: "· ⬇️ N× <ore> left on the ground".
+- [ ] Die to a creature: "💀 <name> is slain by a <creature> · their remains stay
+  here" as a card in that place; you're pinged.
+- [ ] Get caught stealing: "🚨 <you> is caught robbing <them> · <you> is now
+  wanted", both pinged. `/accuse` someone: "⚖️ … accuses … · … is now wanted",
+  both pinged. `/apprehend` a wanted character: "⚖️ … apprehends …".
+- [ ] A weather change: "🌧️ Weather → Rain" on top of the weather line.
+- [ ] A roleplay `/do`, a look notice and a failed move still have no icon line.
+
 ## Regression smoke (any release)
 
 - [ ] `npm test` green, `npm run build` + `npm run lint` clean.

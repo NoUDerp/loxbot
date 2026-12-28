@@ -312,3 +312,25 @@ describe('what changed, in bold on top (2026-12-21)', () => {
     expect(ch.send).toHaveBeenCalledWith(narrationMessage(db, '*Vael arrives.*'));
   });
 });
+
+describe('a card that pings several (2026-12-28)', () => {
+  it('mentions each above the card, and only they may be pinged', async () => {
+    const db = freshDb();
+    const send = vi.fn(async () => ({ id: 'p1', channelId: 'c1' }));
+    await sendNarration({ send }, db, '*Kes accuses Vael.*', { ping: ['u-kes', 'u-vael'], summary: '⚖️ Kes accuses Vael · Vael is now wanted' });
+    expect(send).toHaveBeenCalledWith({
+      embeds: [{ color: NARRATION_COLOR, description: '**⚖️ Kes accuses Vael · Vael is now wanted**\n*Kes accuses Vael.*' }],
+      allowedMentions: { users: ['u-kes', 'u-vael'] },
+      content: '<@u-kes> <@u-vael>',
+    });
+  });
+
+  it('narrationPayload is the same card, for a sender that is not a channel', async () => {
+    const { narrationPayload } = await import('./aiIdentity.js');
+    expect(narrationPayload(freshDb(), '*Kes accuses Vael.*', { ping: ['u-kes'], summary: 'S' })).toEqual({
+      embeds: [{ color: NARRATION_COLOR, description: '**S**\n*Kes accuses Vael.*' }],
+      allowedMentions: { users: ['u-kes'] },
+      content: '<@u-kes>',
+    });
+  });
+});

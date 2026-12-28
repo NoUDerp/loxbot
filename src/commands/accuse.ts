@@ -4,6 +4,7 @@ import { getDb } from '../db/connection.js';
 import { accuse } from '../world/law.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { afterAccuse, discordLawSinks } from '../discord/lawEffects.js';
+import { narrationPayload } from '../discord/aiIdentity.js';
 import { notInRoomReason } from '../world/roomPresence.js';
 import type { Command } from '../types.js';
 
@@ -33,7 +34,7 @@ const accuseCmd: Command = {
     await interaction.editReply({ content: `You accuse ${target}. They are now WANTED.` });
     const where = getPlayer(db, interaction.user.id)?.current_location_id;
     await afterAccuse(db, discordLawSinks(interaction.client, interaction.guild, db), interaction.user.id, target.id, where,
-      (content) => interaction.followUp({ content }));
+      (card) => interaction.followUp(narrationPayload(db, card.text, { summary: card.summary, ping: card.pings })));
   },
 };
 export default accuseCmd;

@@ -100,3 +100,32 @@ describe('what changed, at a glance (2026-12-21)', () => {
     }
   });
 });
+
+describe('icons on every post that changes something (2026-12-28)', () => {
+  it('the shuttle: leaving, in flight, landing', () => {
+    expect(summarize.shuttleDeparts('Landing Port 36', 2)).toBe('🚀 Shuttle → Landing Port 36 · 2 aboard');
+    expect(summarize.shuttleDeparts('Landing Port 36', 1)).toBe('🚀 Shuttle → Landing Port 36 · 1 aboard');
+    expect(summarize.shuttleInFlight('Landing Port 36', 120_000)).toBe('🚀 Shuttle → Landing Port 36 · lands in 2 min');
+    expect(summarize.shuttleInFlight('Landing Port 36', 45_000)).toBe('🚀 Shuttle → Landing Port 36 · lands in 45s');
+    expect(summarize.shuttleArrives('Main Port', ['Kes', 'Vael'])).toBe('🛬 Shuttle from Main Port · Kes, Vael');
+    const many = summarize.shuttleArrives('Main Port', Array.from({ length: 40 }, (_, i) => `Passenger ${'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN'[i]}`));
+    expect([...many].length).toBeLessThanOrEqual(256);
+    expect(many).toMatch(/, …$/);
+  });
+
+  it('a harvest that ends: what was collected, and what lies on the ground', () => {
+    expect(summarize.harvestDone('Marrow', 'mining', [3, 'Ferrite Ore'], null)).toBe('⛏️ Marrow finishes mining · 3× Ferrite Ore');
+    expect(summarize.harvestDone('Marrow', 'gathering', [15, 'Wood'], [5, 'Wood'])).toBe('🌿 Marrow finishes gathering · 15× Wood · ⬇️ 5× Wood left on the ground');
+    expect(summarize.harvestDone('Marrow', 'gathering', null, [20, 'Wood'])).toBe('🌿 Marrow finishes gathering · ⬇️ 20× Wood left on the ground');
+  });
+
+  it('a death, the law and the weather', () => {
+    expect(summarize.slain('Marrow', 'Rock Mite')).toBe('💀 Marrow is slain by a Rock Mite · their remains stay here');
+    expect(summarize.caughtStealing('Kes', 'Vael')).toBe('🚨 Kes is caught robbing Vael · Kes is now wanted');
+    expect(summarize.accuse('Kes', 'Vael')).toBe('⚖️ Kes accuses Vael · Vael is now wanted');
+    expect(summarize.apprehend('Kes', 'Vael')).toBe('⚖️ Kes apprehends Vael · their remains stay here');
+    expect(summarize.weather('Rain', '🌧️')).toBe('🌧️ Weather → Rain');
+    expect(summarize.weather('Haze', null)).toBe('🌦️ Weather → Haze');
+    expect(summarize.accuse('*Kes*', 'Vael')).toBe('⚖️ \\*Kes\\* accuses Vael · Vael is now wanted');
+  });
+});

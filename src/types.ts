@@ -140,6 +140,8 @@ export interface MovementDeps {
   now(): number;
   grantView(userId: string, channelId: string): Promise<void>;
   revokeView(userId: string, channelId: string): Promise<void>;
+  /** A card, never narrated by the AI (2026-12-28: a death); without one, `announce` posts the line plainly. */
+  card?(channelId: string, text: string, extras: PostExtras): Promise<void>;
   announce(channelId: string, message: string, hint?: NarrationHint): Promise<void>;
   schedule(userId: string, delayMs: number, run: () => void): void;
   cancel(userId: string): void;
@@ -242,7 +244,7 @@ export interface TransitDeps {
   now(): number;
   grantView(userId: string, channelId: string): Promise<void>;
   revokeView(userId: string, channelId: string): Promise<void>;
-  announce(channelId: string, message: string): Promise<void>;
+  announce(channelId: string, message: string, extras?: PostExtras): Promise<void>;
   /** Optional: immediately refresh a location's "who is here" roster. */
   refreshPresence?(locationId: string): Promise<void>;
   /** Optional: bring a starport's departures board up to date (2026-12-17; it replaced the boarding post). */
@@ -290,7 +292,17 @@ export interface MiningSessionRow {
 export interface MiningDeps {
   db: Db;
   now(): number;
-  announce(channelId: string, message: string): Promise<void>;
+  /** A card (2026-12-28), with its icon line and the player to ping. */
+  announce(channelId: string, message: string, extras?: PostExtras): Promise<void>;
+}
+
+/**
+ * What a card carries besides its line (icons on every post that changes something, 2026-12-28): the bold icon line
+ * on top (`src/lib/changeSummary.ts`), and whom to ping, mentioned above the card — no one else can be.
+ */
+export interface PostExtras {
+  summary?: string;
+  ping?: string | readonly string[];
 }
 
 export interface TheftLogRow {

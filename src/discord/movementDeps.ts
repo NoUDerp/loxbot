@@ -38,6 +38,11 @@ export function buildMovementDeps(client: Client, db: Db): MovementDeps {
         await sendNarration(channel, db, plain ? hint.plain ?? text : namesShown(text, hint.keep ?? []), hint.summary ? { summary: hint.summary } : {});
       });
     },
+    // A card never narrated by the AI (2026-12-28: a death), with its icon line and pings.
+    async card(channelId, text, extras) {
+      const channel = await client.channels.fetch(channelId).catch(() => null);
+      if (channel && 'isSendable' in channel && channel.isSendable()) await sendNarration(channel, db, text, extras);
+    },
     schedule(userId, delayMs, run) {
       this.cancel(userId);
       timers.set(

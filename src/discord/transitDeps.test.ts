@@ -32,6 +32,12 @@ describe('shuttle lines (2026-12-17)', () => {
       embeds: [{ color: NARRATION_COLOR, description: 'A shuttle arrives, carrying Vael.' }],
       allowedMentions: { parse: [] },
     });
+    // Its icon line on top (2026-12-28).
+    await deps.announce('c1', 'The shuttle to Dest departs.', { summary: '🚀 Shuttle → Dest · 1 aboard' });
+    expect(send).toHaveBeenLastCalledWith({
+      embeds: [{ color: NARRATION_COLOR, description: '**🚀 Shuttle → Dest · 1 aboard**\nThe shuttle to Dest departs.' }],
+      allowedMentions: { parse: [] },
+    });
     expect('openBoarding' in deps).toBe(false); // boarding is on the departures board now, never a new post
     expect(typeof deps.refreshBoard).toBe('function');
   });

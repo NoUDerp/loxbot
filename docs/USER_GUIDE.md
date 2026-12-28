@@ -548,7 +548,16 @@ detail of a long `/do` makes it into the line.
     Kestrel defeats a Rock Mite · 🎒 2× Mite Carapace", "🩸 Kestrel loses to a
     Rock Mite · escapes alive";
   - travel: "🧭 Kestrel → Abrogate Mine" (🚀 for your ship), "📍 Kestrel
-    arrives".
+    arrives";
+  - the shuttle: "🚀 Shuttle → Landing Port 36 · 2 aboard" as it leaves,
+    "🛬 Shuttle from Main Port · Kes, Vael" as it lands;
+  - a harvest ending: "⛏️ Kestrel finishes mining · 3× Ferrite Ore";
+  - deaths and the law: "💀 Kestrel is slain by a Rock Mite", "🚨 Kes is
+    caught robbing Vael · Kes is now wanted", "⚖️ Kes accuses Vael · Vael is
+    now wanted", "⚖️ Kes apprehends Vael";
+  - the weather: "🌧️ Weather → Rain".
+
+  The harvest, death and law posts ping the people they're about, as before.
 
   The story is below. When there's none (the narration failed a check, or
   narration is off), a plain sentence is there instead: "*Kestrel hands some
