@@ -1,4 +1,5 @@
-import { SlashCommandBuilder, type GuildMember } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, ComponentType, MessageFlags, SlashCommandBuilder, type GuildMember, type SlashCommandChannelOption } from 'discord.js';
+import { clearStory, saveGmStory, showStory, storyEditModal } from '../discord/storyAdmin.js';
 import { getDb } from '../db/connection.js';
 import { getModFeedChannelId } from '../db/repositories/config.js';
 import { listAudit, type AuditRow } from '../db/repositories/aiAudit.js';
@@ -73,6 +74,62 @@ function reasons(row: AuditRow): string {
   }
 }
 
+/** A place for `/ai story`: a location's channel, or a private room's thread. */
+const storyPlace = (o: SlashCommandChannelOption): SlashCommandChannelOption =>
+  o.setName('place').setDescription("The place: a location's channel, or a private room's thread")
+    .addChannelTypes(ChannelType.GuildText, ChannelType.PublicThread, ChannelType.PrivateThread);
+
+/** `/ai story show | edit | clear` (story memory, 2026-12-27). The reply is the GM's alone. */
+async function storyCommand(interaction: Parameters<Command['execute']>[0], db: Db, sub: string): Promise<void> {
+  const channelId = interaction.options.getChannel('place', sub === 'edit')?.id ?? null;
+  const quiet = { allowedMentions: { parse: [] as [] } };
+  if (sub === 'show') {
+    await interaction.editReply({ content: showStory(db, channelId), ...quiet });
+    return;
+  }
+  const button = (id: string, label: string, style: ButtonStyle) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);
+  if (sub === 'clear') {
+    if (channelId) {
+      await interaction.editReply({ content: clearStory(db, channelId), ...quiet });
+      return;
+    }
+    const msg = await interaction.editReply({
+      content: "Clear every place's story notes and the world events? Recent lines stay.",
+      components: [new ActionRowBuilder<ButtonBuilder>().addComponents(button('story:clear-all', 'Clear everything', ButtonStyle.Danger), button('story:keep', 'Cancel', ButtonStyle.Secondary))],
+    });
+    const btn = await msg.awaitMessageComponent({ filter: (i) => i.user.id === interaction.user.id, componentType: ComponentType.Button, time: 60_000 }).catch(() => null);
+    const content = btn?.customId === 'story:clear-all' ? clearStory(db, null) : 'Nothing was cleared.';
+    if (btn) await btn.update({ content, components: [] });
+    else await interaction.editReply({ content, components: [] });
+    return;
+  }
+  // edit: the notes, and a button that opens the form (as /character's Edit does).
+  const msg = await interaction.editReply({
+    content: clip(`${showStory(db, channelId!)}\n\nPress **Edit** to change them.`, 1990),
+    components: [new ActionRowBuilder<ButtonBuilder>().addComponents(button('story:edit', 'Edit', ButtonStyle.Primary))],
+    ...quiet,
+  });
+  const btn = await msg.awaitMessageComponent({ filter: (i) => i.user.id === interaction.user.id, componentType: ComponentType.Button, time: 300_000 }).catch(() => null);
+  if (!btn) {
+    await interaction.editReply({ components: [] }).catch(() => {});
+    return;
+  }
+  const formId = `story:form:${btn.id}`;
+  await btn.showModal(storyEditModal(db, channelId!, formId));
+  const form = await btn.awaitModalSubmit({ filter: (i) => i.user.id === btn.user.id && i.customId === formId, time: 600_000 }).catch(() => null);
+  if (!form) return;
+  const field = (id: string) => {
+    try {
+      return form.fields.getTextInputValue(id);
+    } catch {
+      return '';
+    }
+  };
+  const result = await saveGmStory(db, channelId!, field('notes'), field('world'), interaction.user.id, (await getAiClients())?.safety ?? [], Date.now());
+  await form.reply({ content: result, flags: MessageFlags.Ephemeral, ...quiet });
+  await interaction.editReply({ components: [] }).catch(() => {});
+}
+
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 /**
@@ -118,7 +175,7 @@ export async function voiceOrStyleReply(
 const ai: Command = {
   data: new SlashCommandBuilder()
     .setName('ai')
-    .setDescription('GM: the AI — safety, audit trail, blocklist, world lore, narrator voice and style')
+    .setDescription('GM: the AI — safety, audit, blocklist, world lore, story memory, narrator voice and style')
     .addSubcommand((s) => s.setName('status').setDescription('Safety status: classifiers, pause, mod-feed, blocklist'))
     .addSubcommand((s) => s.setName('audit').setDescription('Recent AI exchanges (30 days are kept)')
       .addUserOption((o) => o.setName('player').setDescription('Only this player'))
@@ -136,6 +193,13 @@ const ai: Command = {
       .addSubcommand((s) => s.setName('show').setDescription('Send back the saved lore'))
       .addSubcommand((s) => s.setName('clear').setDescription('Remove the saved lore'))
       .addSubcommand((s) => s.setName('template').setDescription('A starter lore file to fill in')))
+    .addSubcommandGroup((g) => g.setName('story').setDescription("The narrator's story memory: each place's notes, and the world events")
+      .addSubcommand((s) => s.setName('show').setDescription("A place's story notes, or (no place) the world events")
+        .addChannelOption((o) => storyPlace(o)))
+      .addSubcommand((s) => s.setName('edit').setDescription("Correct a place's story notes and its world line")
+        .addChannelOption((o) => storyPlace(o).setRequired(true)))
+      .addSubcommand((s) => s.setName('clear').setDescription("Clear a place's notes and world line, or (no place) every place's")
+        .addChannelOption((o) => storyPlace(o))))
     .addSubcommandGroup((g) => g.setName('voice').setDescription("The narrator's manner, in your words")
       .addSubcommand((s) => s.setName('set').setDescription('Describe how the narrator speaks (checked before it is saved)')
         .addStringOption((o) => o.setName('text').setDescription('e.g. "Gruff and terse, like an old dock foreman"').setRequired(true).setMaxLength(VOICE_MAX_CHARS)))
@@ -156,6 +220,11 @@ const ai: Command = {
     const now = Date.now();
     const group = interaction.options.getSubcommandGroup(false);
     const sub = interaction.options.getSubcommand();
+
+    if (group === 'story') {
+      await storyCommand(interaction, db, sub);
+      return;
+    }
 
     if (group === 'lore') {
       if (sub === 'set') {
