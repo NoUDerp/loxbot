@@ -1575,3 +1575,18 @@ describe('story memory in /do (2026-12-27)', () => {
     expect(nu).toMatch(/Here now: [^\n]*Kestrel/);
   });
 });
+
+describe('story memory in /do after a wait (review)', () => {
+  it('a line posted while the player was asked to confirm reaches the narrator', async () => {
+    const n = narrator('Kestrel hands Vael some credits.');
+    const { db, deps } = setup({
+      text: 'give vael 5 credits',
+      interpreter: interpreter('give_credits', { person: 'Vael', amount: 5 }).c,
+      narrator: n.c,
+      outcome: { ok: true, narration: { facts: ['Kestrel hands some credits to Vael.'], keep: ['Kestrel', 'Vael'] }, fallbackLine: '*Kestrel hands some credits to Vael.*', privateReply: '' },
+    });
+    deps.ask = { ...deps.ask, yesNo: async () => { recordSceneLine(db, { channelId: 'main-complex', messageId: 'during-wait', text: 'A gull lands on the railing.', at: NOW + 5 }); return true; } };
+    await runDo(deps);
+    expect(n.seen[0]!.user).toContain('A gull lands on the railing.');
+  });
+});

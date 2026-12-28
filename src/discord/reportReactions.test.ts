@@ -44,13 +44,16 @@ describe('handleReportReaction', () => {
     const now = Date.now();
     recordSceneLine(db, { channelId: 'c-notes', messageId: 'folded-1', text: 'Kes waves.', at: now });
     recordSceneLine(db, { channelId: 'c-notes', messageId: 'fresh-1', text: 'Kes sits.', at: now });
-    markFolded(db, [newestSceneRows(db, 'c-notes', 2)[0].id]);
+    markFolded(db, newestSceneRows(db, 'c-notes', 2).map((r) => r.id));
     saveStoryNotes(db, 'c-notes', ['Kes waved.'], 'ai', now);
     setWorldEvent(db, 'c-notes', 'Kes waved at the docks.', now);
-    await handleReportReaction(fakeReaction({ messageId: 'fresh-1' }).reaction, reporter('notes-reporter'));
+    recordSceneLine(db, { channelId: 'c-notes', messageId: 'fresh-2', text: 'Kes stands.', at: now });
+    await handleReportReaction(fakeReaction({ messageId: 'fresh-2' }).reaction, reporter('notes-reporter'));
     expect(getStoryNotes(db, 'c-notes')?.notes).toEqual(['Kes waved.']);
     await handleReportReaction(fakeReaction({ messageId: 'folded-1' }).reaction, reporter('notes-reporter'));
     expect([getStoryNotes(db, 'c-notes'), worldEventsExcept(db, 'x')]).toEqual([null, []]);
+    // The next fold builds from the lines left (review): they are unfolded again.
+    expect(newestSceneRows(db, 'c-notes', 5).map((r) => [r.text, r.folded])).toEqual([['Kes sits.', false]]);
   });
 
   it("forgets a reported line even past the reporter's hourly report limit (review, 2026-12-19)", async () => {

@@ -318,7 +318,7 @@ export async function handleCharacterPost(m: Message, now: number = Date.now()):
     postedIn: m.channelId,
     deleteOriginal: () => m.delete(),
     // The scene (story memory, 2026-12-27): the post as written, under the copy that stays.
-    onReposted: (id) => rememberPost(db, { channelId: m.channelId, messageId: id, authorId: m.author.id, characterName: plan.name, content: m.content, at: now }),
+    onReposted: (id) => rememberPost(db, { channelId: m.channelId, messageId: id, authorId: m.author.id, characterName: plan.name, content: m.cleanContent ?? m.content, at: now }),
   });
 }
 

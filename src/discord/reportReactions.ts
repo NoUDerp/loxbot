@@ -5,7 +5,7 @@ import { findCharacterPost } from '../db/repositories/characterPosts.js';
 import { isOwnWebhookPost } from './characterPostFlow.js';
 import { HOUR_MS, RollingQuota } from '../ai/throttle.js';
 import { feedWhere, feedWho, postModFeed } from './aiIdentity.js';
-import { forgetReportedLine } from '../db/repositories/sceneLines.js';
+import { forgetReportedLine, unfoldChannel } from '../db/repositories/sceneLines.js';
 import { clearStoryNotes } from '../db/repositories/storyNotes.js';
 
 /**
@@ -52,7 +52,10 @@ export async function handleReportReaction(
   // before the hourly limit, which only keeps the mod-feed from being flooded (review). One already folded into the
   // place's story notes clears them and its world line (story memory, 2026-12-27): the next fold starts afresh.
   const gone = forgetReportedLine(db, message.id);
-  if (gone?.folded) clearStoryNotes(db, gone.channelId);
+  if (gone?.folded) {
+    clearStoryNotes(db, gone.channelId);
+    unfoldChannel(db, gone.channelId); // the next fold builds from the lines left (spec §2)
+  }
 
   const key = `${message.id}:${user.id}`;
   if (seen.has(key) || !quota.tryTake(user.id, REPORTS_PER_HOUR, now)) return;

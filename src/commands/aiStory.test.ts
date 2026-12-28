@@ -5,7 +5,7 @@ import { createRoom } from '../db/repositories/rooms.js';
 import { recordSceneLine, unfoldedRows } from '../db/repositories/sceneLines.js';
 import { getStoryNotes, saveStoryNotes, setWorldEvent, worldEventsExcept } from '../db/repositories/storyNotes.js';
 import type { Completer, SafetyClassifier } from '../ai/llmClient.js';
-import { clearStory, saveGmStory, showStory } from '../discord/storyAdmin.js';
+import { answerStoryForm, clearStory, saveGmStory, showStory, storyEditModal } from '../discord/storyAdmin.js';
 
 /** Story memory (2026-12-27): `/ai story show`, `edit` and `clear`. */
 const NOW = Date.UTC(2026, 11, 28, 12);
@@ -56,6 +56,15 @@ describe('/ai story edit (saveGmStory)', () => {
     expect(getStoryNotes(db, 'dock')).toBeNull();
   });
 
+  it("a non-English server's edit and a character's own name pass the checks (review)", async () => {
+    const db = world();
+    const { createPlayer } = await import('../db/repositories/players.js');
+    const { setServerLanguage } = await import('../ai/style.js');
+    createPlayer(db, { userId: 'u-c', characterName: 'Claude', species: 'otter', locationId: 'dock', now: 0 });
+    setServerLanguage(db, 'Spanish');
+    expect(await saveGmStory(db, 'dock', 'El zorro se llama Kes.\nClaude saludó.', '', 'gm-1', judge(), NOW)).toMatch(/^Saved/);
+  });
+
   it('refuses more than 8 points or 120 words, a world line for a private room, an unsafe edit, or no safety check', async () => {
     const db = world();
     createRoom(db, { threadId: 'den', locationId: 'dock', ownerId: 'u1', name: 'Den' });
@@ -67,6 +76,26 @@ describe('/ai story edit (saveGmStory)', () => {
     expect(await saveGmStory(db, 'dock', 'Fine.', '', 'gm-1', [], NOW)).toBe("The safety check isn't available right now, so nothing was saved.");
     expect(getStoryNotes(db, 'dock')).toBeNull();
     expect(await saveGmStory(db, 'den', 'A lamp fell.', '', 'gm-1', judge(), NOW)).toBe('Saved the story notes for <#den> (1 point); a private room has no world line.');
+  });
+});
+
+describe('the edit form (review)', () => {
+  it("answers within Discord's 3 seconds: deferred first, then the result", async () => {
+    const order: string[] = [];
+    const form = {
+      deferReply: async () => { order.push('defer'); },
+      editReply: async (o: { content: string }) => { order.push(`edit: ${o.content}`); },
+    };
+    await answerStoryForm(form as never, async () => { order.push('save'); return 'Saved.'; });
+    expect(order).toEqual(['defer', 'save', 'edit: Saved.']);
+  });
+
+  it('opens with notes as long as a fold may save (1,500 characters), as in a language without spaces', () => {
+    const db = world();
+    saveStoryNotes(db, 'dock', Array.from({ length: 7 }, () => '狐'.repeat(200)), 'ai', NOW);
+    const json = storyEditModal(db, 'dock', 'f1').toJSON() as unknown as { components: { components: { value?: string; max_length?: number }[] }[] };
+    expect(json.components[0].components[0]).toMatchObject({ max_length: 1500 });
+    expect(json.components[0].components[0].value).toHaveLength(1406);
   });
 });
 

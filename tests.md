@@ -1404,6 +1404,8 @@ narration`, except where a step says on.
 - [ ] Two narrations in a row in one place don't open on the same image ("The
   amber light…"), and a character's look ("brushy tail") isn't in every line.
 - [ ] Someone who left the place isn't described as taking part.
+- [ ] Edit a reposted post (`/edit`) → the narrator's memory has the new text.
+- [ ] A narration in a private room may mention another place's world event.
 
 ## Regression smoke (any release)
 

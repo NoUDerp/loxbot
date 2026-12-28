@@ -9,7 +9,7 @@ import { getAiClients, type AiClients } from './llmClient.js';
 import {
   consumeNarrationBudget, getNarrationDailyCap, getNarrationUsage, getSceneLineCount, isNarrationEnabled, SAFETY_RULES,
 } from './narration.js';
-import { forPrompt, hideNumbers, promptFilter } from './recentLines.js';
+import { characterNames, forPrompt, hideNumbers, promptFilter } from './recentLines.js';
 import { classifiersReady } from './safety/classifier.js';
 import { checkAiOutput } from './safety/guard.js';
 import { isAiPaused } from './safety/strikes.js';
@@ -33,6 +33,8 @@ export const FOLDS_PER_DAY = 100;
 export const FOLD_CAP_SHARE = 0.8;
 const NOTES_MAX = 8;
 const NOTES_MAX_WORDS = 120;
+/** The notes' length cap, for the fold's check and the GM's form alike. */
+export const NOTES_MAX_CHARS = 1500;
 
 export type FoldResult = 'folded' | 'skipped' | 'waiting' | 'failed' | 'refused';
 
@@ -62,7 +64,10 @@ export function foldPrompt(notes: readonly string[], lines: readonly string[], o
   return { system, user };
 }
 
-/** The model's notes and world line, or null when malformed or over 120 words. Numbers are hidden; 8 bullets kept. */
+/**
+ * The model's notes and world line, or null when malformed. Numbers are hidden; the first 8 bullets are kept, then
+ * trimmed to whole bullets within 120 words (review: a verbose model must still fold); null if even the first is over.
+ */
 export function parseFold(raw: string): { notes: string[]; world: string | null } | null {
   const text = raw.replace(/```(?:json)?/gi, '');
   const start = text.indexOf('{');
@@ -76,8 +81,15 @@ export function parseFold(raw: string): { notes: string[]; world: string | null 
   }
   const o = v as { notes?: unknown; world?: unknown };
   if (!Array.isArray(o.notes) || !o.notes.every((x) => typeof x === 'string')) return null;
-  const notes = (o.notes as string[]).map((x) => hideNumbers(x.trim())).filter(Boolean).slice(0, NOTES_MAX);
-  if (notes.join(' ').split(/\s+/).filter(Boolean).length > NOTES_MAX_WORDS) return null;
+  const all = (o.notes as string[]).map((x) => hideNumbers(x.trim())).filter(Boolean).slice(0, NOTES_MAX);
+  const notes: string[] = [];
+  let words = 0;
+  for (const n of all) {
+    words += n.split(/\s+/).filter(Boolean).length;
+    if (words > NOTES_MAX_WORDS) break;
+    notes.push(n);
+  }
+  if (all.length > 0 && notes.length === 0) return null;
   const world = typeof o.world === 'string' && o.world.trim() ? hideNumbers(o.world.trim()) : null;
   return { notes, world };
 }
@@ -155,17 +167,22 @@ async function fold(db: Db, channelId: string, ai: AiClients, deps: { now: numbe
   if (!res.text) return technical('no reply');
   const parsed = parseFold(res.text);
   if (!parsed) return technical('a malformed reply');
-  const world = room ? null : parsed.world;
+  // No notes back when there were some is a malformed reply, never a wipe (review).
+  if (parsed.notes.length === 0 && oldNotes.length > 0) return technical('no notes in the reply');
+  let world = room ? null : parsed.world;
 
+  // The checks know the server's language and the names and lines it was given (review: a Spanish "se llama", or a
+  // character named Claude, isn't an out-of-character tell).
+  const context = { language: deps.language ?? null, facts: [...usable, ...oldNotes, ...characterNames(db)].join('\n') };
   const notesText = parsed.notes.join('\n');
-  const checks = [await checkAiOutput(db, notesText, { maxChars: 1500, singleLine: false }, ai.safety)];
-  if (world) checks.push(await checkAiOutput(db, world, { maxChars: 300, singleLine: true }, ai.safety));
-  const bad = checks.find((c) => !c.ok);
-  if (bad) {
+  const checked = await checkAiOutput(db, notesText, { maxChars: NOTES_MAX_CHARS, singleLine: false, ...context }, ai.safety);
+  if (!checked.ok) {
     // A classifier outage is technical; anything else the checks refuse is the content.
-    if (!bad.flagged && bad.reasons.includes('classifier unavailable')) return technical('the safety check was unavailable');
-    return refused(notesText, bad.reasons, bad.classifier);
+    if (!checked.flagged && checked.reasons.includes('classifier unavailable')) return technical('the safety check was unavailable');
+    return refused(notesText, checked.reasons, checked.classifier);
   }
+  // A refused world line costs only itself: the notes, which passed, are kept (review).
+  if (world && !(await checkAiOutput(db, world, { maxChars: 300, singleLine: true, ...context }, ai.safety)).ok) world = null;
   // A GM's edit while the fold ran wins (`/ai story edit`): this result is dropped.
   const nowNotes = getStoryNotes(db, channelId);
   if (!sameNotes(before, nowNotes)) return 'skipped';

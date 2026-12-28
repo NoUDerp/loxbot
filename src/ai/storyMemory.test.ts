@@ -106,7 +106,7 @@ describe('memoryFor', () => {
     expect(m.world).toEqual(['A brawl broke tables at the bar.']);
   });
 
-  it("world: the other places' newest lines, at most 150 words, never its own; none in a room", async () => {
+  it("world: the other places' newest lines, at most 150 words, never its own; a room gets them too (review: rumours come in)", async () => {
     const db = world();
     setWorldEvent(db, 'dock', 'Our own line.', 9);
     for (let i = 0; i < 8; i++) setWorldEvent(db, `p${i}`, `${'word '.repeat(29)}end${'abcdefgh'[i]}.`, i);
@@ -114,7 +114,7 @@ describe('memoryFor', () => {
     expect(m.world.length).toBe(5); // 30 words each: 150
     expect(m.world[0]).toMatch(/endh\.$/);
     expect(m.world.some((w) => w.includes('Our own'))).toBe(false);
-    expect((await memoryFor(db, { channelId: 'den', room: true }, classifier().c, 10)).world).toEqual([]);
+    expect((await memoryFor(db, { channelId: 'den', room: true }, classifier().c, 10)).world).toHaveLength(5);
   });
 
   it('notes are trimmed to whole bullets within 120 words', async () => {

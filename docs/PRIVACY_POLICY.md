@@ -90,15 +90,18 @@ a **role** reflecting in-game status (e.g. a "wanted" role).
   of each place** are kept (up to 100 while some aren't yet summarized), with
   no time limit; older ones are deleted. A line is deleted at once when its
   message is deleted or reported with 🚩, and your own lines when you start
-  over or leave the Server. What you type into `/do` is not kept here, though
-  a narration may quote what a character said.
+  over or leave the Server. Editing a reposted post updates its line (story
+  notes already written keep what they said until the next update or a GM edits
+  them). What you type into `/do` is not kept here, though a narration may
+  quote what a character said.
 - **Story notes and world events** — a short summary of what has happened in
   each place (at most 8 points), and one line per place about notable events
   that narrators elsewhere may hear of, written by the AI from the scene lines
   (or by a GM). They may name characters and places, and are kept **until a GM
   clears them** (`/ai story clear`); a line reported with 🚩 that was already
-  summarized clears its place's notes. A private room's notes are used only in
-  that room and never give a world event.
+  summarized clears its place's notes, which are then rebuilt from the lines
+  left. A private room's notes are used only in that room and never give a
+  world event (its narration still hears the world events).
 - **Safety counters** — how many times in the last hour a player's or the
   server's AI text was flagged, used to pause AI automatically.
 - **World lore a GM uploads** (`/ai lore set`), kept until a GM clears it, with
@@ -108,8 +111,10 @@ a **role** reflecting in-game status (e.g. a "wanted" role).
 **Message notices.** Discord tells loxbot when a message is sent or deleted in
 a channel it can see (since 2026-12-19, so that a deleted narration line is
 forgotten). Unless character posts are on, these notices carry no text.
-loxbot uses them only to forget the records of a deleted message, keeps the
-last few in memory for at most 30 minutes, and stores nothing from them.
+loxbot uses them to forget the records of a deleted message and keeps the last
+few in memory for at most 30 minutes. It stores nothing else from them, except
+that, while character posts are on for you, the text of a message it reposts as
+your character becomes a recent scene line (Section 1).
 
 **While character posts are on** (on by default since 2026-12-17: the bot's
 operator or a GM can turn them off for a server, and **you** can turn them off

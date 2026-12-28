@@ -1,5 +1,5 @@
 import {
-  ActionRowBuilder, ModalBuilder, TextInputBuilder, TextInputStyle, type ModalActionRowComponentBuilder,
+  ActionRowBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle, type ModalActionRowComponentBuilder,
 } from 'discord.js';
 import { getRoom } from '../db/repositories/rooms.js';
 import { markFolded, unfoldedRows } from '../db/repositories/sceneLines.js';
@@ -9,6 +9,9 @@ import {
 import type { Db } from '../types.js';
 import { classifiersReady, type SafetyClassifier } from '../ai/safety/classifier.js';
 import { checkAiOutput } from '../ai/safety/guard.js';
+import { characterNames } from '../ai/recentLines.js';
+import { NOTES_MAX_CHARS } from '../ai/storyFold.js';
+import { narrationLanguage } from '../ai/style.js';
 
 /**
  * `/ai story` (story memory, 2026-12-27): a GM shows, corrects or clears a
@@ -59,9 +62,11 @@ export async function saveGmStory(
   if (room && world) return 'A private room never gives a world line: leave it empty. Nothing was saved.';
   if (notes.length === 0 && !world) return clearStory(db, channelId);
   if (!classifiersReady(classifiers)) return "The safety check isn't available right now, so nothing was saved.";
+  // As the fold's: the server's language, and the characters' names are no out-of-character tell (review).
+  const context = { language: narrationLanguage(db), facts: characterNames(db).join('\n') };
   const checks = [];
-  if (notes.length) checks.push(await checkAiOutput(db, notes.join('\n'), { maxChars: 1500, singleLine: false }, classifiers));
-  if (world) checks.push(await checkAiOutput(db, world, { maxChars: 300, singleLine: true }, classifiers));
+  if (notes.length) checks.push(await checkAiOutput(db, notes.join('\n'), { maxChars: NOTES_MAX_CHARS, singleLine: false, ...context }, classifiers));
+  if (world) checks.push(await checkAiOutput(db, world, { maxChars: 300, singleLine: true, ...context }, classifiers));
   const bad = checks.find((c) => !c.ok);
   if (bad) {
     if (!bad.flagged && bad.reasons.includes('classifier unavailable')) return "The safety check isn't available right now, so nothing was saved.";
@@ -91,10 +96,22 @@ export function storyEditModal(db: Db, channelId: string, customId: string): Mod
   const row = (input: TextInputBuilder) => new ActionRowBuilder<ModalActionRowComponentBuilder>().addComponents(input);
   const modal = new ModalBuilder().setCustomId(customId).setTitle('Story notes')
     .addComponents(row(new TextInputBuilder().setCustomId('notes').setLabel('Notes: one point per line, up to 8')
-      .setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(1200).setValue(notes.join('\n'))));
+      .setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(NOTES_MAX_CHARS).setValue(notes.join('\n').slice(0, NOTES_MAX_CHARS))));
   if (!getRoom(db, channelId)) {
     modal.addComponents(row(new TextInputBuilder().setCustomId('world').setLabel('World line (empty: none)')
       .setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(300).setValue(worldLineOf(db, channelId))));
   }
   return modal;
+}
+
+/**
+ * The form's answer within Discord's 3 seconds (review): deferred first, since the save runs the safety check (two
+ * classifier rounds can take longer), then the result — saved or why not.
+ */
+export async function answerStoryForm(
+  form: { deferReply(o: { flags: number }): Promise<unknown>; editReply(o: { content: string; allowedMentions: { parse: [] } }): Promise<unknown> },
+  save: () => Promise<string>,
+): Promise<void> {
+  await form.deferReply({ flags: MessageFlags.Ephemeral });
+  await form.editReply({ content: await save(), allowedMentions: { parse: [] } });
 }

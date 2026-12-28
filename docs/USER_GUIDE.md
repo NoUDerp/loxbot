@@ -406,8 +406,8 @@ narrator remembers each place with no time limit:
   the place in a few points, such as a creature that hid in someone's phone.
   A private room has its own, used only in that room.
 - **World events:** one line per place about something notable, which
-  narrators elsewhere may hear of as rumours. Nothing from a private room is
-  ever shared this way.
+  narrators elsewhere, private rooms included, may hear of as rumours. Nothing
+  from a private room is ever shared this way.
 - **Who is here:** the narrator is told who is really present, so someone who
   left doesn't take part.
 
@@ -418,7 +418,10 @@ of it. What anyone has comes only from the game. The AI that reads your `/do`
 is given the place's notes and last few lines too, so carrying on a scene
 ("make the creature in my phone dance") is read as roleplay. A post is safety
 checked before the narrator first sees it, and one that fails is left out. A
-line stops being used once its message is deleted or 🚩 reported.
+line stops being used once its message is deleted or 🚩 reported; editing a
+post updates it (notes already written keep what they said until the next
+update or a GM edit). A 🚩 on a line already in a place's notes clears them,
+and they are rebuilt from the lines left.
 
 **Narration language.** Narration is in the server's language: English unless
 the GMs chose another. You can pick your own with `/character language`; it

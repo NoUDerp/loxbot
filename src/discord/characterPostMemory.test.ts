@@ -38,12 +38,12 @@ const channel = {
   id: 'dock', isTextBased: () => true, isThread: () => false, permissionsFor: () => ({ has: () => true }),
   fetchWebhooks: async () => new Collection([['h', hook]]), createWebhook: async () => hook,
 };
-function message(content = 'Anyone seen the courier?', thread?: string) {
+function message(content = 'Anyone seen the courier?', thread?: string, cleanContent?: string) {
   return {
     id: `orig-${++n}`, guildId: 'g1', inGuild: () => true, author: { id: 'u1', bot: false, displayAvatarURL: () => 'https://cdn/u.png' },
     webhookId: null, system: false, type: MessageType.Default, channelId: thread ?? 'dock',
     channel: { isThread: () => !!thread, parentId: thread ? 'dock' : null, permissionsFor: () => ({ has: () => true }) },
-    content, stickers: { size: 0 }, poll: null, attachments: new Collection(), reference: null, flags: { has: () => false },
+    content, cleanContent: cleanContent ?? content, stickers: { size: 0 }, poll: null, attachments: new Collection(), reference: null, flags: { has: () => false },
     member: { displayAvatarURL: () => 'https://cdn/m.png' },
     guild: { channels: { cache: new Map([['dock', channel]]) }, members: { me: {} } },
     client: { application: { id: 'app' } }, delete: vi.fn(async () => {}), fetchReference: vi.fn(async () => null),
@@ -66,6 +66,12 @@ describe("remembering a player's reposted post", () => {
     expect(lines()).toHaveLength(1);
     messageDelete.execute({ id: copy, guildId: 'g1' });
     expect(lines()).toHaveLength(0);
+  });
+
+  it('a mention is remembered as the name Discord shows, not its code (review)', async () => {
+    clear();
+    expect(await handle(message('<@123> look at this <:wave:42>', undefined, '@Kes look at this :wave:'))).toBe('reposted');
+    expect(lines().map((r) => r.text)).toEqual(['Marrow: @Kes look at this :wave:']);
   });
 
   it("a post in a private room's thread is remembered there", async () => {

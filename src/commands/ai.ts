@@ -1,5 +1,5 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, ComponentType, MessageFlags, SlashCommandBuilder, type GuildMember, type SlashCommandChannelOption } from 'discord.js';
-import { clearStory, saveGmStory, showStory, storyEditModal } from '../discord/storyAdmin.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, ComponentType, SlashCommandBuilder, type GuildMember, type SlashCommandChannelOption } from 'discord.js';
+import { answerStoryForm, clearStory, saveGmStory, showStory, storyEditModal } from '../discord/storyAdmin.js';
 import { getDb } from '../db/connection.js';
 import { getModFeedChannelId } from '../db/repositories/config.js';
 import { listAudit, type AuditRow } from '../db/repositories/aiAudit.js';
@@ -125,8 +125,7 @@ async function storyCommand(interaction: Parameters<Command['execute']>[0], db: 
       return '';
     }
   };
-  const result = await saveGmStory(db, channelId!, field('notes'), field('world'), interaction.user.id, (await getAiClients())?.safety ?? [], Date.now());
-  await form.reply({ content: result, flags: MessageFlags.Ephemeral, ...quiet });
+  await answerStoryForm(form, async () => saveGmStory(db, channelId!, field('notes'), field('world'), interaction.user.id, (await getAiClients())?.safety ?? [], Date.now()));
   await interaction.editReply({ components: [] }).catch(() => {});
 }
 

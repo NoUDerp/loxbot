@@ -93,7 +93,7 @@ export async function narrate(
     const sceneAt = req.sceneChannel ?? req.locationId;
     const memory = sceneAt && classifiersReady(ai.safety) ? await memoryFor(db, { channelId: sceneAt, room: !!getRoom(db, sceneAt) }, ai.safety, now) : EMPTY_MEMORY;
     const earlier = memory.narration;
-    const here = req.locationId ? presentNames(db, req.locationId, req.sceneChannel) : [];
+    const here = req.locationId ? presentNames(db, req.locationId, req.sceneChannel, [...(actor ? [actor] : []), ...(req.with ?? [])]) : [];
     // Check everything first, then spend the counters. From the ready() checks
     // to the call there is no await, so the counters can't be spent on a call
     // the completer then skips — or on text no classifier could clear.

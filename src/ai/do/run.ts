@@ -495,11 +495,14 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   const style = styleFor(db, { actorId: scene.userId });
   if (style.language) log.language = style.language;
   // Story memory (2026-12-27; the scene so far, 2026-12-19): the place's recent lines, notes and world events, and
-  // who is really here. The repeat checks compare with the narration among the lines, never players' posts.
-  const earlier = memory.narration;
-  const here = presentNames(db, scene.locationId, scene.channelId);
+  // who is really here — read again now (review): a line posted while a question or a 👍 waited is part of the
+  // scene too, and a line reported, notes cleared or a player blocked meanwhile must not reach the narrator.
+  // Screening verdicts are kept, so this costs nothing new. The repeat checks compare with the narration only.
+  const told = await memoryFor(db, { channelId: scene.channelId, room: !!scene.room }, d.classifiers, now);
+  const earlier = told.narration;
+  const here = presentNames(db, scene.locationId, scene.channelId, [scene.userId]);
   const np = narratorPrompt(d.voice, scene, facts, manner, loreForPrompt(db), profiles, young, style,
-    { story: { lines: memory.lines, notes: memory.notes, world: memory.world, here }, freshDetail: d.freshDetail ?? FRESH_DETAIL_DEFAULT });
+    { story: { lines: told.lines, notes: told.notes, world: told.world, here }, freshDetail: d.freshDetail ?? FRESH_DETAIL_DEFAULT });
   const ask = async (user: string) => (d.narrator.detailed
     ? await d.narrator.detailed(np.system, user)
     : { text: await d.narrator(np.system, user), moderated: false });
@@ -558,7 +561,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   // /do that doesn't name them; the pronoun check then made 10 lines in 180 plain (the re-check, 2026-12-19). Such a
   // line gets one retry asking for only the event's characters; the retry must pass every check, or the plain
   // line, as before. A call like any other for the cap and the daily share; it takes the place of the other retries.
-  const slip = 'reasons' in checked && memory.lines.length + memory.notes.length > 0 ? /^pronoun \("(.+)"\) nobody gave$/.exec(checked.reasons[0] ?? '')?.[1] : undefined;
+  const slip = 'reasons' in checked && told.lines.length + told.notes.length > 0 ? /^pronoun \("(.+)"\) nobody gave$/.exec(checked.reasons[0] ?? '')?.[1] : undefined;
   let othersRetried = false;
   if (slip) {
     const again = !hitsBaseline(res.text) && !hitsServerTerm(db, res.text)

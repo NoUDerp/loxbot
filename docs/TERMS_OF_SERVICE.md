@@ -1,6 +1,6 @@
 # Terms of Service — loxbot
 
-**Last updated: 2026-12-21**
+**Last updated: 2026-12-28**
 
 > **Fill in the placeholders** in `[BRACKETS]` before publishing. This is a
 > plain-language template tailored to how loxbot works — it is **not legal
@@ -138,12 +138,17 @@ controlled by the Server operator. This includes:
 - if AI narration is on, a **30-day log** of what the AI was asked to write and
   what it wrote — including what you type into `/do`, `/i`, `/rp` or `/roleplay` — with the safety checks'
   results, and of 🚩 reports;
-- if AI narration is on, a **one-day record** of the lines the narrator
-  posted in each place, shown to the narrator so it carries on the scene (not
-  what you type into `/do`, though a narration may quote what your character
-  says);
+- if AI narration is on, the **story memory** of each place (since
+  2026-12-28): its newest 50 lines — the narrator's own, and, while your **Post
+  as character** switch is on, the text of your messages reposted as your
+  character — with no time limit, plus short story notes and world events the
+  AI writes from them (or a GM edits), which may name characters and places and
+  are kept until a GM clears them. They are sent to the AI provider with
+  narration so it carries on the story (not what you type into `/do`, though a
+  narration may quote what your character says). Your own lines go when you
+  delete them, start over or leave;
 - if you use character posts, a **180-day record** of which reposted messages
-  are yours (not their text).
+  are yours (that record has no text; the story memory above may).
 
 loxbot also manages Discord **channel permissions** and may assign a **role**
 (e.g. a "wanted" role) to reflect in-game status.

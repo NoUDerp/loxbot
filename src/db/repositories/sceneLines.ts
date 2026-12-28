@@ -77,6 +77,21 @@ export function markFolded(db: Db, ids: readonly number[]): void {
   db.transaction(() => { for (const id of ids) mark.run(id); })();
 }
 
+/** Every line of a place unfolded again: after its notes are cleared, the next fold builds from the lines left. */
+export function unfoldChannel(db: Db, channelId: string): void {
+  db.prepare('UPDATE scene_lines SET folded = 0 WHERE channel_id = ?').run(channelId);
+}
+
+/** An edited post: its line takes the new text and is screened again before its next use. */
+export function reviseSceneLine(db: Db, messageId: string, text: string): void {
+  db.prepare('UPDATE scene_lines SET text = ?, screened = NULL WHERE message_id = ?').run(text.slice(0, MAX_STORED), messageId);
+}
+
+/** A line's text, or null. */
+export function sceneLineText(db: Db, messageId: string): string | null {
+  return (db.prepare('SELECT text FROM scene_lines WHERE message_id = ?').get(messageId) as { text: string } | undefined)?.text ?? null;
+}
+
 export function setScreened(db: Db, id: number, verdict: 'ok' | 'refused'): void {
   db.prepare('UPDATE scene_lines SET screened = ? WHERE id = ?').run(verdict, id);
 }

@@ -190,7 +190,12 @@ location you currently occupy.
     outage) waits for 6 more lines; a content failure (moderated, refused) keeps
     the old notes and marks the batch folded — no strike, pause or alert. At
     most **100 folds a day** per server, none once **80%** of the daily AI cap is
-    used. A 🚩 report of a folded line clears its place's notes and world line.
+    used. A 🚩 report of a folded line clears its place's notes and world line,
+    and unfolds the place's remaining lines so the next fold rebuilds them. An
+    edited post updates its line (screened again). A fold that returns no
+    notes when there were some is malformed (never a wipe); over 120 words is
+    trimmed to whole points; a refused world line drops only itself. The checks
+    use the server's language and allow the characters' names.
   - **World events:** each fold may give one line for the world (the user:
     names and places allowed). Narrators elsewhere get the newest line of up to
     **8** places, **150 words**, as rumours; a place's own line isn't in its own
@@ -198,7 +203,9 @@ location you currently occupy.
     gives a world line; a room's narration still gets the world events.
   - **What each AI gets:** the narrator (event lines and `/do`): world events,
     the place's notes, a "Here now: …" line of the characters really present
-    (from game state; only they act now), and the recent lines — all as data,
+    (from game state, plus the event's own characters — a departing one has
+    already moved; never an AI-blocked player's character or a blocked name;
+    only they act now), and the recent lines — all as data,
     with the scene rule ("Earlier lines, the story so far and world events are
     given for continuity…"); with none of the three the prompt is exactly as
     before. The `/do` reader gets the notes and the last **4** lines as

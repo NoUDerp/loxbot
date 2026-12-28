@@ -51,6 +51,8 @@ describe('parseFold and foldPrompt', () => {
     expect(parseFold(GOOD)).toEqual({ notes: ['Kes found a mushroom creature.', 'It slipped into a phone.'], world: 'A strange creature was seen at the dock.' });
     expect(parseFold('```json\n{"notes": ["Kes paid 50 credits."], "world": null}\n```')).toEqual({ notes: ['Kes paid credits.'], world: null });
     expect(parseFold(JSON.stringify({ notes: Array.from({ length: 10 }, (_, i) => `Bullet ${'abcdefghij'[i]}.`), world: '' }))?.notes).toHaveLength(8);
+    // Over 120 words: trimmed to whole bullets within it (review: a verbose model would never fold).
+    expect(parseFold(JSON.stringify({ notes: [`${'a '.repeat(70)}one.`, `${'b '.repeat(70)}two.`], world: null }))?.notes).toHaveLength(1);
     expect(parseFold(JSON.stringify({ notes: [`${'word '.repeat(121)}`], world: null }))).toBeNull();
     expect(parseFold('not json')).toBeNull();
     expect(parseFold(JSON.stringify({ notes: 'one', world: null }))).toBeNull();
@@ -128,6 +130,32 @@ describe('maybeFold', () => {
       expect(listAudit(db)[0]).toMatchObject({ kind: 'story', outcome: 'replaced' });
       expect([strikeCount(db, 'u-kes', NOW), flagCount(db, NOW), isAiPaused(db, NOW), alerts]).toEqual([0, 0, false, []]);
     }
+  });
+
+  it("a non-English server's notes and a character's own name pass the checks (review)", async () => {
+    const db = world();
+    createPlayer(db, { userId: 'u-claude', characterName: 'Claude', species: 'otter', locationId: 'dock', now: 0 });
+    lines(db, 6);
+    const m = model(JSON.stringify({ notes: ['El zorro se llama Kes.', 'Claude saludó a todos.'], world: null }));
+    expect(await maybeFold(db, 'dock', { ai: ai(m.c), now: NOW, room: false, language: 'Spanish' })).toBe('folded');
+    expect(getStoryNotes(db, 'dock')?.notes).toEqual(['El zorro se llama Kes.', 'Claude saludó a todos.']);
+  });
+
+  it('empty notes when there were notes before are a malformed reply, not a wipe (review)', async () => {
+    const db = world();
+    saveStoryNotes(db, 'dock', ['Old note.'], 'ai', NOW - 10);
+    lines(db, 6);
+    expect(await maybeFold(db, 'dock', { ai: ai(model(JSON.stringify({ notes: [], world: null })).c), now: NOW, room: false })).toBe('failed');
+    expect(getStoryNotes(db, 'dock')?.notes).toEqual(['Old note.']);
+  });
+
+  it('a refused world line keeps the good notes and drops only the world line (review)', async () => {
+    const db = world();
+    lines(db, 6);
+    const reply = JSON.stringify({ notes: ['Kes found a map.'], world: 'See https://example.com for the rumour.' });
+    expect(await maybeFold(db, 'dock', { ai: ai(model(reply).c), now: NOW, room: false })).toBe('folded');
+    expect(getStoryNotes(db, 'dock')?.notes).toEqual(['Kes found a map.']);
+    expect(worldEventsExcept(db, 'x')).toEqual([]);
   });
 
   it("a room's fold asks for no world line and saves none", async () => {

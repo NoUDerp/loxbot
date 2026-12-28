@@ -1077,7 +1077,9 @@ the content-safety layer (§7c) before it is posted.
     folded}`; `recordSceneLine({…, kind?, authorId?})` (inserts, then `pruneSceneLines(db, channel)`);
     `newestSceneRows(db, channel, limit)` (oldest first, no time condition); `unfoldedRows`; `markFolded`;
     `setScreened`; `newestLineId`; `forgetReportedLine(db, messageId)` → `{channelId, folded} | null`;
-    `forgetPlayerLines(db, userId)`; `pruneSceneLines(db, channel?)` by count (every channel when none:
+    `forgetPlayerLines(db, userId)`; `unfoldChannel` (after a report clears the notes); `reviseSceneLine(db,
+    messageId, text)` + `sceneLineText` (`editWithForm` keeps the "Name: " prefix, resets `screened`);
+    `pruneSceneLines(db, channel?)` by count (every channel when none:
     `pruneSafetyRecords`). `src/db/repositories/storyNotes.ts`: `getStoryNotes`, `saveStoryNotes` (clears the
     retry mark), `setRetryAfter`, `clearStoryNotes(db, channel?)` (notes and world line; all when none),
     `setWorldEvent(db, channel, line | null)`, `worldEventsExcept(db, channel, max = 8)`, `foldsToday` /
@@ -1087,8 +1089,11 @@ the content-safety layer (§7c) before it is posted.
     `screenPlayers` (at most 20 unscreened player rows, `classify(…, 'input')`; an unsafe verdict → 'refused',
     ok → 'ok', an error leaves it unscreened and out this time), keeps narration and screened-ok rows passing
     `promptFilter`, the newest `n`, `forPrompt` (numbers hidden, 400 chars); notes and world lines filtered the
-    same way, trimmed to whole items within 120 / 150 words; no world in a room. Never throws.
-    `presentNames(db, locationId, sceneChannel?)`: active characters in that area, sorted. `EMPTY_MEMORY`.
+    same way, trimmed to whole items within 120 / 150 words; a room gets the world events too (it never writes
+    one). Never throws. `presentNames(db, locationId, sceneChannel?, alsoIds = [])`: active characters in that
+    area plus `alsoIds` (the event's own: `narrate()` passes the actor and `with`, `runDo` the actor — a departing
+    character has already moved), never an AI-blocked player's or a name `profileTextProblem` flags, sorted.
+    `EMPTY_MEMORY`.
   - `src/ai/recentLines.ts`: `promptFilter(db)` (the filters of `recentLinesFor`, which is gone), `forPrompt`;
     `repeatedOpening(line, earlier, keep, given)` (a distinctive adjacent pair in the first 6 words of the line
     and of one of the last 6), `repeatedLook(line, earlier, profiles, keep, given)` (a pair in a profile and in
@@ -1101,15 +1106,19 @@ the content-safety layer (§7c) before it is posted.
     freshDetail})`; `interpreterPrompt(scene, text, young, background?)` with `interpreterBackground({notes,
     lines})` after the scene. `narrate()` reads `memoryFor` before its readiness and budget checks (nothing awaits
     between them and the call) and `presentNames(locationId, sceneChannel)`; `runDo` reads it once before the
-    interpreter (notes + `lines.slice(-4)`) and gives the narrator all of it with `presentNames(locationId,
-    channelId)`; the pronoun-slip retry fires with lines or notes.
+    interpreter (notes + `lines.slice(-4)`) and again just before the narrator (review: lines posted during a
+    question or 👍, reports and blocks meanwhile), with `presentNames(locationId, channelId, [actor])`; the
+    pronoun-slip retry fires with lines or notes.
   - `src/ai/storyFold.ts`: `FOLD_EVERY` 6, `FOLD_BATCH` 12, `FOLDS_PER_DAY` 100, `FOLD_CAP_SHARE` 0.8;
     `foldPrompt(notes, lines, {room, language})` (JSON `{"notes", "world"}`; world always null in a room; the
-    rules above; `SAFETY_RULES`), `parseFold` (fences stripped, 8 bullets kept, numbers hidden, null over 120
-    words or malformed), `maybeFold(db, channel, {ai, now, room, language})` → 'folded' | 'skipped' | 'waiting' |
+    rules above; `SAFETY_RULES`), `parseFold` (fences stripped, 8 bullets kept, numbers hidden, trimmed to whole
+    bullets within 120 words; null when malformed or the first is over), `NOTES_MAX_CHARS` 1,500 (the check and the
+    GM form), `maybeFold(db, channel, {ai, now, room, language})` → 'folded' | 'skipped' | 'waiting' |
     'failed' | 'refused' (a lock per db and channel; the retry mark; the caps; `consumeNarrationBudget(db, now)`
-    without an actor; `checkAiOutput` on the notes (1,500 chars) and the world line (300, one line); a classifier
-    outage or an unscreenable line is technical; a GM save during the call wins; a null world keeps the old
+    without an actor; `checkAiOutput` on the notes (1,500 chars) and the world line (300, one line), both with the
+    server's `language` and `facts` = the lines, old notes and `characterNames`; no notes back when there were
+    some is technical; a refused world line drops only itself; a classifier outage or an unscreenable line is
+    technical; a GM save during the call wins; a null world keeps the old
     line; audit kind `story`, input "fold of N lines"), `foldLater(db, channel)` (fire and forget, from
     `rememberSceneLine` and `rememberPost`).
   - `src/discord/characterPostFlow.ts`: `RepostDeps.onReposted(id)` after 'reposted' (never in the way);
@@ -1119,8 +1128,10 @@ the content-safety layer (§7c) before it is posted.
   - `src/discord/storyAdmin.ts` + `/ai story`: `showStory(db, channel | null)`, `saveGmStory(db, channel,
     notesText, worldText, gmId, classifiers, now)` (≤ 8 points and 120 words; no world line for a room; the
     fold's checks; marks unfolded lines folded; both empty → clear), `clearStory(db, channel | null)`,
-    `storyEditModal`. `/ai story edit` replies with an Edit button opening the form (`awaitMessageComponent` →
-    `showModal` → `awaitModalSubmit`, as `/character`'s Edit); `clear` with no place asks a confirm.
+    `storyEditModal`, `answerStoryForm(form, save)` (defers first: the save runs the classifiers). `/ai story
+    edit` replies with an Edit button opening the form (`awaitMessageComponent` → `showModal` →
+    `awaitModalSubmit`, as `/character`'s Edit); `clear` with no place asks a confirm. A message's
+    `cleanContent` is what `rememberPost` keeps (mentions as names).
   - Paid check `src/story-check.ts` (`npm run story:check`; `--dry` makes no calls).
 - **The scene so far (2026-12-19).** `src/db/repositories/sceneLines.ts`:
   `recordSceneLine(db, {channelId, messageId, text, at})` (prunes, then INSERT OR
