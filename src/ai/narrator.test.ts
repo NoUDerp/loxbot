@@ -18,6 +18,8 @@ import {
 } from './narration.js';
 import { narrate, settingFor } from './narrator.js';
 import { recordSceneLine } from '../db/repositories/sceneLines.js';
+import { saveStoryNotes, setWorldEvent } from '../db/repositories/storyNotes.js';
+import { enterRoomPresence } from '../world/roomPresence.js';
 import { createRoom } from '../db/repositories/rooms.js';
 import { createSharedClient, type AiClients, type Completer } from './llmClient.js';
 import type { SafetyClassifier } from './safety/classifier.js';
@@ -733,6 +735,34 @@ describe('narrate — a gift (2026-12-21)', () => {
     await narrate(db, { ...gift, locationId: 'L', sceneChannel: 't-den' }, ai(c), NOW);
     expect(c.calls[0].user).toContain('A lamp gutters in the den.');
     expect(c.calls[0].user).not.toContain('a crowd gathers');
+  });
+
+  it('story memory (2026-12-27): the place\'s notes, other places\' world events and who is here, from memoryFor', async () => {
+    const db = both();
+    createPlayer(db, { userId: 'u3', characterName: 'Doran', species: 'human', locationId: 'elsewhere', now: 0 });
+    saveStoryNotes(db, 'L', ['Kes hid a map under the counter.'], 'ai', NOW - 1);
+    setWorldEvent(db, 'far', 'A brawl broke out at the bar.', NOW - 1);
+    setWorldEvent(db, 'L', 'Our own line.', NOW - 1);
+    const c = stub('Kestrel gives Ore to Vael.');
+    await narrate(db, { ...gift, locationId: 'L' }, ai(c), NOW);
+    expect(c.calls[0].user).toContain('- "Kes hid a map under the counter."');
+    expect(c.calls[0].user).toContain('- "A brawl broke out at the bar."');
+    expect(c.calls[0].user).not.toContain('Our own line');
+    expect(c.calls[0].user).toContain('Here now: Kestrel, Vael. Only they may act or react now');
+    expect(c.calls[0].system).toContain(SCENE_RULE);
+  });
+
+  it("story memory in a room: the room's notes, no world events, and those in the room", async () => {
+    const db = both();
+    createRoom(db, { threadId: 't-den', locationId: 'L', ownerId: 'u1', name: 'Den' });
+    enterRoomPresence(db, 'u1', 't-den', NOW - 5);
+    saveStoryNotes(db, 't-den', ['A lamp was knocked over.'], 'ai', NOW - 1);
+    setWorldEvent(db, 'far', 'A brawl broke out at the bar.', NOW - 1);
+    const c = stub('Kestrel gives Ore to Vael.');
+    await narrate(db, { ...gift, locationId: 'L', sceneChannel: 't-den' }, ai(c), NOW);
+    expect(c.calls[0].user).toContain('- "A lamp was knocked over."');
+    expect(c.calls[0].user).not.toContain('brawl');
+    expect(c.calls[0].user).toContain('Here now: Kestrel. Only they');
   });
 
   it("in a room's thread, the narrator is told it's a private room at the place, as /do's is", async () => {

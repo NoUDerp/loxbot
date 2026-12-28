@@ -36,7 +36,8 @@ import { ABILITY_WORDS, refusedReply, type DoMode } from './guide.js';
 import { clarifyQuestion, confirmCraft, confirmDrop, confirmVehicle, interpreterPrompt, narratorPrompt, optionLabel, TEMPLATES } from './prompts.js';
 import { sceneText, type DoScene } from './scene.js';
 import { cargoShipsFor, doTools, parseDoCall, type DoAction } from './tools.js';
-import { characterNames, FRESH_DETAIL_DEFAULT, placeNames, recentLinesFor, repeatedPhrase } from '../recentLines.js';
+import { characterNames, FRESH_DETAIL_DEFAULT, placeNames, repeatedPhrase } from '../recentLines.js';
+import { memoryFor, presentNames } from '../storyMemory.js';
 
 /**
  * A screened "how or why" (or roleplay summary) can be at most this long. The interpreter is asked for
@@ -282,7 +283,12 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   // A room the player's words name (paid check, 2026-12-18: hidden names left "go into the back office" a refusal):
   // code finds it, and the AI is told only that one is named, never the name.
   const namedRooms = scene.rooms.enterable.filter((r) => ownWords(input.text, r.name) !== null);
-  const prompt = interpreterPrompt(sceneText(scene) + (namedRooms.length ? `\n${ROOM_NAMED_LINE}` : ''), input.text, young);
+  // Story memory (2026-12-27): the place's story, read once for both AIs (a room's own, under its thread). The
+  // interpreter gets its notes and last 4 lines as background, so carrying on a scene isn't refused — never world
+  // events (the user chose this over the 2026-12-19 "never the interpreter"); the narrator gets it all.
+  const memory = await memoryFor(db, { channelId: scene.channelId, room: !!scene.room }, d.classifiers, now);
+  const prompt = interpreterPrompt(sceneText(scene) + (namedRooms.length ? `\n${ROOM_NAMED_LINE}` : ''), input.text, young,
+    { notes: memory.notes, lines: memory.lines.slice(-4) });
   const reply = await d.interpreter.withTools(prompt.system, prompt.user, doTools(scene), 'auto');
   const call = reply.calls[0];
   if (call) log.call = { name: call.name, args: call.raw.slice(0, 500) };
@@ -488,12 +494,12 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   // The player's own narration language, else the server's: chosen, never guessed from the text.
   const style = styleFor(db, { actorId: scene.userId });
   if (style.language) log.language = style.language;
-  // The scene so far (2026-12-19): this place's earlier lines, for the narrator only — never the interpreter,
-  // which picked the action above from the player's words and the scene alone.
-  // In a private room, the room's own lines (2026-12-20): they're kept under its thread.
-  const earlier = recentLinesFor(db, scene.channelId, now);
+  // Story memory (2026-12-27; the scene so far, 2026-12-19): the place's recent lines, notes and world events, and
+  // who is really here. The repeat checks compare with the narration among the lines, never players' posts.
+  const earlier = memory.narration;
+  const here = presentNames(db, scene.locationId, scene.channelId);
   const np = narratorPrompt(d.voice, scene, facts, manner, loreForPrompt(db), profiles, young, style,
-    { lines: earlier, freshDetail: d.freshDetail ?? FRESH_DETAIL_DEFAULT });
+    { story: { lines: memory.lines, notes: memory.notes, world: memory.world, here }, freshDetail: d.freshDetail ?? FRESH_DETAIL_DEFAULT });
   const ask = async (user: string) => (d.narrator.detailed
     ? await d.narrator.detailed(np.system, user)
     : { text: await d.narrator(np.system, user), moderated: false });
@@ -552,7 +558,7 @@ export async function runDo(d: RunDoDeps): Promise<DoResult> {
   // /do that doesn't name them; the pronoun check then made 10 lines in 180 plain (the re-check, 2026-12-19). Such a
   // line gets one retry asking for only the event's characters; the retry must pass every check, or the plain
   // line, as before. A call like any other for the cap and the daily share; it takes the place of the other retries.
-  const slip = 'reasons' in checked && earlier.length > 0 ? /^pronoun \("(.+)"\) nobody gave$/.exec(checked.reasons[0] ?? '')?.[1] : undefined;
+  const slip = 'reasons' in checked && memory.lines.length + memory.notes.length > 0 ? /^pronoun \("(.+)"\) nobody gave$/.exec(checked.reasons[0] ?? '')?.[1] : undefined;
   let othersRetried = false;
   if (slip) {
     const again = !hitsBaseline(res.text) && !hitsServerTerm(db, res.text)

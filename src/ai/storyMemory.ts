@@ -1,4 +1,7 @@
+import { listActivePlayersAt } from '../db/repositories/players.js';
+import { getRoom } from '../db/repositories/rooms.js';
 import { newestSceneRows, setScreened, type SceneRow } from '../db/repositories/sceneLines.js';
+import { currentRoom } from '../world/roomPresence.js';
 import { getStoryNotes, worldEventsExcept } from '../db/repositories/storyNotes.js';
 import type { Db } from '../types.js';
 import { getSceneLineCount } from './narration.js';
@@ -98,4 +101,17 @@ export async function memoryFor(
     console.warn('Story memory not read:', err);
     return EMPTY_MEMORY;
   }
+}
+
+/**
+ * Who is really here (story memory, 2026-12-27: the absent character): the active characters at the place, in that
+ * room when the channel is a room's thread, else in its main area. Sorted by name.
+ */
+export function presentNames(db: Db, locationId: string, sceneChannel?: string): string[] {
+  const area = sceneChannel && getRoom(db, sceneChannel) ? sceneChannel : null;
+  return listActivePlayersAt(db, locationId)
+    .filter((p) => (currentRoom(db, p.user_id)?.thread_id ?? null) === area)
+    .map((p) => p.character_name)
+    .filter((n): n is string => !!n?.trim())
+    .sort((a, b) => a.localeCompare(b));
 }

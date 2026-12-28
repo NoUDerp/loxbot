@@ -5,7 +5,11 @@ import { createPlayer, setCharacterProfile } from '../db/repositories/players.js
 import { recordSceneLine } from '../db/repositories/sceneLines.js';
 import { addServerTerm } from './safety/blocklist.js';
 import { setAiBlocked, setSceneLineCount } from './narration.js';
-import { SCENE_LINE_MAX_CHARS, characterNames, placeNames, recentLinesFor, repeatedPhrase } from './recentLines.js';
+import { SCENE_LINE_MAX_CHARS, characterNames, placeNames, repeatedPhrase } from './recentLines.js';
+import { memoryFor } from './storyMemory.js';
+
+/** Story memory (2026-12-27): `memoryFor` took over from recentLinesFor; its recent lines, as these tests know them. */
+const recentLinesFor = async (db: Database.Database, channelId: string, now: number) => (await memoryFor(db, { channelId, room: false }, [], now)).lines;
 
 const fresh = () => {
   const db = new Database(':memory:');
@@ -17,71 +21,71 @@ const add = (db: ReturnType<typeof fresh>, texts: string[]) =>
   texts.forEach((text, i) => recordSceneLine(db, { channelId: 'port', messageId: `m${i}`, text, at: NOW - 60_000 + i }));
 
 /** The scene so far (2026-12-19): what the narrator is given, and when its line repeats one of them. */
-describe('recentLinesFor', () => {
-  it("gives the place's last lines, as many as the setting says; none at 0", () => {
+describe('recentLinesFor', async () => {
+  it("gives the place's last lines, as many as the setting says; none at 0", async () => {
     const db = fresh();
     add(db, ['one', 'two', 'three', 'four', 'five', 'six']);
     setSceneLineCount(db, 5);
-    expect(recentLinesFor(db, 'port', NOW)).toEqual(['two', 'three', 'four', 'five', 'six']);
+    expect((await recentLinesFor(db, 'port', NOW))).toEqual(['two', 'three', 'four', 'five', 'six']);
     setSceneLineCount(db, 2);
-    expect(recentLinesFor(db, 'port', NOW)).toEqual(['five', 'six']);
+    expect((await recentLinesFor(db, 'port', NOW))).toEqual(['five', 'six']);
     setSceneLineCount(db, 0);
-    expect(recentLinesFor(db, 'port', NOW)).toEqual([]);
+    expect((await recentLinesFor(db, 'port', NOW))).toEqual([]);
   });
 
-  it('hides numbers, so the number check never stops a line for one carried from an earlier line (paid check, 2026-12-19)', () => {
+  it('hides numbers, so the number check never stops a line for one carried from an earlier line (paid check, 2026-12-19)', async () => {
     const db = fresh();
     add(db, ['Vael points at pad 3 and laughs.', 'A pouch of 1,500 credits changes hands.', "Landing Port 36's lamps hum.", '３番の発着場に雨が降る。', 'The ½ moon rises.']);
-    expect(recentLinesFor(db, 'port', NOW)).toEqual(['Vael points at pad and laughs.', 'A pouch of credits changes hands.', "Landing Port's lamps hum.", '番の発着場に雨が降る。', 'The moon rises.']);
+    expect((await recentLinesFor(db, 'port', NOW))).toEqual(['Vael points at pad and laughs.', 'A pouch of credits changes hands.', "Landing Port's lamps hum.", '番の発着場に雨が降る。', 'The moon rises.']);
   });
 
-  it('runs the filters on the line as the narrator would see it, numbers hidden, too (review)', () => {
+  it('runs the filters on the line as the narrator would see it, numbers hidden, too (review)', async () => {
     const db = fresh();
     createPlayer(db, { userId: 'u1', characterName: 'Kael Voss', species: 'human', locationId: 'port', now: 0 });
     setAiBlocked(db, 'u1', true);
     addServerTerm(db, 'grimtune');
     add(db, ['A grim7tune plays.', 'Ka3el waves.', 'The rain falls.']);
-    expect(recentLinesFor(db, 'port', NOW)).toEqual(['The rain falls.']);
+    expect((await recentLinesFor(db, 'port', NOW))).toEqual(['The rain falls.']);
   });
 
-  it("drops a line that now hits a blocked word, or names the character of a player who is now AI-blocked", () => {
+  it("drops a line that now hits a blocked word, or names the character of a player who is now AI-blocked", async () => {
     const db = fresh();
     createPlayer(db, { userId: 'u1', characterName: 'Kael Voss', species: 'human', locationId: 'port', now: 0 });
     add(db, ['Kael Voss waves.', 'Mira hums a grimtune.', 'Mira laughs.', 'Kael nods.', 'Kaelin nods.', 'The voss tide rolls in.']);
     addServerTerm(db, 'grimtune');
     setAiBlocked(db, 'u1', true);
     // Any word of the name counts (review): "Kael" alone. A word inside another ("Kaelin") doesn't; "voss" alone does.
-    expect(recentLinesFor(db, 'port', NOW)).toEqual(['Mira laughs.', 'Kaelin nods.']);
+    expect((await recentLinesFor(db, 'port', NOW))).toEqual(['Mira laughs.', 'Kaelin nods.']);
   });
 
-  it("doesn't drop every line for a common word in a blocked name (\"Mara the Red\")", () => {
+  it("doesn't drop every line for a common word in a blocked name (\"Mara the Red\")", async () => {
     const db = fresh();
     createPlayer(db, { userId: 'u2', characterName: 'Mara the Red', species: 'human', locationId: 'port', now: 0 });
     setAiBlocked(db, 'u2', true);
     add(db, ['The rain falls.', 'Red laughs at the crew.', 'Mara waves.', 'The crew waits for the shuttle.']);
-    expect(recentLinesFor(db, 'port', NOW)).toEqual(['The rain falls.', 'The crew waits for the shuttle.']);
+    expect((await recentLinesFor(db, 'port', NOW))).toEqual(['The rain falls.', 'The crew waits for the shuttle.']);
   });
 
-  it('filters before counting, so older clean lines fill the places of dropped ones (review)', () => {
+  it('filters before counting, so older clean lines fill the places of dropped ones (review)', async () => {
     const db = fresh();
     addServerTerm(db, 'grimtune');
     add(db, ['old one', 'old two', ...Array.from({ length: 5 }, (_, i) => `grimtune ${i}`)]);
-    expect(recentLinesFor(db, 'port', NOW)).toEqual(['old one', 'old two']);
+    expect((await recentLinesFor(db, 'port', NOW))).toEqual(['old one', 'old two']);
   });
 
-  it("drops a line with romance in it that names a character whose profile now says they're under 18 (review)", () => {
+  it("drops a line with romance in it that names a character whose profile now says they're under 18 (review)", async () => {
     const db = fresh();
     createPlayer(db, { userId: 'pip', characterName: 'Pip', species: 'human', locationId: 'port', now: 0 });
     add(db, ['Vael kisses Pip by the railing.', 'Pip waves at Vael.', 'Vael kisses Mira.']);
-    expect(recentLinesFor(db, 'port', NOW)).toHaveLength(3);
+    expect((await recentLinesFor(db, 'port', NOW))).toHaveLength(3);
     setCharacterProfile(db, 'pip', { bio: 'Pip is 15 and new to the port.' });
-    expect(recentLinesFor(db, 'port', NOW)).toEqual(['Pip waves at Vael.', 'Vael kisses Mira.']);
+    expect((await recentLinesFor(db, 'port', NOW))).toEqual(['Pip waves at Vael.', 'Vael kisses Mira.']);
   });
 
-  it(`clips a long line to ${400} characters at a word`, () => {
+  it(`clips a long line to ${400} characters at a word`, async () => {
     const db = fresh();
     add(db, [`${'word '.repeat(120)}end`]);
-    const [line] = recentLinesFor(db, 'port', NOW);
+    const [line] = await recentLinesFor(db, 'port', NOW);
     expect(SCENE_LINE_MAX_CHARS).toBe(400);
     expect(line!.length).toBeLessThanOrEqual(400);
     expect(line).toMatch(/word…$/);

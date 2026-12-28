@@ -31,6 +31,7 @@ import { markWanted } from '../../world/law.js';
 import { setRecipe } from '../../db/repositories/recipes.js';
 import { setRecipeItem } from '../../db/repositories/recipeItems.js';
 import { recordSceneLine } from '../../db/repositories/sceneLines.js';
+import { saveStoryNotes, setWorldEvent } from '../../db/repositories/storyNotes.js';
 
 /** UNSAFE (hate) about "forbidden", UNSAFE (gore) about "gory"; null (an outage) about "outage". */
 const classifier = (seen: string[] = []): SafetyClassifier => ({
@@ -1212,7 +1213,7 @@ describe('runDo — the scene so far (2026-12-19)', () => {
   const repeating = 'Kestrel drinks a Water Flask as the damp salt air of the docking bay hangs heavy.';
   const fresh = 'Kestrel drinks a Water Flask, the cool water easing a dry throat.';
 
-  it('gives the narrator the earlier lines and the rule; the interpreter never sees them', async () => {
+  it('gives the narrator the earlier lines and the rule; the interpreter gets the last ones as background (story memory, 2026-12-27)', async () => {
     const i = interpreter('consume', { item: 'Water Flask', verb: 'drink' });
     const n = narrations(fresh);
     const { db, deps } = setup({ interpreter: i.c, narrator: n.c, freshDetail: true });
@@ -1221,8 +1222,9 @@ describe('runDo — the scene so far (2026-12-19)', () => {
     expect(n.seen[0]!.system).toContain(SCENE_RULE);
     expect(n.seen[0]!.user).toContain(sceneBlock(['Rain hammers the walkway.', 'A crane groans overhead.']));
     expect(n.seen[0]!.system).toContain("only detail the earlier lines haven't already given");
-    expect(JSON.stringify(i.seen)).not.toContain('Rain hammers');
-    expect(JSON.stringify(i.seen)).not.toContain('crane groans');
+    // The 2026-12-19 rule "never the interpreter" was reversed by the user's choice (story memory): background only.
+    expect(i.seen[0]!.user).toContain('Last lines here:\n- "Rain hammers the walkway."\n- "A crane groans overhead."');
+    expect(i.seen[0]!.system).not.toContain('Rain hammers');
   });
 
   it('without fresh detail (the default since the paid check), only the lines and the rule; at 0, nothing', async () => {
@@ -1538,5 +1540,26 @@ describe('a person named who isn\'t here (2026-12-21: "give <name> 100 credits" 
 
   it('never names anyone: the same words as /give, so no spelling turns up a name (review)', () => {
     expect(TEMPLATES.notHere).toBe("They aren't here with you.");
+  });
+});
+
+describe('story memory in /do (2026-12-27)', () => {
+  it('the interpreter gets the notes and the last 4 lines, never world events; the narrator gets all three and who is here', async () => {
+    const i = interpreter('consume', { item: 'Water Flask', verb: 'drink' });
+    const n = narrator('Kestrel drinks a Water Flask, the cool water easing the dust of the walk.');
+    const { db, deps } = setup({ interpreter: i.c, narrator: n.c });
+    saveStoryNotes(db, 'main-complex', ['Kes hid a map under the counter.'], 'ai', NOW - 1);
+    setWorldEvent(db, 'refinery', 'A brawl broke out at the refinery.', NOW - 1);
+    for (let k = 0; k < 6; k++) recordSceneLine(db, { channelId: 'main-complex', messageId: `story-${k}`, text: `Line ${'abcdef'[k]} here.`, at: NOW - 1000 + k });
+    await runDo(deps);
+    const iu = i.seen[0].user;
+    expect(iu).toContain('- "Kes hid a map under the counter."');
+    expect(iu).toContain('Last lines here:\n- "Line c here."\n- "Line d here."\n- "Line e here."\n- "Line f here."');
+    expect(iu).not.toContain('Line b here');
+    expect(iu).not.toContain('brawl');
+    const nu = n.seen[0].user;
+    expect(nu).toContain('- "A brawl broke out at the refinery."');
+    expect(nu).toContain('- "Kes hid a map under the counter."');
+    expect(nu).toMatch(/Here now: [^\n]*Kestrel/);
   });
 });

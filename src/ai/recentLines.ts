@@ -1,6 +1,5 @@
 import type { Db } from '../types.js';
-import { newestSceneRows } from '../db/repositories/sceneLines.js';
-import { getAiBlockedPlayers, getSceneLineCount } from './narration.js';
+import { getAiBlockedPlayers } from './narration.js';
 import { isYoung } from './profile.js';
 import { profileTextProblem } from './safety/blocklist.js';
 import { romanceWord } from './young.js';
@@ -64,15 +63,6 @@ export function promptFilter(db: Db): (text: string) => boolean {
 
 /** A line as a prompt shows it: numbers hidden, clipped to 400 characters. */
 export const forPrompt = (line: string): string => clip(hideNumbers(line));
-
-/** Until Task 4 of the story memory plan moves its callers to `memoryFor`: the same recent lines, unscreened ones left out. */
-export function recentLinesFor(db: Db, channelId: string, now: number): string[] {
-  void now;
-  const n = getSceneLineCount(db);
-  if (n === 0) return [];
-  const ok = promptFilter(db);
-  return newestSceneRows(db, channelId, n + 8).filter((r) => (r.kind === 'narration' || r.screened === 'ok') && ok(r.text)).slice(-n).map((r) => forPrompt(r.text));
-}
 
 /**
  * A line with its numbers taken out, with the space before each ("pad 3 and" → "pad and", "1,500 credits" →
