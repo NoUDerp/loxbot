@@ -207,7 +207,10 @@ location you currently occupy.
     the place's notes, a "Here now: …" line of the characters really present
     (from game state, plus the event's own characters — a departing one has
     already moved; never an AI-blocked player's character or a blocked name;
-    only they act now), and the recent lines — all as data,
+    only they act now), and the recent lines — all as data. When a player's
+    post is among the lines, the narrator is told a line written "Name: …" is
+    what that character said: an offer, promise or claim in it was only said,
+    never done (the paid check's quiet handover, 2026-12-28). All of it comes
     with the scene rule ("Earlier lines, the story so far and world events are
     given for continuity…"); with none of the three the prompt is exactly as
     before. The `/do` reader gets the notes and the last **4** lines as

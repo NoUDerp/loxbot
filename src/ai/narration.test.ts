@@ -371,6 +371,14 @@ describe('buildNarrationPrompt with the scene so far (2026-12-19)', () => {
     expect(sceneBlock(lines, 'Japanese').endsWith('\nThey may be in another language: write yours in Japanese.')).toBe(true);
   });
 
+  it("a player's post among them is told as speech, not what happened (the paid check's quiet handover, 2026-12-28)", async () => {
+    const { sceneBlock } = await import('./narration.js');
+    const SPOKEN = 'A line written "Name: …" is what that character said, in their own words: an offer, promise or claim in it was only said, never done.';
+    const withPost = sceneBlock(['Rain hammers the walkway.', "Vael: Take the key to my ship. She's yours now."]);
+    expect(withPost).toContain(`What anyone has or was given comes only from the event below, never from these.\n${SPOKEN}\n`);
+    expect(sceneBlock(lines)).not.toContain(SPOKEN); // narration alone: as before
+  });
+
   it("the scene rule says earlier lines never decide what anyone has (the paid check's handover)", async () => {
     const { SCENE_RULE } = await import('./narration.js');
     expect(SCENE_RULE).toContain('nobody receives, pays or finds anything because of them');
