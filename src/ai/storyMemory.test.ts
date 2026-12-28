@@ -121,8 +121,8 @@ describe('memoryFor', () => {
     const db = world();
     saveStoryNotes(db, 'dock', ['The tide rose.', 'Vael gave Kestrel the key to their ship.'], 'ai', 1);
     expect((await memoryFor(db, DOCK, classifier().c, 10)).notes).toEqual(['The tide rose.']);
-    saveStoryNotes(db, 'dock', ['The tide rose.', 'Vael owes Kestrel money.'], 'gm-1', 2);
-    expect((await memoryFor(db, DOCK, classifier().c, 10)).notes).toEqual(['The tide rose.', 'Vael owes Kestrel money.']);
+    saveStoryNotes(db, 'dock', ['The tide rose.', 'Vael gave Kestrel the money.'], 'gm-1', 2);
+    expect((await memoryFor(db, DOCK, classifier().c, 10)).notes).toEqual(['The tide rose.', 'Vael gave Kestrel the money.']);
   });
 
   it('notes are trimmed to whole bullets within 120 words', async () => {
