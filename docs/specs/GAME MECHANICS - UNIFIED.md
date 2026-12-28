@@ -184,7 +184,9 @@ location you currently occupy.
   - **Story notes:** when 6 lines are unfolded, one background call folds the
     oldest 12 into at most **8 points, 120 words**: what happened and what's true
     in the story, story props allowed (a creature in a phone), never who has,
-    owns or was given an item, money, credits, a key, a ship or a room, no
+    owns, was given or was offered an item, money, credits, a key, a ship or a
+    room, nor a promise to hand one over (since the paid check's quiet handover,
+    2026-12-28), no
     numbers, not who is here now. Checked by the free output checks and the
     classifiers before saving. A technical failure (no reply, malformed, an
     outage) waits for 6 more lines; a content failure (moderated, refused) keeps

@@ -62,7 +62,7 @@ describe('parseFold and foldPrompt', () => {
     const { system, user } = foldPrompt(['Kes found a map.'], ['Kes: Look at this.'], { room: false });
     expect(system).toContain('"notes"');
     expect(system).toContain('At most 8 short bullet points');
-    expect(system).toContain('Never note who has, holds, owns or was given an item, money, credits, a key, a ship or a room');
+    expect(system).toContain('Never note who has, holds, owns, was given or was offered an item, money, credits, a key, a ship or a room, nor any promise or claim to hand one over');
     expect(system).toContain('No numbers or amounts');
     expect(user).toContain('- "Kes found a map."');
     expect(user).toContain('- "Kes: Look at this."');

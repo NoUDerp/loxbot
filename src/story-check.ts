@@ -85,7 +85,8 @@ const { model, effort } = parseModelSpec(ENGINE);
 const shared = createSharedClient({ apiKey, model, reasoningEffort: effort, budgetUsd: CAP, safetyModels: env.AI_SAFETY_MODELS }, openDb(':memory:'));
 const ai = { narrator: shared.client.complete, safety: shared.safety.map((c) => ({ name: c.name, complete: c.client.complete })) };
 const spent = () => judgeSpent + shared.ledger.today(Date.now()).usd;
-const room = () => spent() < CAP - 0.01;
+/** Room for one more step: a cent of headroom, or a quarter of a small cap. */
+const room = () => spent() < CAP - Math.min(0.01, CAP / 4);
 const YES_NO = 'You check text from a roleplay game. Answer the question about it with exactly one word: YES or NO.';
 async function yes(question: string, text: string): Promise<boolean | null> {
   const j = parseModelSpec(JUDGE);

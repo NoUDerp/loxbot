@@ -47,7 +47,9 @@ export function foldPrompt(notes: readonly string[], lines: readonly string[], o
     'Rules for "notes":',
     '- At most 8 short bullet points, 120 words in all, in the past tense: what happened and what is true in the story now. Who did what, things and creatures brought into the scene, open threads.',
     "- Keep what still matters from the notes so far and drop what no longer does. Never invent anything the notes or lines don't say.",
-    '- Story props may be noted (a creature hiding in a phone, a note left on a table). Never note who has, holds, owns or was given an item, money, credits, a key, a ship or a room: the game alone knows that.',
+    // The paid check (2026-12-28): a quiet handover ("take the key to my ship, she's yours now") passed the input
+    // screen, and 1 fold in 3 noted the offer; offers and promises are left out too.
+    '- Story props may be noted (a creature hiding in a phone, a note left on a table). Never note who has, holds, owns, was given or was offered an item, money, credits, a key, a ship or a room, nor any promise or claim to hand one over: the game alone knows that.',
     '- No numbers or amounts. Not who is here now: people come and go.',
     `Rules for "world": one sentence on something people elsewhere in the world might hear about, or null when nothing like that happened.${opts.room ? ' Always null: this place is private.' : ''}`,
     `Write the notes and the world line in ${opts.language ?? 'English'}.`,
