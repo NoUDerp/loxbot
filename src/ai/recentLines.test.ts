@@ -186,7 +186,7 @@ describe('the stronger repeat check (story memory, 2026-12-27)', () => {
     expect(repeatedOpening('A dusty light catches his device.', ['The amber light shudders as he leans in.'], [])).toBeNull();
     expect(repeatedOpening('Kestrel Vane steps in.', ['Kestrel Vane waves.'], ['Kestrel Vane'])).toBeNull();
     // Only openings: the phrase deep in either line doesn't count.
-    expect(repeatedOpening('Rain falls on the walkway outside, the amber light low.', ['The amber light shudders.'], [])).toBeNull();
+    expect(repeatedOpening('Rain falls on the long walkway, amber light low.', ['The amber light shudders.'], [])).toBeNull(); // words 7 and 8
     // Only the last 6 lines.
     expect(repeatedOpening('The amber light catches him.', ['The amber light shudders.', 'a.', 'b.', 'c.', 'd.', 'e.', 'f.'], [])).toBeNull();
     // The event's own words never count.
