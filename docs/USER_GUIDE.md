@@ -552,12 +552,15 @@ detail of a long `/do` makes it into the line.
   - the shuttle: "🚀 Shuttle → Landing Port 36 · 2 aboard" as it leaves,
     "🛬 Shuttle from Main Port · Kes, Vael" as it lands;
   - a harvest ending: "⛏️ Kestrel finishes mining · 3× Ferrite Ore";
-  - deaths and the law: "💀 Kestrel is slain by a Rock Mite", "🚨 Kes is
-    caught robbing Vael · Kes is now wanted", "⚖️ Kes accuses Vael · Vael is
-    now wanted", "⚖️ Kes apprehends Vael";
+  - deaths and the law: "💀 Kestrel is slain by a Rock Mite · their remains
+    stay here" (in a ruin, "slain at the …"), "🚨 Kes is caught robbing Vael ·
+    Kes is now wanted", "⚖️ Kes accuses Vael · Vael is now wanted", "⚖️ Kes
+    apprehends Vael · their remains stay here";
+  - a trade: "🔄 Kes ⇄ Vael · 2× Ore for 1× Lamp";
   - the weather: "🌧️ Weather → Rain".
 
-  The harvest, death and law posts ping the people they're about, as before.
+  A harvest's end and a death ping that player; a caught theft and an
+  accusation ping both people; an arrest pings the one who made it.
 
   The story is below. When there's none (the narration failed a check, or
   narration is off), a plain sentence is there instead: "*Kestrel hands some
@@ -711,8 +714,9 @@ and each player can turn it off for themselves.
 - **The AI log:** every AI exchange is kept for 30 days for the server's GMs,
   as a record if something is reported.
 - **Story memory:** the newest 50 lines of each place are kept: the
-  narration, and, while your **Post as character** switch is on, the text of
-  your reposted posts. A line whose message is deleted or 🚩 reported is
+  narration (the game's own notices too: shuttles, deaths, the law and the
+  weather, but not a harvest's end), and, while your **Post as character**
+  switch is on, the text of your reposted posts. A line whose message is deleted or 🚩 reported is
   forgotten at once, and your own lines go when you start over or leave. The
   story notes and world events are kept until a GM clears them, and may name
   characters and places. All of it is sent to the AI provider with narration.

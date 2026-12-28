@@ -105,7 +105,10 @@ describe('icons on every post that changes something (2026-12-28)', () => {
   it('the shuttle: leaving, in flight, landing', () => {
     expect(summarize.shuttleDeparts('Landing Port 36', 2)).toBe('🚀 Shuttle → Landing Port 36 · 2 aboard');
     expect(summarize.shuttleDeparts('Landing Port 36', 1)).toBe('🚀 Shuttle → Landing Port 36 · 1 aboard');
-    expect(summarize.shuttleInFlight('Landing Port 36', 120_000)).toBe('🚀 Shuttle → Landing Port 36 · lands in 2 min');
+    // As the line under it counts (review: "2 min" over "arriving in 90s"): seconds under 5 minutes.
+    expect(summarize.shuttleInFlight('Landing Port 36', 90_000)).toBe('🚀 Shuttle → Landing Port 36 · lands in 90s');
+    expect(summarize.shuttleInFlight('Landing Port 36', 299_000)).toBe('🚀 Shuttle → Landing Port 36 · lands in 299s');
+    expect(summarize.shuttleInFlight('Landing Port 36', 600_000)).toBe('🚀 Shuttle → Landing Port 36 · lands in 10 min');
     expect(summarize.shuttleInFlight('Landing Port 36', 45_000)).toBe('🚀 Shuttle → Landing Port 36 · lands in 45s');
     expect(summarize.shuttleArrives('Main Port', ['Kes', 'Vael'])).toBe('🛬 Shuttle from Main Port · Kes, Vael');
     const many = summarize.shuttleArrives('Main Port', Array.from({ length: 40 }, (_, i) => `Passenger ${'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN'[i]}`));

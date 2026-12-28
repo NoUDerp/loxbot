@@ -94,6 +94,18 @@ describe('memoryFor', () => {
     expect(m.notes).toEqual(['The tide rose.']);
   });
 
+  it("an AI-blocked player's name is caught as the cards write it, escaped (review, 2026-12-28)", async () => {
+    const db = world();
+    createPlayer(db, { userId: 'u-mar', characterName: 'Mar*row', species: 'human', locationId: 'dock', now: 0 });
+    createPlayer(db, { userId: 'u-kv', characterName: 'Kes_Vael', species: 'human', locationId: 'dock', now: 0 });
+    line(db, '*Mar\\*row is slain by Rock Mite. Their corpse remains.*', 1);
+    line(db, '*Kes\\_Vael finishes mining and collects 3 Ore.*', 2);
+    line(db, 'The lamps hum.', 3);
+    setAiBlocked(db, 'u-mar', true);
+    setAiBlocked(db, 'u-kv', true);
+    expect((await memoryFor(db, DOCK, classifier().c, 10)).lines).toEqual(['The lamps hum.']);
+  });
+
   it('hides numbers and clips to 400 in lines, notes and world', async () => {
     const db = world();
     line(db, `Marrow pays 300 credits. ${'long '.repeat(120)}`, 1);

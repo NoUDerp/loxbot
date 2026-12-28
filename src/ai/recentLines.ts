@@ -1,5 +1,6 @@
 import type { Db } from '../types.js';
 import { getAiBlockedPlayers } from './narration.js';
+import { plainName } from '../lib/plainName.js';
 import { isYoung } from './profile.js';
 import { profileTextProblem } from './safety/blocklist.js';
 import { romanceWord } from './young.js';
@@ -54,9 +55,11 @@ const nameForms = (name: string) => {
 export function promptFilter(db: Db): (text: string) => boolean {
   const players = db.prepare('SELECT user_id AS id, character_name AS name FROM players').all() as { id: string; name: string | null }[];
   const blockedIds = new Set(getAiBlockedPlayers(db));
-  const blocked = players.filter((p) => blockedIds.has(p.id) && p.name?.trim()).flatMap((p) => nameForms(p.name!));
+  // As typed and as the game's own lines write it, escaped (review, 2026-12-28: a card's "Mar\\*row").
+  const forms = (name: string) => [...new Set([...nameForms(name), ...nameForms(plainName(name))])];
+  const blocked = players.filter((p) => blockedIds.has(p.id) && p.name?.trim()).flatMap((p) => forms(p.name!));
   const youngIn = (line: string) => romanceWord(line) !== null
-    && players.some((p) => !!p.name?.trim() && namedIn(line, p.name) && isYoung(db, p.id));
+    && players.some((p) => !!p.name?.trim() && forms(p.name).some((f) => namedIn(line, f)) && isYoung(db, p.id));
   const clean = (line: string) => !profileTextProblem(db, line) && !blocked.some((name) => namedIn(line, name)) && !youngIn(line);
   return (text) => clean(text) && clean(hideNumbers(text));
 }

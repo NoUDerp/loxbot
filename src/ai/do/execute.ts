@@ -553,7 +553,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       const ruin = the(action.ruin);
       if (out.outcome === 'rejected') return { ok: false, privateReply: out.reason };
       if (out.outcome === 'died') {
-        await applyEncounterDeath(ctx.movement, userId, out, action.ruin);
+        await applyEncounterDeath(ctx.movement, userId, out, action.ruin, 'ruin');
         return { ok: true, privateReply: 'You are slain. You awaken at the respawn point — your corpse lies where you fell.' };
       }
       if (out.outcome === 'escaped') {

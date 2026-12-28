@@ -78,6 +78,8 @@ export interface NarrationExtras {
    * given to the narrator.
    */
   summary?: string;
+  /** False: not kept for story memory (2026-12-28: a mining or gathering end, review). */
+  remember?: boolean;
 }
 
 const pingList = (ping: NarrationExtras['ping']): string[] => (ping === undefined ? [] : typeof ping === 'string' ? [ping] : [...ping]);
@@ -116,7 +118,7 @@ export async function sendNarration<C extends { send(options: never): Promise<un
   if (canEmbed(channel)) {
     try {
       const card = await send(narrationPayload(db, text, opts));
-      rememberSceneLine(db, card, text);
+      if (opts.remember !== false) rememberSceneLine(db, card, text);
       return card;
     } catch (err) {
       console.warn('Narration card refused; sending the plain line:', err);
@@ -124,7 +126,7 @@ export async function sendNarration<C extends { send(options: never): Promise<un
   }
   const plain = aiWrittenMessage(db, shown);
   const signed = await send(pinged(pings.length ? { ...plain, content: `${mentions(pings)} ${plain.content}` } : plain)).catch(() => null);
-  if (signed) rememberSceneLine(db, signed, text);
+  if (signed && opts.remember !== false) rememberSceneLine(db, signed, text);
   return signed;
 }
 

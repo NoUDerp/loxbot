@@ -15,7 +15,11 @@ import { runReactionPrompt, type PromptMessage } from './reactionPrompt.js';
 import { roomHooks } from './roomFlow.js';
 import { setMemberWantedRole } from './wantedRole.js';
 
-/** A law line as a card (2026-12-28): the line, its icon line, and whom to ping (those the old line @mentioned). */
+/**
+ * A law line as a card (2026-12-28): the line, its icon line, and whom to ping (those the old line @mentioned). A
+ * status ("now wanted") is only in the icon line, never the line, which story memory keeps: a status changes (a
+ * fine paid, it expires) and the memory wouldn't (review).
+ */
 export interface LawCard {
   text: string;
   summary: string;
@@ -63,7 +67,7 @@ export async function afterAccuse(
   await s.setWantedRole(targetId, true);
   const accuser = nameOf(db, accuserId);
   const target = nameOf(db, targetId);
-  await post({ text: `*${plainName(accuser)} accuses ${plainName(target)}. They are now wanted.*`, summary: summarize.accuse(accuser, target), pings: [accuserId, targetId] });
+  await post({ text: `*${plainName(accuser)} accuses ${plainName(target)}.*`, summary: summarize.accuse(accuser, target), pings: [accuserId, targetId] });
   await s.modFeed(`📣 Report: ${feedWho(db, accuserId)} accuses ${feedWho(db, targetId)}${feedWhere(locationId)} — now wanted.`);
 }
 

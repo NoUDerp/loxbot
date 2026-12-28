@@ -99,6 +99,11 @@ describe('/trade follows the room', () => {
     await trade.execute(r.interaction);
     expect(prompt.askYesNo).toHaveBeenCalledTimes(1);
     expect(r.last()).toBe('Trade complete: <@u1> ↔ <@u2>.');
+    // The public result is a card with its icon line, pinging no one (2026-12-28, review).
+    expect(r.followUp).toHaveBeenCalledWith(expect.objectContaining({
+      allowedMentions: { parse: [] },
+      embeds: [expect.objectContaining({ description: expect.stringMatching(/^\*\*🔄 .+ ⇄ .+ · \d+× .+ for \d+× .+\*\*\nTrade complete: <@u1> ↔ <@u2>\.$/) })],
+    }));
   });
 
   it('refuses someone in another area before any question is posted', async () => {

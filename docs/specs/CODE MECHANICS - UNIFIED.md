@@ -1080,7 +1080,13 @@ the content-safety layer (§7c) before it is posted.
   - `LawSinks.post(channelId, LawCard {text, summary, pings})` sends a card (`afterCaughtStealing` pings both,
     `afterAccuse` both, `afterApprehend` the apprehender, and posts through the sink instead of
     `movement.announce`). `/accuse`'s follow-up sends `narrationPayload`.
-  - `weatherDisplay.announceChange` passes `weather`.
+  - `weatherDisplay.announceChange` passes `weather`. `/trade`'s done result is `narrationPayload` with
+    `summarize.trade` (no pings); a failed one stays plain.
+  - Review follow-ups: `applyEncounterDeath(…, by = 'creature' | 'ruin')` posts before `revokeView` (the ping
+    reaches them); a ruin reads `slainAt` ("slain at the …"). `shuttleInFlight` counts seconds under 5 minutes,
+    then floors minutes. The accusation card's line has no status ("now wanted" is only in the icon line, which
+    story memory never keeps). `NarrationExtras.remember: false` skips the scene line; `miningDeps` sets it.
+    `promptFilter` matches each name as typed and as `plainName` escapes it (a card's "Mar\\*row").
   - `NarrationExtras.ping` takes one id or a list: each is mentioned above the card, and only they may be pinged.
     `narrationPayload(db, text, extras)` builds the card message for any sender.
   `narrationFor` deletes it from the hint before `narrate`: the narrator never

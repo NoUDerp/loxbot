@@ -10,7 +10,8 @@ export function buildMiningDeps(client: Client, db: Db): MiningDeps {
     async announce(channelId, message, extras) {
       const channel = await client.channels.fetch(channelId).catch(() => null);
       if (channel && 'isSendable' in channel && channel.isSendable()) {
-        await sendNarration(channel, deps.db, message, extras ?? {});
+        // Not kept for story memory (review): a busy mining spot would fill it, and set off folds, with game lines.
+        await sendNarration(channel, db, message, { ...(extras ?? {}), remember: false });
       }
     },
   };

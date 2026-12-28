@@ -104,14 +104,21 @@ export async function applyEncounterDeath(
   userId: string,
   death: { fromLocationId: string; respawnLocationId: string },
   creature: string,
+  /** A hunt's creature, or a pillaged ruin (review, 2026-12-28: "slain by an Abandoned Outpost"). */
+  by: 'creature' | 'ruin' = 'creature',
 ): Promise<void> {
+  // A card with its icon line, pinging them (2026-12-28; it was a signed line @mentioning them) — posted before their
+  // view of the place goes, so the ping reaches them (review).
+  const who = getPlayer(deps.db, userId)?.character_name ?? 'Someone';
+  const place = /^the\s/i.test(creature) ? plainName(creature) : `the ${plainName(creature)}`;
+  const text = by === 'ruin'
+    ? `*${plainName(who)} is slain at ${place}. Their corpse remains.*`
+    : `*${plainName(who)} is slain by ${plainName(creature)}. Their corpse remains.*`;
+  const summary = by === 'ruin' ? summarize.slainAt(who, creature) : summarize.slain(who, creature);
+  if (deps.card) await deps.card(death.fromLocationId, text, { summary, ping: userId });
+  else await deps.announce(death.fromLocationId, text);
   await deps.revokeView(userId, death.fromLocationId);
   await deps.grantView(userId, death.respawnLocationId);
-  // A card with its icon line, pinging them (2026-12-28; it was a signed line @mentioning them).
-  const who = getPlayer(deps.db, userId)?.character_name ?? 'Someone';
-  const text = `*${plainName(who)} is slain by ${plainName(creature)}. Their corpse remains.*`;
-  if (deps.card) await deps.card(death.fromLocationId, text, { summary: summarize.slain(who, creature), ping: userId });
-  else await deps.announce(death.fromLocationId, text);
   await deps.refreshPresence?.(death.fromLocationId);
   await deps.refreshPresence?.(death.respawnLocationId);
 }

@@ -25,12 +25,29 @@ describe('applyEncounterDeath', () => {
       refreshPresence: async (c: string) => { calls.push(`refresh ${c}`); },
     } satisfies MovementDeps;
     await applyEncounterDeath(deps, 'u1', { fromLocationId: 'mine', respawnLocationId: 'clinic' }, 'Rock Mite');
+    // Posted before their view of the place goes, so the ping reaches them (review, 2026-12-28).
     expect(calls).toEqual([
+      'card mine *Mar\\*row is slain by Rock Mite. Their corpse remains.* [💀 Mar\\*row is slain by a Rock Mite · their remains stay here] ping u1',
       'revoke u1 mine',
       'grant u1 clinic',
-      'card mine *Mar\\*row is slain by Rock Mite. Their corpse remains.* [💀 Mar\\*row is slain by a Rock Mite · their remains stay here] ping u1',
       'refresh mine',
       'refresh clinic',
+    ]);
+  });
+
+  it('a death in a ruin reads "slain at the" ruin (review, 2026-12-28)', async () => {
+    const calls: string[] = [];
+    const deps = {
+      db: db(), now: () => 0,
+      grantView: async () => {}, revokeView: async () => {}, announce: async () => {},
+      card: async (c: string, m: string, x: PostExtras) => { calls.push(`${m} [${x.summary}]`); },
+      schedule: () => {}, cancel: () => {},
+    } satisfies MovementDeps;
+    await applyEncounterDeath(deps, 'u1', { fromLocationId: 'mine', respawnLocationId: 'clinic' }, 'Abandoned Outpost', 'ruin');
+    await applyEncounterDeath(deps, 'u1', { fromLocationId: 'mine', respawnLocationId: 'clinic' }, 'The Sunken Vault', 'ruin');
+    expect(calls).toEqual([
+      '*Mar\\*row is slain at the Abandoned Outpost. Their corpse remains.* [💀 Mar\\*row is slain at the Abandoned Outpost · their remains stay here]',
+      '*Mar\\*row is slain at The Sunken Vault. Their corpse remains.* [💀 Mar\\*row is slain at The Sunken Vault · their remains stay here]',
     ]);
   });
 });
