@@ -5,15 +5,9 @@ import { refreshPresence } from './presenceDisplay.js';
 import { sendNarration, signAsAI } from './aiIdentity.js';
 import { evictGuestFromRooms } from './roomThreads.js';
 import { postNarrated } from './narratedLine.js';
-import { escapeNamesIn } from '../lib/plainName.js';
+import { namesShown } from '../lib/plainName.js';
 
 const timers = new Map<string, NodeJS.Timeout>();
-
-/** The narrator's line, `*…*`, with the names it kept escaped inside the italics. */
-function namesShown(text: string, names: readonly string[]): string {
-  const wrapped = text.length > 1 && text.startsWith('*') && text.endsWith('*');
-  return wrapped ? `*${escapeNamesIn(text.slice(1, -1), names)}*` : escapeNamesIn(text, names);
-}
 
 export function buildMovementDeps(client: Client, db: Db): MovementDeps {
   const { grantView, revokeView } = makeVisibilityFns(client);

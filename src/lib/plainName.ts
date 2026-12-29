@@ -18,3 +18,9 @@ export function escapeNamesIn(text: string, names: readonly string[]): string {
   const re = new RegExp(`(?<!\\\\)(?:${marked.map(escapeRegExp).join('|')})`, 'g');
   return text.replace(re, (m) => plainName(m));
 }
+
+/** The narrator's line, `*…*`, with the names it kept escaped inside the italics (movement and weather lines). */
+export function namesShown(text: string, names: readonly string[]): string {
+  const wrapped = text.length > 1 && text.startsWith('*') && text.endsWith('*');
+  return wrapped ? `*${escapeNamesIn(text.slice(1, -1), names)}*` : escapeNamesIn(text, names);
+}

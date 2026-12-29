@@ -38,4 +38,19 @@ describe('a weather change', () => {
       allowedMentions: { parse: [] },
     });
   });
+
+  it("escapes a GM's condition name in the line too (2026-12-29)", async () => {
+    const db = new Database(':memory:');
+    applySchema(db);
+    setNarrationEnabled(db, false);
+    createPlayer(db, { userId: 'u1', characterName: 'Marrow', species: 'human', locationId: 'dock', now: 0 });
+    upsertCondition(db, { name: 'Ha*ze', emoji: '', travel_multiplier: 1, blocks_travel: 0, combat_modifier: 0, loot_modifier: 0, discovery_modifier: 0, description: '' });
+    const send = vi.fn(async () => ({ id: 'w3', channelId: 'dock', delete: async () => {} }));
+    const client = { channels: { fetch: vi.fn(async () => ({ isSendable: () => true, send })) } };
+    await announceChange(client as never, db, 'dock', 'Ha*ze');
+    expect(send).toHaveBeenCalledWith({
+      embeds: [{ color: NARRATION_COLOR, description: '**🌦️ Weather → Ha\\*ze**\nThe weather shifts to **Ha\\*ze**.' }],
+      allowedMentions: { parse: [] },
+    });
+  });
 });
