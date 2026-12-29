@@ -7,6 +7,7 @@
  * they know the looker better than the looker knows them. Lines use names,
  * never pronouns. No Discord in here: the command posts.
  */
+import { plainName } from '../lib/plainName.js';
 import { withheldFromOthers } from '../ai/profile.js';
 import { getMoodRow } from '../db/repositories/mood.js';
 import { getItemDef } from '../db/repositories/itemDefs.js';
@@ -142,7 +143,8 @@ function gear(db: Db, userId: string, name: string): string {
 }
 
 /** The public line when a target notices being looked at. */
-export const noticeLine = (targetName: string, lookerName: string): string => `*${targetName} notices ${lookerName} watching.*`;
+/** The notice, as an icon line posted as a card of that bold line alone (2026-12-29); names escaped. */
+export const noticeLine = (targetName: string, lookerName: string): string => `👁️ ${plainName(targetName)} notices ${plainName(lookerName)} watching`;
 
 const lastNotice = new WeakMap<Db, Map<string, number>>();
 

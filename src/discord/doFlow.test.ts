@@ -1,3 +1,4 @@
+import { NARRATION_COLOR } from './aiIdentity.js';
 import { describe, expect, it, vi } from 'vitest';
 import { DO_COOLDOWN_MS, GATE_REPLIES } from '../ai/do/gate.js';
 import { TEMPLATES } from '../ai/do/prompts.js';
@@ -160,7 +161,7 @@ describe('performDo', () => {
   it('check (2026-12-18): "what am I carrying" answers privately with /inventory\'s words; others see only the act (2026-12-19)', async () => {
     const { db, deps, posts } = setup({ text: 'what am I carrying?', ai: clients({ name: 'check', args: { what: 'inventory' }, raw: '' }, null) });
     expect(await performDoOutcome(deps)).toEqual({ reply: inventoryText(db, ACTOR) });
-    expect(posts).toEqual(['main-complex: (quiet) *Kestrel rummages through a pack.*']);
+    expect(posts).toEqual(['main-complex: (quiet) 🎒 Kestrel rummages through a pack']);
   });
 
   it('a profile change (2026-12-18): the reply points to /profile and asks the command to open the editor; nothing posted', async () => {
@@ -216,7 +217,7 @@ describe('performDo', () => {
     addFamiliarity(db, ACTOR, 'vael', 1);
     const before = getFamiliarity(db, ACTOR, 'vael');
     expect((await performDoOutcome(deps)).reply).toMatch(/^\*\*Main Complex\*\*/);
-    expect(posts).toEqual(['main-complex: (quiet) *Kestrel looks around.*']);
+    expect(posts).toEqual(['main-complex: (quiet) 👀 Kestrel looks around']);
     expect(getFamiliarity(db, ACTOR, 'vael')).toBe(before);
     tick(DO_COOLDOWN_MS);
     expect((await performDoOutcome(deps)).reply).toMatch(/^\*\*Main Complex\*\*/);
@@ -248,7 +249,7 @@ describe('performDo', () => {
     expect([getFamiliarity(db, ACTOR, 'vael'), getFamiliarity(db, 'vael', ACTOR)]).toEqual([4, 60]);
     expect(out.reply).toBe('**Vael** noticed you looking.');
     expect(out.embeds).toHaveLength(1);
-    expect(posts).toEqual(['main-complex: (quiet) *Kestrel looks Vael over.*']);
+    expect(posts).toEqual(['main-complex: (quiet) 👁️ Kestrel looks Vael over']);
   });
 
   it('other actions carry no card', async () => {
@@ -366,15 +367,15 @@ describe('channelPoster: posting to the place (2026-12-19)', () => {
   };
   const lines = (db: ReturnType<typeof buildWorld>) => newestSceneRows(db, 'main-complex', 8).map((r) => r.text);
 
-  it('a narrated line goes as a card and is kept for the scene; a visible act, in small text, kept for nothing', async () => {
+  it('a narrated line goes as a card and is kept for the scene; a glance as a card of its bold icon line, kept for nothing (2026-12-29)', async () => {
     const db = buildWorld();
     setNarrationEnabled(db, true);
     const { sent, ch } = channel();
     const post = channelPoster({ fetch: async (id) => (id === 'main-complex' ? ch : null) }, db);
     expect(await post('main-complex', 'Kestrel waves.')).toBe(true);
     expect(sent[0]).toMatchObject({ embeds: [{ description: 'Kestrel waves.' }] });
-    expect(await post('main-complex', '*Kestrel looks around.*', true)).toBe(true);
-    expect(sent[1]).toEqual({ content: '-# *Kestrel looks around.*', allowedMentions: { parse: [] } });
+    expect(await post('main-complex', '👀 Kestrel looks around', true)).toBe(true);
+    expect(sent[1]).toEqual({ embeds: [{ color: NARRATION_COLOR, description: '**👀 Kestrel looks around**' }], allowedMentions: { parse: [] } });
     expect(lines(db)).toEqual(['Kestrel waves.']);
   });
 

@@ -2,8 +2,8 @@
  * Visible acts (2026-12-19, the user: looking around and looking people over
  * "should be observable role playing events so others can detect them …
  * ideally they won't become annoying"). A `/do` that looks around, looks
- * someone over or checks the character's own things posts a short line in small
- * text, written by code (no AI): the private answer stays private, only the act
+ * someone over or checks the character's own things posts a short line, written
+ * by code (no AI) — since 2026-12-29 a card of its bold icon line, before that small grey text: the private answer stays private, only the act
  * is shown. At most once per 10 minutes per player, per kind of act, per place;
  * a look at someone counts per person. Lines name no pronoun.
  */
@@ -28,10 +28,16 @@ const CHECK_LINES: Record<CheckWhat, string> = {
 export { plainName };
 const plain = plainName;
 
-/** The act as others see it, in italics; `target` is a name for a look at someone. */
+const CHECK_ICONS: Record<CheckWhat, string> = { inventory: '🎒', credits: '💳', map: '🗺️', weather: '🌤️', wanted: '📜', cargo: '📦' };
+
+/**
+ * The act as others see it: an icon line, posted as a card of that bold line alone (2026-12-29, the user: "all
+ * messages should be in the placard format"; it was a small grey line). `target` is a name for a look at someone.
+ */
 export function visibleLine(act: VisibleAct, actor: string): string {
   const what = act.kind === 'look' ? 'looks around' : act.kind === 'look_at' ? `looks ${plain(act.target)} over` : CHECK_LINES[act.what];
-  return `*${plain(actor)} ${what}.*`;
+  const icon = act.kind === 'look' ? '👀' : act.kind === 'look_at' ? '👁️' : CHECK_ICONS[act.what];
+  return `${icon} ${plain(actor)} ${what}`;
 }
 
 const lastShown = new WeakMap<Db, Map<string, number>>();

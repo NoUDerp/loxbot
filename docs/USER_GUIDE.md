@@ -167,7 +167,7 @@ sheet. The welcome says when this applies to you.
     trades and looks count.
 - **Being noticed.** If the character you look at knows you better than you
   know them, they notice. Two strangers never do. A card in the channel says
-  "Vael notices Kestrel watching", and you're told too. There's at most one card
+  "👁️ Vael notices Kestrel watching", and you're told too. There's at most one card
   an hour for the same two characters, and one every 10 minutes for the same
   looker. `/look` is the discreet way: a `/do` look is seen (at most once
   every 10 minutes for the same character; see `/do` below), and its line
@@ -391,7 +391,8 @@ In game channels, narration (arrivals, departures, weather, shuttles and
 `/do` lines) appears as a **card**, so it's easy to tell apart from players'
 messages: a coloured bar down the left and the line inside (no name on top:
 the bot's name is already on the post). Hunt results are private, so they aren't cards. Seeing someone look
-around or check their things is a short line in small grey text, not a card. If you've switched off "embeds and link previews" in your Discord
+around or check their things, a question asking you to accept a trade, and
+being noticed looking are cards too (since 2026-12-29). If you've switched off "embeds and link previews" in your Discord
 settings, you won't see the cards.
 
 **Each server's narrator.** The GMs may give the narrator its own voice, such
@@ -488,11 +489,11 @@ detail of a long `/do` makes it into the line.
   `/look`. Only you see their card, and if they notice, you're told. A look
   meant to be felt, like a glare or a nod, is roleplay and is narrated.
 - **Others see you look.** Looking around, looking someone over
-  and checking your things post a short line in small grey text, written by
-  the game with no AI: "*Kestrel looks around.*", "*Kestrel looks Vael over.*",
-  "*Kestrel rummages through a pack.*", "*Kestrel checks a credit chit.*",
-  "*Kestrel studies a map.*", "*Kestrel glances at the sky.*", "*Kestrel scans
-  the wanted notices.*" or "*Kestrel looks over a cargo manifest.*". What you saw stays private. There's at most one such
+  and checking your things post a card with one bold line, written by the
+  game with no AI: "👀 Kestrel looks around", "👁️ Kestrel looks Vael over",
+  "🎒 Kestrel rummages through a pack", "💳 Kestrel checks a credit chit",
+  "🗺️ Kestrel studies a map", "🌤️ Kestrel glances at the sky", "📜 Kestrel
+  scans the wanted notices" or "📦 Kestrel looks over a cargo manifest". What you saw stays private. There's at most one such
   line every 10 minutes for the same act in the same place (for a look at
   someone, the same character; a private room counts as its own place, and
   its line goes to the room's thread); within that, it works as before,

@@ -2,6 +2,7 @@ import type { Client } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 import { ACTOR, NOW, buildWorld } from '../ai/doEval/world.js';
 import type { MovementDeps } from '../types.js';
+import { NARRATION_COLOR } from './aiIdentity.js';
 import { afterAccuse, afterApprehend, afterCaughtStealing, afterPayFine, doHooks, type LawSinks } from './lawEffects.js';
 
 function sinks() {
@@ -85,7 +86,8 @@ describe('the law after-effects shared by the commands and /do', () => {
     const client = { channels: { fetch: async (id: string) => (id === 'main-complex' ? channel : null) } } as unknown as Client;
     const hooks = doHooks(client, null, db, {} as MovementDeps, sinks().s);
     expect(await hooks.askOther('doran', 'main-complex', 'Kestrel offers **Ferrite Ore** for your **Ration Bar**. Accept?', 1000)).toBe('yes');
-    expect(sent).toEqual([{ content: '<@doran> Kestrel offers **Ferrite Ore** for your **Ration Bar**. Accept?', allowedMentions: { users: ['doran'] } }]);
+    // A card, the asked player mentioned above it (2026-12-29).
+    expect(sent).toEqual([{ content: '<@doran>', embeds: [{ color: NARRATION_COLOR, description: 'Kestrel offers **Ferrite Ore** for your **Ration Bar**. Accept?' }], allowedMentions: { users: ['doran'] } }]);
     expect(await hooks.askOther('doran', 'nowhere', 'q', 1000)).toBe('unavailable');
   });
 

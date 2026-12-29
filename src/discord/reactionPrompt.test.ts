@@ -1,3 +1,4 @@
+import { NARRATION_COLOR } from './aiIdentity.js';
 import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -91,7 +92,8 @@ describe('runReactionPrompt', () => {
     const { send, state, click } = fakeMessage();
     const pending = runReactionPrompt(send, 'u1', 'Accept the trade from @everyone?', null);
     await tick();
-    expect(state.sent).toEqual({ content: '<@u1> Accept the trade from @everyone?', allowedMentions: { users: ['u1'] } });
+    // A card, the asked player mentioned above it (2026-12-29).
+    expect(state.sent).toEqual({ content: '<@u1>', embeds: [{ color: NARRATION_COLOR, description: 'Accept the trade from @everyone?' }], allowedMentions: { users: ['u1'] } });
     expect(state.reacted).toEqual([YES, NO]);
     click(NO, 'u1');
     expect(await pending).toEqual({ status: 'answered', index: 1 });
@@ -127,7 +129,7 @@ describe('runReactionPrompt', () => {
     expect(state.reacted).toEqual([...NUMBERS, PREV, NEXT]);
     click(NEXT, 'u1');
     click(NEXT, 'u1', 'remove');
-    expect(state.edits.at(-1)?.content).toContain('Page 3 of 3');
+    expect(state.edits.at(-1)?.embeds[0]?.description).toContain('Page 3 of 3');
     click(NUMBERS[9], 'u1');
     click(NUMBERS[4], 'u1');
     expect(await pending).toEqual({ status: 'answered', index: 24 });
@@ -215,7 +217,7 @@ describe('askChoice / askYesNo', () => {
     const pending = askChoice(interaction, 'Sell what?', choices);
     await tick();
     expect(replies[0].content).toContain('below');
-    expect(fake.state.sent?.content).toContain(`${NUMBERS[1]} Lamp`);
+    expect(fake.state.sent?.embeds[0]?.description).toContain(`${NUMBERS[1]} Lamp`);
     fake.click(NUMBERS[1], 'u1');
     expect(await pending).toBe('lamp');
   });

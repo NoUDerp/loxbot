@@ -16,7 +16,7 @@ function world() {
   const db = new Database(':memory:');
   applySchema(db);
   upsertLocation(db, { id: 'dock', planet: 'retaw', place: 'dock', name: 'Dock', now: 0 });
-  createPlayer(db, { userId: 'u1', characterName: 'Derpy', species: 'human', locationId: 'dock', now: 0 });
+  createPlayer(db, { userId: 'u1', characterName: 'Marrow', species: 'human', locationId: 'dock', now: 0 });
   createPlayer(db, { userId: 'u2', characterName: 'Vael', species: 'corvid', locationId: 'dock', now: 0 });
   setCharacterProfile(db, 'u2', { pronouns: 'she/her', bio: 'A glossy black corvid.', portraitUrl: 'https://example.com/v.png' });
   setBalance(db, 'u2', 4321);
@@ -26,7 +26,7 @@ function world() {
 const knows = (db: Database.Database, id: string, other: string, points: number) => addFamiliarity(db, id, other, points);
 
 function fake(who: string, sendable = true) {
-  const send = vi.fn(async () => ({ id: 'm1' }));
+  const send = vi.fn(async () => ({ id: 'm1', channelId: 'dock' }));
   const channel = { isSendable: () => sendable, send };
   const interaction = {
     user: { id: 'u1' },
@@ -64,7 +64,7 @@ describe('/look', () => {
     await runLook(g.interaction as unknown as ChatInputCommandInteraction, db, NOW);
     expect(g.reply()).toMatchObject({ content: "There's no one by that name here." });
     expect(g.reply().embeds).toBeUndefined();
-    const me = fake('Derpy');
+    const me = fake('Marrow');
     await runLook(me.interaction as unknown as ChatInputCommandInteraction, db, NOW);
     expect(me.reply().content).toMatch(/\/character/);
   });
@@ -84,10 +84,12 @@ describe('/look', () => {
     const f = fake('u2');
     await runLook(f.interaction as unknown as ChatInputCommandInteraction, db, NOW);
     expect(f.reply().content).toBe('**Vael** noticed you looking.');
+    // A glance card of its bold icon line (2026-12-29).
     expect(f.send).toHaveBeenCalledWith({
-      embeds: [{ color: NARRATION_COLOR, description: '*Vael notices Derpy watching.*' }],
+      embeds: [{ color: NARRATION_COLOR, description: '**👁️ Vael notices Marrow watching**' }],
       allowedMentions: { parse: [] },
     });
+    expect(db.prepare('SELECT count(*) n FROM scene_lines').get()).toEqual({ n: 0 }); // never kept for the scene
     const again = fake('u2');
     await runLook(again.interaction as unknown as ChatInputCommandInteraction, db, NOW + 60_000);
     expect(again.reply().content).toBe('**Vael** noticed you looking.');
@@ -134,7 +136,7 @@ describe('/look in a private room (2026-12-20)', () => {
 
   it('a noticed look is posted in the room\'s thread', async () => {
     const db = den();
-    knows(db, 'u2', 'u1', 200); // Vael knows Derpy well: she notices
+    knows(db, 'u2', 'u1', 200); // Vael knows Marrow well: she notices
     const f = fake('u2');
     await runLook(f.interaction as unknown as ChatInputCommandInteraction, db, NOW);
     expect(f.interaction.client.channels.fetch).toHaveBeenCalledWith('den');

@@ -592,10 +592,11 @@ location you currently occupy.
       are told apart as "Vael (1)", "Vael (2)".
   - **Seen acts (2026-12-19).** Looking around, looking someone over and the
     checks (pack, credits, map, sky, wanted notices, a ship's hold) post a short code-written
-    line in small grey text: "*Vael looks around.*", "*Vael looks Kestrel
-    over.*", "*Vael rummages through a pack.*", "*Vael checks a credit chit.*",
-    "*Vael studies a map.*", "*Vael glances at the sky.*", "*Vael scans the
-    wanted notices.*", "*Vael looks over a cargo manifest.*" (no pronouns). No AI; the private answer is unchanged
+    line, since 2026-12-29 a card of that bold icon line alone (the user: "the look around messages don't seem
+    to have an icon or placard … all messages should be in the placard format"; before, small grey text):
+    "👀 Vael looks around", "👁️ Vael looks Kestrel over", "🎒 Vael rummages through a pack", "💳 Vael checks a
+    credit chit", "🗺️ Vael studies a map", "🌤️ Vael glances at the sky", "📜 Vael scans the wanted notices",
+    "📦 Vael looks over a cargo manifest" (no pronouns, names escaped). Never pinged, never kept for the scene. No AI; the private answer is unchanged
     and never posted. At most once per 10 minutes per player, per kind of act,
     per place (a look at someone: per character); within that, private only.
     Counted when the act works (in memory: a restart forgets). The line isn't
@@ -852,7 +853,8 @@ location you currently occupy.
   trade or a posted `/do` naming them).
 - **Noticing.** The target notices if they know the looker better than the
   looker knows them (before this look's gain); two strangers never do. The
-  looker is told; a narration card ("*Vael notices Derpy watching.*") is posted
+  looker is told; a card ("👁️ Vael notices Marrow watching", a bold icon line alone since 2026-12-29, not
+  kept for the scene) is posted
   in the location, at most once an hour per pair and once every 10 minutes per
   looker (in memory: a restart forgets). A `/do` look posts its own seen line
   instead when it may (see `/do`, 2026-12-19).
@@ -1433,7 +1435,7 @@ room, or both out in the place's main area ([Ch. 19](#19-private-rooms)).
 - **What follows the room:** `/do`, `/i`, `/rp`, `/roleplay` and `/look`.
   - **People:** only people in the same room are there. In the main area,
     only those not in a room are.
-  - **Lines:** narration and the small grey lines post in the room's thread.
+  - **Lines:** narration and the glance cards post in the room's thread.
     A trade's question goes there too.
   - **Context:** the narrator's earlier lines come from the room alone. Time
     together counts only between people in the same area, both for `/do` and
