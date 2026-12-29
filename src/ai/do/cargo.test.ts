@@ -376,7 +376,7 @@ describe("/do checks a ship's hold (2026-12-21)", () => {
     expect(params('check')!.properties.what.enum).toEqual(['inventory', 'credits', 'map', 'weather', 'wanted', 'cargo']);
     expect(tools().find((t) => t.name === 'check')!.description).toContain("what is in their ship's hold");
     const out = await run('check', { what: 'cargo' });
-    expect(out).toEqual({ ok: true, privateReply: cargoText(db, ACTOR), publicLine: '*Kestrel looks over a cargo manifest.*', quiet: true });
+    expect(out).toEqual({ ok: true, privateReply: cargoText(db, ACTOR), publicLine: '📦 Kestrel looks over a cargo manifest', quiet: true });
     expect(out.privateReply).toContain('Data Shard ×3');
   });
 

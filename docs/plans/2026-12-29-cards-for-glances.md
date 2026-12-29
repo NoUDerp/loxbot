@@ -1,0 +1,49 @@
+# Cards for glances, notices and channel questions: plan
+
+2026-12-29. The user: "the look around messages don't seem to have an icon or
+placard, they're just terse notices … I think all messages should be in the
+placard format, it's very easy to pay attention to the narrative there". The
+proposal was approved: "yes, build the cards like that".
+
+## What changes
+
+- **A `/do` glance** (look around, look someone over, check pack, credits, map,
+  weather, wanted notices or a ship's hold) was one small grey line
+  (`sendQuietLine`, "-# *Kestrel looks around.*"). It becomes a narration card
+  whose only line is a bold icon line:
+
+  | Act | Card |
+  |---|---|
+  | look | 👀 Kestrel looks around |
+  | look_at | 👁️ Kestrel looks Vael over |
+  | inventory | 🎒 Kestrel rummages through a pack |
+  | credits | 💳 Kestrel checks a credit chit |
+  | map | 🗺️ Kestrel studies a map |
+  | weather | 🌤️ Kestrel glances at the sky |
+  | wanted | 📜 Kestrel scans the wanted notices |
+  | cargo | 📦 Kestrel looks over a cargo manifest |
+
+  `visibleLine` returns that line (names escaped, no italics). `channelPoster`
+  sends a glance with `sendNarration(channel, db, **line**, { remember: false })`.
+  `sendQuietLine` goes.
+- **The look notice** ("Vael notices Kestrel watching", from `/look` and `/do`)
+  becomes "👁️ Vael notices Kestrel watching" (`noticeLine`, names escaped), sent
+  the same way. `/do`'s notice is marked quiet like a glance.
+- **A question in the channel** (`runReactionPrompt`: a trade offer to another
+  player, and other reaction questions) is a card. The asked player is
+  mentioned above it, the only one pinged, and the reactions stay on the card.
+  `PromptPayload` gains `embeds`.
+
+## What stays
+
+- The 10-minute limit per act and place.
+- Never pinged.
+- Glances and notices aren't kept in story memory. The `/look` notice was kept
+  before; now it isn't, like the rest.
+- No talk familiarity from them.
+- Boards (roster, departures, weather), the orientation welcome, the mod feed,
+  error reports, private replies and players' reposted messages stay as they
+  are.
+
+**Docs:** both unified docs, the user guide's visible-acts paragraph and
+`tests.md` (a section).

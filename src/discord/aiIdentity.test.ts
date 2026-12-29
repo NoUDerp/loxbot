@@ -8,7 +8,7 @@ import { setNarrationEnabled, setSceneLineCount } from '../ai/narration.js';
 import { newestSceneRows } from '../db/repositories/sceneLines.js';
 const folds: string[] = [];
 vi.mock('../ai/storyFold.js', () => ({ foldLater: (_db: unknown, channelId: string) => { folds.push(channelId); } }));
-import { aiWrittenMessage, botName, canEmbed, feedWhere, feedWho, formatModFeed, NARRATION_COLOR, narrationMessage, postModFeed, sendNarration, sendQuietLine, signAsAI, syncBotNickname } from './aiIdentity.js';
+import { aiWrittenMessage, botName, canEmbed, feedWhere, feedWho, formatModFeed, NARRATION_COLOR, narrationMessage, postModFeed, sendNarration, signAsAI, syncBotNickname } from './aiIdentity.js';
 
 function freshDb() {
   const db = new Database(':memory:');
@@ -51,23 +51,6 @@ describe('narrationMessage — narration as a card (2026-12-17)', () => {
   it('falls back to the signed line where the bot may not embed links', () => {
     const db = freshDb();
     expect(narrationMessage(db, '*Vael arrives.*', false)).toEqual(aiWrittenMessage(db, '*Vael arrives.*'));
-  });
-});
-
-describe('sendQuietLine (2026-12-19): a visible act in small text', () => {
-  it('sends the line in small text, unsigned and pinging nobody, and keeps no scene line', async () => {
-    const db = freshDb();
-    const send = vi.fn(async () => ({ id: 'm1', channelId: 'c1' }));
-    expect(await sendQuietLine({ send }, '*Vael looks around.*')).toEqual({ id: 'm1', channelId: 'c1' });
-    expect(send).toHaveBeenCalledWith({ content: '-# *Vael looks around.*', allowedMentions: { parse: [] } });
-    expect(newestSceneRows(db, 'c1', 8).map((r) => r.text)).toEqual([]);
-  });
-
-  it('a line of several lines stays small on each; nothing sent is null, never a throw', async () => {
-    const send = vi.fn(async () => ({ id: 'm1' }));
-    await sendQuietLine({ send }, 'a\nb');
-    expect(send).toHaveBeenCalledWith({ content: '-# a\n-# b', allowedMentions: { parse: [] } });
-    expect(await sendQuietLine({ send: vi.fn(async () => { throw new Error('Missing Access'); }) }, 'x')).toBeNull();
   });
 });
 

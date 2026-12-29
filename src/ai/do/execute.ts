@@ -651,7 +651,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
         privateReply: out.noticed ? noticedYou(out.profile.name) : '',
         ...(shown
           ? { publicLine: visibleLine({ kind: 'look_at', target: out.profile.name }, actor), quiet: true as const }
-          : notice ? { publicLine: noticeLine(out.profile.name, out.lookerName) } : {}),
+          : notice ? { publicLine: noticeLine(out.profile.name, out.lookerName), quiet: true as const } : {}),
       };
     }
     case 'roleplay':

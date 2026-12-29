@@ -1017,8 +1017,8 @@ On a server with AI narration on. Answer each question 👍 unless it says other
 - [ ] After a restart, `/rp` and `/roleplay` appear in the command list; `/do`,
   `/i`, `/rp` and `/roleplay` all take no text.
 - [ ] `/do text: look around` → the private description, and in the channel a
-  small grey "*Name looks around.*" (no card, no bot name in front, nobody
-  pinged). Check it reads as small text on desktop and on a phone.
+  card "👀 Name looks around" (since 2026-12-29; it was small grey text; nobody
+  pinged).
 - [ ] The same again within 10 minutes → the description only, nothing posted.
   In another place → posted. After 10 minutes → posted again.
 - [ ] `/do text: what am I carrying?`, `… how many credits do I have?`, `… show
@@ -1428,6 +1428,19 @@ narration`, except where a step says on.
   both pinged. `/apprehend` a wanted character: "⚖️ … apprehends …".
 - [ ] A weather change: "🌧️ Weather → Rain" on top of the weather line.
 - [ ] A roleplay `/do`, a look notice and a failed move still have no icon line.
+
+## 52. Cards for glances, notices and questions (2026-12-29)
+
+- [ ] `/do look around` → a card with one bold line, "👀 <name> looks around"; no
+  ping, and at most once per 10 minutes. The same for "look Vael over" (👁️),
+  checking your pack (🎒), credits (💳), map (🗺️), the sky (🌤️), the wanted
+  notices (📜) and a ship's hold (📦).
+- [ ] Be noticed looking (`/look` someone who knows you better) → a card "👁️ <them>
+  notices <you> watching".
+- [ ] `/trade` someone → the question they get in the channel is a card with your
+  offer, mentioning them above it; 👍/👎 still answer it.
+- [ ] The next narrated `/do` in that place: its narrator isn't shown the glances
+  (`/ai audit`).
 
 ## Regression smoke (any release)
 

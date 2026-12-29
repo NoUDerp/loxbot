@@ -1,3 +1,4 @@
+import { NARRATION_COLOR } from './aiIdentity.js';
 import {
   ActionRowBuilder,
   ButtonBuilder,
@@ -90,7 +91,16 @@ export function renderQuestion(
   choices: { label: string; description?: string }[] | null,
   page = 0,
 ): string {
-  const head = `<@${userId}> ${question}`;
+  return `<@${userId}> ${renderQuestionBody(question, choices, page)}`;
+}
+
+/** The question and its numbered choices, without the mention: a card's line (2026-12-29). */
+export function renderQuestionBody(
+  question: string,
+  choices: { label: string; description?: string }[] | null,
+  page = 0,
+): string {
+  const head = question;
   if (!choices) return head;
   const rows = choices.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((c, i) => {
     const description = c.description ? ` — ${clip(c.description, 80)}` : '';
@@ -104,7 +114,10 @@ export function renderQuestion(
 // --- the reaction transport, behind small interfaces so it can be tested ---
 
 export interface PromptPayload {
+  /** The asked user's mention, above the card. */
   content: string;
+  /** The question as a card (2026-12-29, the user: "all messages should be in the placard format"). */
+  embeds: { color: number; description: string }[];
   /** Only the asked user is pinged; names inside option labels never ping. */
   allowedMentions: { users: string[] };
 }
@@ -145,7 +158,8 @@ export async function runReactionPrompt(
 ): Promise<PromptOutcome> {
   if (signal?.aborted) return { status: 'cancelled' };
   const payload = (page: number): PromptPayload => ({
-    content: renderQuestion(userId, question, choices, page),
+    content: `<@${userId}>`,
+    embeds: [{ color: NARRATION_COLOR, description: renderQuestionBody(question, choices, page) }],
     allowedMentions: { users: [userId] },
   });
 

@@ -1647,9 +1647,12 @@ the content-safety layer (§7c) before it is posted.
     `askChoice`/`askYesNo` with `private: true`, `sendNarration` (a card), and the
     hooks from `doHooks` (`src/discord/lawEffects.ts`), and runs it through
     `runDoWithRetry`. **2026-12-19:** `deps.post(channelId, text, quiet)`: a
-    `result.quiet` line goes through `sendQuietLine` (`aiIdentity.ts`: `-# `
-    on each line, unsigned, `NO_PINGS`, no scene line, never throws) and gives
-    no `noteTalk`. `performDoGuide(db, userId, mode,
+    `result.quiet` line gives no `noteTalk`; since 2026-12-29 (plan `docs/plans/2026-12-29-cards-for-glances.md`)
+    it is sent as `sendNarration(channel, db, **line**, { remember: false })`, a card of its bold icon line
+    (`visibleLine` returns "👀 Name looks around" etc.; `noticeLine` "👁️ Target notices Looker watching", names
+    escaped; `/look`'s notice the same way; `/do`'s notice is `quiet`). `sendQuietLine` is gone.
+    `runReactionPrompt`'s payload is `{content: <@asked>, embeds: [card of renderQuestionBody], allowedMentions:
+    {users: [asked]}}`: a channel question (a trade offer, `askOther`) is a card, the reactions on it. `performDoGuide(db, userId, mode,
     now)`: `guideGate`, then `doGuide`; for `do` with a scene, `describeScene`
     then the guide in one message, or two (`more`) past 2,000 characters.
     `modeFor(commandName)` (`do.ts`): `rp` and `roleplay` → `rp`, else `do`;

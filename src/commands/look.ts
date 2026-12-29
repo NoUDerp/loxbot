@@ -34,7 +34,8 @@ export async function runLook(interaction: ChatInputCommandInteraction, db: Db, 
       // Where the looker is: their room's thread, if they're in one (2026-12-20).
       const channel = await interaction.client.channels.fetch(out.channelId).catch(() => null);
       if (channel && 'isSendable' in channel && channel.isSendable()) {
-        await sendNarration(channel, db, noticeLine(out.profile.name, out.lookerName));
+        // A card of its bold icon line, like a glance, never kept for story memory (2026-12-29).
+        await sendNarration(channel, db, `**${noticeLine(out.profile.name, out.lookerName)}**`, { remember: false });
       }
     }
   }

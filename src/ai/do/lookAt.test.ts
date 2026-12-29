@@ -70,7 +70,7 @@ describe('/do looks someone over, as /look (2026-12-17)', () => {
     expect(out.ok).toBe(true);
     expect(out.narration).toBeUndefined();
     // Seen (2026-12-19): a short quiet line, at most once per 10 minutes for the same person here.
-    expect(out).toMatchObject({ publicLine: '*Kestrel looks Vael over.*', quiet: true });
+    expect(out).toMatchObject({ publicLine: '👁️ Kestrel looks Vael over', quiet: true });
     expect(out.privateReply).toBe('');
     expect(out.card).toMatchObject({ ok: true, profile: { name: 'Vael', pronouns: 'she/her', bio: 'A glossy black corvid.' }, lookerName: 'Kestrel', noticed: false });
     expect(out.card!.gained).toBeGreaterThan(0);
@@ -83,23 +83,22 @@ describe('/do looks someone over, as /look (2026-12-17)', () => {
     addFamiliarity(db, 'vael', ACTOR, 60);
     const out = await run({ person: 'Vael' });
     expect(out.privateReply).toBe('**Vael** noticed you looking.');
-    expect(out.publicLine).toBe('*Kestrel looks Vael over.*');
+    expect(out.publicLine).toBe('👁️ Kestrel looks Vael over');
     expect(out.card?.noticed).toBe(true);
     // Within 10 minutes: no seen line, and the notice was used by the first: nothing posted.
     const again = await run({ person: 'Vael' }, NOW + 60_000);
     expect(again.privateReply).toBe('**Vael** noticed you looking.');
     expect(again.publicLine).toBeUndefined();
     // After 10 minutes the seen line again; the notice's hour isn't up, and it isn't needed.
-    expect((await run({ person: 'Vael' }, NOW + 11 * 60_000)).publicLine).toBe('*Kestrel looks Vael over.*');
+    expect((await run({ person: 'Vael' }, NOW + 11 * 60_000)).publicLine).toBe('👁️ Kestrel looks Vael over');
   });
 
   it('within the seen line\'s 10 minutes, a noticed look still gets the old notice when its own limits allow', async () => {
     const { db, run } = setup();
-    expect((await run({ person: 'Vael' })).publicLine).toBe('*Kestrel looks Vael over.*'); // unnoticed: the notice isn't used
+    expect((await run({ person: 'Vael' })).publicLine).toBe('👁️ Kestrel looks Vael over'); // unnoticed: the notice isn't used
     addFamiliarity(db, 'vael', ACTOR, 60);
     const again = await run({ person: 'Vael' }, NOW + 60_000);
-    expect(again.publicLine).toBe('*Vael notices Kestrel watching.*');
-    expect(again.quiet).toBeUndefined();
+    expect(again).toMatchObject({ publicLine: '👁️ Vael notices Kestrel watching', quiet: true }); // a glance card now, not a narration (2026-12-29)
   });
 
   it('someone who left before the look ran is not there to look at', async () => {

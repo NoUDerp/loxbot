@@ -148,7 +148,8 @@ describe('noticing', () => {
   });
 
   it('words the notice without pronouns', () => {
-    expect(noticeLine('Vael', 'Derpy')).toBe('*Vael notices Derpy watching.*');
+    expect(noticeLine('Vael', 'Marrow')).toBe('👁️ Vael notices Marrow watching');
+    expect(noticeLine('Va*el', 'Mar_row')).toBe('👁️ Va\\*el notices Mar\\_row watching'); // names escaped (2026-12-29)
   });
 });
 
