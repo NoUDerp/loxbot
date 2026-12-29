@@ -7,7 +7,7 @@ import type { Db } from '../types.js';
 import { aiFooter, sendNarration } from './aiIdentity.js';
 import { postNarrated } from './narratedLine.js';
 import { summarize } from '../lib/changeSummary.js';
-import { plainName } from '../lib/plainName.js';
+import { namesShown, plainName } from '../lib/plainName.js';
 
 const DEFAULT_TTL_SECONDS = 600;
 const deletionTimers = new Map<string, NodeJS.Timeout>();
@@ -64,10 +64,12 @@ export async function announceChange(client: Client, db: Db, locationId: string,
   // A GM's emoji is free text: escaped, so a * can't turn the rest of the line into italics (2026-12-28).
   const emoji = cond?.emoji?.trim() ? ` ${plainName(cond.emoji.trim())}` : '';
   const ttl = Number(getConfig(db, 'weather_announcement_ttl_seconds') ?? DEFAULT_TTL_SECONDS);
-  const canonical = `The weather shifts to **${conditionName}**${emoji}.`;
+  // A GM's condition name is free text too: escaped here, and inside a narrator's line that keeps it (2026-12-29).
+  const canonical = `The weather shifts to **${plainName(conditionName)}**${emoji}.`;
   await postNarrated(db, locationId, canonical, { kind: 'weather', keep: [conditionName] }, async (text) => {
     // Its icon line on top (2026-12-28).
-    const sent = await sendNarration(channel as unknown as { send(o: unknown): Promise<{ id: string; delete(): Promise<unknown> }> }, db, text, { summary: summarize.weather(conditionName, cond?.emoji ?? null) });
+    const shown = text === canonical ? text : namesShown(text, [conditionName]);
+    const sent = await sendNarration(channel as unknown as { send(o: unknown): Promise<{ id: string; delete(): Promise<unknown> }> }, db, shown, { summary: summarize.weather(conditionName, cond?.emoji ?? null) });
     if (!sent) return;
     const prior = deletionTimers.get(locationId);
     if (prior) clearTimeout(prior);

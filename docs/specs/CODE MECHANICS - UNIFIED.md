@@ -1090,7 +1090,9 @@ the content-safety layer (§7c) before it is posted.
   - Minors: `/accuse`'s follow-up card is a scene line too (`rememberSceneLine`, now exported, on the sent
     follow-up); `summarize.weather` escapes a GM's emoji (`n()`); `NarrationExtras extends PostExtras` (one
     definition of `summary` and `ping`); the signed fallback with several pings is tested. The weather line itself
-    ("The weather shifts to **Rain** 🌧️.") escapes the GM's emoji with `plainName` too.
+    ("The weather shifts to **Rain** 🌧️.") escapes the GM's emoji with `plainName` too, and (2026-12-29) the
+    condition's name, also inside a narrator's line that keeps it (`namesShown`, moved to `lib/plainName.ts` and
+    shared with `movementDeps`).
   - `NarrationExtras.ping` takes one id or a list: each is mentioned above the card, and only they may be pinged.
     `narrationPayload(db, text, extras)` builds the card message for any sender.
   `narrationFor` deletes it from the hint before `narrate`: the narrator never
