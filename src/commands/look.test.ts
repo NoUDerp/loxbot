@@ -26,7 +26,7 @@ function world() {
 const knows = (db: Database.Database, id: string, other: string, points: number) => addFamiliarity(db, id, other, points);
 
 function fake(who: string, sendable = true) {
-  const send = vi.fn(async () => ({ id: 'm1' }));
+  const send = vi.fn(async () => ({ id: 'm1', channelId: 'dock' }));
   const channel = { isSendable: () => sendable, send };
   const interaction = {
     user: { id: 'u1' },
@@ -89,6 +89,7 @@ describe('/look', () => {
       embeds: [{ color: NARRATION_COLOR, description: '**👁️ Vael notices Marrow watching**' }],
       allowedMentions: { parse: [] },
     });
+    expect(db.prepare('SELECT count(*) n FROM scene_lines').get()).toEqual({ n: 0 }); // never kept for the scene
     const again = fake('u2');
     await runLook(again.interaction as unknown as ChatInputCommandInteraction, db, NOW + 60_000);
     expect(again.reply().content).toBe('**Vael** noticed you looking.');
