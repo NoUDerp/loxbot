@@ -7,6 +7,7 @@ import type { Db } from '../types.js';
 import { aiFooter, sendNarration } from './aiIdentity.js';
 import { postNarrated } from './narratedLine.js';
 import { summarize } from '../lib/changeSummary.js';
+import { plainName } from '../lib/plainName.js';
 
 const DEFAULT_TTL_SECONDS = 600;
 const deletionTimers = new Map<string, NodeJS.Timeout>();
@@ -60,7 +61,8 @@ export async function announceChange(client: Client, db: Db, locationId: string,
   const channel = sendable(await client.channels.fetch(locationId).catch(() => null));
   if (!channel) return;
   const cond = getCondition(db, conditionName);
-  const emoji = cond?.emoji ? ` ${cond.emoji}` : '';
+  // A GM's emoji is free text: escaped, so a * can't turn the rest of the line into italics (2026-12-28).
+  const emoji = cond?.emoji?.trim() ? ` ${plainName(cond.emoji.trim())}` : '';
   const ttl = Number(getConfig(db, 'weather_announcement_ttl_seconds') ?? DEFAULT_TTL_SECONDS);
   const canonical = `The weather shifts to **${conditionName}**${emoji}.`;
   await postNarrated(db, locationId, canonical, { kind: 'weather', keep: [conditionName] }, async (text) => {
