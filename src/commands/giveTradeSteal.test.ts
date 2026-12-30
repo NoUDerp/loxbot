@@ -125,6 +125,14 @@ describe('/trade follows the room', () => {
     expect([ore('u1'), ore('u2')]).toEqual([5, 5]);
   });
 
+  it("a failed trade's card escapes the names (review, 2026-12-30)", async () => {
+    db.prepare("UPDATE players SET character_name = 'Kes_trel' WHERE user_id = 'u1'").run();
+    prompt.askYesNo.mockImplementation(async () => { leaveRoomPresence(db, 'u2'); return true; });
+    const r = run('u1', 'den', 'u2', { ...TRADE, 'offer-qty': 2 });
+    await trade.execute(r.interaction);
+    expect(r.followUp).toHaveBeenCalledWith(expect.objectContaining({ embeds: [{ color: NARRATION_COLOR, description: 'The trade between Kes\\_trel and Vael fell through.' }] }));
+  });
+
   it('the other stepping out while you choose your offer: no question is posted (review)', async () => {
     prompt.askChoice.mockImplementation(async () => { leaveRoomPresence(db, 'u2'); return 'stack:ore'; });
     const r = run('u1', 'den', 'u2', TRADE);
