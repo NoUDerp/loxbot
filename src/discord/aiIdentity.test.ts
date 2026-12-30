@@ -331,5 +331,7 @@ describe('sceneLineText: what story memory keeps of a posted line (review, 2026-
     expect(sceneLineText('*Ha\\*ze settles over Va\\_el.*')).toBe('Ha*ze settles over Va_el.');
     expect(sceneLineText('*Kestrel greets Va\\**')).toBe('Kestrel greets Va*'); // an escaped * at the end isn't italics
     expect(sceneLineText('Kestrel waves.')).toBe('Kestrel waves.');
+    expect(sceneLineText('*Kestrel greets Vael\\\\*')).toBe('Kestrel greets Vael\\'); // a name ending in "\\", then the closing *
+    expect(sceneLineText('**Kes** waves.')).toBe('**Kes** waves.'); // bold at the start, not italics around the line
   });
 });

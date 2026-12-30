@@ -1081,7 +1081,7 @@ the content-safety layer (§7c) before it is posted.
     `afterAccuse` both, `afterApprehend` the apprehender, and posts through the sink instead of
     `movement.announce`). `/accuse`'s follow-up sends `narrationPayload`.
   - `weatherDisplay.announceChange` passes `weather`. `/trade`'s done result is `narrationPayload` with
-    `summarize.trade` (no pings); a failed one is `narrationPayload(db, outcome)` too (review, 2026-12-30).
+    `summarize.trade` (no pings); a failed one is the "fell through" card (below; review, 2026-12-30).
   - Review follow-ups: `applyEncounterDeath(…, by = 'creature' | 'ruin')` posts before `revokeView` (the ping
     reaches them); a ruin reads `slainAt` ("slain at the …"). `shuttleInFlight` counts seconds under 5 minutes,
     then floors minutes. The accusation card's line has no status ("now wanted" is only in the icon line, which
@@ -1096,7 +1096,12 @@ the content-safety layer (§7c) before it is posted.
     (its keep check passes for "Acid_Rain") and no emoji (copied, it would post unescaped or broken); posted, the
     canonical becomes the escaped plain line with the emoji, else `namesShown`. `emojiShown` (`lib/plainName.ts`)
     escapes all but each custom emoji token (`<a?:name:id>`), in the line and in `summarize.weather`, whose
-    `emojiIcon` folds whitespace and, past `NAME_MAX`, shortens with `n()` as before. `giftPost` runs the narrator's
+    `emojiIcon` folds whitespace and counts each custom emoji as one unit, kept whole or left out, the rest escaped
+    character by character; past `NAME_MAX` units, `NAME_MAX - 1` and "…" (third review, 2026-12-30). `/gm condition
+    add` caps the name and emoji at 100 characters (`setMaxLength`), so the weather card and its signed fallback fit.
+    `namesInNarration(db, text, keep)` (`narratedLine.ts`) escapes `keep` and every `characterNames(db)` in a
+    narrator's line: movement, weather, gift and `channelPoster`'s narrated `/do` lines. `findPostedInMessage` also
+    compares with `unescapeMarkdown` on both sides, so a reported line with an escaped name is still the narrator's. `giftPost` runs the narrator's
     line through `namesShown(text, keep)` too. A failed `/trade`'s public card: "The trade between X and Y fell
     through." (`plainName`), the reason only in the private reply.
   - `NarrationExtras.ping` takes one id or a list: each is mentioned above the card, and only they may be pinged.
@@ -1211,9 +1216,11 @@ the content-safety layer (§7c) before it is posted.
   `src/discord/aiIdentity.ts` `sendNarration` records a line once it is sent (card
   or signed fallback; never a refused card) through `rememberSceneLine`, which
   never throws and skips when `getSceneLineCount` is 0 or narration is off;
-  `sceneLineText` strips the italics (not an escaped `*` at the end) and, since 2026-12-30 (review), the
-  escapes before markdown characters, so story memory keeps names as typed, as the narrator is given them; a
-  post's summary is never part of what's kept. `messageDelete`,
+  `sceneLineText` strips italics only around the whole line (a leading `*` and a closing unescaped `*`, an escaped
+  `\\` before it allowed; not bold at the start) and, since 2026-12-30 (review), `unescapeMarkdown`
+  (`lib/plainName.ts`), so story memory keeps names as typed, as the narrator is given them; a post's summary is
+  never part of what's kept. `applySchema` unescapes, once (`PRAGMA user_version` 1), narration scene lines, AI
+  notes and world lines saved before; player lines and a GM's notes are left as written. `messageDelete`,
   `messageDeleteBulk` and `handleReportReaction` forget the message's line.
   `src/ai/recentLines.ts`: `recentLinesFor(db, channelId, now)` reads up to
   `max(count, 50)` rows (no upper time bound: a line posted while a `/do` waited

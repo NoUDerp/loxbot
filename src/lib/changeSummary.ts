@@ -1,4 +1,4 @@
-import { emojiShown, plainName } from './plainName.js';
+import { CUSTOM_EMOJI, plainName } from './plainName.js';
 
 /**
  * What changed, at a glance (2026-12-21, the user: "a summary ... of the mechanical changes, i.e. with emoji ...
@@ -26,8 +26,10 @@ const n = (name: string) => {
   return plainName(len(one) > NAME_MAX ? `${[...one].slice(0, NAME_MAX - 1).join('')}…` : one);
 };
 const emojiIcon = (emoji: string) => {
-  const one = emoji.replace(/\s+/g, ' ').trim();
-  return len(one) > NAME_MAX ? n(one) : emojiShown(one);
+  // Each custom emoji counts as one and is kept whole or left out, never cut (review, 2026-12-30: measured in
+  // characters, three of them went past the limit and were shown as broken code); the rest is escaped as a name is.
+  const units = emoji.replace(/\s+/g, ' ').trim().split(CUSTOM_EMOJI).flatMap((part, i) => (i % 2 ? [part] : [...part].map(plainName)));
+  return units.length > NAME_MAX ? `${units.slice(0, NAME_MAX - 1).join('')}…` : units.join('');
 };
 const counted = ([qty, name]: Count) => `${qty}× ${n(name)}`;
 const article = (name: string) => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${n(name)}`;

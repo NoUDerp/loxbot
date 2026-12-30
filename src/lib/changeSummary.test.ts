@@ -135,6 +135,11 @@ describe('icons on every post that changes something (2026-12-28)', () => {
     expect(summarize.weather('Haze', '<:a_b:1><:c_d:2>')).toBe('<:a_b:1><:c_d:2> Weather → Haze');
     // A very long emoji is shortened as a name is, so the line still says what changed (review, 2026-12-30).
     expect(summarize.weather('Acid Rain', 'x'.repeat(300))).toBe(`${'x'.repeat(79)}… Weather → Acid Rain`);
+    // Each custom emoji counts as one: three of real length (98 characters) stay whole (review, 2026-12-30).
+    const three = '<:acid_rain:1234567890123456789><:storm_cloud:1234567890123456789><:lightning:123456789012345678>';
+    expect(summarize.weather('Haze', three)).toBe(`${three} Weather → Haze`);
+    // Shortened, a custom emoji is kept whole or left out, never cut.
+    expect(summarize.weather('Haze', `${'x'.repeat(78)}<:acid_rain:1234567890123456789>yz`)).toBe(`${'x'.repeat(78)}<:acid_rain:1234567890123456789>… Weather → Haze`);
     expect(summarize.accuse('*Kes*', 'Vael')).toBe('⚖️ \\*Kes\\* accuses Vael · Vael is now wanted');
   });
 });

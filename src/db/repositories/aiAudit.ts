@@ -1,3 +1,4 @@
+import { unescapeMarkdown } from '../../lib/plainName.js';
 import type { Db } from '../../types.js';
 
 /**
@@ -80,5 +81,7 @@ export function findPostedInMessage(db: Db, content: string, since: number): Aud
   const rows = db.prepare(
     "SELECT * FROM ai_audit WHERE outcome = 'posted' AND at >= ? AND output IS NOT NULL ORDER BY at DESC LIMIT 500",
   ).all(since) as AuditRow[];
-  return rows.find((r) => r.output && content.includes(r.output));
+  // Names in a posted line are escaped; the narrator wrote them as typed (review, 2026-12-30).
+  const shown = unescapeMarkdown(content);
+  return rows.find((r) => r.output && (content.includes(r.output) || shown.includes(unescapeMarkdown(r.output))));
 }

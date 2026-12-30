@@ -2,6 +2,8 @@ import { getAiClients } from '../ai/llmClient.js';
 import { isNarrationEnabled } from '../ai/narration.js';
 import { narrate, settingFor } from '../ai/narrator.js';
 import type { Db, NarrationHint } from '../types.js';
+import { characterNames } from '../ai/recentLines.js';
+import { namesShown } from '../lib/plainName.js';
 
 /**
  * The AI voice's narration of a game line at a location, or null to post the
@@ -64,4 +66,12 @@ export async function postNarrated(
   void next.then(() => {
     if (channelQueues.get(channelId) === next) channelQueues.delete(channelId);
   });
+}
+
+/**
+ * A narrator's line as posted (review, 2026-12-30): every character's name in it escaped, not only the ones it had to
+ * keep. Story memory keeps names as typed, so the narrator may bring in another's ("_K_") and post it as italics.
+ */
+export function namesInNarration(db: Db, text: string, keep: readonly string[] = []): string {
+  return namesShown(text, [...keep, ...characterNames(db)]);
 }

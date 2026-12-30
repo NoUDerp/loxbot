@@ -1,8 +1,9 @@
+import { createPlayer } from '../db/repositories/players.js';
 import Database from 'better-sqlite3';
 import { describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
 import { setNarrationEnabled } from '../ai/narration.js';
-import { narrationFor, postNarrated } from './narratedLine.js';
+import { namesInNarration, narrationFor, postNarrated } from './narratedLine.js';
 import { narrate } from '../ai/narrator.js';
 
 vi.mock('../ai/llmClient.js', async (original) => ({ ...(await original<typeof import('../ai/llmClient.js')>()), getAiClients: async () => ({}) }));
@@ -55,5 +56,15 @@ describe('narrationFor', () => {
     expect(req).toMatchObject({ canonical: '*Vael arrives.*', kind: 'arrival' });
     expect(req).not.toHaveProperty('summary');
     expect(JSON.stringify(req)).not.toContain('📍');
+  });
+});
+
+describe('namesInNarration (review, 2026-12-30)', () => {
+  it("escapes every character's name in a narrator's line, not only the ones it had to keep", () => {
+    const db = new Database(':memory:');
+    applySchema(db);
+    createPlayer(db, { userId: 'u1', characterName: 'Ma_rrow', species: 's', locationId: 'dock', now: 0 });
+    expect(namesInNarration(db, '*Vael waves at Ma_rrow.*', ['Vael'])).toBe('*Vael waves at Ma\\_rrow.*');
+    expect(namesInNarration(db, '*Vael waves at Ma\\_rrow.*')).toBe('*Vael waves at Ma\\_rrow.*'); // never twice
   });
 });

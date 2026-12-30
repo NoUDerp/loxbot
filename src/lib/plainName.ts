@@ -11,7 +11,16 @@ export const plainName = (name: string): string => name.replace(/[\\*_~`|[]/g, '
  * or "<a:name:id>", left whole: a "\\" inside one breaks it (review, 2026-12-30; also beside other emoji).
  */
 export const emojiShown = (emoji: string): string =>
-  emoji.split(/(<a?:\w+:\d+>)/).map((part, i) => (i % 2 ? part : plainName(part))).join('');
+  emoji.split(CUSTOM_EMOJI).map((part, i) => (i % 2 ? part : plainName(part))).join('');
+
+/** A custom Discord emoji, captured, to split a GM's emoji on: the parts at odd indexes are emoji. */
+export const CUSTOM_EMOJI = /(<a?:\w+:\d+>)/;
+
+/**
+ * `plainName` undone (review, 2026-12-30): a line as Discord shows it, names as typed. What story memory keeps of a
+ * posted line, and how a reported line is matched to what the narrator wrote.
+ */
+export const unescapeMarkdown = (text: string): string => text.replace(/\\([\\*_~`|[])/g, '$1');
 
 const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

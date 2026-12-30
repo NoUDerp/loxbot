@@ -1455,10 +1455,16 @@ narration`, except where a step says on.
   (`/ai audit`).
 - [ ] A weather condition named `Acid_Rain` with a custom server emoji (or two): the
   change is narrated with the name as typed (no `\`), and the emoji shows as the
-  emoji, in the plain line and the bold line on top. A GM emoji of 100 characters:
-  the bold line is shortened and still says "Weather → …".
-- [ ] Give an item named `Ferro_Ore` with narration on, then a narrated `/do` there:
-  `/ai audit` shows the earlier gift line with the name as typed, no `\`.
+  emoji, in the plain line and the bold line on top. Three custom emoji: all three
+  whole in the bold line. A plain-text emoji of 100 characters (the most
+  `/gm condition add` takes, as for the name): the bold line is shortened and
+  still says "Weather → …".
+- [ ] Give an item named `Ferro_Ore` twice with narration on: the second gift's row
+  in `/ai audit` is `posted`, not replaced with `missing "Ferro_Ore"` (story memory
+  keeps the first gift's line with the name as typed). It depends on the
+  narrator, so try a few.
+- [ ] A character named `Ma_rrow` in the place: a narrated line that mentions them
+  (an arrival, a `/do`, a gift) shows `Ma_rrow` as typed, never italics.
 
 ## Regression smoke (any release)
 

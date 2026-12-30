@@ -273,8 +273,9 @@ const gm: Command = {
     .addSubcommandGroup((g) =>
       g.setName('condition').setDescription('Weather condition catalog')
         .addSubcommand((s) => s.setName('add').setDescription('Add/update a condition')
-          .addStringOption((o) => o.setName('name').setDescription('Name').setRequired(true))
-          .addStringOption((o) => o.setName('emoji').setDescription('Emoji'))
+          // At most 100 characters each (review, 2026-12-30): longer, the weather post could go over Discord's limits and not post.
+          .addStringOption((o) => o.setName('name').setDescription('Name').setRequired(true).setMaxLength(100))
+          .addStringOption((o) => o.setName('emoji').setDescription('Emoji').setMaxLength(100))
           .addNumberOption((o) => o.setName('travel-multiplier').setDescription('Travel time multiplier (default 1)'))
           .addBooleanOption((o) => o.setName('blocks-travel').setDescription('Blocks travel?'))
           .addNumberOption((o) => o.setName('combat-modifier').setDescription('Combat modifier (stored)'))

@@ -9,10 +9,11 @@ import { inspectNarration } from '../ai/narration.js';
 // The narrator's line for the change, as the AI would write it: the condition's name as typed. A name with a * in
 // it never passes the narrator's keep check (it strips * and `), so an underscore is the case (review, 2026-12-30).
 const given: { canonical: string; hint: { kind: string; keep: string[] } }[] = [];
-vi.mock('./narratedLine.js', () => ({
+vi.mock('./narratedLine.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./narratedLine.js')>()),
   postNarrated: async (_db: unknown, _ch: string, canonical: string, hint: { kind: string; keep: string[] }, send: (t: string) => Promise<void>) => {
     given.push({ canonical, hint });
-    await send('*Acid_Rain settles over the dock.*');
+    await send('*Acid_Rain settles over the dock, and Ma_rrow looks up.*');
   },
 }));
 const { announceChange } = await import('./weatherDisplay.js');
@@ -21,7 +22,7 @@ describe('a narrated weather change (2026-12-29)', () => {
   it("the narrator reads the name as typed; the posted line has it escaped, as gift and movement lines (review, 2026-12-30)", async () => {
     const db = new Database(':memory:');
     applySchema(db);
-    createPlayer(db, { userId: 'u1', characterName: 'Marrow', species: 'human', locationId: 'dock', now: 0 });
+    createPlayer(db, { userId: 'u1', characterName: 'Ma_rrow', species: 'human', locationId: 'dock', now: 0 });
     upsertCondition(db, { name: 'Acid_Rain', emoji: '<:acid_rain:123>', travel_multiplier: 1, blocks_travel: 0, combat_modifier: 0, loot_modifier: 0, discovery_modifier: 0, description: '' });
     const send = vi.fn(async () => ({ id: 'w4', channelId: 'dock', delete: async () => {} }));
     const client = { channels: { fetch: vi.fn(async () => ({ isSendable: () => true, send })) } };
@@ -34,7 +35,7 @@ describe('a narrated weather change (2026-12-29)', () => {
     expect(inspectNarration('Acid\\_Rain settles over the dock.', req).reason).toBe('missing "Acid_Rain"');
     expect(send).toHaveBeenCalledWith({
       // A custom emoji left whole: a \\ inside <:acid_rain:123> would break it.
-      embeds: [{ color: NARRATION_COLOR, description: '**<:acid_rain:123> Weather → Acid\\_Rain**\n*Acid\\_Rain settles over the dock.*' }],
+      embeds: [{ color: NARRATION_COLOR, description: '**<:acid_rain:123> Weather → Acid\\_Rain**\n*Acid\\_Rain settles over the dock, and Ma\\_rrow looks up.*' }],
       allowedMentions: { parse: [] },
     });
   });

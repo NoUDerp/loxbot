@@ -51,6 +51,16 @@ describe('/gm stays within Discord\'s limits (review, 2026-12-17: it was at 7,91
   });
 });
 
+describe('/gm condition add (review, 2026-12-30)', () => {
+  it("limits a condition's name and emoji to 100 characters, so the weather post always fits", () => {
+    type Opt = { name: string; max_length?: number; options?: Opt[] };
+    const json = gm.data.toJSON() as unknown as { options: Opt[] };
+    const add = json.options.find((o) => o.name === 'condition')!.options!.find((o) => o.name === 'add')!;
+    expect(add.options!.find((o) => o.name === 'name')).toMatchObject({ max_length: 100 });
+    expect(add.options!.find((o) => o.name === 'emoji')).toMatchObject({ max_length: 100 });
+  });
+});
+
 describe('/gm config narration scene-lines (the scene so far, 2026-12-19)', () => {
   it('takes 0 to 20 recent lines (story memory, 2026-12-27)', () => {
     type Opt = { name: string; type: number; min_value?: number; max_value?: number; options?: Opt[] };

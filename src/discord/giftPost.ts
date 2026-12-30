@@ -11,13 +11,12 @@
  */
 import type { Client } from 'discord.js';
 import { plainName } from '../ai/do/visible.js';
-import { namesShown } from '../lib/plainName.js';
 import { profileTextProblem } from '../ai/safety/blocklist.js';
 import { summarize } from '../lib/changeSummary.js';
 import { stillIn } from '../world/roomPresence.js';
 import type { Db } from '../types.js';
 import { sendNarration } from './aiIdentity.js';
-import { narratedOrStatic, postNarrated } from './narratedLine.js';
+import { namesInNarration, narratedOrStatic, postNarrated } from './narratedLine.js';
 
 /** "Kestrel gives Ore to Vael." as /do's gift words it. */
 export const itemGiftLine = (giver: string, what: string, recipient: string) => `${giver} gives ${what} to ${recipient}.`;
@@ -59,7 +58,7 @@ export async function postGift(client: Client, db: Db, g: GiftPost, resolve: typ
       // someone whose key was taken while the narrator wrote.
       async (text) => {
         const plain = text === canonical;
-        await sendNarration(channel, db, plain ? fallback : namesShown(text, keep), { ...(stillIn(db, g.recipientId, g.channelId) ? { ping: g.recipientId } : {}), summary });
+        await sendNarration(channel, db, plain ? fallback : namesInNarration(db, text, keep), { ...(stillIn(db, g.recipientId, g.channelId) ? { ping: g.recipientId } : {}), summary });
       },
       (d, _channel, c, hint) => resolve(d, g.locationId, c, hint),
     );

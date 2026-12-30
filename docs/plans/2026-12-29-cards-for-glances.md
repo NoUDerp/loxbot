@@ -83,3 +83,23 @@ The user: "fix them, including the story memory one".
   for every narrated line.
 - **Tests:** cover a page turned with no card, and narration on with no
   narrator.
+
+## Third review follow-up (2026-12-30)
+
+The user: "fix them all, including the old memory one".
+
+- **Weather icon:** a custom emoji counts as one unit and is kept whole or
+  left out, never cut.
+- **Story memory text:** the italics come off only around the whole line, and
+  a name ending in "\" is handled.
+- **Story memory saved before:** unescaped once, through `user_version` 1.
+  This is a migration rather than unescaping on every read, so a name that
+  really contains a backslash isn't unescaped twice. Player lines and GM notes
+  are left alone.
+- **Narrator lines:** every character's name in them is escaped
+  (`namesInNarration`), for movement, weather, gift and `/do` lines.
+- **Reported lines:** a reported line with an escaped name is still matched to
+  what the narrator wrote.
+- **Condition limits:** `/gm condition add` caps the name and emoji at 100
+  characters each.
+- **Docs and tests.md:** stale lines fixed, and better manual steps.

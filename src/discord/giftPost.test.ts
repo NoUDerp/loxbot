@@ -78,6 +78,15 @@ describe('postGift', () => {
     expect(send.mock.calls[0][0]).toMatchObject({ embeds: [{ description: '**🎁 Kestrel → Vael · 1× Ferro\\_Ore**\n*Kestrel hands Vael the Ferro\\_Ore.*' }] });
   });
 
+  it("escapes another character's name the narrator brought in from story memory (review, 2026-12-30)", async () => {
+    const { send, c } = client();
+    const d = db(true);
+    createPlayer(d, { userId: 'u3', characterName: 'Ma_rrow', species: 's', locationId: 'dock', now: 0 });
+    await postGift(c, d, gift, vi.fn(async () => '*Kestrel hands Vael the ore as Ma_rrow watches.*'));
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0][0]).toMatchObject({ embeds: [{ description: '**🎁 Kestrel → Vael · 1× Ore**\n*Kestrel hands Vael the ore as Ma\\_rrow watches.*' }] });
+  });
+
   it('story memory keeps the names as typed, so the narrator never copies the escapes (review, 2026-12-30)', async () => {
     const { send, c } = client();
     const d = db(true);
