@@ -103,12 +103,12 @@ const trade: Command = {
     const outcome = result.ok ? `Trade complete: ${interaction.user} ↔ ${target}.` : `Trade failed: ${result.reason}`;
     await interaction.editReply({ content: outcome, components: [] });
     // The target can't see the offerer's private reply, so the result is also posted: a done trade as a card with its
-    // icon line, pinging no one (review, 2026-12-28); a failed one as before.
+    // icon line, pinging no one (review, 2026-12-28); a failed one as a card too (review, 2026-12-30).
     const done: [number, string] = [kind === 'instance' ? 1 : offerQty, giveLabel.replace(/^\d+× /, '')];
     const got: [number, string] = [wantQty, getItemDef(db, wantItem)?.name ?? wantItem];
     const posted = result.ok
       ? narrationPayload(db, outcome, { summary: summarize.trade(offerer, getPlayer(db, target.id)?.character_name ?? 'Someone', done, got) })
-      : { content: outcome, allowedMentions: { parse: [] as never[] } };
+      : narrationPayload(db, outcome);
     await interaction.followUp(posted).catch(() => {});
   },
 };

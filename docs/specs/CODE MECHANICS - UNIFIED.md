@@ -1081,7 +1081,7 @@ the content-safety layer (§7c) before it is posted.
     `afterAccuse` both, `afterApprehend` the apprehender, and posts through the sink instead of
     `movement.announce`). `/accuse`'s follow-up sends `narrationPayload`.
   - `weatherDisplay.announceChange` passes `weather`. `/trade`'s done result is `narrationPayload` with
-    `summarize.trade` (no pings); a failed one stays plain.
+    `summarize.trade` (no pings); a failed one is `narrationPayload(db, outcome)` too (review, 2026-12-30).
   - Review follow-ups: `applyEncounterDeath(…, by = 'creature' | 'ruin')` posts before `revokeView` (the ping
     reaches them); a ruin reads `slainAt` ("slain at the …"). `shuttleInFlight` counts seconds under 5 minutes,
     then floors minutes. The accusation card's line has no status ("now wanted" is only in the icon line, which
@@ -1092,7 +1092,10 @@ the content-safety layer (§7c) before it is posted.
     definition of `summary` and `ping`); the signed fallback with several pings is tested. The weather line itself
     ("The weather shifts to **Rain** 🌧️.") escapes the GM's emoji with `plainName` too, and (2026-12-29) the
     condition's name, also inside a narrator's line that keeps it (`namesShown`, moved to `lib/plainName.ts` and
-    shared with `movementDeps`).
+    shared with `movementDeps`). **Review, 2026-12-30:** the narrator gets the raw canonical (name and emoji as
+    typed, so its keep check passes for "Acid_Rain"); posted, the canonical becomes the escaped plain line, else
+    `namesShown`. `emojiShown` (`lib/plainName.ts`) leaves a custom emoji (`<a?:name:id>`) whole, in the line and in
+    `summarize.weather`. `giftPost` runs the narrator's line through `namesShown(text, keep)` too.
   - `NarrationExtras.ping` takes one id or a list: each is mentioned above the card, and only they may be pinged.
     `narrationPayload(db, text, extras)` builds the card message for any sender.
   `narrationFor` deletes it from the hint before `narrate`: the narrator never
@@ -1653,8 +1656,11 @@ the content-safety layer (§7c) before it is posted.
     it is sent as `sendNarration(channel, db, **line**, { remember: false })`, a card of its bold icon line
     (`visibleLine` returns "👀 Name looks around" etc.; `noticeLine` "👁️ Target notices Looker watching", names
     escaped; `/look`'s notice the same way; `/do`'s notice is `quiet`). `sendQuietLine` is gone.
-    `runReactionPrompt`'s payload is `{content: <@asked>, embeds: [card of renderQuestionBody], allowedMentions:
-    {users: [asked]}}`: a channel question (a trade offer, `askOther`) is a card, the reactions on it. `performDoGuide(db, userId, mode,
+    `runReactionPrompt(…, signal, cards = true)`'s payload is `{content: "<@asked> question", embeds: [card of
+    renderChoiceCard(choices, page)], allowedMentions: {users: [asked]}}` (2026-12-30, the user: "question in the
+    text, choices in the card"): the numbered rows with the page line in italics, or "👍 Yes · 👎 No". With `cards`
+    false (`canEmbed(channel)` in `askByReaction` and `askOther`), `{content: renderQuestion(…), embeds: []}`, the
+    whole question as text. Every channel question, not only a trade offer. `performDoGuide(db, userId, mode,
     now)`: `guideGate`, then `doGuide`; for `do` with a scene, `describeScene`
     then the guide in one message, or two (`more`) past 2,000 characters.
     `modeFor(commandName)` (`do.ts`): `rp` and `roleplay` → `rp`, else `do`;
@@ -2534,8 +2540,8 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   messages can't take reactions — addressed to the user with
   `allowedMentions: { users: [userId] }`, and the invoker's private reply is
   edited to a pointer; callers then put the result on that reply as before.
-  `runReactionPrompt(send, userId, question, choices|null, timeoutMs)` is the
-  transport, written against the small `PromptMessage` interface so tests use a
+  `runReactionPrompt(send, userId, question, choices|null, timeoutMs, signal, cards)` is the
+  transport (the question in the text, its choices on a card: see `/do` above, 2026-12-30), written against the small `PromptMessage` interface so tests use a
   fake: it starts a reaction collector (`dispose: true`) **before** seeding the
   reactions (👍/👎, or `NUMBERS` 1️⃣–🔟 plus ◀️/▶️ when there are more than
   `PAGE_SIZE` = 10 options), accepts the first valid reaction from that user,
@@ -2547,7 +2553,7 @@ Bind the pure core to a live `Client`; build `*Deps` objects; best-effort I/O.
   use the component transport: a select menu (25 options a page, with ◀️/▶️
   buttons when longer — `questionComponents`, `MENU_PAGE_SIZE`) or 👍/👎 buttons
   on the invoker's private reply, or on a public follow-up, deleted afterwards, when
-  someone else must answer. Pure parts: `renderQuestion`, `choiceEmojis`,
+  someone else must answer. Pure parts: `renderQuestion`, `renderChoiceCard`, `choiceEmojis`,
   `readChoiceReaction`, `readYesNoReaction`, `questionComponents`. Used by
   `pickup`, `buy`, `loot`, `charter` (destination), `move`, `trade` (the target's
   accept), `harvestFlow`, `encounterFlow` in the channel; and with

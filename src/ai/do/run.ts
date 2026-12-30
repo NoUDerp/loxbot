@@ -95,7 +95,8 @@ export interface DoResult {
   more?: string[];
   /** A change to the sheet itself (2026-12-18): the command opens the `/profile` editor on the reply. */
   profileEditor?: true;
-  /** The post is a visible act's short line (2026-12-19): sent in small text, not kept for the scene, no time together. */
+  /** The post is a glance, a visible act's short line (2026-12-19): a card of its bold icon line since 2026-12-29 (small
+   *  text before), not kept for the scene, no time together. */
   quiet?: true;
   /** Pinged with the post, the only one who may be (2026-12-21): a gift's recipient. Only with a post. */
   ping?: string;

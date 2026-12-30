@@ -131,6 +131,7 @@ describe('icons on every post that changes something (2026-12-28)', () => {
     expect(summarize.weather('Haze', null)).toBe('🌦️ Weather → Haze');
     // A GM's emoji is free text: escaped, so a * can't break the bold (review minor).
     expect(summarize.weather('Haze', '*')).toBe('\\* Weather → Haze');
+    expect(summarize.weather('Haze', '<:haze_1:9>')).toBe('<:haze_1:9> Weather → Haze'); // a custom emoji left whole (review, 2026-12-30)
     expect(summarize.accuse('*Kes*', 'Vael')).toBe('⚖️ \\*Kes\\* accuses Vael · Vael is now wanted');
   });
 });

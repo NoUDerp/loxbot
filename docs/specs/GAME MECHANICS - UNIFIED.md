@@ -26,7 +26,10 @@ location you currently occupy.
   sends direct messages: everything happens in the server.
 - **Answering the bot is one click on a reaction.** When a command needs a
   choice ("Where to?", "Sell what?"), the bot posts the question in the channel
-  addressed to you and reacts to its own message with the answers: 👍 / 👎 for
+  addressed to you, the question in the text and its choices on a card under it
+  ("👍 Yes · 👎 No", or the numbered list with the page in italics; 2026-12-29/30,
+  the user: "question in the text, choices in the card"; the whole question as
+  text where the bot may not post cards), and reacts to its own message with the answers: 👍 / 👎 for
   yes or no, 1️⃣ 2️⃣ 3️⃣ … matching a numbered list (◀️ ▶️ turn the page when
   there are more than ten). Your first valid reaction is the answer and the
   question disappears; other people's reactions do nothing; an unanswered
@@ -83,8 +86,8 @@ location you currently occupy.
     never where from; 🚀 by ship, else 🧭, on foot or by a paid ride alike),
     and on top of the story in `/hunt`'s and `/pillage`'s private replies
     (which had it as small text below; with no story they give the plain
-    result, as before). A win with nothing gained says "no loot". Never for roleplay, looks,
-    checks or a failed action, and never what the post may not say: a credit
+    result, as before). A win with nothing gained says "no loot". Never for roleplay or a failed action
+    (looks, checks and look notices are glance cards whose one line is an icon line, since 2026-12-29), and never what the post may not say: a credit
     gift is "some credits"; mood, fares, fines and a successful theft stay
     private. Since 2026-12-28 (the user: "shuttle departure messages (and
     possibly some others) don't have an icon"; "yes, build it with cards") the

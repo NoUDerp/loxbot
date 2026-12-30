@@ -142,8 +142,7 @@ function gear(db: Db, userId: string, name: string): string {
   return names.length ? `${name} carries: ${names.slice(0, MAX_GEAR).join(', ')}.` : `${name} carries no gear you can see.`;
 }
 
-/** The public line when a target notices being looked at. */
-/** The notice, as an icon line posted as a card of that bold line alone (2026-12-29); names escaped. */
+/** The public line when a target notices being looked at: an icon line posted as a card of that bold line alone (2026-12-29); names escaped. */
 export const noticeLine = (targetName: string, lookerName: string): string => `👁️ ${plainName(targetName)} notices ${plainName(lookerName)} watching`;
 
 const lastNotice = new WeakMap<Db, Map<string, number>>();

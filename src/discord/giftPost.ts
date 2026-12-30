@@ -11,6 +11,7 @@
  */
 import type { Client } from 'discord.js';
 import { plainName } from '../ai/do/visible.js';
+import { namesShown } from '../lib/plainName.js';
 import { profileTextProblem } from '../ai/safety/blocklist.js';
 import { summarize } from '../lib/changeSummary.js';
 import { stillIn } from '../world/roomPresence.js';
@@ -46,7 +47,8 @@ export async function postGift(client: Client, db: Db, g: GiftPost, resolve: typ
     if (keep.some((k) => profileTextProblem(db, k))) return;
     const channel = (await client.channels.fetch(g.channelId).catch(() => null)) as { isSendable?: () => boolean; send(o: never): Promise<unknown> } | null;
     if (!channel || typeof channel.isSendable !== 'function' || !channel.isSendable()) return;
-    // The narrator reads the names as they are; the plain line, when posted, has them escaped.
+    // The narrator reads the names as they are; the plain line, when posted, has them escaped, and so do the names
+    // inside the narrator's own line (review, 2026-12-30), as movement and weather lines.
     const canonical = `*${lineOf(g)}*`;
     const fallback = `*${lineOf(g, plainName)}*`;
     // What changed, on top (2026-12-21). /give hands over one at a time.
@@ -57,7 +59,7 @@ export async function postGift(client: Client, db: Db, g: GiftPost, resolve: typ
       // someone whose key was taken while the narrator wrote.
       async (text) => {
         const plain = text === canonical;
-        await sendNarration(channel, db, plain ? fallback : text, { ...(stillIn(db, g.recipientId, g.channelId) ? { ping: g.recipientId } : {}), summary });
+        await sendNarration(channel, db, plain ? fallback : namesShown(text, keep), { ...(stillIn(db, g.recipientId, g.channelId) ? { ping: g.recipientId } : {}), summary });
       },
       (d, _channel, c, hint) => resolve(d, g.locationId, c, hint),
     );

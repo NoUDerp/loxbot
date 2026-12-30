@@ -53,4 +53,18 @@ describe('a weather change', () => {
       allowedMentions: { parse: [] },
     });
   });
+  it("leaves a GM's custom Discord emoji whole, in the line and the icon line (review, 2026-12-30)", async () => {
+    const db = new Database(':memory:');
+    applySchema(db);
+    setNarrationEnabled(db, false);
+    createPlayer(db, { userId: 'u1', characterName: 'Marrow', species: 'human', locationId: 'dock', now: 0 });
+    upsertCondition(db, { name: 'Acid Rain', emoji: '<:acid_rain:123>', travel_multiplier: 1, blocks_travel: 0, combat_modifier: 0, loot_modifier: 0, discovery_modifier: 0, description: '' });
+    const send = vi.fn(async () => ({ id: 'w3', channelId: 'dock', delete: async () => {} }));
+    const client = { channels: { fetch: vi.fn(async () => ({ isSendable: () => true, send })) } };
+    await announceChange(client as never, db, 'dock', 'Acid Rain');
+    expect(send).toHaveBeenCalledWith({
+      embeds: [{ color: NARRATION_COLOR, description: '**<:acid_rain:123> Weather → Acid Rain**\nThe weather shifts to **Acid Rain** <:acid_rain:123>.' }],
+      allowedMentions: { parse: [] },
+    });
+  });
 });

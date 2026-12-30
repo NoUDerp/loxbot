@@ -70,6 +70,14 @@ describe('postGift', () => {
     expect(send.mock.calls[0][0]).toMatchObject({ content: '<@u2>', embeds: [{ description: "**🎁 Kestrel → Vael · 1× Ore**\n*Kestrel presses the ore into Vael's palm.*" }], allowedMentions: { users: ['u2'] } });
   });
 
+  it("escapes the names inside the narrator's line, as the plain line does (review, 2026-12-30)", async () => {
+    const { send, c } = client();
+    const resolve = vi.fn(async () => '*Kestrel hands Vael the Ferro_Ore.*');
+    await postGift(c, db(true), { ...gift, item: 'Ferro_Ore' }, resolve);
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0][0]).toMatchObject({ embeds: [{ description: '**🎁 Kestrel → Vael · 1× Ferro\\_Ore**\n*Kestrel hands Vael the Ferro\\_Ore.*' }] });
+  });
+
   it('a card refused: the signed line, still pinging only the recipient', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const d = db(false);

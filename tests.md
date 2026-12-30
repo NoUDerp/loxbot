@@ -1023,10 +1023,10 @@ On a server with AI narration on. Answer each question 👍 unless it says other
   In another place → posted. After 10 minutes → posted again.
 - [ ] `/do text: what am I carrying?`, `… how many credits do I have?`, `… show
   my map`, `… what's the weather?`, `… who's wanted?` → the private answers, and
-  one grey line each (pack, credit chit, map, sky, wanted notices). The amounts
-  and contents are never in the line.
-- [ ] `/do text: look Vael over` → the card privately; "*Name looks Vael over.*"
-  in grey. If Vael knows you better: you're told, and no "notices … watching"
+  one glance card each (🎒 pack, 💳 credit chit, 🗺️ map, 🌤️ sky, 📜 wanted
+  notices; since 2026-12-29). The amounts and contents are never in the card.
+- [ ] `/do text: look Vael over` → the card privately; a card "👁️ Name looks Vael
+  over" in the channel. If Vael knows you better: you're told, and no "notices … watching"
   card as well. `/look who: Vael` → nothing posted unless noticed (as before).
 - [ ] A seen line doesn't show up among the narrator's earlier lines (`/ai
   audit` on the next narrated `/do` there), and counts for no talk (§ 49).
@@ -1298,7 +1298,8 @@ narration`, except where a step says on.
   refused, as before. Back on.
 - [ ] A `/do` whose story is dropped (`/ai audit` shows it `replaced`) → the bold
   line with the plain sentence under it, never the bold line alone.
-- [ ] `/do wave at B`, `/do look around`, `/do check my credits` → no bold line.
+- [ ] `/do wave at B` → no bold line. (`/do look around` and `/do check my credits`
+  post a glance card, one bold line alone, since 2026-12-29: § 52.)
 - [ ] `/hunt` and `/pillage` (only you see them): the bold line on top, no
   small text below. With narration off: the plain result, no bold line.
 - [ ] A character named `****`: the bold line stays bold to its end.
@@ -1427,7 +1428,8 @@ narration`, except where a step says on.
   wanted", both pinged. `/accuse` someone: "⚖️ … accuses … · … is now wanted",
   both pinged. `/apprehend` a wanted character: "⚖️ … apprehends …".
 - [ ] A weather change: "🌧️ Weather → Rain" on top of the weather line.
-- [ ] A roleplay `/do`, a look notice and a failed move still have no icon line.
+- [ ] A roleplay `/do` and a failed move still have no icon line. (A look notice has
+  one since 2026-12-29: § 52.)
 
 ## 52. Cards for glances, notices and questions (2026-12-29)
 
@@ -1437,10 +1439,22 @@ narration`, except where a step says on.
   notices (📜) and a ship's hold (📦).
 - [ ] Be noticed looking (`/look` someone who knows you better) → a card "👁️ <them>
   notices <you> watching".
-- [ ] `/trade` someone → the question they get in the channel is a card with your
-  offer, mentioning them above it; 👍/👎 still answer it.
+- [ ] `/trade` someone → the question they get in the channel is your offer as
+  text, mentioning them, with "👍 Yes · 👎 No" on a card under it (2026-12-30);
+  👍/👎 still answer it. With embeds turned off in your Discord settings, the
+  offer is still readable.
+- [ ] `/move` from a place with more than ten ways out → "Where to?" in the text,
+  the numbered list on a card, and "*Page 1 of 2 · ◀️ ▶️ turn the page*" in
+  italics at its foot; ◀️ ▶️ turn the page.
+- [ ] Take the bot's Embed Links permission away in a channel, then `/move` there
+  → the whole question as text, the list and page line included. Give it back.
+- [ ] A `/trade` that fails (step out before they answer) → "Trade failed: …" as a
+  card in the channel, pinging no one.
 - [ ] The next narrated `/do` in that place: its narrator isn't shown the glances
   (`/ai audit`).
+- [ ] A weather condition named `Acid_Rain` with a custom server emoji: the change
+  is narrated with the name as typed (no `\`), and the emoji shows as the
+  emoji, in the line and the bold line on top.
 
 ## Regression smoke (any release)
 

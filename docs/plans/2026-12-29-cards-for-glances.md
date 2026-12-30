@@ -47,3 +47,24 @@ proposal was approved: "yes, build the cards like that".
 
 **Docs:** both unified docs, the user guide's visible-acts paragraph and
 `tests.md` (a section).
+
+## Review follow-up (2026-12-30)
+
+The review found that a question existed only inside its card, so it could
+arrive with nothing to read: where the bot lacks Embed Links (Discord drops the
+card silently), or for a player with embeds off. The user chose: "question in
+the text, choices in the card".
+
+- **Questions:** the question goes in the text, mentioning the player. The card
+  holds the numbered rows (the page line in italics) or "👍 Yes · 👎 No".
+  Without Embed Links, the whole question is sent as text.
+- **Other fixes:**
+  - a failed trade's result is a card;
+  - the weather narrator reads the name as typed, and only the posted line is
+    escaped;
+  - a custom emoji is left whole;
+  - a narrated gift line escapes its names;
+  - the paid harnesses don't keep glances;
+  - stale tests.md steps, docs and comments are fixed.
+- **Unchanged:** the button version of a question to another player keeps its
+  question in the text and its choices on the buttons. That already fits.

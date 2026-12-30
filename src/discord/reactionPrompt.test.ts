@@ -92,8 +92,8 @@ describe('runReactionPrompt', () => {
     const { send, state, click } = fakeMessage();
     const pending = runReactionPrompt(send, 'u1', 'Accept the trade from @everyone?', null);
     await tick();
-    // A card, the asked player mentioned above it (2026-12-29).
-    expect(state.sent).toEqual({ content: '<@u1>', embeds: [{ color: NARRATION_COLOR, description: 'Accept the trade from @everyone?' }], allowedMentions: { users: ['u1'] } });
+    // The question in the text, readable with cards off; its choices on a card (2026-12-30, the review).
+    expect(state.sent).toEqual({ content: '<@u1> Accept the trade from @everyone?', embeds: [{ color: NARRATION_COLOR, description: `${YES} Yes · ${NO} No` }], allowedMentions: { users: ['u1'] } });
     expect(state.reacted).toEqual([YES, NO]);
     click(NO, 'u1');
     expect(await pending).toEqual({ status: 'answered', index: 1 });
@@ -129,7 +129,9 @@ describe('runReactionPrompt', () => {
     expect(state.reacted).toEqual([...NUMBERS, PREV, NEXT]);
     click(NEXT, 'u1');
     click(NEXT, 'u1', 'remove');
-    expect(state.edits.at(-1)?.embeds[0]?.description).toContain('Page 3 of 3');
+    expect(state.edits.at(-1)?.embeds[0]?.description).toContain('*Page 3 of 3');
+    expect(state.edits.at(-1)?.embeds[0]?.description).not.toContain('-#'); // small text may not show in a card
+    expect(state.edits.at(-1)?.content).toBe(state.sent?.content); // the question stays in the text
     click(NUMBERS[9], 'u1');
     click(NUMBERS[4], 'u1');
     expect(await pending).toEqual({ status: 'answered', index: 24 });
@@ -185,7 +187,7 @@ describe('runReactionPrompt', () => {
 });
 
 /** A slash-command interaction with a channel the bot can (or cannot) post in. */
-function fakeInteraction(options: { canPost?: boolean; componentAnswer?: Record<string, unknown> | null; hang?: boolean } = {}) {
+function fakeInteraction(options: { canPost?: boolean; componentAnswer?: Record<string, unknown> | null; hang?: boolean; embed?: boolean } = {}) {
   const fake = fakeMessage();
   const replies: { content?: string; components?: unknown[] }[] = [];
   const componentMessage = {
@@ -201,6 +203,8 @@ function fakeInteraction(options: { canPost?: boolean; componentAnswer?: Record<
     user: { id: 'u1' },
     channel: {
       isSendable: () => true,
+      // Without Embed Links (2026-12-30): Discord would drop the card.
+      ...(options.embed === false ? { guild: { members: { me: {} } }, permissionsFor: () => ({ has: () => false }) } : {}),
       send: options.canPost === false ? vi.fn(async () => { throw new Error('Missing Access'); }) : fake.send,
     },
     editReply: vi.fn(async (payload: { content?: string; components?: unknown[] }) => { replies.push(payload); return componentMessage; }),
@@ -212,12 +216,22 @@ function fakeInteraction(options: { canPost?: boolean; componentAnswer?: Record<
 describe('askChoice / askYesNo', () => {
   const choices = [{ label: 'Ore', value: 'ore' }, { label: 'Lamp', value: 'lamp' }];
 
+  it('where the bot may not post cards, asks the whole question as text (2026-12-30, the review)', async () => {
+    const { interaction, fake } = fakeInteraction({ embed: false });
+    const pending = askChoice(interaction, 'Sell what?', choices);
+    await tick();
+    expect(fake.state.sent).toEqual({ content: renderQuestion('u1', 'Sell what?', choices), embeds: [], allowedMentions: { users: ['u1'] } });
+    fake.click(NUMBERS[0], 'u1');
+    expect(await pending).toBe('ore');
+  });
+
   it('asks in the channel, points the private reply at it, and returns the picked value', async () => {
     const { interaction, fake, replies } = fakeInteraction();
     const pending = askChoice(interaction, 'Sell what?', choices);
     await tick();
     expect(replies[0].content).toContain('below');
-    expect(fake.state.sent?.embeds[0]?.description).toContain(`${NUMBERS[1]} Lamp`);
+    expect(fake.state.sent?.content).toBe('<@u1> Sell what?');
+    expect(fake.state.sent?.embeds[0]?.description).toBe(`${NUMBERS[0]} Ore\n${NUMBERS[1]} Lamp`);
     fake.click(NUMBERS[1], 'u1');
     expect(await pending).toBe('lamp');
   });

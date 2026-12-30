@@ -120,7 +120,8 @@ async function act(db: Db, who: string, text: string, at: number) {
   const row = listAudit(db, { limit: 50 }).find((x) => x.kind === 'do' && x.at === at);
   const verdict = row?.verdict ? (JSON.parse(row.verdict) as { call?: { name?: string }; repeat?: { phrase?: string } }) : {};
   const line = r.publicPost ? sceneLineText(r.publicPost) : null;
-  if (line) recordSceneLine(db, { channelId: PLACE, messageId: `do${msg++}`, text: line, at });
+  // A glance isn't kept for the scene, as in the live bot (review, 2026-12-30).
+  if (line && !r.quiet) recordSceneLine(db, { channelId: PLACE, messageId: `do${msg++}`, text: line, at });
   return { stage: r.stage, line, call: verdict.call?.name ?? null, repeat: verdict.repeat?.phrase ?? null };
 }
 const esc = (s: string | null | undefined) => (s ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');

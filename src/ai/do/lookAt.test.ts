@@ -69,7 +69,7 @@ describe('/do looks someone over, as /look (2026-12-17)', () => {
     const out = await run({ person: 'Vael' });
     expect(out.ok).toBe(true);
     expect(out.narration).toBeUndefined();
-    // Seen (2026-12-19): a short quiet line, at most once per 10 minutes for the same person here.
+    // Seen (2026-12-19): a glance, a card of its icon line (2026-12-29), at most once per 10 minutes for the same person here.
     expect(out).toMatchObject({ publicLine: '👁️ Kestrel looks Vael over', quiet: true });
     expect(out.privateReply).toBe('');
     expect(out.card).toMatchObject({ ok: true, profile: { name: 'Vael', pronouns: 'she/her', bio: 'A glossy black corvid.' }, lookerName: 'Kestrel', noticed: false });

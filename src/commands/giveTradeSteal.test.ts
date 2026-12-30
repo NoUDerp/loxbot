@@ -1,3 +1,4 @@
+import { NARRATION_COLOR } from '../discord/aiIdentity.js';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
@@ -119,7 +120,8 @@ describe('/trade follows the room', () => {
     const r = run('u1', 'den', 'u2', { ...TRADE, 'offer-qty': 2 });
     await trade.execute(r.interaction);
     expect(r.last()).toBe("Trade failed: They aren't here with you.");
-    expect(r.followUp).toHaveBeenCalledWith(expect.objectContaining({ content: "Trade failed: They aren't here with you." }));
+    // A card too, as a done trade (review, 2026-12-30), pinging no one.
+    expect(r.followUp).toHaveBeenCalledWith({ embeds: [{ color: NARRATION_COLOR, description: "Trade failed: They aren't here with you." }], allowedMentions: { parse: [] } });
     expect([ore('u1'), ore('u2')]).toEqual([5, 5]);
   });
 
