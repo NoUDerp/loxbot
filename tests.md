@@ -1468,8 +1468,9 @@ narration`, except where a step says on.
   that narrates an item named `Ferro_Ore` shows it as typed too.
 - [ ] With characters named `\` and `a\` on the server, `/do give 1 Ferro_Ore to Va_el`:
   the line shows no stray backslashes and keeps its italics. This only tests the
-  fix when the plain line posts, which happens only when the narrator's line fails
-  its checks (`/ai audit`: `replaced`); with narration off `/do` doesn't run at all.
+  fix when the plain line posts, which happens only when the narrator's line can't
+  be used: it fails its checks, comes back empty or is blocked by the provider
+  (`/ai audit`: `replaced`). It can't be forced; with narration off `/do` doesn't run.
   The automated tests cover it either way.
 - [ ] A `/do` plain line (as above) for an item named `Star*Dust` or a roleplay
   with `*` in it shows them as typed, the line still in italics.

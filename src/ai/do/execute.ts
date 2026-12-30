@@ -13,6 +13,7 @@ import { getRoute, listStarports } from '../../db/repositories/transitRoutes.js'
 import type { Db, Loot, MovementDeps, TradeItem } from '../../types.js';
 import { bookSeat, cancelSeat, seatDestination, seatMessage, starportName } from '../../world/departures.js';
 import { formatDeltas } from '../../discord/moodFormat.js';
+import { plainLine } from '../../lib/plainName.js';
 import { departFor } from '../../world/depart.js';
 import { cargoItems, cargoRoom, cargoShips, moveCargo } from '../../world/cargo.js';
 import { beginCharter, charterCost } from '../../world/charter.js';
@@ -33,7 +34,6 @@ import { GAME_NAME, TRADE_ANSWER_MS } from './risky.js';
 import { sameItem, type DoScene, type SceneItem } from './scene.js';
 import type { CheckWhat, DoAction } from './tools.js';
 import { mayShowAct, visibleLine, type VisibleAct } from './visible.js';
-import { plainLine } from '../../lib/plainName.js';
 import { amountChoices, cantCarryRest, countedItem as counted } from '../../lib/amountChoices.js';
 import { summarize } from '../../lib/changeSummary.js';
 import { fitting, howManyFit, unitWeight } from '../../world/carry.js';

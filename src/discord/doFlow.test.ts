@@ -122,6 +122,17 @@ describe('performDo', () => {
     expect(sent[0]).toMatchObject({ embeds: [{ description: '**💳 Kestrel → Vael · some credits**\n*Kestrel hands some credits to Vael.*' }] });
   });
 
+  it("a plain line standing in is posted as the game wrote it: escaped once, whatever the characters are called (fifth review, 2026-12-30)", async () => {
+    const { ch, sent } = (() => { const out: unknown[] = []; return { sent: out, ch: { isSendable: () => true, send: async (m: unknown) => { out.push(m); return { id: 'm1', channelId: 'main-complex' }; } } }; })();
+    const { db, deps } = setup({ text: 'drop two ore', ai: clients({ name: 'drop', args: { item: 'Ferr*ite Ore', quantity: 2 }, raw: '' }, '') });
+    db.prepare("UPDATE item_defs SET name = 'Ferr*ite Ore' WHERE id = 'ferrite-ore'").run();
+    db.prepare("UPDATE players SET character_name = 'Kes_trel' WHERE user_id = ?").run(ACTOR);
+    db.prepare("UPDATE players SET character_name = 's\\' WHERE user_id = 'vael'").run(); // as in "Kes\\_trel"
+    await performDo({ ...deps, post: channelPoster({ fetch: async () => ch }, db) });
+    expect(sent).toHaveLength(1);
+    expect((sent[0] as { embeds: { description: string }[] }).embeds[0].description).toMatch(/\n\*Kes\\_trel drops 2× Ferr\\\*ite Ore\.\*$/);
+  });
+
   it('a gift through /do counts once as an exchange, both ways, and its posted line as talk for the giver (2026-12-21, review)', async () => {
     const { db, deps } = setup({
       text: 'give vael 600 credits',

@@ -1746,7 +1746,8 @@ the content-safety layer (§7c) before it is posted.
       `gaveCredits` came and went: since 2026-12-21 a credit gift is narrated).
       `DoOutcome.ping?` (a gift's recipient) becomes `DoResult.ping` only when
       the action ran and there is a post; `channelPoster(…)(channelId, line,
-      quiet, ping)` passes it to `sendNarration`.
+      quiet, ping)` passes it to `sendNarration` (since 2026-12-30 also `summary, keep`; `keep` comes only with
+      the narrator's line, whose names it escapes; a plain line is posted as written, fifth review).
       Buy/sell re-read `shopListing` and stop if the price moved; facts carry
       the credits, and `runDo` now applies `numberNotIn` (shared with
       `inspectNarration`) to every `/do` narration: an amount the facts lack
