@@ -5,9 +5,9 @@ import { listActivePlayersAt } from '../db/repositories/players.js';
 import { getCondition } from '../db/repositories/weatherConditions.js';
 import type { Db } from '../types.js';
 import { aiFooter, sendNarration } from './aiIdentity.js';
-import { postNarrated } from './narratedLine.js';
+import { namesInNarration, postNarrated } from './narratedLine.js';
 import { summarize } from '../lib/changeSummary.js';
-import { emojiShown, namesShown, plainName } from '../lib/plainName.js';
+import { emojiShown, plainName } from '../lib/plainName.js';
 
 const DEFAULT_TTL_SECONDS = 600;
 const deletionTimers = new Map<string, NodeJS.Timeout>();
@@ -71,7 +71,7 @@ export async function announceChange(client: Client, db: Db, locationId: string,
   const plain = `The weather shifts to **${plainName(conditionName)}**${raw ? ` ${emojiShown(raw)}` : ''}.`;
   await postNarrated(db, locationId, canonical, { kind: 'weather', keep: [conditionName] }, async (text) => {
     // Its icon line on top (2026-12-28).
-    const shown = text === canonical ? plain : namesShown(text, [conditionName]);
+    const shown = text === canonical ? plain : namesInNarration(db, text, [conditionName]);
     const sent = await sendNarration(channel as unknown as { send(o: unknown): Promise<{ id: string; delete(): Promise<unknown> }> }, db, shown, { summary: summarize.weather(conditionName, cond?.emoji ?? null) });
     if (!sent) return;
     const prior = deletionTimers.get(locationId);

@@ -4,8 +4,7 @@ import { makeVisibilityFns } from './visibility.js';
 import { refreshPresence } from './presenceDisplay.js';
 import { sendNarration, signAsAI } from './aiIdentity.js';
 import { evictGuestFromRooms } from './roomThreads.js';
-import { postNarrated } from './narratedLine.js';
-import { namesShown } from '../lib/plainName.js';
+import { namesInNarration, postNarrated } from './narratedLine.js';
 
 const timers = new Map<string, NodeJS.Timeout>();
 
@@ -29,7 +28,7 @@ export function buildMovementDeps(client: Client, db: Db): MovementDeps {
       await postNarrated(db, channelId, message, hint, async (text) => {
         const plain = text === message;
         // What changed on top (2026-12-21).
-        await sendNarration(channel, db, plain ? hint.plain ?? text : namesShown(text, hint.keep ?? []), hint.summary ? { summary: hint.summary } : {});
+        await sendNarration(channel, db, plain ? hint.plain ?? text : namesInNarration(db, text, hint.keep ?? []), hint.summary ? { summary: hint.summary } : {});
       });
     },
     // A card never narrated by the AI (2026-12-28: a death), with its icon line and pings.

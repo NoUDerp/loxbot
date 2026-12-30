@@ -3,6 +3,7 @@
  * in the player's location channel. Discord specifics (questions, sending) are
  * passed in, so this runs in tests without a client.
  */
+import { namesInNarration } from './narratedLine.js';
 import type { EmbedBuilder } from 'discord.js';
 import { guideGate, openDoGate, supersedeWaitingDo, withDoGate, GATE_REPLIES } from '../ai/do/gate.js';
 import { describeScene, executeDoAction, type DoHooks } from '../ai/do/execute.js';
@@ -63,15 +64,16 @@ export const NOT_POSTED = "That couldn't be posted in the channel.";
 
 /**
  * `deps.post` for a real client: the location's channel, if the bot can send
- * there. A narrated line goes as a card (kept for the scene so far); a glance (a
- * visible act's line, 2026-12-19) as a card of its bold icon line, kept for nothing
- * and pinging no one (2026-12-29). Whether it was sent.
+ * there. A narrated line goes as a card (kept for the scene so far), every
+ * character's name in it escaped (review, 2026-12-30: story memory keeps names as
+ * typed); a glance (a visible act's line, 2026-12-19) as a card of its bold icon
+ * line, kept for nothing and pinging no one (2026-12-29). Whether it was sent.
  */
 export function channelPoster(channels: { fetch(id: string): Promise<unknown> }, db: Db): DoFlowDeps['post'] {
   return async (channelId, line, quiet, ping, summary) => {
     const channel = (await channels.fetch(channelId).catch(() => null)) as { isSendable?: () => boolean; send(options: never): Promise<unknown> } | null;
     if (!channel || typeof channel.isSendable !== 'function' || !channel.isSendable()) return false;
-    return (quiet ? await sendNarration(channel, db, `**${line}**`, { remember: false }) : await sendNarration(channel, db, line, { ...(ping ? { ping } : {}), ...(summary ? { summary } : {}) })) !== null;
+    return (quiet ? await sendNarration(channel, db, `**${line}**`, { remember: false }) : await sendNarration(channel, db, namesInNarration(db, line), { ...(ping ? { ping } : {}), ...(summary ? { summary } : {}) })) !== null;
   };
 }
 

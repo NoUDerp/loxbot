@@ -202,6 +202,9 @@ describe('audit trail', () => {
     recordAudit(db, { at: T, kind: 'narration', output: 'Never shown.', outcome: 'replaced' });
     expect(findPostedInMessage(db, '**The Curious** · *Vael slips in.*', T - 1)?.output).toBe('Vael slips in.');
     expect(findPostedInMessage(db, '**The Curious** · *Never shown.*', T - 1)).toBeUndefined();
+    // Posted with a name escaped, it's still the narrator's (review, 2026-12-30).
+    recordAudit(db, { at: T, kind: 'narration', output: 'Ka_e slips in.', outcome: 'posted' });
+    expect(findPostedInMessage(db, '**🧭 Ka\\_e arrives**\n*Ka\\_e slips in.*', T - 1)?.output).toBe('Ka_e slips in.');
   });
 });
 

@@ -380,6 +380,15 @@ describe('channelPoster: posting to the place (2026-12-19)', () => {
     expect(lines(db)).toEqual(['Kestrel waves.']);
   });
 
+  it("a narrated line has every character's name escaped (review, 2026-12-30)", async () => {
+    const db = buildWorld();
+    db.prepare("UPDATE players SET character_name = 'Kes_trel' WHERE user_id = ?").run(ACTOR);
+    const { sent, ch } = channel();
+    const post = channelPoster({ fetch: async (id) => (id === 'main-complex' ? ch : null) }, db);
+    expect(await post('main-complex', '*Kes_trel waves.*')).toBe(true);
+    expect(sent[0]).toMatchObject({ embeds: [{ description: '*Kes\\_trel waves.*' }] });
+  });
+
   it('a glance where the bot may not post cards: the signed bold line, pinging no one (review, 2026-12-30)', async () => {
     const db = buildWorld();
     const { sent, ch } = channel();

@@ -841,7 +841,7 @@ whoever or wherever the ship was. You can't look into a player's hold.
 | `/gm config` | Spawn, respawn, channels, GM role, AI names, the bot's own name, narration, character posts, wanted rules |
 | `/gm species`, `/gm traits` | What players can pick at orientation and in `/profile` |
 | `/gm player` | Move, release, restore, back up, kill or grant to a player; set or clear wanted; clear a portrait; block from AI |
-| `/gm condition`, `/gm biome`, `/gm planet`, `/gm weather` | Weather |
+| `/gm condition`, `/gm biome`, `/gm planet`, `/gm weather` | Weather (a condition's name and emoji: up to 100 characters each) |
 | `/gm map` | Map detail threshold |
 | `/gm starport`, `/gm ship`, `/gm charter` | Shuttles (each starport gets a pinned Departures board; `interval:` sets how often shuttles leave), ships, their holds and fuel |
 | `/gm prison` | Prison planet and cells |
