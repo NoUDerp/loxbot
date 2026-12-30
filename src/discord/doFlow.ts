@@ -3,7 +3,6 @@
  * in the player's location channel. Discord specifics (questions, sending) are
  * passed in, so this runs in tests without a client.
  */
-import { namesInNarration } from './narratedLine.js';
 import type { EmbedBuilder } from 'discord.js';
 import { guideGate, openDoGate, supersedeWaitingDo, withDoGate, GATE_REPLIES } from '../ai/do/gate.js';
 import { describeScene, executeDoAction, type DoHooks } from '../ai/do/execute.js';
@@ -18,6 +17,7 @@ import { vehicleFare } from '../world/depart.js';
 import { noteTalk } from '../world/familiarity.js';
 import { noteWhereActed, notInRoomReason, stillIn } from '../world/roomPresence.js';
 import { sendNarration } from './aiIdentity.js';
+import { namesInNarration } from './narratedLine.js';
 import { lookEmbed } from './lookCard.js';
 
 /**
@@ -36,7 +36,7 @@ export interface DoFlowDeps {
   /** The commands' after-effects (wanted role, public lines, mod feed) and the other player's trade answer. */
   hooks: DoHooks;
   /** Send an AI-written line to a channel (pings blocked); whether it was sent. `quiet`: a glance (2026-12-19), a card of its bold icon line (2026-12-29). */
-  post: (channelId: string, text: string, quiet?: boolean, ping?: string, summary?: string) => Promise<boolean>;
+  post: (channelId: string, text: string, quiet?: boolean, ping?: string, summary?: string, keep?: readonly string[]) => Promise<boolean>;
   rng?: () => number;
   /** `rp`: `/rp` or `/roleplay`, roleplay only (2026-12-19). */
   mode?: DoMode;
@@ -65,15 +65,15 @@ export const NOT_POSTED = "That couldn't be posted in the channel.";
 /**
  * `deps.post` for a real client: the location's channel, if the bot can send
  * there. A narrated line goes as a card (kept for the scene so far), every
- * character's name in it escaped (review, 2026-12-30: story memory keeps names as
- * typed); a glance (a visible act's line, 2026-12-19) as a card of its bold icon
+ * character's name in it and the names it had to keep (`keep`) escaped (review,
+ * 2026-12-30: story memory keeps names as typed); a glance (a visible act's line, 2026-12-19) as a card of its bold icon
  * line, kept for nothing and pinging no one (2026-12-29). Whether it was sent.
  */
 export function channelPoster(channels: { fetch(id: string): Promise<unknown> }, db: Db): DoFlowDeps['post'] {
-  return async (channelId, line, quiet, ping, summary) => {
+  return async (channelId, line, quiet, ping, summary, keep) => {
     const channel = (await channels.fetch(channelId).catch(() => null)) as { isSendable?: () => boolean; send(options: never): Promise<unknown> } | null;
     if (!channel || typeof channel.isSendable !== 'function' || !channel.isSendable()) return false;
-    return (quiet ? await sendNarration(channel, db, `**${line}**`, { remember: false }) : await sendNarration(channel, db, namesInNarration(db, line), { ...(ping ? { ping } : {}), ...(summary ? { summary } : {}) })) !== null;
+    return (quiet ? await sendNarration(channel, db, `**${line}**`, { remember: false }) : await sendNarration(channel, db, namesInNarration(db, line, keep), { ...(ping ? { ping } : {}), ...(summary ? { summary } : {}) })) !== null;
   };
 }
 
@@ -180,7 +180,7 @@ async function runAndPost(d: DoFlowDeps, now: number): Promise<DoOutcome> {
   // A gift's recipient, pinged only if still there now the line is written (review, 2026-12-21).
   const ping = result.ping && stillIn(db, result.ping, scene.channelId) ? result.ping : undefined;
   const posted = result.publicPost
-    ? await d.post(scene.channelId, result.publicPost, result.quiet, ping, result.summary)
+    ? await d.post(scene.channelId, result.publicPost, result.quiet, ping, result.summary, result.keep)
     : false;
   // A /do others saw is talk, as a message is (2026-12-21). Not a visible act's short line, a glance (2026-12-19),
   // nor a look's notice: a look counts as /look does, on its own (review).

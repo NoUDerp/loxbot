@@ -42,6 +42,7 @@ function setup(over: Partial<DoFlowDeps> = {}) {
   setNarrationEnabled(db, true);
   let now = NOW;
   const posts: string[] = [];
+  const keeps: (readonly string[] | undefined)[] = [];
   const law: string[] = [];
   const movement: MovementDeps = {
     db, now: () => now,
@@ -54,10 +55,10 @@ function setup(over: Partial<DoFlowDeps> = {}) {
     movement,
     ask: { choice: async () => 0, yesNo: async () => true },
     hooks: evalHooks(law),
-    post: async (channelId, text, quiet) => { posts.push(`${channelId}: ${quiet ? '(quiet) ' : ''}${text}`); return true; },
+    post: async (channelId, text, quiet, _ping, _summary, keep) => { posts.push(`${channelId}: ${quiet ? '(quiet) ' : ''}${text}`); keeps.push(keep); return true; },
     ...over,
   };
-  return { db, deps, posts, law, tick: (ms: number) => { now += ms; } };
+  return { db, deps, posts, keeps, law, tick: (ms: number) => { now += ms; } };
 }
 
 describe('performDo', () => {
@@ -358,6 +359,7 @@ describe('/rp through the flow (2026-12-19)', () => {
     const wave = setup({ mode: 'rp', text: 'waves', ai: clients({ name: 'roleplay', args: { summary: 'waves' }, raw: '' }, 'Kestrel waves.') });
     expect(await performDo(wave.deps)).toBe('');
     expect(wave.posts).toEqual(['main-complex: Kestrel waves.']);
+    expect(wave.keeps).toEqual([['Kestrel']]); // what the narrator had to keep, to escape in its line (review, 2026-12-30)
   });
 });
 
@@ -378,6 +380,23 @@ describe('channelPoster: posting to the place (2026-12-19)', () => {
     expect(await post('main-complex', '👀 Kestrel looks around', true)).toBe(true);
     expect(sent[1]).toEqual({ embeds: [{ color: NARRATION_COLOR, description: '**👀 Kestrel looks around**' }], allowedMentions: { parse: [] } });
     expect(lines(db)).toEqual(['Kestrel waves.']);
+  });
+
+  it("a line the game already escaped is posted as it is, even with a character named \\ (review, 2026-12-30)", async () => {
+    const db = buildWorld();
+    db.prepare("UPDATE players SET character_name = '\\' WHERE user_id = ?").run(ACTOR);
+    const { sent, ch } = channel();
+    const post = channelPoster({ fetch: async (id) => (id === 'main-complex' ? ch : null) }, db);
+    expect(await post('main-complex', '*Kes\\_trel gives 1× Ferro\\_Ore to Va\\*el.*')).toBe(true);
+    expect(sent[0]).toMatchObject({ embeds: [{ description: '*Kes\\_trel gives 1× Ferro\\_Ore to Va\\*el.*' }] });
+  });
+
+  it("a narrated /do line has the names it had to keep escaped too: items, creatures, places (review, 2026-12-30)", async () => {
+    const db = buildWorld();
+    const { sent, ch } = channel();
+    const post = channelPoster({ fetch: async (id) => (id === 'main-complex' ? ch : null) }, db);
+    expect(await post('main-complex', '*Kestrel lifts the Ferro_Ore.*', false, undefined, undefined, ['Kestrel', 'Ferro_Ore'])).toBe(true);
+    expect(sent[0]).toMatchObject({ embeds: [{ description: '*Kestrel lifts the Ferro\\_Ore.*' }] });
   });
 
   it("a narrated line has every character's name escaped (review, 2026-12-30)", async () => {

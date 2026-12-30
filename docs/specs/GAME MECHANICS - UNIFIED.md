@@ -262,7 +262,7 @@ location you currently occupy.
     two-word phrase from a named character's profile also in one of the last 3
     lines (a repeated look, "brushy tail"), gets the one rewrite. Compared with
     the narration only, never players' posts.
-  - **GM tools:** `/ai story show|edit|clear` (a place's notes and world line;
+  - **GM tools:** `/ai story show|edit|clear` (a place's notes and world line, character names shown as typed;
     edit through a form, checked like a fold, counting as folded up to now).
 - **The scene so far** (2026-12-19; since 2026-12-28 part of story memory above:
   no window, 12 lines by default, players' posts included). Both narrations — event lines and `/do` —

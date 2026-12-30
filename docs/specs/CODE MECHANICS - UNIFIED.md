@@ -1018,9 +1018,10 @@ the content-safety layer (§7c) before it is posted.
   escaped. `buildMovementDeps().announce` sends `hint.plain` in place of the
   canonical (`text === message`, narration off or the plain line standing in);
   the narrator still gets the canonical, names as typed. A narrated line goes
-  out through `namesShown`: inside its `*…*`, `escapeNamesIn(text, hint.keep)`
-  (`src/lib/plainName.ts`) escapes each kept name that has markdown in it,
-  longest first, unless a `\` already precedes it. `movement.ts` writes
+  out through `namesInNarration(db, text, hint.keep)` (`narratedLine.ts`, 2026-12-30), i.e. `namesShown`: inside its
+  `*…*`, `escapeNamesIn` (`src/lib/plainName.ts`) escapes each kept name and every character's name that has
+  markdown in it, longest first; each escape pair already there (`\_`, `\\`) is read first and kept, so nothing is
+  escaped twice, even for a name that is only `\` (fourth review, 2026-12-30). `movement.ts` writes
   each line twice through a `Shown` function (`asTyped` / `plainName`):
   `startTransit`'s and `arriveInstantly`'s departures, and `arrivalLine(who,
   n?)` (exported; `/gm player move` uses it too). `arriveFlight`
@@ -1094,16 +1095,18 @@ the content-safety layer (§7c) before it is posted.
     condition's name, also inside a narrator's line that keeps it (`namesShown`, moved to `lib/plainName.ts` and
     shared with `movementDeps`). **Review, 2026-12-30:** the narrator gets a raw canonical with the name as typed
     (its keep check passes for "Acid_Rain") and no emoji (copied, it would post unescaped or broken); posted, the
-    canonical becomes the escaped plain line with the emoji, else `namesShown`. `emojiShown` (`lib/plainName.ts`)
+    canonical becomes the escaped plain line with the emoji, else `namesInNarration`. `emojiShown` (`lib/plainName.ts`)
     escapes all but each custom emoji token (`<a?:name:id>`), in the line and in `summarize.weather`, whose
-    `emojiIcon` folds whitespace and counts each custom emoji as one unit, kept whole or left out, the rest escaped
-    character by character; past `NAME_MAX` units, `NAME_MAX - 1` and "…" (third review, 2026-12-30). `/gm condition
+    `emojiIcon` folds whitespace and counts each custom emoji and each other grapheme (`Intl.Segmenter`: a flag, a
+    family) as one unit, kept whole or left out, the rest escaped; past `NAME_MAX` units or `EMOJI_CHARS` (120)
+    characters, as many as fit and "…" (third and fourth reviews, 2026-12-30; an emoji saved before the cap). `/gm condition
     add` caps the name and emoji at 100 characters (`setMaxLength`), so the weather card and its signed fallback fit.
     `namesInNarration(db, text, keep)` (`narratedLine.ts`) escapes `keep` and every `characterNames(db)` in a
-    narrator's line: movement, weather, gift and `channelPoster`'s narrated `/do` lines. `findPostedInMessage` also
-    compares with `unescapeMarkdown` on both sides, so a reported line with an escaped name is still the narrator's. `giftPost` runs the narrator's
-    line through `namesShown(text, keep)` too. A failed `/trade`'s public card: "The trade between X and Y fell
-    through." (`plainName`), the reason only in the private reply.
+    narrator's line: movement, weather, gift and `channelPoster`'s narrated `/do` lines, whose `keep` is
+    `DoResult.keep` (the narration's `facts.keep`) passed through `deps.post`. `findPostedInMessage` also
+    compares with `unescapeMarkdown` on both sides, so a reported line with an escaped name is still the narrator's.
+    `/ai story show` (`showStory`) escapes character names in notes and world lines. A failed `/trade`'s public card:
+    "The trade between X and Y fell through." (`plainName`), the reason only in the private reply.
   - `NarrationExtras.ping` takes one id or a list: each is mentioned above the card, and only they may be pinged.
     `narrationPayload(db, text, extras)` builds the card message for any sender.
   `narrationFor` deletes it from the hint before `narrate`: the narrator never
@@ -1220,7 +1223,9 @@ the content-safety layer (§7c) before it is posted.
   `\\` before it allowed; not bold at the start) and, since 2026-12-30 (review), `unescapeMarkdown`
   (`lib/plainName.ts`), so story memory keeps names as typed, as the narrator is given them; a post's summary is
   never part of what's kept. `applySchema` unescapes, once (`PRAGMA user_version` 1), narration scene lines, AI
-  notes and world lines saved before; player lines and a GM's notes are left as written. `messageDelete`,
+  notes and every world line saved before (world lines don't say who wrote them, so a GM's too); player lines and a
+  GM's notes are left as written. All or nothing: the version is checked again inside an immediate transaction, and a
+  failure is warned, leaves everything as it was, and is tried at the next open; the world still opens. `messageDelete`,
   `messageDeleteBulk` and `handleReportReaction` forget the message's line.
   `src/ai/recentLines.ts`: `recentLinesFor(db, channelId, now)` reads up to
   `max(count, 50)` rows (no upper time bound: a line posted while a `/do` waited

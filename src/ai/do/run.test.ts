@@ -158,7 +158,8 @@ describe('runDo', () => {
     const i = interpreter('consume', { item: 'Water Flask', verb: 'drink', manner: 'thirsty after the long walk' });
     const { deps, executed, audit } = setup({ narrator: n.c, interpreter: i.c });
     const r = await runDo(deps);
-    expect(r).toEqual({ stage: 'narrated', privateReply: drank.privateReply, publicPost: 'Kestrel drinks a Water Flask, the cool water easing the dust of the walk.' });
+    // What it had to keep comes with it, to be escaped when posted (review, 2026-12-30).
+    expect(r).toEqual({ stage: 'narrated', privateReply: drank.privateReply, publicPost: 'Kestrel drinks a Water Flask, the cool water easing the dust of the walk.', keep: ['Kestrel', 'Water Flask'] });
     expect(executed).toMatchObject([{ kind: 'consume', verb: 'drink', manner: 'thirsty after the long walk' }]);
     expect(i.seen[0].user).toContain('<<<\nI drink my water, thirsty after the walk\n>>>');
     expect(i.seen[0].tools.map((t) => t.name)).toContain('consume');

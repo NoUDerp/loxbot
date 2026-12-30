@@ -103,3 +103,22 @@ The user: "fix them all, including the old memory one".
 - **Condition limits:** `/gm condition add` caps the name and emoji at 100
   characters each.
 - **Docs and tests.md:** stale lines fixed, and better manual steps.
+
+## Fourth review follow-up (2026-12-30)
+
+The user: "fix them all".
+
+- **Escaping:** `escapeNamesIn` reads each existing escape pair first and keeps
+  it, so a line the game escaped is never escaped twice. This was a regression
+  for a character named `\`.
+- **`/do` narration:** a narrated `/do` line escapes the names it had to keep
+  (`DoResult.keep`).
+- **The one-time migration:**
+  - it checks the version again inside an immediate transaction;
+  - a failure is warned and retried at the next open, and the world still opens;
+  - it covers every world line, a GM's included, because world lines aren't
+    marked by author. The docs now say so.
+- **Weather icon:** counts graphemes and caps at 120 characters, which covers
+  emoji saved before the length cap.
+- **`/ai story show`:** escapes character names.
+- **Housekeeping:** stale docs and a comment, import order, more tests.
