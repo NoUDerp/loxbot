@@ -42,6 +42,12 @@ describe('/ai story show', () => {
     expect(showStory(db, null)).toContain('<#dock>: Ka\\_e turned up at the dock.');
   });
 
+  it("shows an item or a place in the notes as typed too (fifth review, 2026-12-30)", () => {
+    const db = world();
+    saveStoryNotes(db, 'dock', ['Ferro_Ore and Iron_Bar turned up.'], 'ai', NOW);
+    expect(showStory(db, 'dock')).toContain('\n- Ferro\\_Ore and Iron\\_Bar turned up.');
+  });
+
   it("without a place: every place's world line, newest first", () => {
     const db = world();
     expect(showStory(db, null)).toBe('No world events yet.');

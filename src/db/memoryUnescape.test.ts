@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
 import { describe, expect, it, vi } from 'vitest';
-import { applySchema } from './schema.js';
+import { applySchema, unescapeStoryMemory } from './schema.js';
 import { newestSceneRows, recordSceneLine } from './repositories/sceneLines.js';
 import { getStoryNotes, saveStoryNotes, setWorldEvent, worldEventsExcept } from './repositories/storyNotes.js';
 
@@ -69,5 +69,47 @@ describe('the one-time unescape, at its edges (review, 2026-12-30)', () => {
     expect(newestSceneRows(db, 'dock', 8).map((r) => r.text)).toEqual(['Ka_e arrives.']);
     expect(db.pragma('user_version', { simple: true })).toBe(1);
     warn.mockRestore();
+  });
+});
+
+describe('the one-time unescape, retried (fifth review, 2026-12-30)', () => {
+  const opened = () => {
+    const db = new Database(':memory:');
+    applySchema(db);
+    return db;
+  };
+
+  it('a retry leaves what was saved since the first try: that was saved as typed', () => {
+    vi.useFakeTimers({ now: 1_000 });
+    const db = opened();
+    recordSceneLine(db, { channelId: 'dock', messageId: 'old', text: 'Ka\\_e arrives.', at: 500 });
+    setWorldEvent(db, 'dock', 'Ka\\_e reached the dock.', 500);
+    saveStoryNotes(db, 'dock', ['Ka\\_e came to the dock.'], 'ai', 500);
+    db.exec("CREATE TRIGGER no_world BEFORE UPDATE ON world_events BEGIN SELECT RAISE(ABORT, 'disk full'); END");
+    db.pragma('user_version = 0');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.setSystemTime(2_000);
+    applySchema(db); // fails, rolled back
+    expect(warn.mock.calls[0]?.[0]).toContain(db.name); // which world
+    // The bot runs on: new lines are saved as typed, a backslash in them meant.
+    recordSceneLine(db, { channelId: 'dock', messageId: 'new', text: 'A sign reads \\*closed\\*.', at: 3_000 });
+    setWorldEvent(db, 'market', 'The sign says \\*closed\\*.', 3_000);
+    saveStoryNotes(db, 'market', ['A sign: \\*closed\\*.'], 'ai', 3_000);
+    db.exec('DROP TRIGGER no_world');
+    vi.setSystemTime(4_000);
+    applySchema(db);
+    expect(newestSceneRows(db, 'dock', 8).map((r) => r.text).sort()).toEqual(['A sign reads \\*closed\\*.', 'Ka_e arrives.']);
+    expect(worldEventsExcept(db, 'elsewhere').map((w) => w.line).sort()).toEqual(['Ka_e reached the dock.', 'The sign says \\*closed\\*.']);
+    expect([getStoryNotes(db, 'dock')?.notes, getStoryNotes(db, 'market')?.notes]).toEqual([['Ka_e came to the dock.'], ['A sign: \\*closed\\*.']]);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM config WHERE key LIKE 'story_unescape%'").get()).toEqual({ n: 0 }); // cleared
+    warn.mockRestore();
+    vi.useRealTimers();
+  });
+
+  it('checks the version again inside its transaction: already done, nothing changes', () => {
+    const db = opened(); // user_version is 1
+    recordSceneLine(db, { channelId: 'dock', messageId: 'm1', text: 'A sign reads \\*closed\\*.', at: 1 });
+    unescapeStoryMemory(db);
+    expect(newestSceneRows(db, 'dock', 8).map((r) => r.text)).toEqual(['A sign reads \\*closed\\*.']);
   });
 });

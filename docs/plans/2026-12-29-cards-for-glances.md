@@ -122,3 +122,25 @@ The user: "fix them all".
   emoji saved before the length cap.
 - **`/ai story show`:** escapes character names.
 - **Housekeeping:** stale docs and a comment, import order, more tests.
+
+## Fifth review follow-up (2026-12-30)
+
+The user: "fix them all".
+
+- **Escape by where the text came from:**
+  - every `/do` plain line is written with `plainLine` (a template that
+    escapes each value put in), roleplay summaries included;
+  - `channelPoster` escapes only the narrator's line, which comes with `keep`;
+  - `escapeNamesIn` takes raw text only and is back to its lookbehind. This
+    removes the fourth round's escape-pair rule, which broke names ending in
+    `\` and names starting with `\` plus a markdown character.
+- **`/ai story show`:** shows notes and world lines through `plainName`.
+- **The one-time migration:**
+  - a retry stops where the first try did, using a cutoff saved before the
+    transaction and cleared when done;
+  - its warning names the database file.
+- **Tests and docs:**
+  - tests now cover the inner version check and every `fallbackLine`, the
+    latter with a source check;
+  - the `tests.md` step says when the plain line posts;
+  - the docs give the by-source rule.

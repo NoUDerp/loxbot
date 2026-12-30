@@ -407,3 +407,36 @@ describe('executeDoAction', () => {
     });
   });
 });
+
+describe('every game line shows names as typed, escaped where it is written (fifth review, 2026-12-30)', () => {
+  const marked = () => {
+    const t = setup();
+    t.db.prepare("UPDATE players SET character_name = 'Kes_trel' WHERE user_id = ?").run(ACTOR);
+    t.db.prepare("UPDATE players SET character_name = 'Do_ran' WHERE user_id = 'doran'").run();
+    t.db.prepare("UPDATE item_defs SET name = 'Ferr*ite Ore' WHERE id = 'ferrite-ore'").run();
+    t.db.prepare("UPDATE locations SET name = 'Re_finery' WHERE id = 'refinery'").run();
+    return t;
+  };
+
+  it('a drop, a loot, a failed move and roleplay; what the narrator gets stays as typed', async () => {
+    const { db, run } = marked();
+    const dropped = await run('drop', { item: 'Ferr*ite Ore', quantity: 2 });
+    expect(dropped.fallbackLine).toBe('*Kes\\_trel drops 2× Ferr\\*ite Ore.*');
+    expect(dropped.narration).toEqual({ facts: ['Kes_trel drops 2× Ferr*ite Ore on the ground.'], keep: ['Kes_trel', 'Ferr*ite Ore'] });
+    const corpse = createCorpse(db, { location_id: 'main-complex', owner_id: 'doran', died_at: 0 });
+    giveItem(db, { type: 'corpse', id: String(corpse) }, 'data-shard', 2, 0);
+    expect((await run('loot', { remains: 'remains of Do_ran', item: 'Data Shard', quantity: 2 })).fallbackLine)
+      .toBe('*Kes\\_trel takes 2× Data Shard from the remains of Do\\_ran.*');
+    upsertEdge(db, 'main-complex', 'refinery', { methods: 'walk,vehicle', vehicleSeconds: 10, vehicleFare: 777 });
+    expect((await run('move', { destination: 'Re_finery', method: 'vehicle' })).fallbackLine).toBe("*Kes\\_trel can't set off for Re\\_finery.*");
+    // A roleplay summary is free text: other names and its own asterisks show as typed.
+    expect((await run('roleplay', { summary: 'waves at Do_ran *twice*.' })).fallbackLine).toBe('*Kes\\_trel waves at Do\\_ran \\*twice\\*.*');
+  });
+
+  it('every game line in the executor is written with plainLine', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('./execute.ts', import.meta.url), 'utf8');
+    expect(src.match(/fallbackLine: (?!plainLine`)/g)).toBeNull();
+    expect(src.match(/fallbackLine: plainLine`/g)?.length).toBeGreaterThanOrEqual(17);
+  });
+});

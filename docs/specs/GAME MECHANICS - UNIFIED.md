@@ -68,7 +68,8 @@ location you currently occupy.
     **card** (2026-12-17). In an arrival, departure or shuttle line, narrated
     or plain, a character's name shows exactly as typed: "*" or "_" in it
     never turns into formatting (2026-12-21; `/do`, look and gift plain lines
-    already did). The
+    already did). Since 2026-12-30 every `/do` plain line shows its items, places,
+    creatures and a roleplay summary as typed too. The
     card stands apart from players' chat: a lavender
     bar down the left, the line inside (no name on top since 2026-12-17: the
     bot's own name is on the post).
@@ -262,7 +263,7 @@ location you currently occupy.
     two-word phrase from a named character's profile also in one of the last 3
     lines (a repeated look, "brushy tail"), gets the one rewrite. Compared with
     the narration only, never players' posts.
-  - **GM tools:** `/ai story show|edit|clear` (a place's notes and world line, character names shown as typed;
+  - **GM tools:** `/ai story show|edit|clear` (a place's notes and world line, shown as the narrator gets them, names as typed;
     edit through a form, checked like a fold, counting as folded up to now).
 - **The scene so far** (2026-12-19; since 2026-12-28 part of story memory above:
   no window, 12 lines by default, players' posts included). Both narrations — event lines and `/do` —

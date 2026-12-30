@@ -10,7 +10,7 @@ import type { Db } from '../types.js';
 import { classifiersReady, type SafetyClassifier } from '../ai/safety/classifier.js';
 import { checkAiOutput } from '../ai/safety/guard.js';
 import { characterNames } from '../ai/recentLines.js';
-import { escapeNamesIn } from '../lib/plainName.js';
+import { plainName } from '../lib/plainName.js';
 import { NOTES_MAX_CHARS } from '../ai/storyFold.js';
 import { narrationLanguage } from '../ai/style.js';
 
@@ -27,12 +27,11 @@ const clip = (s: string) => (s.length > REPLY_MAX ? `${s.slice(0, REPLY_MAX - 1)
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /**
- * A place's notes (`channelId`), or every place's world line (null). Names as typed, never as formatting: memory keeps
- * them unescaped (review, 2026-12-30).
+ * A place's notes (`channelId`), or every place's world line (null). Shown as the narrator gets them, never as
+ * formatting: memory keeps names as typed (review, 2026-12-30), and an item or a place has them too (fifth review).
  */
 export function showStory(db: Db, channelId: string | null): string {
-  const names = characterNames(db);
-  const shown = (text: string) => escapeNamesIn(text, names);
+  const shown = plainName;
   if (channelId === null) {
     const events = worldEventsExcept(db, '', 50);
     return events.length ? clip(['**World events**, newest first:', ...events.map((e) => `- <#${e.channelId}>: ${shown(e.line)}`)].join('\n')) : 'No world events yet.';

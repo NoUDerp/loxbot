@@ -186,6 +186,15 @@ describe('trade', () => {
     expect([held(db, ACTOR, 'ration-bar'), held(db, 'doran', 'ferrite-ore')]).toEqual([2, 2]);
   });
 
+  it('its game line shows every name as typed (fifth review, 2026-12-30)', async () => {
+    const { db, run } = setup({ answer: 'yes' });
+    db.prepare("UPDATE players SET character_name = 'Kes_trel' WHERE user_id = ?").run(ACTOR);
+    db.prepare("UPDATE players SET character_name = 'Do_ran' WHERE user_id = 'doran'").run();
+    db.prepare("UPDATE item_defs SET name = 'Ferr*ite Ore' WHERE id = 'ferrite-ore'").run();
+    const out = await run('trade', { person: 'Do_ran', offer: 'Ferr*ite Ore', offer_quantity: 2, want: 'Ration Bar', want_quantity: 2 });
+    expect(out.fallbackLine).toBe('*Kes\\_trel trades 2× Ferr\\*ite Ore to Do\\_ran for 2× Ration Bar.*');
+  });
+
   it('declined or unanswered: nothing moves, the actor is told privately', async () => {
     for (const [answer, reply] of [
       ['no', 'Doran declined the trade.'],

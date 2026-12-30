@@ -26,15 +26,23 @@ const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\
 
 /**
  * Names in a line someone else wrote (the narrator's), shown as typed (2026-12-21): each name with markdown in it is
- * escaped where it appears, longest first. What is already escaped is left alone: each escape pair ("\\_", "\\\\") is
- * read first and kept, so a line the game escaped is never escaped twice, even for a name that is only "\\" (review,
- * 2026-12-30). Other text is left alone.
+ * escaped where it appears, longest first, unless the narrator escaped it itself (a "\" before it). Other text is left
+ * alone. Raw text only, as the narrator wrote it: a line the game writes is escaped where it is written
+ * (`plainLine`), and never comes here (fifth review, 2026-12-30), so nothing is escaped twice.
  */
 export function escapeNamesIn(text: string, names: readonly string[]): string {
   const marked = [...new Set(names)].filter((n) => n && plainName(n) !== n).sort((a, b) => b.length - a.length);
   if (!marked.length) return text;
-  const re = new RegExp(`(\\\\[\\\\*_~\`|[])|(?:${marked.map(escapeRegExp).join('|')})`, 'g');
-  return text.replace(re, (m, pair: string | undefined) => pair ?? plainName(m));
+  const re = new RegExp(`(?<!\\\\)(?:${marked.map(escapeRegExp).join('|')})`, 'g');
+  return text.replace(re, (m) => plainName(m));
+}
+
+/**
+ * A line the game writes, as a template: everything put into it (a name, an item, a place, a summary) is shown as
+ * typed, the line around it as written (fifth review, 2026-12-30). `/do`'s plain lines are written with it.
+ */
+export function plainLine(parts: TemplateStringsArray, ...values: (string | number)[]): string {
+  return parts.reduce((line, part, i) => line + plainName(String(values[i - 1])) + part);
 }
 
 /** The narrator's line, `*…*`, with the names it kept escaped inside the italics (movement and weather lines). */
