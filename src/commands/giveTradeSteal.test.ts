@@ -120,9 +120,17 @@ describe('/trade follows the room', () => {
     const r = run('u1', 'den', 'u2', { ...TRADE, 'offer-qty': 2 });
     await trade.execute(r.interaction);
     expect(r.last()).toBe("Trade failed: They aren't here with you.");
-    // A card too, as a done trade (review, 2026-12-30), pinging no one.
-    expect(r.followUp).toHaveBeenCalledWith({ embeds: [{ color: NARRATION_COLOR, description: "Trade failed: They aren't here with you." }], allowedMentions: { parse: [] } });
+    // A card too, as a done trade, pinging no one; in the third person, the reason only in the private reply (review, 2026-12-30).
+    expect(r.followUp).toHaveBeenCalledWith({ embeds: [{ color: NARRATION_COLOR, description: 'The trade between Kestrel and Vael fell through.' }], allowedMentions: { parse: [] } });
     expect([ore('u1'), ore('u2')]).toEqual([5, 5]);
+  });
+
+  it("a failed trade's card escapes the names (review, 2026-12-30)", async () => {
+    db.prepare("UPDATE players SET character_name = 'Kes_trel' WHERE user_id = 'u1'").run();
+    prompt.askYesNo.mockImplementation(async () => { leaveRoomPresence(db, 'u2'); return true; });
+    const r = run('u1', 'den', 'u2', { ...TRADE, 'offer-qty': 2 });
+    await trade.execute(r.interaction);
+    expect(r.followUp).toHaveBeenCalledWith(expect.objectContaining({ embeds: [{ color: NARRATION_COLOR, description: 'The trade between Kes\\_trel and Vael fell through.' }] }));
   });
 
   it('the other stepping out while you choose your offer: no question is posted (review)', async () => {

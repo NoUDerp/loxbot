@@ -1,3 +1,4 @@
+import { plainName } from '../lib/plainName.js';
 import { narrationPayload } from '../discord/aiIdentity.js';
 import { summarize } from '../lib/changeSummary.js';
 import { SlashCommandBuilder } from 'discord.js';
@@ -103,12 +104,14 @@ const trade: Command = {
     const outcome = result.ok ? `Trade complete: ${interaction.user} ↔ ${target}.` : `Trade failed: ${result.reason}`;
     await interaction.editReply({ content: outcome, components: [] });
     // The target can't see the offerer's private reply, so the result is also posted: a done trade as a card with its
-    // icon line, pinging no one (review, 2026-12-28); a failed one as a card too (review, 2026-12-30).
+    // icon line, pinging no one (review, 2026-12-28); a failed one as a card too, in the third person, its reason (written
+    // to the offerer) only in their private reply (review, 2026-12-30).
     const done: [number, string] = [kind === 'instance' ? 1 : offerQty, giveLabel.replace(/^\d+× /, '')];
     const got: [number, string] = [wantQty, getItemDef(db, wantItem)?.name ?? wantItem];
+    const theirs = getPlayer(db, target.id)?.character_name ?? 'Someone';
     const posted = result.ok
-      ? narrationPayload(db, outcome, { summary: summarize.trade(offerer, getPlayer(db, target.id)?.character_name ?? 'Someone', done, got) })
-      : narrationPayload(db, outcome);
+      ? narrationPayload(db, outcome, { summary: summarize.trade(offerer, theirs, done, got) })
+      : narrationPayload(db, `The trade between ${plainName(offerer)} and ${plainName(theirs)} fell through.`);
     await interaction.followUp(posted).catch(() => {});
   },
 };

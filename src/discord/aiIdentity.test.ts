@@ -8,7 +8,7 @@ import { setNarrationEnabled, setSceneLineCount } from '../ai/narration.js';
 import { newestSceneRows } from '../db/repositories/sceneLines.js';
 const folds: string[] = [];
 vi.mock('../ai/storyFold.js', () => ({ foldLater: (_db: unknown, channelId: string) => { folds.push(channelId); } }));
-import { aiWrittenMessage, botName, canEmbed, feedWhere, feedWho, formatModFeed, NARRATION_COLOR, narrationMessage, postModFeed, sendNarration, signAsAI, syncBotNickname } from './aiIdentity.js';
+import { aiWrittenMessage, botName, canEmbed, feedWhere, feedWho, formatModFeed, NARRATION_COLOR, narrationMessage, postModFeed, sceneLineText, sendNarration, signAsAI, syncBotNickname } from './aiIdentity.js';
 
 function freshDb() {
   const db = new Database(':memory:');
@@ -323,5 +323,13 @@ describe('a card that pings several (2026-12-28)', () => {
       allowedMentions: { users: ['u-kes'] },
       content: '<@u-kes>',
     });
+  });
+});
+
+describe('sceneLineText: what story memory keeps of a posted line (review, 2026-12-30)', () => {
+  it('drops the italics and the escapes, so names are kept as typed', () => {
+    expect(sceneLineText('*Ha\\*ze settles over Va\\_el.*')).toBe('Ha*ze settles over Va_el.');
+    expect(sceneLineText('*Kestrel greets Va\\**')).toBe('Kestrel greets Va*'); // an escaped * at the end isn't italics
+    expect(sceneLineText('Kestrel waves.')).toBe('Kestrel waves.');
   });
 });

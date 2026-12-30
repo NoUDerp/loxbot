@@ -137,6 +137,16 @@ describe('runReactionPrompt', () => {
     expect(await pending).toEqual({ status: 'answered', index: 24 });
   });
 
+  it('with no card, a page turn edits the whole question as text (review, 2026-12-30)', async () => {
+    const { send, state, click } = fakeMessage();
+    const pending = runReactionPrompt(send, 'u1', 'Pick', items(25), undefined, undefined, false);
+    await tick();
+    click(NEXT, 'u1');
+    expect(state.edits.at(-1)).toEqual({ content: renderQuestion('u1', 'Pick', items(25), 1), embeds: [], allowedMentions: { users: ['u1'] } });
+    click(NUMBERS[0], 'u1');
+    expect(await pending).toEqual({ status: 'answered', index: 10 });
+  });
+
   it('stops when told to (a newer /do, 2026-12-21), and deletes the question', async () => {
     const { send, state } = fakeMessage();
     const stop = new AbortController();

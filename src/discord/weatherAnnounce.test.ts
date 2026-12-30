@@ -67,4 +67,20 @@ describe('a weather change', () => {
       allowedMentions: { parse: [] },
     });
   });
+
+  it('narration on but no narrator to be had: the escaped plain line, the emoji whole (review, 2026-12-30)', async () => {
+    const db = new Database(':memory:');
+    applySchema(db);
+    setNarrationEnabled(db, true);
+    createPlayer(db, { userId: 'u1', characterName: 'Marrow', species: 'human', locationId: 'dock', now: 0 });
+    upsertCondition(db, { name: 'Acid_Rain', emoji: '<:acid_rain:123>', travel_multiplier: 1, blocks_travel: 0, combat_modifier: 0, loot_modifier: 0, discovery_modifier: 0, description: '' });
+    const send = vi.fn(async () => ({ id: 'w6', channelId: 'dock', delete: async () => {} }));
+    const client = { channels: { fetch: vi.fn(async () => ({ isSendable: () => true, send })) } };
+    await announceChange(client as never, db, 'dock', 'Acid_Rain');
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send).toHaveBeenCalledWith({
+      embeds: [{ color: NARRATION_COLOR, description: '**<:acid_rain:123> Weather → Acid\\_Rain**\nThe weather shifts to **Acid\\_Rain** <:acid_rain:123>.' }],
+      allowedMentions: { parse: [] },
+    });
+  });
 });

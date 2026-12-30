@@ -4,13 +4,14 @@ import { applySchema } from '../db/schema.js';
 import { createPlayer } from '../db/repositories/players.js';
 import { upsertCondition } from '../db/repositories/weatherConditions.js';
 import { NARRATION_COLOR } from './aiIdentity.js';
+import { inspectNarration } from '../ai/narration.js';
 
 // The narrator's line for the change, as the AI would write it: the condition's name as typed. A name with a * in
 // it never passes the narrator's keep check (it strips * and `), so an underscore is the case (review, 2026-12-30).
-const given: string[] = [];
+const given: { canonical: string; hint: { kind: string; keep: string[] } }[] = [];
 vi.mock('./narratedLine.js', () => ({
-  postNarrated: async (_db: unknown, _ch: string, canonical: string, _hint: unknown, send: (t: string) => Promise<void>) => {
-    given.push(canonical);
+  postNarrated: async (_db: unknown, _ch: string, canonical: string, hint: { kind: string; keep: string[] }, send: (t: string) => Promise<void>) => {
+    given.push({ canonical, hint });
     await send('*Acid_Rain settles over the dock.*');
   },
 }));
@@ -25,7 +26,12 @@ describe('a narrated weather change (2026-12-29)', () => {
     const send = vi.fn(async () => ({ id: 'w4', channelId: 'dock', delete: async () => {} }));
     const client = { channels: { fetch: vi.fn(async () => ({ isSendable: () => true, send })) } };
     await announceChange(client as never, db, 'dock', 'Acid_Rain');
-    expect(given).toEqual(['The weather shifts to **Acid_Rain** <:acid_rain:123>.']);
+    // Not the GM's emoji (review, 2026-12-30): copied into the narrator's line, it would post unescaped or broken.
+    expect(given).toEqual([{ canonical: 'The weather shifts to **Acid_Rain**.', hint: { kind: 'weather', keep: ['Acid_Rain'] } }]);
+    // The narrator's real check: its line, with the name as typed, passes; with the name escaped, it wouldn't.
+    const req = { ...given[0].hint, kind: 'weather' as const, canonical: given[0].canonical };
+    expect(inspectNarration('Acid_Rain settles over the dock.', req).line).toBe('Acid_Rain settles over the dock.');
+    expect(inspectNarration('Acid\\_Rain settles over the dock.', req).reason).toBe('missing "Acid_Rain"');
     expect(send).toHaveBeenCalledWith({
       // A custom emoji left whole: a \\ inside <:acid_rain:123> would break it.
       embeds: [{ color: NARRATION_COLOR, description: '**<:acid_rain:123> Weather → Acid\\_Rain**\n*Acid\\_Rain settles over the dock.*' }],

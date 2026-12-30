@@ -68,3 +68,18 @@ the text, choices in the card".
   - stale tests.md steps, docs and comments are fixed.
 - **Unchanged:** the button version of a question to another player keeps its
   question in the text and its choices on the buttons. That already fits.
+
+## Second review follow-up (2026-12-30)
+
+The user: "fix them, including the story memory one".
+
+- **Weather icon:** a GM's emoji is shortened again when very long.
+- **Custom emoji:** each one is left whole, even beside other emoji.
+- **Weather narrator:** no longer given the emoji.
+- **Failed trade:** the public card says "The trade between X and Y fell
+  through.", and the reason goes only to the offerer.
+- **Guide wording:** fixed.
+- **Story memory:** keeps names as typed. `sceneLineText` drops the escapes,
+  for every narrated line.
+- **Tests:** cover a page turned with no card, and narration on with no
+  narrator.

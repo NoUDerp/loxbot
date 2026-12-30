@@ -78,6 +78,14 @@ describe('postGift', () => {
     expect(send.mock.calls[0][0]).toMatchObject({ embeds: [{ description: '**🎁 Kestrel → Vael · 1× Ferro\\_Ore**\n*Kestrel hands Vael the Ferro\\_Ore.*' }] });
   });
 
+  it('story memory keeps the names as typed, so the narrator never copies the escapes (review, 2026-12-30)', async () => {
+    const { send, c } = client();
+    const d = db(true);
+    await postGift(c, d, { ...gift, item: 'Ferro_Ore' }, vi.fn(async () => '*Kestrel hands Vael the Ferro_Ore.*'));
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(newestSceneRows(d, 't-den', 8).map((r) => r.text)).toEqual(['Kestrel hands Vael the Ferro_Ore.']);
+  });
+
   it('a card refused: the signed line, still pinging only the recipient', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const d = db(false);
@@ -119,14 +127,14 @@ describe('postGift', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('escapes every name: the giver, the item and the recipient; the plain line is what the scene keeps', async () => {
+  it('escapes every name: the giver, the item and the recipient; the scene keeps them as typed (review, 2026-12-30)', async () => {
     const { send, c } = client();
     const d = db(false);
     setNarrationEnabled(d, true);
     await postGift(c, d, { ...gift, giver: '_K_', item: '**Ore**', recipient: '[V](x)' }, async (_d, _l, canonical) => canonical);
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
     expect(send.mock.calls[0][0]).toMatchObject({ embeds: [{ description: '**🎁 \\_K\\_ → \\[V](x) · 1× \\*\\*Ore\\*\\***\n*\\_K\\_ gives \\*\\*Ore\\*\\* to \\[V](x).*' }] });
-    expect(newestSceneRows(d, 't-den', 8).map((r) => r.text)).toEqual(['\\_K\\_ gives \\*\\*Ore\\*\\* to \\[V](x).']);
+    expect(newestSceneRows(d, 't-den', 8).map((r) => r.text)).toEqual(['_K_ gives **Ore** to [V](x).']);
   });
 
   it("can't send, or no client channels: nothing, never a throw", async () => {

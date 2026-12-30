@@ -1448,13 +1448,17 @@ narration`, except where a step says on.
   italics at its foot; ◀️ ▶️ turn the page.
 - [ ] Take the bot's Embed Links permission away in a channel, then `/move` there
   → the whole question as text, the list and page line included. Give it back.
-- [ ] A `/trade` that fails (step out before they answer) → "Trade failed: …" as a
-  card in the channel, pinging no one.
+- [ ] A `/trade` that fails (step out before they answer) → "The trade between <you>
+  and <them> fell through." as a card in the channel, pinging no one; why it
+  failed only in your private reply (2026-12-30).
 - [ ] The next narrated `/do` in that place: its narrator isn't shown the glances
   (`/ai audit`).
-- [ ] A weather condition named `Acid_Rain` with a custom server emoji: the change
-  is narrated with the name as typed (no `\`), and the emoji shows as the
-  emoji, in the line and the bold line on top.
+- [ ] A weather condition named `Acid_Rain` with a custom server emoji (or two): the
+  change is narrated with the name as typed (no `\`), and the emoji shows as the
+  emoji, in the plain line and the bold line on top. A GM emoji of 100 characters:
+  the bold line is shortened and still says "Weather → …".
+- [ ] Give an item named `Ferro_Ore` with narration on, then a narrated `/do` there:
+  `/ai audit` shows the earlier gift line with the name as typed, no `\`.
 
 ## Regression smoke (any release)
 

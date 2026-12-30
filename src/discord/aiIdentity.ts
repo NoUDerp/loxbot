@@ -125,9 +125,13 @@ export async function sendNarration<C extends { send(options: never): Promise<un
   return signed;
 }
 
-/** What a posted narration keeps as a scene line: the line itself, without its italics. */
+/**
+ * What a posted narration keeps as a scene line: the line itself, without its italics, and without the escapes put
+ * before names in it (review, 2026-12-30): story memory keeps names as typed, as the narrator is given them, so it
+ * never copies "Ferro\\_Ore" into a line whose check wants "Ferro_Ore". An escaped "*" at the end isn't italics.
+ */
 export function sceneLineText(text: string): string {
-  return text.trim().replace(/^\*+|\*+$/g, '').trim();
+  return text.trim().replace(/^\*+|(?<!\\)\*+$/g, '').trim().replace(/\\([\\*_~`|[])/g, '$1');
 }
 
 /** The scene so far: a posted line under the channel it went to (nothing while the setting is 0 or narration is off). Never throws. */

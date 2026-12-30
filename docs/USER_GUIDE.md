@@ -393,10 +393,11 @@ In game channels, narration (arrivals, departures, weather, shuttles and
 messages: a coloured bar down the left and the line inside (no name on top:
 the bot's name is already on the post). Hunt results are private, so they aren't cards. Seeing someone look
 around or check their things, and being noticed looking, are cards too (since
-2026-12-29), and so is a failed trade's result. A question the bot asks you in
+2026-12-29), and so is a failed trade ("The trade between Kestrel and Vael fell
+through."; why it failed is told only to the one who offered). A question the bot asks you in
 the channel is text, with its choices on a card under it. If you've switched off "embeds and link previews" in your Discord
-settings, you won't see the cards: you'll still read a question, but not a long
-list of numbered choices.
+settings, you won't see the cards: you'll still read a question, but not its
+numbered choices.
 
 **Each server's narrator.** The GMs may give the narrator its own voice, such
 as gruff, poetic or wry, and choose how much description it adds.
