@@ -1,4 +1,4 @@
-import { plainName } from './plainName.js';
+import { emojiShown, plainName } from './plainName.js';
 
 /**
  * What changed, at a glance (2026-12-21, the user: "a summary ... of the mechanical changes, i.e. with emoji ...
@@ -119,5 +119,5 @@ export const summarize = {
   accuse: (accuser: string, target: string) => line('⚖️', `${n(accuser)} accuses ${n(target)}`, `${n(target)} is now wanted`),
   apprehend: (by: string, target: string) => line('⚖️', `${n(by)} apprehends ${n(target)}`, 'their remains stay here'),
   // A GM's emoji is free text: escaped and shortened as a name is (review minor).
-  weather: (condition: string, emoji: string | null) => line(emoji?.trim() ? n(emoji) : '🌦️', `Weather → ${n(condition)}`),
+  weather: (condition: string, emoji: string | null) => line(emoji?.trim() ? emojiShown(emoji.trim()) : '🌦️', `Weather → ${n(condition)}`),
 };

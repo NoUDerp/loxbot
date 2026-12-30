@@ -10,7 +10,7 @@ import type { Client, Guild } from 'discord.js';
 import type { DoHooks } from '../ai/do/execute.js';
 import { getPlayer } from '../db/repositories/players.js';
 import type { Db, MovementDeps } from '../types.js';
-import { feedWhere, feedWho, postModFeed, sendNarration } from './aiIdentity.js';
+import { canEmbed, feedWhere, feedWho, postModFeed, sendNarration } from './aiIdentity.js';
 import { runReactionPrompt, type PromptMessage } from './reactionPrompt.js';
 import { roomHooks } from './roomFlow.js';
 import { setMemberWantedRole } from './wantedRole.js';
@@ -108,7 +108,7 @@ export function doHooks(client: Client, guild: Guild | null, db: Db, movement: M
     askOther: async (userId, locationId, question, timeoutMs, signal) => {
       const channel = await sendable(client, locationId);
       if (!channel) return 'unavailable';
-      const out = await runReactionPrompt(async (payload) => (await channel.send(payload)) as unknown as PromptMessage, userId, question, null, timeoutMs, signal);
+      const out = await runReactionPrompt(async (payload) => (await channel.send(payload)) as unknown as PromptMessage, userId, question, null, timeoutMs, signal, canEmbed(channel));
       // Withdrawn by a newer /do (2026-12-21): the question is deleted, as when the offer expires.
       if (out.status === 'cancelled') return 'timeout';
       return out.status === 'answered' ? (out.index === 0 ? 'yes' : 'no') : out.status;

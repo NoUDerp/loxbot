@@ -1,4 +1,4 @@
-import { NARRATION_COLOR } from './aiIdentity.js';
+import { canEmbed, NARRATION_COLOR } from './aiIdentity.js';
 import {
   ActionRowBuilder,
   ButtonBuilder,
@@ -84,39 +84,46 @@ function clip(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
-/** The question as posted: who it is for, then (for a list) the numbered options of one page. */
-export function renderQuestion(
-  userId: string,
-  question: string,
-  choices: { label: string; description?: string }[] | null,
-  page = 0,
-): string {
-  return `<@${userId}> ${renderQuestionBody(question, choices, page)}`;
-}
+type Shown = { label: string; description?: string };
 
-/** The question and its numbered choices, without the mention: a card's line (2026-12-29). */
-export function renderQuestionBody(
-  question: string,
-  choices: { label: string; description?: string }[] | null,
-  page = 0,
-): string {
-  const head = question;
-  if (!choices) return head;
+/** One page of the numbered options, and the page line when there is more than one page. */
+function choicePage(choices: Shown[], page: number): { rows: string[]; foot: string | null } {
   const rows = choices.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((c, i) => {
     const description = c.description ? ` — ${clip(c.description, 80)}` : '';
     return `${NUMBERS[i]} ${clip(c.label, 80)}${description}`;
   });
   const pages = pageCount(choices.length);
-  const foot = pages > 1 ? [`-# Page ${page + 1} of ${pages} · ${PREV} ${NEXT} turn the page`] : [];
-  return [head, ...rows, ...foot].join('\n');
+  return { rows, foot: pages > 1 ? `Page ${page + 1} of ${pages} · ${PREV} ${NEXT} turn the page` : null };
+}
+
+/**
+ * The whole question as text: who it is for, then (for a list) the numbered options of one page. Posted so where the
+ * bot may not post cards (2026-12-30, the review: Discord would drop the card and leave a question with nothing to read).
+ */
+export function renderQuestion(userId: string, question: string, choices: Shown[] | null, page = 0): string {
+  const head = `<@${userId}> ${question}`;
+  if (!choices) return head;
+  const { rows, foot } = choicePage(choices, page);
+  return [head, ...rows, ...(foot ? [`-# ${foot}`] : [])].join('\n');
+}
+
+/**
+ * A question's card (2026-12-30, the user: "question in the text, choices in the card"): one page of the numbered
+ * options, the page line in italics (small text may not show in a card); for a yes/no, its two thumbs.
+ */
+export function renderChoiceCard(choices: Shown[] | null, page = 0): string {
+  if (!choices) return `${YES} Yes · ${NO} No`;
+  const { rows, foot } = choicePage(choices, page);
+  return [...rows, ...(foot ? [`*${foot}*`] : [])].join('\n');
 }
 
 // --- the reaction transport, behind small interfaces so it can be tested ---
 
 export interface PromptPayload {
-  /** The asked user's mention, above the card. */
+  /** The asked user's mention and the question, readable with cards off; or, with no card, the whole question. */
   content: string;
-  /** The question as a card (2026-12-29, the user: "all messages should be in the placard format"). */
+  /** The choices as a card (2026-12-29, the user: "all messages should be in the placard format"); none where the bot
+   *  may not post cards. */
   embeds: { color: number; description: string }[];
   /** Only the asked user is pinged; names inside option labels never ping. */
   allowedMentions: { users: string[] };
@@ -155,13 +162,13 @@ export async function runReactionPrompt(
   choices: { label: string; description?: string }[] | null,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   signal?: AbortSignal,
+  /** Whether the bot may post cards there (`canEmbed`); without, the whole question as text. */
+  cards = true,
 ): Promise<PromptOutcome> {
   if (signal?.aborted) return { status: 'cancelled' };
-  const payload = (page: number): PromptPayload => ({
-    content: `<@${userId}>`,
-    embeds: [{ color: NARRATION_COLOR, description: renderQuestionBody(question, choices, page) }],
-    allowedMentions: { users: [userId] },
-  });
+  const payload = (page: number): PromptPayload => cards
+    ? { content: `<@${userId}> ${question}`, embeds: [{ color: NARRATION_COLOR, description: renderChoiceCard(choices, page) }], allowedMentions: { users: [userId] } }
+    : { content: renderQuestion(userId, question, choices, page), embeds: [], allowedMentions: { users: [userId] } };
 
   let message: PromptMessage;
   try {
@@ -259,6 +266,7 @@ async function askByReaction(
     choices,
     timeoutMs,
     signal,
+    canEmbed(channel),
   );
 }
 

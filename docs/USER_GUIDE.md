@@ -13,7 +13,7 @@ loxbot runs a Discord server as a living science-fiction world, **Stellarmeshed*
 You play one character. Each place in the world is a channel, and you see only
 the place where your character is standing right now.
 
-> **Last updated:** 2026-12-28. If something here doesn't match what the bot
+> **Last updated:** 2026-12-30. If something here doesn't match what the bot
 > does, the bot wins. Please tell a GM so the guide can be fixed.
 
 **Contents**
@@ -71,7 +71,8 @@ same: `/i run around in circles`), for example
 short guide and what you can do where you are. `/rp` (or `/roleplay`) is for
 roleplay alone: it never does a game action.
 
-**6. Answer the bot.** When the bot asks you something, answer with a reaction:
+**6. Answer the bot.** When the bot asks you something, the question mentions
+you, with the choices on a card under it. Answer with a reaction:
 👍/👎, or a number like 1️⃣ 2️⃣ 3️⃣. Questions about your own belongings come
 as a private dropdown instead. Unanswered questions expire after about a minute.
 
@@ -391,9 +392,11 @@ In game channels, narration (arrivals, departures, weather, shuttles and
 `/do` lines) appears as a **card**, so it's easy to tell apart from players'
 messages: a coloured bar down the left and the line inside (no name on top:
 the bot's name is already on the post). Hunt results are private, so they aren't cards. Seeing someone look
-around or check their things, a question asking you to accept a trade, and
-being noticed looking are cards too (since 2026-12-29). If you've switched off "embeds and link previews" in your Discord
-settings, you won't see the cards.
+around or check their things, and being noticed looking, are cards too (since
+2026-12-29), and so is a failed trade's result. A question the bot asks you in
+the channel is text, with its choices on a card under it. If you've switched off "embeds and link previews" in your Discord
+settings, you won't see the cards: you'll still read a question, but not a long
+list of numbered choices.
 
 **Each server's narrator.** The GMs may give the narrator its own voice, such
 as gruff, poetic or wry, and choose how much description it adds.

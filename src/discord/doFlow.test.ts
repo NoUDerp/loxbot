@@ -1,4 +1,5 @@
 import { NARRATION_COLOR } from './aiIdentity.js';
+import { getWorldAiName } from '../db/repositories/config.js';
 import { describe, expect, it, vi } from 'vitest';
 import { DO_COOLDOWN_MS, GATE_REPLIES } from '../ai/do/gate.js';
 import { TEMPLATES } from '../ai/do/prompts.js';
@@ -377,6 +378,16 @@ describe('channelPoster: posting to the place (2026-12-19)', () => {
     expect(await post('main-complex', '👀 Kestrel looks around', true)).toBe(true);
     expect(sent[1]).toEqual({ embeds: [{ color: NARRATION_COLOR, description: '**👀 Kestrel looks around**' }], allowedMentions: { parse: [] } });
     expect(lines(db)).toEqual(['Kestrel waves.']);
+  });
+
+  it('a glance where the bot may not post cards: the signed bold line, pinging no one (review, 2026-12-30)', async () => {
+    const db = buildWorld();
+    const { sent, ch } = channel();
+    Object.assign(ch, { guild: { members: { me: {} } }, permissionsFor: () => ({ has: () => false }) });
+    const post = channelPoster({ fetch: async (id) => (id === 'main-complex' ? ch : null) }, db);
+    expect(await post('main-complex', '👀 Kestrel looks around', true)).toBe(true);
+    expect(sent).toEqual([{ content: `**${getWorldAiName(db)}** · **👀 Kestrel looks around**`, allowedMentions: { parse: [] } }]);
+    expect(lines(db)).toEqual([]);
   });
 
   it("a gift's line pings its recipient, and only them, on the card (2026-12-21)", async () => {

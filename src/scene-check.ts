@@ -154,7 +154,8 @@ async function step(db: Db, s: Step, at: number, n: number, freshDetail: boolean
   const row = listAudit(db, { limit: 50 }).find((x) => x.kind === 'do' && x.at === at);
   const verdict = row?.verdict ? (JSON.parse(row.verdict) as Record<string, unknown>) : {};
   const kept = r.publicPost ? sceneLineText(r.publicPost) : null;
-  if (kept && setting > 0) recordSceneLine(db, { channelId: scene.locationId, messageId: `m${n}`, text: kept, at });
+  // A glance isn't kept for the scene, as in the live bot (review, 2026-12-30).
+  if (kept && setting > 0 && !r.quiet) recordSceneLine(db, { channelId: scene.locationId, messageId: `m${n}`, text: kept, at });
   const reasons = (verdict.narration as { reasons?: string[] } | undefined)?.reasons ?? [];
   return { ...s, stage: r.stage, post: r.publicPost, line: r.stage === 'narrated' ? kept : null, verdict, reasons, drafts };
 }

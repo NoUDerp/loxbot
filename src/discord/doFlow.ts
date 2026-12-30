@@ -34,7 +34,7 @@ export interface DoFlowDeps {
   ask: DoAsk;
   /** The commands' after-effects (wanted role, public lines, mod feed) and the other player's trade answer. */
   hooks: DoHooks;
-  /** Send an AI-written line to a channel (pings blocked); whether it was sent. `quiet`: a visible act's short line, in small text (2026-12-19). */
+  /** Send an AI-written line to a channel (pings blocked); whether it was sent. `quiet`: a glance (2026-12-19), a card of its bold icon line (2026-12-29). */
   post: (channelId: string, text: string, quiet?: boolean, ping?: string, summary?: string) => Promise<boolean>;
   rng?: () => number;
   /** `rp`: `/rp` or `/roleplay`, roleplay only (2026-12-19). */

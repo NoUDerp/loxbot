@@ -6,6 +6,12 @@
  */
 export const plainName = (name: string): string => name.replace(/[\\*_~`|[]/g, '\\$&');
 
+/**
+ * A GM's emoji, shown as typed: escaped like a name (2026-12-28), except a custom Discord emoji, "<:name:id>" or
+ * "<a:name:id>", left whole: a "\\" inside it breaks it (review, 2026-12-30).
+ */
+export const emojiShown = (emoji: string): string => (/^<a?:\w+:\d+>$/.test(emoji) ? emoji : plainName(emoji));
+
 const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**

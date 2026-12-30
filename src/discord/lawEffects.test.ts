@@ -86,8 +86,12 @@ describe('the law after-effects shared by the commands and /do', () => {
     const client = { channels: { fetch: async (id: string) => (id === 'main-complex' ? channel : null) } } as unknown as Client;
     const hooks = doHooks(client, null, db, {} as MovementDeps, sinks().s);
     expect(await hooks.askOther('doran', 'main-complex', 'Kestrel offers **Ferrite Ore** for your **Ration Bar**. Accept?', 1000)).toBe('yes');
-    // A card, the asked player mentioned above it (2026-12-29).
-    expect(sent).toEqual([{ content: '<@doran>', embeds: [{ color: NARRATION_COLOR, description: 'Kestrel offers **Ferrite Ore** for your **Ration Bar**. Accept?' }], allowedMentions: { users: ['doran'] } }]);
+    // The question in the text, its 👍/👎 on a card (2026-12-30, the review).
+    expect(sent).toEqual([{ content: '<@doran> Kestrel offers **Ferrite Ore** for your **Ration Bar**. Accept?', embeds: [{ color: NARRATION_COLOR, description: '👍 Yes · 👎 No' }], allowedMentions: { users: ['doran'] } }]);
+    // Where the bot may not post cards, the plain question as before (2026-12-30).
+    Object.assign(channel, { guild: { members: { me: {} } }, permissionsFor: () => ({ has: () => false }) });
+    expect(await hooks.askOther('doran', 'main-complex', 'Accept?', 1000)).toBe('yes');
+    expect(sent[1]).toEqual({ content: '<@doran> Accept?', embeds: [], allowedMentions: { users: ['doran'] } });
     expect(await hooks.askOther('doran', 'nowhere', 'q', 1000)).toBe('unavailable');
   });
 

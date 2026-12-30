@@ -7,7 +7,7 @@ import type { Db } from '../types.js';
 import { aiFooter, sendNarration } from './aiIdentity.js';
 import { postNarrated } from './narratedLine.js';
 import { summarize } from '../lib/changeSummary.js';
-import { namesShown, plainName } from '../lib/plainName.js';
+import { emojiShown, namesShown, plainName } from '../lib/plainName.js';
 
 const DEFAULT_TTL_SECONDS = 600;
 const deletionTimers = new Map<string, NodeJS.Timeout>();
@@ -61,14 +61,16 @@ export async function announceChange(client: Client, db: Db, locationId: string,
   const channel = sendable(await client.channels.fetch(locationId).catch(() => null));
   if (!channel) return;
   const cond = getCondition(db, conditionName);
-  // A GM's emoji is free text: escaped, so a * can't turn the rest of the line into italics (2026-12-28).
-  const emoji = cond?.emoji?.trim() ? ` ${plainName(cond.emoji.trim())}` : '';
+  const raw = cond?.emoji?.trim() ?? '';
   const ttl = Number(getConfig(db, 'weather_announcement_ttl_seconds') ?? DEFAULT_TTL_SECONDS);
-  // A GM's condition name is free text too: escaped here, and inside a narrator's line that keeps it (2026-12-29).
-  const canonical = `The weather shifts to **${plainName(conditionName)}**${emoji}.`;
+  // The narrator reads the name and emoji as typed, and must keep the name as typed (review, 2026-12-30: escaped, a
+  // name like "Acid_Rain" failed its keep check). Posted, both are free text from a GM, so escaped: the plain line
+  // (2026-12-28, 2026-12-29), and the names inside a narrator's line, as gift and movement lines.
+  const canonical = `The weather shifts to **${conditionName}**${raw ? ` ${raw}` : ''}.`;
+  const plain = `The weather shifts to **${plainName(conditionName)}**${raw ? ` ${emojiShown(raw)}` : ''}.`;
   await postNarrated(db, locationId, canonical, { kind: 'weather', keep: [conditionName] }, async (text) => {
     // Its icon line on top (2026-12-28).
-    const shown = text === canonical ? text : namesShown(text, [conditionName]);
+    const shown = text === canonical ? plain : namesShown(text, [conditionName]);
     const sent = await sendNarration(channel as unknown as { send(o: unknown): Promise<{ id: string; delete(): Promise<unknown> }> }, db, shown, { summary: summarize.weather(conditionName, cond?.emoji ?? null) });
     if (!sent) return;
     const prior = deletionTimers.get(locationId);
