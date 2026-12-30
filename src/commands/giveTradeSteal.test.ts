@@ -120,8 +120,8 @@ describe('/trade follows the room', () => {
     const r = run('u1', 'den', 'u2', { ...TRADE, 'offer-qty': 2 });
     await trade.execute(r.interaction);
     expect(r.last()).toBe("Trade failed: They aren't here with you.");
-    // A card too, as a done trade (review, 2026-12-30), pinging no one.
-    expect(r.followUp).toHaveBeenCalledWith({ embeds: [{ color: NARRATION_COLOR, description: "Trade failed: They aren't here with you." }], allowedMentions: { parse: [] } });
+    // A card too, as a done trade, pinging no one; in the third person, the reason only in the private reply (review, 2026-12-30).
+    expect(r.followUp).toHaveBeenCalledWith({ embeds: [{ color: NARRATION_COLOR, description: 'The trade between Kestrel and Vael fell through.' }], allowedMentions: { parse: [] } });
     expect([ore('u1'), ore('u2')]).toEqual([5, 5]);
   });
 

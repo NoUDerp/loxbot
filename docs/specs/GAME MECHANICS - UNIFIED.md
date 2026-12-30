@@ -105,7 +105,8 @@ location you currently occupy.
     - an arrest ("⚖️ Kes apprehends Vael · their remains stay here");
     - the weather ("🌧️ Weather → Rain", the condition's emoji, else 🌦️);
     - a `/trade` done ("🔄 Kes ⇄ Vael · 2× Ore for 1× Lamp", its public result
-      as a card, pinging no one, as before).
+      as a card, pinging no one, as before). A failed one posts a card with no icon line, "The trade between Kes
+      and Vael fell through." (2026-12-30; the reason, written to the offerer, only in their private reply).
 
     The in-flight line counts in seconds under 5 minutes, as the line under it
     does, then in whole minutes. A status ("now wanted") is only in the icon
@@ -194,7 +195,7 @@ location you currently occupy.
   with no options shows status, including today's bot-wide spend. The bot
   operator picks the model (any model on OpenRouter). Character and place names,
   character profiles (below), `/do` text, recent lines from the same place
-  (below) and any lore are sent to
+  (below; names in them as typed, without the escapes a posted line puts before them, 2026-12-30) and any lore are sent to
   OpenRouter and the model's provider while narration is on — only to providers
   that don't keep or train on what they're sent.
 - **Story memory** (2026-12-28; spec `docs/specs/2026-12-27-story-memory-design.md`).

@@ -63,10 +63,11 @@ export async function announceChange(client: Client, db: Db, locationId: string,
   const cond = getCondition(db, conditionName);
   const raw = cond?.emoji?.trim() ?? '';
   const ttl = Number(getConfig(db, 'weather_announcement_ttl_seconds') ?? DEFAULT_TTL_SECONDS);
-  // The narrator reads the name and emoji as typed, and must keep the name as typed (review, 2026-12-30: escaped, a
-  // name like "Acid_Rain" failed its keep check). Posted, both are free text from a GM, so escaped: the plain line
-  // (2026-12-28, 2026-12-29), and the names inside a narrator's line, as gift and movement lines.
-  const canonical = `The weather shifts to **${conditionName}**${raw ? ` ${raw}` : ''}.`;
+  // The narrator reads the name as typed, and must keep it (review, 2026-12-30: escaped, a name like "Acid_Rain" failed
+  // its keep check), but not the GM's emoji: copied into its line, a "*" would post unescaped and a custom emoji could
+  // break. Posted, the GM's free text is escaped: the plain line (2026-12-28, 2026-12-29) and the name inside a
+  // narrator's line, as gift and movement lines; the emoji is on the plain line and the icon line.
+  const canonical = `The weather shifts to **${conditionName}**.`;
   const plain = `The weather shifts to **${plainName(conditionName)}**${raw ? ` ${emojiShown(raw)}` : ''}.`;
   await postNarrated(db, locationId, canonical, { kind: 'weather', keep: [conditionName] }, async (text) => {
     // Its icon line on top (2026-12-28).

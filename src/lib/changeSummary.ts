@@ -25,6 +25,10 @@ const n = (name: string) => {
   const one = name.replace(/\s+/g, ' ').trim();
   return plainName(len(one) > NAME_MAX ? `${[...one].slice(0, NAME_MAX - 1).join('')}…` : one);
 };
+const emojiIcon = (emoji: string) => {
+  const one = emoji.replace(/\s+/g, ' ').trim();
+  return len(one) > NAME_MAX ? n(one) : emojiShown(one);
+};
 const counted = ([qty, name]: Count) => `${qty}× ${n(name)}`;
 const article = (name: string) => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${n(name)}`;
 const the = (name: string) => (/^the\s/i.test(name) ? n(name) : `the ${n(name)}`);
@@ -118,6 +122,7 @@ export const summarize = {
   caughtStealing: (thief: string, victim: string) => line('🚨', `${n(thief)} is caught robbing ${n(victim)}`, `${n(thief)} is now wanted`),
   accuse: (accuser: string, target: string) => line('⚖️', `${n(accuser)} accuses ${n(target)}`, `${n(target)} is now wanted`),
   apprehend: (by: string, target: string) => line('⚖️', `${n(by)} apprehends ${n(target)}`, 'their remains stay here'),
-  // A GM's emoji is free text: escaped and shortened as a name is (review minor).
-  weather: (condition: string, emoji: string | null) => line(emoji?.trim() ? emojiShown(emoji.trim()) : '🌦️', `Weather → ${n(condition)}`),
+  // A GM's emoji is free text: escaped and shortened as a name is (review minor), a custom emoji left whole unless it
+  // is very long (review, 2026-12-30: unshortened, a long one pushed "Weather → …" out of the line).
+  weather: (condition: string, emoji: string | null) => line(emoji?.trim() ? emojiIcon(emoji) : '🌦️', `Weather → ${n(condition)}`),
 };

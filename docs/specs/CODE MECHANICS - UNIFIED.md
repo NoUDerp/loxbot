@@ -1092,10 +1092,13 @@ the content-safety layer (§7c) before it is posted.
     definition of `summary` and `ping`); the signed fallback with several pings is tested. The weather line itself
     ("The weather shifts to **Rain** 🌧️.") escapes the GM's emoji with `plainName` too, and (2026-12-29) the
     condition's name, also inside a narrator's line that keeps it (`namesShown`, moved to `lib/plainName.ts` and
-    shared with `movementDeps`). **Review, 2026-12-30:** the narrator gets the raw canonical (name and emoji as
-    typed, so its keep check passes for "Acid_Rain"); posted, the canonical becomes the escaped plain line, else
-    `namesShown`. `emojiShown` (`lib/plainName.ts`) leaves a custom emoji (`<a?:name:id>`) whole, in the line and in
-    `summarize.weather`. `giftPost` runs the narrator's line through `namesShown(text, keep)` too.
+    shared with `movementDeps`). **Review, 2026-12-30:** the narrator gets a raw canonical with the name as typed
+    (its keep check passes for "Acid_Rain") and no emoji (copied, it would post unescaped or broken); posted, the
+    canonical becomes the escaped plain line with the emoji, else `namesShown`. `emojiShown` (`lib/plainName.ts`)
+    escapes all but each custom emoji token (`<a?:name:id>`), in the line and in `summarize.weather`, whose
+    `emojiIcon` folds whitespace and, past `NAME_MAX`, shortens with `n()` as before. `giftPost` runs the narrator's
+    line through `namesShown(text, keep)` too. A failed `/trade`'s public card: "The trade between X and Y fell
+    through." (`plainName`), the reason only in the private reply.
   - `NarrationExtras.ping` takes one id or a list: each is mentioned above the card, and only they may be pinged.
     `narrationPayload(db, text, extras)` builds the card message for any sender.
   `narrationFor` deletes it from the hint before `narrate`: the narrator never
@@ -1208,8 +1211,9 @@ the content-safety layer (§7c) before it is posted.
   `src/discord/aiIdentity.ts` `sendNarration` records a line once it is sent (card
   or signed fallback; never a refused card) through `rememberSceneLine`, which
   never throws and skips when `getSceneLineCount` is 0 or narration is off;
-  `sceneLineText` strips the italics; a post's summary is never part of
-  what's kept. `messageDelete`,
+  `sceneLineText` strips the italics (not an escaped `*` at the end) and, since 2026-12-30 (review), the
+  escapes before markdown characters, so story memory keeps names as typed, as the narrator is given them; a
+  post's summary is never part of what's kept. `messageDelete`,
   `messageDeleteBulk` and `handleReportReaction` forget the message's line.
   `src/ai/recentLines.ts`: `recentLinesFor(db, channelId, now)` reads up to
   `max(count, 50)` rows (no upper time bound: a line posted while a `/do` waited

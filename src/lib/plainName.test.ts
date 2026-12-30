@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { escapeNamesIn, plainName } from './plainName.js';
+import { emojiShown, escapeNamesIn, plainName } from './plainName.js';
 
 describe('plainName', () => {
   it('escapes markdown and "[" so a name never shows as formatting or a link', () => {
@@ -31,5 +31,16 @@ describe('runs of formatting characters (review, 2026-12-21)', () => {
     for (const c of ['*', '_', '~', '`', '|', '\\', '[']) {
       for (let k = 1; k <= 9; k++) expect(plainName(c.repeat(k))).toBe(`\\${c}`.repeat(k));
     }
+  });
+});
+
+describe('emojiShown (review, 2026-12-30)', () => {
+  it('leaves each custom Discord emoji whole, and escapes everything else around them', () => {
+    expect(emojiShown('<:acid_rain:123>')).toBe('<:acid_rain:123>');
+    expect(emojiShown('<a:spin_1:9>')).toBe('<a:spin_1:9>');
+    expect(emojiShown('<:a_b:1><:c_d:2>')).toBe('<:a_b:1><:c_d:2>');
+    expect(emojiShown('<:a_b:1>*')).toBe('<:a_b:1>\\*');
+    expect(emojiShown(':acid_rain:')).toBe(':acid\\_rain:'); // not a custom emoji: escaped as typed
+    expect(emojiShown('🌧️')).toBe('🌧️');
   });
 });
