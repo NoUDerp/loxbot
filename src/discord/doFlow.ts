@@ -35,7 +35,11 @@ export interface DoFlowDeps {
   ask: DoAsk;
   /** The commands' after-effects (wanted role, public lines, mod feed) and the other player's trade answer. */
   hooks: DoHooks;
-  /** Send an AI-written line to a channel (pings blocked); whether it was sent. `quiet`: a glance (2026-12-19), a card of its bold icon line (2026-12-29). */
+  /**
+   * Send a line to a channel (pings blocked); whether it was sent. `quiet`: a glance (2026-12-19), a card of its bold
+   * icon line (2026-12-29). `keep`: given only with the narrator's line, the names it had to keep; that line is raw, and
+   * its names are escaped when posted. A game line comes without it, already escaped (fifth review, 2026-12-30).
+   */
   post: (channelId: string, text: string, quiet?: boolean, ping?: string, summary?: string, keep?: readonly string[]) => Promise<boolean>;
   rng?: () => number;
   /** `rp`: `/rp` or `/roleplay`, roleplay only (2026-12-19). */
@@ -64,16 +68,17 @@ export const NOT_POSTED = "That couldn't be posted in the channel.";
 
 /**
  * `deps.post` for a real client: the location's channel, if the bot can send
- * there. A narrated line goes as a card (kept for the scene so far), every
- * character's name in it and the names it had to keep (`keep`) escaped (review,
- * 2026-12-30: story memory keeps names as typed); a glance (a visible act's line, 2026-12-19) as a card of its bold icon
+ * there. A line goes as a card (kept for the scene so far). The narrator's (it
+ * comes with `keep`) has every character's name in it and the names it had to
+ * keep escaped (review, 2026-12-30: story memory keeps names as typed); a game
+ * line is posted as written, already escaped (fifth review); a glance (a visible act's line, 2026-12-19) as a card of its bold icon
  * line, kept for nothing and pinging no one (2026-12-29). Whether it was sent.
  */
 export function channelPoster(channels: { fetch(id: string): Promise<unknown> }, db: Db): DoFlowDeps['post'] {
   return async (channelId, line, quiet, ping, summary, keep) => {
     const channel = (await channels.fetch(channelId).catch(() => null)) as { isSendable?: () => boolean; send(options: never): Promise<unknown> } | null;
     if (!channel || typeof channel.isSendable !== 'function' || !channel.isSendable()) return false;
-    return (quiet ? await sendNarration(channel, db, `**${line}**`, { remember: false }) : await sendNarration(channel, db, namesInNarration(db, line, keep), { ...(ping ? { ping } : {}), ...(summary ? { summary } : {}) })) !== null;
+    return (quiet ? await sendNarration(channel, db, `**${line}**`, { remember: false }) : await sendNarration(channel, db, keep ? namesInNarration(db, line, keep) : line, { ...(ping ? { ping } : {}), ...(summary ? { summary } : {}) })) !== null;
   };
 }
 

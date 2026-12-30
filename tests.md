@@ -1466,9 +1466,15 @@ narration`, except where a step says on.
 - [ ] A character named `Ma_rrow` in the place: a narrated line that mentions them
   (an arrival, a `/do`, a gift) shows `Ma_rrow` as typed, never italics. A `/do`
   that narrates an item named `Ferro_Ore` shows it as typed too.
-- [ ] With a character named `\` on the server, `/do give 1 Ferro_Ore to Va_el`: the
-  line shows no stray backslashes and keeps its italics.
-- [ ] `/ai story show place:` where notes name `Ma_rrow` → shown as typed.
+- [ ] With characters named `\` and `a\` on the server, `/do give 1 Ferro_Ore to Va_el`:
+  the line shows no stray backslashes and keeps its italics. This only tests the
+  fix when the plain line posts, which happens only when the narrator's line fails
+  its checks (`/ai audit`: `replaced`); with narration off `/do` doesn't run at all.
+  The automated tests cover it either way.
+- [ ] A `/do` plain line (as above) for an item named `Star*Dust` or a roleplay
+  with `*` in it shows them as typed, the line still in italics.
+- [ ] `/ai story show place:` where notes name `Ma_rrow` or an item `Ferro_Ore` →
+  shown as typed.
 
 ## Regression smoke (any release)
 

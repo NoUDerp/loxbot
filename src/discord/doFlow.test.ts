@@ -382,9 +382,10 @@ describe('channelPoster: posting to the place (2026-12-19)', () => {
     expect(lines(db)).toEqual(['Kestrel waves.']);
   });
 
-  it("a line the game already escaped is posted as it is, even with a character named \\ (review, 2026-12-30)", async () => {
+  it("a line the game already escaped is posted as it is, whatever the characters are called (reviews, 2026-12-30)", async () => {
     const db = buildWorld();
     db.prepare("UPDATE players SET character_name = '\\' WHERE user_id = ?").run(ACTOR);
+    db.prepare("UPDATE players SET character_name = 'a\\' WHERE user_id = 'vael'").run();
     const { sent, ch } = channel();
     const post = channelPoster({ fetch: async (id) => (id === 'main-complex' ? ch : null) }, db);
     expect(await post('main-complex', '*Kes\\_trel gives 1× Ferro\\_Ore to Va\\*el.*')).toBe(true);
@@ -395,8 +396,8 @@ describe('channelPoster: posting to the place (2026-12-19)', () => {
     const db = buildWorld();
     const { sent, ch } = channel();
     const post = channelPoster({ fetch: async (id) => (id === 'main-complex' ? ch : null) }, db);
-    expect(await post('main-complex', '*Kestrel lifts the Ferro_Ore.*', false, undefined, undefined, ['Kestrel', 'Ferro_Ore'])).toBe(true);
-    expect(sent[0]).toMatchObject({ embeds: [{ description: '*Kestrel lifts the Ferro\\_Ore.*' }] });
+    expect(await post('main-complex', 'Kestrel lifts the Ferro_Ore.', false, undefined, undefined, ['Kestrel', 'Ferro_Ore'])).toBe(true);
+    expect(sent[0]).toMatchObject({ embeds: [{ description: 'Kestrel lifts the Ferro\\_Ore.' }] });
   });
 
   it("a narrated line has every character's name escaped (review, 2026-12-30)", async () => {
@@ -404,8 +405,8 @@ describe('channelPoster: posting to the place (2026-12-19)', () => {
     db.prepare("UPDATE players SET character_name = 'Kes_trel' WHERE user_id = ?").run(ACTOR);
     const { sent, ch } = channel();
     const post = channelPoster({ fetch: async (id) => (id === 'main-complex' ? ch : null) }, db);
-    expect(await post('main-complex', '*Kes_trel waves.*')).toBe(true);
-    expect(sent[0]).toMatchObject({ embeds: [{ description: '*Kes\\_trel waves.*' }] });
+    expect(await post('main-complex', 'Kes_trel waves.', false, undefined, undefined, [])).toBe(true);
+    expect(sent[0]).toMatchObject({ embeds: [{ description: 'Kes\\_trel waves.' }] });
   });
 
   it('a glance where the bot may not post cards: the signed bold line, pinging no one (review, 2026-12-30)', async () => {

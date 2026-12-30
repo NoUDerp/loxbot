@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emojiShown, escapeNamesIn, plainName } from './plainName.js';
+import { emojiShown, escapeNamesIn, plainName, plainLine } from './plainName.js';
 
 describe('plainName', () => {
   it('escapes markdown and "[" so a name never shows as formatting or a link', () => {
@@ -45,11 +45,21 @@ describe('emojiShown (review, 2026-12-30)', () => {
   });
 });
 
-describe('escapeNamesIn leaves what is already escaped (review, 2026-12-30)', () => {
-  it('skips every escape pair, even for a name that is only a backslash', () => {
-    expect(escapeNamesIn('*Kes\\_trel gives 1× Ferro\\_Ore to Va\\*el.*', ['\\'])).toBe('*Kes\\_trel gives 1× Ferro\\_Ore to Va\\*el.*');
-    expect(escapeNamesIn('Va\\*el waves.', ['Va*el'])).toBe('Va\\*el waves.');
-    // An escaped backslash, then a name: the name is still escaped.
-    expect(escapeNamesIn('\\\\Ma_rrow waves.', ['Ma_rrow'])).toBe('\\\\Ma\\_rrow waves.');
+describe('escapeNamesIn takes raw text, as the narrator wrote it (fifth review, 2026-12-30)', () => {
+  it('shows a name with a backslash in it as typed', () => {
+    expect(escapeNamesIn('\\_K waves.', ['\\_K'])).toBe('\\\\\\_K waves.');
+    expect(escapeNamesIn('Va\\ waves.', ['a\\'])).toBe('Va\\\\ waves.');
+  });
+
+  it("leaves a name the narrator escaped itself, so it isn't escaped twice", () => {
+    expect(escapeNamesIn('\\*Star waves.', ['*Star'])).toBe('\\*Star waves.');
+  });
+});
+
+describe('plainLine: a line the game writes, every name in it shown as typed (fifth review, 2026-12-30)', () => {
+  it('escapes what goes in, and nothing of the line around it', () => {
+    expect(plainLine`*${'Kes_trel'} drops ${'2× Star*Dust'}.*`).toBe('*Kes\\_trel drops 2× Star\\*Dust.*');
+    expect(plainLine`*${'Kes'} bets ${20} credits.*`).toBe('*Kes bets 20 credits.*');
+    expect(plainLine`${'\\'}`).toBe('\\\\');
   });
 });
