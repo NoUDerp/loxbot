@@ -1464,7 +1464,11 @@ narration`, except where a step says on.
   keeps the first gift's line with the name as typed). It depends on the
   narrator, so try a few.
 - [ ] A character named `Ma_rrow` in the place: a narrated line that mentions them
-  (an arrival, a `/do`, a gift) shows `Ma_rrow` as typed, never italics.
+  (an arrival, a `/do`, a gift) shows `Ma_rrow` as typed, never italics. A `/do`
+  that narrates an item named `Ferro_Ore` shows it as typed too.
+- [ ] With a character named `\` on the server, `/do give 1 Ferro_Ore to Va_el`: the
+  line shows no stray backslashes and keeps its italics.
+- [ ] `/ai story show place:` where notes name `Ma_rrow` → shown as typed.
 
 ## Regression smoke (any release)
 

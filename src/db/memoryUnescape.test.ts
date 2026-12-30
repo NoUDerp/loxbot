@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { applySchema } from './schema.js';
 import { newestSceneRows, recordSceneLine } from './repositories/sceneLines.js';
 import { getStoryNotes, saveStoryNotes, setWorldEvent, worldEventsExcept } from './repositories/storyNotes.js';
@@ -7,7 +7,7 @@ import { getStoryNotes, saveStoryNotes, setWorldEvent, worldEventsExcept } from 
 // Story memory keeps names as typed since 2026-12-30 (review); what was saved before kept the escapes a posted line
 // puts before them. Opening the world unescapes it once.
 describe('story memory saved before names were kept as typed (review, 2026-12-30)', () => {
-  it("is unescaped once: narrated lines, the narrator's notes and world lines; never a player's words or a GM's notes", () => {
+  it("is unescaped once: narrated lines, the narrator's notes and every world line; never a player's words or a GM's notes", () => {
     const db = new Database(':memory:');
     applySchema(db);
     recordSceneLine(db, { channelId: 'dock', messageId: 'm1', text: 'Ka\\_e arrives.', at: 1 });
@@ -25,5 +25,49 @@ describe('story memory saved before names were kept as typed (review, 2026-12-30
     recordSceneLine(db, { channelId: 'dock', messageId: 'm3', text: 'Va\\*l waves.', at: 4 });
     applySchema(db);
     expect(newestSceneRows(db, 'dock', 8).map((r) => r.text).at(-1)).toBe('Va\\*l waves.');
+  });
+});
+
+describe('the one-time unescape, at its edges (review, 2026-12-30)', () => {
+  const opened = () => {
+    const db = new Database(':memory:');
+    applySchema(db);
+    return db;
+  };
+
+  it("unescapes a GM's world line too: world lines don't say who wrote them", () => {
+    const db = opened();
+    setWorldEvent(db, 'dock', 'Mind the Ka\\_e.', 3); // as /ai story edit writes one
+    db.pragma('user_version = 0');
+    applySchema(db);
+    expect(worldEventsExcept(db, 'elsewhere').map((w) => w.line)).toEqual(['Mind the Ka_e.']);
+  });
+
+  it('leaves notes it cannot read as they are, and anything in them that is not text', () => {
+    const db = opened();
+    db.prepare("INSERT INTO story_notes (channel_id, notes, updated_at, updated_by) VALUES ('a', 'not json', 1, 'ai'), ('b', ?, 1, 'ai')").run(JSON.stringify(['Ka\\_e', 3]));
+    db.pragma('user_version = 0');
+    applySchema(db);
+    const raw = (id: string) => (db.prepare('SELECT notes FROM story_notes WHERE channel_id = ?').get(id) as { notes: string }).notes;
+    expect(raw('a')).toBe('not json');
+    expect(JSON.parse(raw('b'))).toEqual(['Ka_e', 3]);
+  });
+
+  it('failing part way: nothing changes, the world still opens, and it is tried again next time', () => {
+    const db = opened();
+    recordSceneLine(db, { channelId: 'dock', messageId: 'm1', text: 'Ka\\_e arrives.', at: 1 });
+    setWorldEvent(db, 'dock', 'Ka\\_e reached the dock.', 3);
+    db.exec("CREATE TRIGGER no_world BEFORE UPDATE ON world_events BEGIN SELECT RAISE(ABORT, 'disk full'); END");
+    db.pragma('user_version = 0');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(() => applySchema(db)).not.toThrow();
+    expect(warn).toHaveBeenCalled();
+    expect(newestSceneRows(db, 'dock', 8).map((r) => r.text)).toEqual(['Ka\\_e arrives.']); // rolled back
+    expect(db.pragma('user_version', { simple: true })).toBe(0);
+    db.exec('DROP TRIGGER no_world');
+    applySchema(db);
+    expect(newestSceneRows(db, 'dock', 8).map((r) => r.text)).toEqual(['Ka_e arrives.']);
+    expect(db.pragma('user_version', { simple: true })).toBe(1);
+    warn.mockRestore();
   });
 });

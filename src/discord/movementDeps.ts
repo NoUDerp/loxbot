@@ -24,7 +24,7 @@ export function buildMovementDeps(client: Client, db: Db): MovementDeps {
       }
       // A hinted line is narration (AI-written or the plain line standing in): a card, pings blocked. Names show as
       // typed (2026-12-21): the plain line goes out as the hint's escaped version, and in the narrator's line each
-      // name it had to keep is escaped (inside the italics it's wrapped in).
+      // name it had to keep and every character's name is escaped (review, 2026-12-30), inside its italics.
       await postNarrated(db, channelId, message, hint, async (text) => {
         const plain = text === message;
         // What changed on top (2026-12-21).

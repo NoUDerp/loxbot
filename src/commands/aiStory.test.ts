@@ -5,6 +5,7 @@ import { createRoom } from '../db/repositories/rooms.js';
 import { recordSceneLine, unfoldedRows } from '../db/repositories/sceneLines.js';
 import { getStoryNotes, saveStoryNotes, setWorldEvent, worldEventsExcept } from '../db/repositories/storyNotes.js';
 import type { Completer, SafetyClassifier } from '../ai/llmClient.js';
+import { createPlayer } from '../db/repositories/players.js';
 import { answerStoryForm, clearStory, saveGmStory, showStory, storyEditModal } from '../discord/storyAdmin.js';
 
 /** Story memory (2026-12-27): `/ai story show`, `edit` and `clear`. */
@@ -30,6 +31,15 @@ describe('/ai story show', () => {
     ].join('\n'));
     saveStoryNotes(db, 'dock', ['Edited.'], 'gm-1', NOW);
     expect(showStory(db, 'dock')).toContain('by <@gm-1>');
+  });
+
+  it("shows a character's name as typed, never as formatting (review, 2026-12-30)", () => {
+    const db = world();
+    createPlayer(db, { userId: 'u1', characterName: 'Ka_e', species: 's', locationId: 'dock', now: 0 });
+    saveStoryNotes(db, 'dock', ['Ka_e found a map.'], 'ai', NOW);
+    setWorldEvent(db, 'dock', 'Ka_e turned up at the dock.', NOW);
+    expect(showStory(db, 'dock')).toContain('- Ka\\_e found a map.\nWorld line: Ka\\_e turned up at the dock.');
+    expect(showStory(db, null)).toContain('<#dock>: Ka\\_e turned up at the dock.');
   });
 
   it("without a place: every place's world line, newest first", () => {

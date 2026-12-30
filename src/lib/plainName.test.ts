@@ -44,3 +44,12 @@ describe('emojiShown (review, 2026-12-30)', () => {
     expect(emojiShown('🌧️')).toBe('🌧️');
   });
 });
+
+describe('escapeNamesIn leaves what is already escaped (review, 2026-12-30)', () => {
+  it('skips every escape pair, even for a name that is only a backslash', () => {
+    expect(escapeNamesIn('*Kes\\_trel gives 1× Ferro\\_Ore to Va\\*el.*', ['\\'])).toBe('*Kes\\_trel gives 1× Ferro\\_Ore to Va\\*el.*');
+    expect(escapeNamesIn('Va\\*el waves.', ['Va*el'])).toBe('Va\\*el waves.');
+    // An escaped backslash, then a name: the name is still escaped.
+    expect(escapeNamesIn('\\\\Ma_rrow waves.', ['Ma_rrow'])).toBe('\\\\Ma\\_rrow waves.');
+  });
+});

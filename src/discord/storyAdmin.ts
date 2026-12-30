@@ -10,6 +10,7 @@ import type { Db } from '../types.js';
 import { classifiersReady, type SafetyClassifier } from '../ai/safety/classifier.js';
 import { checkAiOutput } from '../ai/safety/guard.js';
 import { characterNames } from '../ai/recentLines.js';
+import { escapeNamesIn } from '../lib/plainName.js';
 import { NOTES_MAX_CHARS } from '../ai/storyFold.js';
 import { narrationLanguage } from '../ai/style.js';
 
@@ -25,11 +26,16 @@ const REPLY_MAX = 1990;
 const clip = (s: string) => (s.length > REPLY_MAX ? `${s.slice(0, REPLY_MAX - 1)}…` : s);
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
-/** A place's notes (`channelId`), or every place's world line (null). */
+/**
+ * A place's notes (`channelId`), or every place's world line (null). Names as typed, never as formatting: memory keeps
+ * them unescaped (review, 2026-12-30).
+ */
 export function showStory(db: Db, channelId: string | null): string {
+  const names = characterNames(db);
+  const shown = (text: string) => escapeNamesIn(text, names);
   if (channelId === null) {
     const events = worldEventsExcept(db, '', 50);
-    return events.length ? clip(['**World events**, newest first:', ...events.map((e) => `- <#${e.channelId}>: ${e.line}`)].join('\n')) : 'No world events yet.';
+    return events.length ? clip(['**World events**, newest first:', ...events.map((e) => `- <#${e.channelId}>: ${shown(e.line)}`)].join('\n')) : 'No world events yet.';
   }
   const notes = getStoryNotes(db, channelId);
   if (!notes || notes.notes.length === 0) return `No story notes for <#${channelId}> yet.`;
@@ -37,8 +43,8 @@ export function showStory(db: Db, channelId: string | null): string {
   const world = worldLineOf(db, channelId);
   return clip([
     `**Story notes for <#${channelId}>** · updated <t:${Math.floor(notes.updatedAt / 1000)}:R> by ${by}`,
-    ...notes.notes.map((n) => `- ${n}`),
-    ...(world ? [`World line: ${world}`] : []),
+    ...notes.notes.map((n) => `- ${shown(n)}`),
+    ...(world ? [`World line: ${shown(world)}`] : []),
   ].join('\n'));
 }
 

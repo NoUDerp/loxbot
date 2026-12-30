@@ -25,11 +25,24 @@ const n = (name: string) => {
   const one = name.replace(/\s+/g, ' ').trim();
   return plainName(len(one) > NAME_MAX ? `${[...one].slice(0, NAME_MAX - 1).join('')}…` : one);
 };
+/** The most characters of a weather icon, a custom emoji's code and escapes included: the rest of the line still fits. */
+const EMOJI_CHARS = 120;
+const graphemes = new Intl.Segmenter();
 const emojiIcon = (emoji: string) => {
   // Each custom emoji counts as one and is kept whole or left out, never cut (review, 2026-12-30: measured in
-  // characters, three of them went past the limit and were shown as broken code); the rest is escaped as a name is.
-  const units = emoji.replace(/\s+/g, ' ').trim().split(CUSTOM_EMOJI).flatMap((part, i) => (i % 2 ? [part] : [...part].map(plainName)));
-  return units.length > NAME_MAX ? `${units.slice(0, NAME_MAX - 1).join('')}…` : units.join('');
+  // characters, three of them went past the limit and were shown as broken code), and so is each other emoji (a flag,
+  // a family); the rest is escaped as a name is. At most NAME_MAX of them and EMOJI_CHARS characters, then "…"
+  // (an emoji saved before the 100-character cap could be longer).
+  const units = emoji.replace(/\s+/g, ' ').trim().split(CUSTOM_EMOJI)
+    .flatMap((part, i) => (i % 2 ? [part] : [...graphemes.segment(part)].map((g) => plainName(g.segment))));
+  const size = (us: readonly string[]) => us.reduce((n, u) => n + u.length, 0);
+  if (units.length <= NAME_MAX && size(units) <= EMOJI_CHARS) return units.join('');
+  const kept: string[] = [];
+  for (const u of units) {
+    if (kept.length + 2 > NAME_MAX || size(kept) + u.length + 1 > EMOJI_CHARS) break;
+    kept.push(u);
+  }
+  return `${kept.join('')}…`;
 };
 const counted = ([qty, name]: Count) => `${qty}× ${n(name)}`;
 const article = (name: string) => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${n(name)}`;

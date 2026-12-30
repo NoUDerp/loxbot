@@ -1,10 +1,10 @@
-import { unescapeMarkdown } from '../lib/plainName.js';
 import { ChannelType, PermissionFlagsBits, type Client, type Guild } from 'discord.js';
 import { getSceneLineCount, isNarrationEnabled } from '../ai/narration.js';
 import { getBotName, getModFeedChannelId, getSafetyAiName, getWorldAiName } from '../db/repositories/config.js';
 import { recordSceneLine } from '../db/repositories/sceneLines.js';
 import { foldLater } from '../ai/storyFold.js';
 import { getPlayer } from '../db/repositories/players.js';
+import { unescapeMarkdown } from '../lib/plainName.js';
 import type { Db, PostExtras } from '../types.js';
 
 /** The bot's server nickname: a GM's bot name (`/gm config bot-name`), else the narrator's name. Discord's limit is 32, counted in characters. */

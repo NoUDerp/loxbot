@@ -1,7 +1,7 @@
-import { createPlayer } from '../db/repositories/players.js';
 import Database from 'better-sqlite3';
 import { describe, expect, it, vi } from 'vitest';
 import { applySchema } from '../db/schema.js';
+import { createPlayer } from '../db/repositories/players.js';
 import { setNarrationEnabled } from '../ai/narration.js';
 import { namesInNarration, narrationFor, postNarrated } from './narratedLine.js';
 import { narrate } from '../ai/narrator.js';
