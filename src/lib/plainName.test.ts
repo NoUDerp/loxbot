@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emojiShown, escapeNamesIn, plainName, plainLine, namesShown } from './plainName.js';
+import { emojiShown, escapeNamesIn, plainName, plainLine, namesShown, cutEscaped } from './plainName.js';
 
 describe('plainName', () => {
   it('escapes markdown and "[" so a name never shows as formatting or a link', () => {
@@ -69,5 +69,21 @@ describe("a name the narrator escaped itself, beside a name ending in a backslas
     expect(namesShown('Ka\\_e waves.', ['Ka_e', 'a\\'])).toBe('Ka\\_e waves.');
     expect(namesShown('Ka\\_e waves.', ['Ka_e', '\\'])).toBe('Ka\\_e waves.');
     expect(namesShown('*Ka\\_e and Ka_e wave.*', ['Ka_e'])).toBe('*Ka\\_e and Ka\\_e wave.*');
+  });
+});
+
+describe("a name the narrator escaped only at its start (seventh review, 2026-12-31)", () => {
+  it('is shown as typed, its italics kept', () => {
+    expect(namesShown('*\\*Kes_ waves.*', ['*Kes_'])).toBe('*\\*Kes\\_ waves.*');
+    expect(namesShown('\\_Vex_ waves.', ['_Vex_'])).toBe('\\_Vex\\_ waves.');
+  });
+});
+
+describe('cutEscaped: shown text cut to a size (seventh review, 2026-12-31)', () => {
+  it('never ends in a lone backslash or half of an emoji', () => {
+    expect(cutEscaped('Ka\\_e', 3)).toBe('Ka');
+    expect(cutEscaped('Ka\\\\e', 4)).toBe('Ka\\\\');
+    expect(cutEscaped('a😀', 2)).toBe('a');
+    expect(cutEscaped('abc', 5)).toBe('abc');
   });
 });

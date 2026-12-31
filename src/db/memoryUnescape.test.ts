@@ -1,9 +1,9 @@
 import Database from 'better-sqlite3';
 import { describe, expect, it, vi } from 'vitest';
-import { applySchema, storyMemoryReady, unescapeStoryMemory } from './schema.js';
+import { applySchema, storyMemoryReady, unescapeStoryMemory, STORY_RETRY_MS } from './schema.js';
 import { rememberSceneLine } from '../discord/aiIdentity.js';
 import { maybeFold } from '../ai/storyFold.js';
-import { saveGmStory } from '../discord/storyAdmin.js';
+import { saveGmStory, storyMemoryStatus, storyEditRefusal, STORY_EDIT_NOT_READY } from '../discord/storyAdmin.js';
 import { setNarrationEnabled } from '../ai/narration.js';
 import { newestSceneRows, recordSceneLine } from './repositories/sceneLines.js';
 import { getStoryNotes, saveStoryNotes, setWorldEvent, worldEventsExcept } from './repositories/storyNotes.js';
@@ -117,5 +117,40 @@ describe('the one-time unescape, retried (fifth review, 2026-12-30)', () => {
     recordSceneLine(db, { channelId: 'dock', messageId: 'm1', text: 'A sign reads \\*closed\\*.', at: 1 });
     unescapeStoryMemory(db);
     expect(newestSceneRows(db, 'dock', 8).map((r) => r.text)).toEqual(['A sign reads \\*closed\\*.']);
+  });
+});
+
+describe('a world waiting for the clean-up tries again on its own (seventh review, 2026-12-31)', () => {
+  it('every 5 minutes, without a restart; /ai status and /ai story edit say so meanwhile', () => {
+    vi.useFakeTimers({ now: 1_000_000 });
+    const db = new Database(':memory:');
+    applySchema(db);
+    recordSceneLine(db, { channelId: 'dock', messageId: 'old', text: 'Ka\\_e arrives.', at: 1 });
+    setWorldEvent(db, 'dock', 'Ka\\_e reached the dock.', 1);
+    db.exec("CREATE TRIGGER no_world BEFORE UPDATE ON world_events BEGIN SELECT RAISE(ABORT, 'disk full'); END");
+    db.pragma('user_version = 0');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    applySchema(db); // fails
+    expect(storyMemoryStatus(db)).toMatch(/^⚠️ Story memory is waiting for a one-time update/);
+    expect(storyEditRefusal(db)).toBe(STORY_EDIT_NOT_READY);
+    db.exec('DROP TRIGGER no_world');
+    vi.setSystemTime(1_000_000 + STORY_RETRY_MS - 1);
+    expect(storyMemoryReady(db)).toBe(false); // not yet tried again
+    expect(newestSceneRows(db, 'dock', 8).map((r) => r.text)).toEqual(['Ka\\_e arrives.']);
+    vi.setSystemTime(1_000_000 + STORY_RETRY_MS);
+    expect(storyMemoryReady(db)).toBe(true); // tried again, and done
+    expect(newestSceneRows(db, 'dock', 8).map((r) => r.text)).toEqual(['Ka_e arrives.']);
+    expect([storyMemoryStatus(db), storyEditRefusal(db)]).toEqual([null, null]);
+    warn.mockRestore();
+    vi.useRealTimers();
+  });
+
+  it("removes a setting an older build may have left behind", () => {
+    const db = new Database(':memory:');
+    applySchema(db);
+    db.prepare("INSERT INTO config (key, value) VALUES ('story_unescape_before', '{}')").run();
+    db.pragma('user_version = 0');
+    applySchema(db);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM config WHERE key = 'story_unescape_before'").get()).toEqual({ n: 0 });
   });
 });

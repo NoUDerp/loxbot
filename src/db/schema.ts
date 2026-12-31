@@ -470,24 +470,42 @@ export function applySchema(db: Db): void {
   // and world lines saved before kept the escapes a posted line puts before names. Unescaped once (user_version 1).
   // A player's words and a GM's notes are left as written; world lines don't say who wrote them, so a GM's is
   // unescaped too.
-  if (!storyMemoryReady(db)) unescapeStoryMemory(db);
+  if (!storyMemoryDone(db)) unescapeStoryMemory(db);
 }
 
 /**
- * Whether story memory may be saved to: not until the one-time unescape has run (sixth review, 2026-12-31). Until
- * then no line is kept, no fold runs and no GM edit is saved, so the retry finds nothing saved as typed to spoil.
+ * Whether the one-time unescape has run: `user_version` 1 or more. A later migration that raises `user_version` must
+ * run after it (seventh review, 2026-12-31).
  */
-export const storyMemoryReady = (db: Db): boolean => (db.pragma('user_version', { simple: true }) as number) >= 1;
+export const storyMemoryDone = (db: Db): boolean => (db.pragma('user_version', { simple: true }) as number) >= 1;
+
+/** How often a world whose clean-up failed tries it again, while it runs (seventh review, 2026-12-31). */
+export const STORY_RETRY_MS = 5 * 60_000;
+const lastTry = new WeakMap<Db, number>();
+
+/**
+ * Whether the narrator's story memory may be saved to: not until the one-time unescape has run (sixth review,
+ * 2026-12-31). Until then the narrator's own lines aren't kept, no fold runs and no GM edit is saved, so the retry finds
+ * nothing saved as typed to spoil; players' posts are still kept (the clean-up never touches them). While it waits,
+ * the clean-up is tried again here, at most every STORY_RETRY_MS (seventh review).
+ */
+export function storyMemoryReady(db: Db): boolean {
+  if (storyMemoryDone(db)) return true;
+  if (Date.now() - (lastTry.get(db) ?? -Infinity) < STORY_RETRY_MS) return false;
+  unescapeStoryMemory(db);
+  return storyMemoryDone(db);
+}
 
 /**
  * The one-time unescape, all or nothing: the version is checked again inside a write transaction, so two opens at once
- * can't both run it (review, 2026-12-30). A failure leaves everything as it was and is tried at the next open; the
- * world still opens, its story memory paused until then (`storyMemoryReady`). Exported for its tests.
+ * can't both run it (review, 2026-12-30). A failure leaves everything as it was; the world still opens, its story
+ * memory paused, and it is tried again (`storyMemoryReady`). Exported for its tests.
  */
 export function unescapeStoryMemory(db: Db): void {
+  lastTry.set(db, Date.now());
   try {
     db.transaction(() => {
-      if (storyMemoryReady(db)) return;
+      if (storyMemoryDone(db)) return;
       const line = db.prepare('UPDATE scene_lines SET text = ? WHERE id = ?');
       for (const r of db.prepare("SELECT id, text FROM scene_lines WHERE kind = 'narration'").all() as { id: number; text: string }[]) {
         const t = unescapeMarkdown(r.text);
@@ -506,9 +524,10 @@ export function unescapeStoryMemory(db: Db): void {
         const t = unescapeMarkdown(r.line);
         if (t !== r.line) world.run(t, r.channel_id);
       }
+      db.prepare("DELETE FROM config WHERE key = 'story_unescape_before'").run(); // left by an older build (fifth review's)
       db.pragma('user_version = 1');
     }).immediate();
   } catch (err) {
-    console.warn(`Story memory in ${db.name} not unescaped, and paused; trying again next time:`, err);
+    console.warn(`Story memory in ${db.name} not unescaped, and paused; trying again in ${STORY_RETRY_MS / 60_000} minutes:`, err);
   }
 }

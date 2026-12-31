@@ -162,3 +162,26 @@ The user: "fix them all, including the clean-up gaps".
   saved. This replaces the saved cutoff, along with that cutoff's two gaps.
 - **Nits:** the doubled JSDoc, and a doc line about which game lines use
   `plainLine`.
+
+## Seventh review follow-up (2026-12-31)
+
+The user: "fix them all".
+
+- **Docs:** the guide, both unified docs and the code comment say what the
+  pause holds back: the narrator's own lines, its notes and GM edits. Players'
+  posts are still kept.
+- **The pause:** a waiting world retries the clean-up on its own, at most
+  every 5 minutes (`storyMemoryReady`), and `/ai status` shows a warning line.
+  `/ai story edit` has its own message (`storyEditRefusal`), with a test.
+- **The escaper:** `escapeNamesIn` also recognises a name the narrator escaped
+  only at its start, and its comment now says how ties and overlaps are read.
+- **Tests:**
+  - the doFlow switch test that guarded nothing is removed;
+    `doFlowKeep.test.ts` guards the switch;
+  - the `fallbackLine` source check ignores comments.
+- **`/ai story show`:** `fitLines` shows the start of a point too big for its
+  room (`cutEscaped`) and never goes past the room.
+- **Leftovers:**
+  - the clean-up removes the setting an older build may have left;
+  - a comment says later migrations raising `user_version` must run after
+    the clean-up.

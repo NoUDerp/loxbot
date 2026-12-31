@@ -133,15 +133,6 @@ describe('performDo', () => {
     expect((sent[0] as { embeds: { description: string }[] }).embeds[0].description).toMatch(/\n\*Kes\\_trel drops 2× Ferr\\\*ite Ore\.\*$/);
   });
 
-  it("a plain line is posted with no names to escape; a narrated one with them (sixth review, 2026-12-31)", async () => {
-    const plain = setup({ ai: clients({ name: 'drop', args: { item: 'Ferrite Ore', quantity: 2 }, raw: '' }, '') });
-    await performDo(plain.deps);
-    expect(plain.keeps).toEqual([undefined]);
-    const told = setup();
-    await performDo(told.deps);
-    expect(told.keeps).toEqual([['Kestrel', 'Ferrite Ore']]);
-  });
-
   it('a gift through /do counts once as an exchange, both ways, and its posted line as talk for the giver (2026-12-21, review)', async () => {
     const { db, deps } = setup({
       text: 'give vael 600 credits',

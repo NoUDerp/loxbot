@@ -10,7 +10,7 @@ import type { Db } from '../types.js';
 import { classifiersReady, type SafetyClassifier } from '../ai/safety/classifier.js';
 import { checkAiOutput } from '../ai/safety/guard.js';
 import { characterNames } from '../ai/recentLines.js';
-import { plainName } from '../lib/plainName.js';
+import { cutEscaped, plainName } from '../lib/plainName.js';
 import { storyMemoryReady } from '../db/schema.js';
 import { NOTES_MAX_CHARS } from '../ai/storyFold.js';
 import { narrationLanguage } from '../ai/style.js';
@@ -49,20 +49,25 @@ export function showStory(db: Db, channelId: string | null, room = REPLY_MAX): s
   );
 }
 
-/** The head and the tail whole, and as many whole lines between them as fit in `room`; "…" where it stops. */
+/**
+ * The head and the tail whole, and as many whole lines between them as fit in `room`; the first that doesn't fit is
+ * cut where it stops, with "…" (seventh review: a point too big for the room shows its start). Never past `room`.
+ */
 function fitLines(head: string[], lines: string[], tail: string[], room: number): string {
   const kept: string[] = [];
   let size = [...head, ...tail].join('\n').length;
   for (const [i, line] of lines.entries()) {
     const more = i < lines.length - 1 ? 2 : 0; // room for "\n…" after it
     if (size + 1 + line.length + more > room) {
-      kept.push('…');
+      const space = room - size - 2; // its "\n", and the "…"
+      kept.push(space >= 20 ? `${cutEscaped(line, space)}…` : '…');
       break;
     }
     kept.push(line);
     size += 1 + line.length;
   }
-  return [...head, ...kept, ...tail].join('\n');
+  const out = [...head, ...kept, ...tail].join('\n');
+  return out.length <= room ? out : `${cutEscaped(out, room - 1)}…`;
 }
 
 /** The current world line of a place, or ''. */
@@ -73,8 +78,17 @@ export function worldLineOf(db: Db, channelId: string): string {
 /** One point per line; a leading "-", "*" or "•" is dropped; blank lines are skipped. */
 const parsePoints = (text: string) => text.split('\n').map((l) => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean);
 
-/** While the one-time clean-up of story memory hasn't run, nothing new is saved to it (sixth review, 2026-12-31). */
-export const STORY_NOT_READY = "Story memory is still being updated (that failed when the world opened; it's tried again when the bot restarts), so nothing was saved.";
+/** While the one-time clean-up of story memory hasn't run, the narrator's memory takes nothing new (sixth review). */
+export const STORY_NOT_READY = "Story memory is still being updated (it's tried again every 5 minutes), so nothing was saved.";
+/** `/ai story edit` while it waits (seventh review, 2026-12-31). */
+export const STORY_EDIT_NOT_READY = "Story memory is still being updated (it's tried again every 5 minutes): try again later.";
+
+/** `/ai story edit`'s answer while story memory waits for its clean-up, else null. */
+export const storyEditRefusal = (db: Db): string | null => (storyMemoryReady(db) ? null : STORY_EDIT_NOT_READY);
+
+/** `/ai status`'s line while story memory waits for its clean-up, else null (seventh review, 2026-12-31). */
+export const storyMemoryStatus = (db: Db): string | null => (storyMemoryReady(db) ? null
+  : "⚠️ Story memory is waiting for a one-time update (tried again every 5 minutes): meanwhile the narrator's own lines and notes aren't updated and can't be edited; players' posts are still kept.");
 
 export async function saveGmStory(
   db: Db, channelId: string, notesText: string, worldText: string, gmId: string, classifiers: SafetyClassifier[], now: number,

@@ -851,7 +851,8 @@ whoever or wherever the ship was. You can't look into a player's hold.
 
 ### AI and safety (`/ai`)
 - `/ai status` shows the safety status (classifiers, pause, mod-feed and
-  blocklist), the lore, and the narrator's voice and style.
+  blocklist), the lore, and the narrator's voice and style, and warns if story
+  memory is waiting for an update.
 - `/ai audit` shows recent AI exchanges (30 days are kept). Add a player to see
   only theirs.
 - `/ai blocklist add|remove|list` manages this server's own blocked words.
@@ -870,8 +871,9 @@ whoever or wherever the ship was. You can't look into a player's hold.
     confirm, every place's. The recent lines stay.
   - The narrator keeps the notes itself: at most 100 updates a day, and none
     once 80% of the day's AI calls are used.
-  - Rarely, story memory is still being updated after a restart. Until the
-    next restart it keeps nothing new and can't be edited.
+  - Rarely, story memory is still being updated after a restart. Until it is,
+    the narrator's own lines and notes aren't updated and can't be edited;
+    players' posts are still kept. It's tried again every 5 minutes.
 - `/ai voice set|show|clear` sets the narrator's voice in your own words: how
   it speaks, such as tone, mood, vocabulary or humour, in up to 500
   characters. It replaces the built-in "benevolent and curious" manner, and it

@@ -197,7 +197,8 @@ location you currently occupy.
   operator picks the model (any model on OpenRouter). Character and place names,
   character profiles (below), `/do` text, recent lines from the same place
   (below; names in them as typed, without the escapes a posted line puts before them, 2026-12-30, lines saved
-  before unescaped once, and until that has run nothing new is kept or edited; a narrator's posted line has every
+  before unescaped once; until that has run, tried again every 5 minutes and shown in `/ai status`, the narrator's own
+  lines and notes aren't updated or edited, players' posts still kept; a narrator's posted line has every
   character's name in it escaped) and any lore are sent to
   OpenRouter and the model's provider while narration is on — only to providers
   that don't keep or train on what they're sent.
