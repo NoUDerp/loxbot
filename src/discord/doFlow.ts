@@ -185,7 +185,8 @@ async function runAndPost(d: DoFlowDeps, now: number): Promise<DoOutcome> {
   // A gift's recipient, pinged only if still there now the line is written (review, 2026-12-21).
   const ping = result.ping && stillIn(db, result.ping, scene.channelId) ? result.ping : undefined;
   const posted = result.publicPost
-    ? await d.post(scene.channelId, result.publicPost, result.quiet, ping, result.summary, result.keep)
+    // Only the narrator's line is raw, its names escaped when posted; a plain line comes escaped (sixth review).
+    ? await d.post(scene.channelId, result.publicPost, result.quiet, ping, result.summary, result.stage === 'narrated' ? result.keep ?? [] : undefined)
     : false;
   // A /do others saw is talk, as a message is (2026-12-21). Not a visible act's short line, a glance (2026-12-19),
   // nor a look's notice: a look counts as /look does, on its own (review).

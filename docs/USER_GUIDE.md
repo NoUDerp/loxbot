@@ -13,7 +13,7 @@ loxbot runs a Discord server as a living science-fiction world, **Stellarmeshed*
 You play one character. Each place in the world is a channel, and you see only
 the place where your character is standing right now.
 
-> **Last updated:** 2026-12-30. If something here doesn't match what the bot
+> **Last updated:** 2026-12-31. If something here doesn't match what the bot
 > does, the bot wins. Please tell a GM so the guide can be fixed.
 
 **Contents**
@@ -865,11 +865,13 @@ whoever or wherever the ship was. You can't look into a player's hold.
   - `edit place:` shows them with an **Edit** button. The form takes the notes,
     one point per line (up to 8 and 120 words), and the world line (none for a
     private room). It is checked like the narrator's own notes before it is
-    saved.
+    saved. Long notes are shown cut after a whole point.
   - `clear` clears one place's notes and world line, or, with no place and a
     confirm, every place's. The recent lines stay.
   - The narrator keeps the notes itself: at most 100 updates a day, and none
     once 80% of the day's AI calls are used.
+  - Rarely, story memory is still being updated after a restart. Until the
+    next restart it keeps nothing new and can't be edited.
 - `/ai voice set|show|clear` sets the narrator's voice in your own words: how
   it speaks, such as tone, mood, vocabulary or humour, in up to 500
   characters. It replaces the built-in "benevolent and curious" manner, and it

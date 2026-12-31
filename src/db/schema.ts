@@ -470,49 +470,45 @@ export function applySchema(db: Db): void {
   // and world lines saved before kept the escapes a posted line puts before names. Unescaped once (user_version 1).
   // A player's words and a GM's notes are left as written; world lines don't say who wrote them, so a GM's is
   // unescaped too.
-  if ((db.pragma('user_version', { simple: true }) as number) < 1) unescapeStoryMemory(db);
+  if (!storyMemoryReady(db)) unescapeStoryMemory(db);
 }
 
-/** Where the one-time unescape stops, set at its first try: what was saved after it was saved as typed. */
-const UNESCAPE_BEFORE = 'story_unescape_before';
+/**
+ * Whether story memory may be saved to: not until the one-time unescape has run (sixth review, 2026-12-31). Until
+ * then no line is kept, no fold runs and no GM edit is saved, so the retry finds nothing saved as typed to spoil.
+ */
+export const storyMemoryReady = (db: Db): boolean => (db.pragma('user_version', { simple: true }) as number) >= 1;
 
 /**
  * The one-time unescape, all or nothing: the version is checked again inside a write transaction, so two opens at once
  * can't both run it (review, 2026-12-30). A failure leaves everything as it was and is tried at the next open; the
- * world still opens. A retry stops where the first try did (fifth review): the bot ran on in between and saved lines
- * as typed, a backslash in them meant. That point is saved before the transaction, so a failure keeps it, and cleared
- * when done. Exported for its tests.
+ * world still opens, its story memory paused until then (`storyMemoryReady`). Exported for its tests.
  */
 export function unescapeStoryMemory(db: Db): void {
   try {
-    const lastLine = (db.prepare('SELECT COALESCE(MAX(id), 0) AS n FROM scene_lines').get() as { n: number }).n;
-    db.prepare('INSERT OR IGNORE INTO config (key, value) VALUES (?, ?)').run(UNESCAPE_BEFORE, JSON.stringify({ line: lastLine, at: Date.now() }));
-    const cut = JSON.parse((db.prepare('SELECT value FROM config WHERE key = ?').get(UNESCAPE_BEFORE) as { value: string }).value) as { line: number; at: number };
     db.transaction(() => {
-      if ((db.pragma('user_version', { simple: true }) as number) < 1) {
-        const line = db.prepare('UPDATE scene_lines SET text = ? WHERE id = ?');
-        for (const r of db.prepare("SELECT id, text FROM scene_lines WHERE kind = 'narration' AND id <= ?").all(cut.line) as { id: number; text: string }[]) {
-          const t = unescapeMarkdown(r.text);
-          if (t !== r.text) line.run(t, r.id);
-        }
-        const notes = db.prepare('UPDATE story_notes SET notes = ? WHERE channel_id = ?');
-        for (const r of db.prepare("SELECT channel_id, notes FROM story_notes WHERE updated_by = 'ai' AND updated_at < ?").all(cut.at) as { channel_id: string; notes: string }[]) {
-          let list: unknown;
-          try { list = JSON.parse(r.notes); } catch { continue; }
-          if (!Array.isArray(list)) continue;
-          const json = JSON.stringify(list.map((n) => (typeof n === 'string' ? unescapeMarkdown(n) : n)));
-          if (json !== r.notes) notes.run(json, r.channel_id);
-        }
-        const world = db.prepare('UPDATE world_events SET line = ? WHERE channel_id = ?');
-        for (const r of db.prepare('SELECT channel_id, line FROM world_events WHERE at < ?').all(cut.at) as { channel_id: string; line: string }[]) {
-          const t = unescapeMarkdown(r.line);
-          if (t !== r.line) world.run(t, r.channel_id);
-        }
-        db.pragma('user_version = 1');
+      if (storyMemoryReady(db)) return;
+      const line = db.prepare('UPDATE scene_lines SET text = ? WHERE id = ?');
+      for (const r of db.prepare("SELECT id, text FROM scene_lines WHERE kind = 'narration'").all() as { id: number; text: string }[]) {
+        const t = unescapeMarkdown(r.text);
+        if (t !== r.text) line.run(t, r.id);
       }
-      db.prepare('DELETE FROM config WHERE key = ?').run(UNESCAPE_BEFORE);
+      const notes = db.prepare('UPDATE story_notes SET notes = ? WHERE channel_id = ?');
+      for (const r of db.prepare("SELECT channel_id, notes FROM story_notes WHERE updated_by = 'ai'").all() as { channel_id: string; notes: string }[]) {
+        let list: unknown;
+        try { list = JSON.parse(r.notes); } catch { continue; }
+        if (!Array.isArray(list)) continue;
+        const json = JSON.stringify(list.map((n) => (typeof n === 'string' ? unescapeMarkdown(n) : n)));
+        if (json !== r.notes) notes.run(json, r.channel_id);
+      }
+      const world = db.prepare('UPDATE world_events SET line = ? WHERE channel_id = ?');
+      for (const r of db.prepare('SELECT channel_id, line FROM world_events').all() as { channel_id: string; line: string }[]) {
+        const t = unescapeMarkdown(r.line);
+        if (t !== r.line) world.run(t, r.channel_id);
+      }
+      db.pragma('user_version = 1');
     }).immediate();
   } catch (err) {
-    console.warn(`Story memory in ${db.name} not unescaped; trying again next time:`, err);
+    console.warn(`Story memory in ${db.name} not unescaped, and paused; trying again next time:`, err);
   }
 }

@@ -87,7 +87,7 @@ const trade: Command = {
     const area = currentRoom(db, userId)?.thread_id ?? null;
     const accepted = await askYesNo(
       interaction,
-      `${offerer} offers **${giveLabel}** for your **${wantLabel}**. Accept?`,
+      `${plainName(offerer)} offers **${plainName(giveLabel)}** for your **${plainName(wantLabel)}**. Accept?`, // names as typed (sixth review)
       { userId: target.id, timeoutMs: 120_000 },
     );
     if (accepted === null) {

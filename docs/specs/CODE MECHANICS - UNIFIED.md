@@ -1020,10 +1020,11 @@ the content-safety layer (§7c) before it is posted.
   the narrator still gets the canonical, names as typed. A narrated line goes
   out through `namesInNarration(db, text, hint.keep)` (`narratedLine.ts`, 2026-12-30), i.e. `namesShown`: inside its
   `*…*`, `escapeNamesIn` (`src/lib/plainName.ts`) escapes each kept name and every character's name that has
-  markdown in it, longest first, unless a `\` already precedes it (the narrator escaped it itself). It takes raw text
-  only, the narrator's: a line the game writes is escaped where it is written (`plainLine`, a template that
-  `plainName`s each value put in) and never goes through it, so nothing is escaped twice (fifth review, 2026-12-30;
-  the fourth's escape-pair rule is gone). `movement.ts` writes
+  markdown in it. Each name is looked for as typed and as escaped (`plainName(name)`), longest first, and the escaped
+  form is kept as it is, so a name the narrator escaped itself is never escaped twice, even beside a name ending in
+  `\` (sixth review, 2026-12-31; it replaced a lookbehind, and the fourth review's escape-pair rule). It takes raw
+  text only, the narrator's: a line the game writes is escaped where it is written (`/do`'s with `plainLine`, a
+  template that `plainName`s each value put in; the others with `plainName`) and never goes through it. `movement.ts` writes
   each line twice through a `Shown` function (`asTyped` / `plainName`):
   `startTransit`'s and `arriveInstantly`'s departures, and `arrivalLine(who,
   n?)` (exported; `/gm player move` uses it too). `arriveFlight`
@@ -1105,13 +1106,17 @@ the content-safety layer (§7c) before it is posted.
     add` caps the name and emoji at 100 characters (`setMaxLength`), so the weather card and its signed fallback fit.
     `namesInNarration(db, text, keep)` (`narratedLine.ts`) escapes `keep` and every `characterNames(db)` in a
     narrator's line: movement, weather, gift and `channelPoster`'s narrated `/do` lines, whose `keep` is
-    `DoResult.keep` (the narration's `facts.keep`) passed through `deps.post`. Only a narrated `DoResult` has `keep`;
-    `channelPoster` escapes only a line that comes with it. Every `/do` plain line (`fallbackLine`, `execute.ts`) is
+    `DoResult.keep` (the narration's `facts.keep`) passed through `deps.post`. `performDo` passes it only for stage
+    `narrated` (sixth review), and `channelPoster` escapes only a line that comes with it. Every `/do` plain line (`fallbackLine`, `execute.ts`) is
     written with `plainLine`, so actor, person, item, place, creature, ruin, ship, remains and a roleplay summary show
-    as typed, and is posted as is (fifth review, 2026-12-30; a test checks each `fallbackLine` uses it). `findPostedInMessage` also
+    as typed, and is posted as is (fifth review, 2026-12-30; a test checks each `fallbackLine` is exactly one
+    `plainLine` template). The trade question (`/do` and `/trade`) and the shuttle's departure line escape their
+    names too (sixth review). `findPostedInMessage` also
     compares with `unescapeMarkdown` on both sides, so a reported line with an escaped name is still the narrator's.
-    `/ai story show` (`showStory`) shows notes and world lines through `plainName`, as the narrator gets them (items
-    and places too, fifth review). A failed `/trade`'s public card:
+    `/ai story show` (`showStory(db, channel, room = 1990)`) shows notes and world lines through `plainName`, as the
+    narrator gets them (items and places too, fifth review); escaped text can double, so `fitLines` keeps the heading
+    and the world line whole and cuts the points after a whole one, "…" where it stops; `/ai story edit` leaves room
+    for its hint (sixth review). A failed `/trade`'s public card:
     "The trade between X and Y fell through." (`plainName`), the reason only in the private reply.
   - `NarrationExtras.ping` takes one id or a list: each is mentioned above the card, and only they may be pinged.
     `narrationPayload(db, text, extras)` builds the card message for any sender.
@@ -1232,9 +1237,10 @@ the content-safety layer (§7c) before it is posted.
   notes and every world line saved before (world lines don't say who wrote them, so a GM's too); player lines and a
   GM's notes are left as written. All or nothing: the version is checked again inside an immediate transaction, and a
   failure is warned (naming the database file), leaves everything as it was, and is tried at the next open; the world
-  still opens. The first try saves where it stops (config `story_unescape_before`: the last scene line id and the
-  time) before its transaction; a retry stops there too, so lines saved as typed in between keep their backslashes;
-  the row is cleared when done (fifth review). `messageDelete`,
+  still opens. Until it has run (`storyMemoryReady(db)`: `user_version` ≥ 1) story memory saves nothing new:
+  `rememberSceneLine` keeps no line, `maybeFold` skips, `saveGmStory` and `/ai story edit` refuse
+  (`STORY_NOT_READY`), so a retry has nothing saved as typed to spoil (sixth review, 2026-12-31; it replaced a
+  saved cutoff). `messageDelete`,
   `messageDeleteBulk` and `handleReportReaction` forget the message's line.
   `src/ai/recentLines.ts`: `recentLinesFor(db, channelId, now)` reads up to
   `max(count, 50)` rows (no upper time bound: a line posted while a `/do` waited
@@ -1611,7 +1617,7 @@ the content-safety layer (§7c) before it is posted.
     `{stage, privateReply, publicPost, summary?, card?}`; the public
     post is the narration or the plain line; `summary` is the outcome's, given
     only with a post. `performDoOutcome` hands both to `post(channelId, text, quiet?,
-    ping?, summary?, keep?)` (`channelPoster` → `sendNarration`; `keep` only with a narrated line). With no `narration`, stage `done` posts
+    ping?, summary?, keep?)` (`channelPoster` → `sendNarration`; `keep` only for stage `narrated`). With no `narration`, stage `done` posts
     `publicLine` as written (audit `posted`, else `private`) and passes `card`
     on; the narrator isn't called (2026-12-17). The audit logs `look_at` by the
     person's name, and its `output` is the posted line. A blocklisted kept name means no public

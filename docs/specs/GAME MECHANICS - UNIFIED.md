@@ -197,7 +197,8 @@ location you currently occupy.
   operator picks the model (any model on OpenRouter). Character and place names,
   character profiles (below), `/do` text, recent lines from the same place
   (below; names in them as typed, without the escapes a posted line puts before them, 2026-12-30, lines saved
-  before unescaped once; a narrator's posted line has every character's name in it escaped) and any lore are sent to
+  before unescaped once, and until that has run nothing new is kept or edited; a narrator's posted line has every
+  character's name in it escaped) and any lore are sent to
   OpenRouter and the model's provider while narration is on — only to providers
   that don't keep or train on what they're sent.
 - **Story memory** (2026-12-28; spec `docs/specs/2026-12-27-story-memory-design.md`).
@@ -263,7 +264,7 @@ location you currently occupy.
     two-word phrase from a named character's profile also in one of the last 3
     lines (a repeated look, "brushy tail"), gets the one rewrite. Compared with
     the narration only, never players' posts.
-  - **GM tools:** `/ai story show|edit|clear` (a place's notes and world line, shown as the narrator gets them, names as typed;
+  - **GM tools:** `/ai story show|edit|clear` (a place's notes and world line, shown as the narrator gets them, names as typed, long notes cut after a whole point;
     edit through a form, checked like a fold, counting as folded up to now).
 - **The scene so far** (2026-12-19; since 2026-12-28 part of story memory above:
   no window, 12 lines by default, players' posts included). Both narrations — event lines and `/do` —

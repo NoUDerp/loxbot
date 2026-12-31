@@ -1475,7 +1475,11 @@ narration`, except where a step says on.
 - [ ] A `/do` plain line (as above) for an item named `Star*Dust` or a roleplay
   with `*` in it shows them as typed, the line still in italics.
 - [ ] `/ai story show place:` where notes name `Ma_rrow` or an item `Ferro_Ore` →
-  shown as typed.
+  shown as typed. Long notes full of `_` still end with the world line, and
+  `/ai story edit` still shows **Press Edit**.
+- [ ] A trade offer (`/trade` or `/do`) for an item named `O**re`, and a shuttle
+  to a place named with `*`: the question and the departure line show them as
+  typed.
 
 ## Regression smoke (any release)
 

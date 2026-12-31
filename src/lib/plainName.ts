@@ -26,15 +26,19 @@ const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\
 
 /**
  * Names in a line someone else wrote (the narrator's), shown as typed (2026-12-21): each name with markdown in it is
- * escaped where it appears, longest first, unless the narrator escaped it itself (a "\" before it). Other text is left
- * alone. Raw text only, as the narrator wrote it: a line the game writes is escaped where it is written
- * (`plainLine`), and never comes here (fifth review, 2026-12-30), so nothing is escaped twice.
+ * escaped where it appears. One the narrator escaped itself is kept as it is: each name is looked for as typed and as
+ * escaped, longest first, so a backslash the narrator put in is never read as part of another name (sixth review,
+ * 2026-12-31). Other text is left alone. Raw text only, as the narrator wrote it: a line the game writes is escaped
+ * where it is written (`/do`'s with `plainLine`, others with `plainName`) and never comes here (fifth review).
  */
 export function escapeNamesIn(text: string, names: readonly string[]): string {
-  const marked = [...new Set(names)].filter((n) => n && plainName(n) !== n).sort((a, b) => b.length - a.length);
+  const marked = [...new Set(names)].filter((n) => n && plainName(n) !== n);
   if (!marked.length) return text;
-  const re = new RegExp(`(?<!\\\\)(?:${marked.map(escapeRegExp).join('|')})`, 'g');
-  return text.replace(re, (m) => plainName(m));
+  const shownAs = new Map<string, string>();
+  for (const n of marked) shownAs.set(plainName(n), plainName(n)); // escaped already: kept
+  for (const n of marked) if (!shownAs.has(n)) shownAs.set(n, plainName(n));
+  const forms = [...shownAs.keys()].sort((a, b) => b.length - a.length);
+  return text.replace(new RegExp(forms.map(escapeRegExp).join('|'), 'g'), (m) => shownAs.get(m) ?? m);
 }
 
 /**

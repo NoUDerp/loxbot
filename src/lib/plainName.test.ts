@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emojiShown, escapeNamesIn, plainName, plainLine } from './plainName.js';
+import { emojiShown, escapeNamesIn, plainName, plainLine, namesShown } from './plainName.js';
 
 describe('plainName', () => {
   it('escapes markdown and "[" so a name never shows as formatting or a link', () => {
@@ -61,5 +61,13 @@ describe('plainLine: a line the game writes, every name in it shown as typed (fi
     expect(plainLine`*${'Kes_trel'} drops ${'2× Star*Dust'}.*`).toBe('*Kes\\_trel drops 2× Star\\*Dust.*');
     expect(plainLine`*${'Kes'} bets ${20} credits.*`).toBe('*Kes bets 20 credits.*');
     expect(plainLine`${'\\'}`).toBe('\\\\');
+  });
+});
+
+describe("a name the narrator escaped itself, beside a name ending in a backslash (sixth review, 2026-12-31)", () => {
+  it('is kept as the narrator wrote it', () => {
+    expect(namesShown('Ka\\_e waves.', ['Ka_e', 'a\\'])).toBe('Ka\\_e waves.');
+    expect(namesShown('Ka\\_e waves.', ['Ka_e', '\\'])).toBe('Ka\\_e waves.');
+    expect(namesShown('*Ka\\_e and Ka_e wave.*', ['Ka_e'])).toBe('*Ka\\_e and Ka\\_e wave.*');
   });
 });

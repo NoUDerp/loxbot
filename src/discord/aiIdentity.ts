@@ -2,6 +2,7 @@ import { ChannelType, PermissionFlagsBits, type Client, type Guild } from 'disco
 import { getSceneLineCount, isNarrationEnabled } from '../ai/narration.js';
 import { getBotName, getModFeedChannelId, getSafetyAiName, getWorldAiName } from '../db/repositories/config.js';
 import { recordSceneLine } from '../db/repositories/sceneLines.js';
+import { storyMemoryReady } from '../db/schema.js';
 import { foldLater } from '../ai/storyFold.js';
 import { getPlayer } from '../db/repositories/players.js';
 import { unescapeMarkdown } from '../lib/plainName.js';
@@ -139,13 +140,13 @@ export function sceneLineText(text: string): string {
   return unescapeMarkdown(bare);
 }
 
-/** The scene so far: a posted line under the channel it went to (nothing while the setting is 0 or narration is off). Never throws. */
+/** The scene so far: a posted line under the channel it went to (nothing while the setting is 0, narration is off or story memory waits for its clean-up). Never throws. */
 export function rememberSceneLine(db: Db, sent: unknown, text: string): void {
   try {
     if (!sent || typeof sent !== 'object') return;
     const m = sent as { id?: unknown; channelId?: unknown };
     if (typeof m.id !== 'string' || typeof m.channelId !== 'string') return;
-    if (getSceneLineCount(db) === 0 || !isNarrationEnabled(db)) return;
+    if (getSceneLineCount(db) === 0 || !isNarrationEnabled(db) || !storyMemoryReady(db)) return;
     const line = sceneLineText(text);
     if (line) {
       recordSceneLine(db, { channelId: m.channelId, messageId: m.id, text: line, at: Date.now() });

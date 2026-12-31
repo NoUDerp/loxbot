@@ -144,3 +144,21 @@ The user: "fix them all".
     latter with a source check;
   - the `tests.md` step says when the plain line posts;
   - the docs give the by-source rule.
+
+## Sixth review follow-up (2026-12-31)
+
+The user: "fix them all, including the clean-up gaps".
+
+- **Escaping in three more places:** the trade question in `/do` and in
+  `/trade`, and the shuttle's departure line.
+- **`/ai story show`:** fits its room by whole points (`fitLines`), keeping
+  the heading and the world line. `/ai story edit` leaves room for its hint.
+- **Plain-line check:** the `fallbackLine` source check is exact.
+- **`/do` posting:** `performDo` passes `keep` only for stage `narrated`.
+- **The escaper:** `escapeNamesIn` looks for each name both as typed and as
+  escaped, and keeps the escaped form. This replaces the lookbehind.
+- **The clean-up:** story memory saves nothing new until the clean-up has run
+  (`storyMemoryReady`). No line is kept, no fold runs, and no GM edit is
+  saved. This replaces the saved cutoff, along with that cutoff's two gaps.
+- **Nits:** the doubled JSDoc, and a doc line about which game lines use
+  `plainLine`.

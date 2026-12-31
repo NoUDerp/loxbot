@@ -94,6 +94,15 @@ describe('/give follows the room', () => {
   });
 });
 
+describe("/trade's question shows names as typed (sixth review, 2026-12-31)", () => {
+  it('the offerer and both items', async () => {
+    db.prepare("UPDATE players SET character_name = 'Kes_trel' WHERE user_id = 'u1'").run();
+    db.prepare("UPDATE item_defs SET name = 'O**re' WHERE id = 'ore'").run();
+    await trade.execute(run('u1', 'den', 'u2', TRADE).interaction);
+    expect(prompt.askYesNo.mock.calls[0]?.[1]).toBe('Kes\\_trel offers **1× O\\*\\*re** for your **1× O\\*\\*re**. Accept?');
+  });
+});
+
 describe('/trade follows the room', () => {
   it('trades with someone in the same room; the question goes where it was typed', async () => {
     const r = run('u1', 'den', 'u2', TRADE);
