@@ -89,7 +89,7 @@ export interface DoResult {
   publicPost: string | null;
   /** What changed, at a glance (2026-12-21): in bold above the post. Only with a post. */
   summary?: string;
-  /** A narrated post: the names it had to keep (an item, a creature, a place), escaped when posted (review, 2026-12-30). */
+  /** A narrated post: the names it had to keep (an item, a creature, a place), escaped when posted (review, 2026-12-30). Only with stage `narrated`. */
   keep?: readonly string[];
   /** A look at someone: the `/look` card, for the private reply. */
   card?: LookSeen;

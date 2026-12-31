@@ -112,7 +112,7 @@ async function departFlight(deps: TransitDeps, route: TransitRouteRow, flight: F
   const dest = getLocation(db, route.dest_location_id)?.name ?? 'another starport';
   try {
     // Icons on every post that changes something (2026-12-28).
-    await deps.announce(route.hub_location_id, `The shuttle to ${dest} departs.`, { summary: summarize.shuttleDeparts(dest, boarded.length) });
+    await deps.announce(route.hub_location_id, `The shuttle to ${plainName(dest)} departs.`, { summary: summarize.shuttleDeparts(dest, boarded.length) });
     await deps.announce(route.vehicle_channel_id, `Departing — arriving in ${Math.round(route.flight_duration / 1000)}s.`, { summary: summarize.shuttleInFlight(dest, route.flight_duration) });
   } catch (error) {
     console.error(`transit depart announce failed for ${route.id}:`, error);

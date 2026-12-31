@@ -11,6 +11,7 @@ import { classifiersReady, type SafetyClassifier } from '../ai/safety/classifier
 import { checkAiOutput } from '../ai/safety/guard.js';
 import { characterNames } from '../ai/recentLines.js';
 import { plainName } from '../lib/plainName.js';
+import { storyMemoryReady } from '../db/schema.js';
 import { NOTES_MAX_CHARS } from '../ai/storyFold.js';
 import { narrationLanguage } from '../ai/style.js';
 
@@ -23,28 +24,45 @@ import { narrationLanguage } from '../ai/style.js';
 const NOTES_MAX = 8;
 const NOTES_MAX_WORDS = 120;
 const REPLY_MAX = 1990;
-const clip = (s: string) => (s.length > REPLY_MAX ? `${s.slice(0, REPLY_MAX - 1)}…` : s);
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /**
- * A place's notes (`channelId`), or every place's world line (null). Shown as the narrator gets them, never as
- * formatting: memory keeps names as typed (review, 2026-12-30), and an item or a place has them too (fifth review).
+ * A place's notes (`channelId`), or every place's world line (null), in at most `room` characters. Shown as the
+ * narrator gets them, never as formatting: memory keeps names as typed (review, 2026-12-30), and an item or a place
+ * has them too (fifth review). Escaped text can be twice as long: the heading and the world line stay whole, and the
+ * points are cut after a whole one, so no escape is cut in half (sixth review).
  */
-export function showStory(db: Db, channelId: string | null): string {
-  const shown = plainName;
+export function showStory(db: Db, channelId: string | null, room = REPLY_MAX): string {
   if (channelId === null) {
     const events = worldEventsExcept(db, '', 50);
-    return events.length ? clip(['**World events**, newest first:', ...events.map((e) => `- <#${e.channelId}>: ${shown(e.line)}`)].join('\n')) : 'No world events yet.';
+    return events.length ? fitLines(['**World events**, newest first:'], events.map((e) => `- <#${e.channelId}>: ${plainName(e.line)}`), [], room) : 'No world events yet.';
   }
   const notes = getStoryNotes(db, channelId);
   if (!notes || notes.notes.length === 0) return `No story notes for <#${channelId}> yet.`;
   const by = notes.updatedBy === 'ai' ? 'the narrator' : `<@${notes.updatedBy}>`;
   const world = worldLineOf(db, channelId);
-  return clip([
-    `**Story notes for <#${channelId}>** · updated <t:${Math.floor(notes.updatedAt / 1000)}:R> by ${by}`,
-    ...notes.notes.map((n) => `- ${shown(n)}`),
-    ...(world ? [`World line: ${shown(world)}`] : []),
-  ].join('\n'));
+  return fitLines(
+    [`**Story notes for <#${channelId}>** · updated <t:${Math.floor(notes.updatedAt / 1000)}:R> by ${by}`],
+    notes.notes.map((n) => `- ${plainName(n)}`),
+    world ? [`World line: ${plainName(world)}`] : [],
+    room,
+  );
+}
+
+/** The head and the tail whole, and as many whole lines between them as fit in `room`; "…" where it stops. */
+function fitLines(head: string[], lines: string[], tail: string[], room: number): string {
+  const kept: string[] = [];
+  let size = [...head, ...tail].join('\n').length;
+  for (const [i, line] of lines.entries()) {
+    const more = i < lines.length - 1 ? 2 : 0; // room for "\n…" after it
+    if (size + 1 + line.length + more > room) {
+      kept.push('…');
+      break;
+    }
+    kept.push(line);
+    size += 1 + line.length;
+  }
+  return [...head, ...kept, ...tail].join('\n');
 }
 
 /** The current world line of a place, or ''. */
@@ -55,9 +73,13 @@ export function worldLineOf(db: Db, channelId: string): string {
 /** One point per line; a leading "-", "*" or "•" is dropped; blank lines are skipped. */
 const parsePoints = (text: string) => text.split('\n').map((l) => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean);
 
+/** While the one-time clean-up of story memory hasn't run, nothing new is saved to it (sixth review, 2026-12-31). */
+export const STORY_NOT_READY = "Story memory is still being updated (that failed when the world opened; it's tried again when the bot restarts), so nothing was saved.";
+
 export async function saveGmStory(
   db: Db, channelId: string, notesText: string, worldText: string, gmId: string, classifiers: SafetyClassifier[], now: number,
 ): Promise<string> {
+  if (!storyMemoryReady(db)) return STORY_NOT_READY;
   const notes = parsePoints(notesText);
   const world = worldText.trim();
   const room = !!getRoom(db, channelId);

@@ -436,7 +436,10 @@ describe('every game line shows names as typed, escaped where it is written (fif
   it('every game line in the executor is written with plainLine', async () => {
     const { readFileSync } = await import('node:fs');
     const src = readFileSync(new URL('./execute.ts', import.meta.url), 'utf8');
-    expect(src.match(/fallbackLine: (?!plainLine`)/g)).toBeNull();
-    expect(src.match(/fallbackLine: plainLine`/g)?.length).toBeGreaterThanOrEqual(17);
+    // Each one exactly: the whole value one plainLine template (sixth review: nothing joined on, nothing shorthand).
+    const all = src.match(/\bfallbackLine\b(?!\?:)/g) ?? [];
+    const tagged = src.match(/\bfallbackLine: plainLine`[^`]*`,\n/g) ?? [];
+    expect(all.length).toBeGreaterThanOrEqual(17);
+    expect(tagged.length).toBe(all.length);
   });
 });

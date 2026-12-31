@@ -43,8 +43,7 @@ export interface DoOutcome {
   ok: boolean;
   /** What the narrator writes from; absent = no `/do` line is posted. */
   narration?: { facts: string[]; keep: string[] };
-  /** Posted instead when the narration is withheld or fails. */
-  /** The plain line, if the narrator's can't be posted: written with `plainLine`, names shown as typed. */
+  /** Posted instead when the narration is withheld or fails: written with `plainLine`, names shown as typed. */
   fallbackLine?: string;
   /**
    * What changed, at a glance (2026-12-21, `src/lib/changeSummary.ts`): code-written, in bold above the public line;
@@ -479,7 +478,7 @@ export async function executeDoAction(scene: DoScene, action: RunnableAction, ct
       const want = counted(action.wantQuantity, action.want);
       // The same words as /trade, in the location channel, pinging only them.
       // Asked where the two of them are (2026-12-20): in the room's thread, if they're in one.
-      const yes = await ctx.hooks.askOther(action.person.userId, scene.channelId, `${actor} offers **${offer}** for your **${want}**. Accept?`, TRADE_ANSWER_MS);
+      const yes = await ctx.hooks.askOther(action.person.userId, scene.channelId, plainLine`${actor} offers **${offer}** for your **${want}**. Accept?`, TRADE_ANSWER_MS);
       if (yes === 'unavailable') return { ok: false, privateReply: "They couldn't be asked in the channel — try /trade." };
       if (yes === 'timeout') return { ok: false, privateReply: 'The trade offer expired.' };
       if (yes === 'no') return { ok: false, privateReply: `${action.person.name} declined the trade.` };

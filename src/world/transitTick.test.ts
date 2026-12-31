@@ -144,6 +144,16 @@ describe('tickTransit (starports)', () => {
     expect(deps.calls.some((c) => c.startsWith('announce:veh:'))).toBe(false);
   });
 
+  it("the shuttle's departure line shows the destination as typed (sixth review, 2026-12-31)", async () => {
+    const deps = makeDeps(970);
+    upsertLocation(deps.db, { id: 'dest', planet: 'P', place: 'dest', name: 'De*st', now: 0 });
+    await tickTransit(deps);
+    boardFlight(deps.db, 'u1', 'hub', 1000);
+    (deps as never as { _set: (t: number) => void })._set(1000);
+    await tickTransit(deps);
+    expect(deps.calls.some((c) => c.startsWith('announce:hub:The shuttle to De\\*st departs.'))).toBe(true);
+  });
+
   it("the shuttle's arrival line escapes passengers' names, so none shows as formatting (2026-12-21)", async () => {
     const deps = makeDeps(970);
     deps.db.prepare("UPDATE players SET character_name = '*Kes_' WHERE user_id = 'u1'").run();

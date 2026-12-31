@@ -15,6 +15,7 @@ import { checkAiOutput } from './safety/guard.js';
 import { isAiPaused } from './safety/strikes.js';
 import { screenPlayers } from './storyMemory.js';
 import { narrationLanguage } from './style.js';
+import { storyMemoryReady } from '../db/schema.js';
 
 /**
  * Story memory (2026-12-27; docs/specs/2026-12-27-story-memory-design.md §2):
@@ -105,7 +106,8 @@ export async function maybeFold(
   deps: { ai: AiClients | null; now: number; room: boolean; language?: string | null },
 ): Promise<FoldResult> {
   const { ai, now } = deps;
-  if (!ai || getSceneLineCount(db) === 0 || !isNarrationEnabled(db) || isAiPaused(db, now)) return 'skipped';
+  // Not while story memory waits for its one-time clean-up (sixth review, 2026-12-31).
+  if (!ai || getSceneLineCount(db) === 0 || !isNarrationEnabled(db) || isAiPaused(db, now) || !storyMemoryReady(db)) return 'skipped';
   const busy = running.get(db) ?? new Set<string>();
   running.set(db, busy);
   if (busy.has(channelId)) return 'skipped';
