@@ -133,7 +133,7 @@ describe('performDo', () => {
     expect((sent[0] as { embeds: { description: string }[] }).embeds[0].description).toMatch(/\n\*Kes\\_trel drops 2× Ferr\\\*ite Ore\.\*$/);
   });
 
-  it("a plain line is posted with no names to escape, whatever its result carries; a narrated one with them (sixth review, 2026-12-31)", async () => {
+  it("a plain line is posted with no names to escape; a narrated one with them (sixth review, 2026-12-31)", async () => {
     const plain = setup({ ai: clients({ name: 'drop', args: { item: 'Ferrite Ore', quantity: 2 }, raw: '' }, '') });
     await performDo(plain.deps);
     expect(plain.keeps).toEqual([undefined]);

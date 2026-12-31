@@ -53,7 +53,7 @@ describe('/ai story show', () => {
     const point = '_a_b_c_d_e_f_g_h_i_j_k_l_m_n_o_p_q_r_s_t_u_v_w_x_y_z_'.repeat(3).slice(0, 180); // 180 typed, ~360 shown
     saveStoryNotes(db, 'dock', Array.from({ length: 8 }, () => point), 'ai', NOW);
     setWorldEvent(db, 'dock', 'A storm passed the Ka_e dock.', NOW);
-    for (const room of [1990, 1950]) {
+    for (let room = 1500; room <= 1990; room += 5) {
       const shown = showStory(db, 'dock', room);
       expect(shown.length).toBeLessThanOrEqual(room);
       expect(shown.endsWith('World line: A storm passed the Ka\\_e dock.')).toBe(true);

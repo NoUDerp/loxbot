@@ -87,6 +87,7 @@ describe('the one-time unescape, retried (fifth review, 2026-12-30)', () => {
     const db = opened();
     setNarrationEnabled(db, true);
     recordSceneLine(db, { channelId: 'dock', messageId: 'old', text: 'Ka\\_e arrives.', at: 500 });
+    for (let i = 1; i <= 5; i++) recordSceneLine(db, { channelId: 'dock', messageId: `m${i}`, text: `Line ${i}.`, at: 500 + i }); // enough to fold
     setWorldEvent(db, 'dock', 'Ka\\_e reached the dock.', 500);
     db.exec("CREATE TRIGGER no_world BEFORE UPDATE ON world_events BEGIN SELECT RAISE(ABORT, 'disk full'); END");
     db.pragma('user_version = 0');
@@ -96,13 +97,15 @@ describe('the one-time unescape, retried (fifth review, 2026-12-30)', () => {
     expect(storyMemoryReady(db)).toBe(false);
     // Nothing new is kept, folded or edited meanwhile.
     rememberSceneLine(db, { id: 'new', channelId: 'dock' }, 'A sign reads \\*closed\\*.');
-    expect(newestSceneRows(db, 'dock', 8).map((r) => r.text)).toEqual(['Ka\\_e arrives.']);
-    expect(await maybeFold(db, 'dock', { ai: { narrator: (async () => '') as never, safety: [] }, now: 1, room: false })).toBe('skipped');
+    expect(newestSceneRows(db, 'dock', 8).map((r) => r.text)).toEqual(['Ka\\_e arrives.', 'Line 1.', 'Line 2.', 'Line 3.', 'Line 4.', 'Line 5.']);
+    const ready = <T extends object>(f: T) => Object.assign(f, { ready: () => true });
+    const ai = { narrator: ready(async () => '{"notes": [], "world": null}'), safety: [{ name: 's', complete: ready(async () => 'SAFE') }] } as never;
+    expect(await maybeFold(db, 'dock', { ai, now: 1, room: false })).toBe('skipped'); // ready to fold, but waiting
     expect(await saveGmStory(db, 'dock', 'A point.', '', 'gm1', [], 1)).toMatch(/^Story memory is still being updated/);
     db.exec('DROP TRIGGER no_world');
     applySchema(db);
     expect(storyMemoryReady(db)).toBe(true);
-    expect(newestSceneRows(db, 'dock', 8).map((r) => r.text)).toEqual(['Ka_e arrives.']);
+    expect(newestSceneRows(db, 'dock', 8).map((r) => r.text)[0]).toBe('Ka_e arrives.');
     expect(worldEventsExcept(db, 'elsewhere').map((w) => w.line)).toEqual(['Ka_e reached the dock.']);
     rememberSceneLine(db, { id: 'new', channelId: 'dock' }, 'A sign reads \\*closed\\*.');
     expect(newestSceneRows(db, 'dock', 8).map((r) => r.text)).toContain('A sign reads *closed*.');
