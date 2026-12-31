@@ -62,7 +62,20 @@ describe('/ai story show', () => {
     for (let i = 0; i < 60; i++) setWorldEvent(db, `p${i}`, point, NOW + i);
     const all = showStory(db, null);
     expect(all.length).toBeLessThanOrEqual(1990);
-    expect(all.endsWith('\n…')).toBe(true); // cut after a whole line
+    expect(all.endsWith('…')).toBe(true); // the line that doesn't fit, cut where it stops (seventh review)
+    for (const m of all.matchAll(/(\\*)…/g)) expect(m[1].length % 2).toBe(0);
+  });
+
+  it('a point too big for the room: as much of it as fits, and never past the room (seventh review, 2026-12-31)', () => {
+    const db = world();
+    saveStoryNotes(db, 'dock', ['_'.repeat(1500)], 'ai', NOW); // 3000 shown
+    setWorldEvent(db, 'dock', 'A storm passed.', NOW);
+    for (const room of [1990, 1958, 400]) {
+      const shown = showStory(db, 'dock', room);
+      expect(shown.length).toBeLessThanOrEqual(room);
+      expect(shown).toMatch(/\n- (\\_)+…\nWorld line: A storm passed\.$/);
+    }
+    expect(showStory(db, 'dock', 60).length).toBeLessThanOrEqual(60); // even past the heading
   });
 
   it("without a place: every place's world line, newest first", () => {

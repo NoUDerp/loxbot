@@ -1477,6 +1477,10 @@ narration`, except where a step says on.
 - [ ] `/ai story show place:` where notes name `Ma_rrow` or an item `Ferro_Ore` →
   shown as typed. Long notes full of `_` still end with the world line, and
   `/ai story edit` still shows **Press Edit**.
+- [ ] (Only if a world's story memory clean-up ever fails, as the log says:) `/ai status`
+  shows the waiting line; `/ai story edit` says to try again later; players' posts
+  still go into the recent lines; within 5 minutes of the cause being fixed the
+  line is gone, without a restart.
 - [ ] A trade offer (`/trade` or `/do`) for an item named `O**re`, and a shuttle
   to a place named with `*`: the question and the departure line show them as
   typed.

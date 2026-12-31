@@ -1,6 +1,5 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, ComponentType, SlashCommandBuilder, type GuildMember, type SlashCommandChannelOption } from 'discord.js';
-import { answerStoryForm, clearStory, saveGmStory, showStory, STORY_NOT_READY, storyEditModal } from '../discord/storyAdmin.js';
-import { storyMemoryReady } from '../db/schema.js';
+import { answerStoryForm, clearStory, saveGmStory, showStory, storyEditModal, storyEditRefusal, storyMemoryStatus } from '../discord/storyAdmin.js';
 import { getDb } from '../db/connection.js';
 import { getModFeedChannelId } from '../db/repositories/config.js';
 import { listAudit, type AuditRow } from '../db/repositories/aiAudit.js';
@@ -106,8 +105,9 @@ async function storyCommand(interaction: Parameters<Command['execute']>[0], db: 
   }
   // edit: the notes, and a button that opens the form (as /character's Edit does). Not while story memory waits for
   // its clean-up; the notes leave room for the hint (sixth review).
-  if (!storyMemoryReady(db)) {
-    await interaction.editReply({ content: STORY_NOT_READY.replace(', so nothing was saved', ''), ...quiet });
+  const refused = storyEditRefusal(db);
+  if (refused) {
+    await interaction.editReply({ content: refused, ...quiet });
     return;
   }
   const hint = 'Press **Edit** to change them.';
@@ -302,6 +302,7 @@ const ai: Command = {
       loreStatus(db),
       voiceStatus(db),
       styleStatus(db),
+      ...[storyMemoryStatus(db)].filter((l): l is string => l !== null),
     ];
     await interaction.editReply({ content: lines.join('\n'), allowedMentions: { parse: [] } });
   },

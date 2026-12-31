@@ -1020,9 +1020,11 @@ the content-safety layer (§7c) before it is posted.
   the narrator still gets the canonical, names as typed. A narrated line goes
   out through `namesInNarration(db, text, hint.keep)` (`narratedLine.ts`, 2026-12-30), i.e. `namesShown`: inside its
   `*…*`, `escapeNamesIn` (`src/lib/plainName.ts`) escapes each kept name and every character's name that has
-  markdown in it. Each name is looked for as typed and as escaped (`plainName(name)`), longest first, and the escaped
-  form is kept as it is, so a name the narrator escaped itself is never escaped twice, even beside a name ending in
-  `\` (sixth review, 2026-12-31; it replaced a lookbehind, and the fourth review's escape-pair rule). It takes raw
+  markdown in it. Each name is looked for as typed, as escaped (`plainName(name)`) and, if it starts with a markdown
+  character, escaped only there (`\` + name); the escaped forms become `plainName(name)` (sixth and seventh reviews,
+  2026-12-31; it replaced a lookbehind, and the fourth review's escape-pair rule). Left to right, longest form first at
+  each place; where one name as typed is another escaped, the escaped reading wins. A name that is only `\` still
+  escapes every backslash the narrator writes. It takes raw
   text only, the narrator's: a line the game writes is escaped where it is written (`/do`'s with `plainLine`, a
   template that `plainName`s each value put in; the others with `plainName`) and never goes through it. `movement.ts` writes
   each line twice through a `Shown` function (`asTyped` / `plainName`):
@@ -1115,8 +1117,9 @@ the content-safety layer (§7c) before it is posted.
     compares with `unescapeMarkdown` on both sides, so a reported line with an escaped name is still the narrator's.
     `/ai story show` (`showStory(db, channel, room = 1990)`) shows notes and world lines through `plainName`, as the
     narrator gets them (items and places too, fifth review); escaped text can double, so `fitLines` keeps the heading
-    and the world line whole and cuts the points after a whole one, "…" where it stops; `/ai story edit` leaves room
-    for its hint (sixth review). A failed `/trade`'s public card:
+    and the world line whole, then whole points, the first that doesn't fit cut where it stops (`cutEscaped`: no lone
+    backslash, no half emoji) with "…", and never goes past `room`; `/ai story edit` leaves room for its hint (sixth
+    and seventh reviews). A failed `/trade`'s public card:
     "The trade between X and Y fell through." (`plainName`), the reason only in the private reply.
   - `NarrationExtras.ping` takes one id or a list: each is mentioned above the card, and only they may be pinged.
     `narrationPayload(db, text, extras)` builds the card message for any sender.
@@ -1236,11 +1239,14 @@ the content-safety layer (§7c) before it is posted.
   never part of what's kept. `applySchema` unescapes, once (`PRAGMA user_version` 1), narration scene lines, AI
   notes and every world line saved before (world lines don't say who wrote them, so a GM's too); player lines and a
   GM's notes are left as written. All or nothing: the version is checked again inside an immediate transaction, and a
-  failure is warned (naming the database file), leaves everything as it was, and is tried at the next open; the world
-  still opens. Until it has run (`storyMemoryReady(db)`: `user_version` ≥ 1) story memory saves nothing new:
-  `rememberSceneLine` keeps no line, `maybeFold` skips, `saveGmStory` and `/ai story edit` refuse
-  (`STORY_NOT_READY`), so a retry has nothing saved as typed to spoil (sixth review, 2026-12-31; it replaced a
-  saved cutoff). `messageDelete`,
+  failure is warned (naming the database file) and leaves everything as it was; the world still opens. Until it has
+  run (`storyMemoryDone(db)`: `user_version` ≥ 1; a later migration raising it must run after) the narrator's memory
+  takes nothing new: `rememberSceneLine` keeps no narrator line, `maybeFold` skips, `saveGmStory` refuses
+  (`STORY_NOT_READY`) and `/ai story edit` too (`storyEditRefusal`), so a retry has nothing saved as typed to spoil
+  (sixth review, 2026-12-31; it replaced a saved cutoff). Players' posts are still kept: the clean-up never touches
+  them. Each of those checks (`storyMemoryReady`) tries the clean-up again at most every `STORY_RETRY_MS` (5 minutes),
+  and `/ai status` shows a warning line meanwhile (`storyMemoryStatus`); the clean-up also removes the
+  `story_unescape_before` row an older build may have left (seventh review). `messageDelete`,
   `messageDeleteBulk` and `handleReportReaction` forget the message's line.
   `src/ai/recentLines.ts`: `recentLinesFor(db, channelId, now)` reads up to
   `max(count, 50)` rows (no upper time bound: a line posted while a `/do` waited

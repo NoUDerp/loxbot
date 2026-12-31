@@ -26,19 +26,33 @@ const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\
 
 /**
  * Names in a line someone else wrote (the narrator's), shown as typed (2026-12-21): each name with markdown in it is
- * escaped where it appears. One the narrator escaped itself is kept as it is: each name is looked for as typed and as
- * escaped, longest first, so a backslash the narrator put in is never read as part of another name (sixth review,
- * 2026-12-31). Other text is left alone. Raw text only, as the narrator wrote it: a line the game writes is escaped
- * where it is written (`/do`'s with `plainLine`, others with `plainName`) and never comes here (fifth review).
+ * escaped where it appears. One the narrator escaped itself, wholly or only at its start ("\*Kes_"), is shown as typed
+ * too (sixth and seventh reviews, 2026-12-31): each name is looked for in those forms as well as as typed. The line
+ * is read left to right, the longest form first at each place; where one name as typed is another escaped, it is read
+ * as the escaped one. A name that is only "\" still escapes every backslash the narrator writes. Other text is left
+ * alone. Raw text only, as the narrator wrote it: a line the game writes is escaped where it is written (`/do`'s with
+ * `plainLine`, others with `plainName`) and never comes here (fifth review).
  */
 export function escapeNamesIn(text: string, names: readonly string[]): string {
   const marked = [...new Set(names)].filter((n) => n && plainName(n) !== n);
   if (!marked.length) return text;
   const shownAs = new Map<string, string>();
   for (const n of marked) shownAs.set(plainName(n), plainName(n)); // escaped already: kept
+  for (const n of marked) if (/^[\\*_~`|[]/.test(n) && !shownAs.has(`\\${n}`)) shownAs.set(`\\${n}`, plainName(n)); // only its start
   for (const n of marked) if (!shownAs.has(n)) shownAs.set(n, plainName(n));
   const forms = [...shownAs.keys()].sort((a, b) => b.length - a.length);
   return text.replace(new RegExp(forms.map(escapeRegExp).join('|'), 'g'), (m) => shownAs.get(m) ?? m);
+}
+
+/**
+ * Shown text cut to at most `max` characters, never ending in a lone backslash (which would escape what follows) or in
+ * half of an emoji (seventh review, 2026-12-31).
+ */
+export function cutEscaped(text: string, max: number): string {
+  let cut = text.slice(0, Math.max(0, max));
+  if (/[\uD800-\uDBFF]$/.test(cut)) cut = cut.slice(0, -1);
+  const run = /\\*$/.exec(cut)![0].length;
+  return run % 2 ? cut.slice(0, -1) : cut;
 }
 
 /**

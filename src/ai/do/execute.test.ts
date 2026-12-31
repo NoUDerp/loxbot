@@ -435,7 +435,8 @@ describe('every game line shows names as typed, escaped where it is written (fif
 
   it('every game line in the executor is written with plainLine', async () => {
     const { readFileSync } = await import('node:fs');
-    const src = readFileSync(new URL('./execute.ts', import.meta.url), 'utf8');
+    // Code only: a comment that names fallbackLine is no game line (seventh review).
+    const src = readFileSync(new URL('./execute.ts', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     // Each one exactly: the whole value one plainLine template (sixth review: nothing joined on, nothing shorthand).
     const all = src.match(/\bfallbackLine\b(?!\?:)/g) ?? [];
     const tagged = src.match(/\bfallbackLine: plainLine`[^`]*`,\n/g) ?? [];
