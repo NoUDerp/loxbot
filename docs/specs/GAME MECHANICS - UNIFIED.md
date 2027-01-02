@@ -1607,8 +1607,7 @@ chosen.
 | `/ai` (own command) | `status`, `audit [player] [count]`, `blocklist add\|remove\|list`, `resume`, `lore set\|show\|clear\|template`, `voice set\|show\|clear`, `style [creativity] [language]` — content safety, world lore, narrator voice and style |
 | `/gm condition` | `add` (name and emoji up to 100 characters each, 2026-12-30), `remove` |
 | `/gm biome` | `add`, `remove`, `condition`, `transition` |
-| `/gm planet` | `climate` |
-| `/gm weather` | `terraform`, `terraform-planet`, `set`, `interval`, `announce-ttl`, `seed-defaults` |
+| `/gm weather` | `terraform`, `terraform-planet`, `set`, `climate` (a planet's default biome, for locations added later), `interval`, `announce-ttl`, `seed-defaults` |
 | `/gm map` | `detail-threshold` |
 | `/gm starport` | `add`, `remove`, `list`, `cost`, `depart` |
 | `/gm prison` | `planet`, `cell-add`, `cell-remove`, `list` |

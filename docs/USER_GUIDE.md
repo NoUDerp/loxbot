@@ -13,7 +13,7 @@ loxbot runs a Discord server as a living science-fiction world, **Stellarmeshed*
 You play one character. Each place in the world is a channel, and you see only
 the place where your character is standing right now.
 
-> **Last updated:** 2026-12-31. If something here doesn't match what the bot
+> **Last updated:** 2027-01-02. If something here doesn't match what the bot
 > does, the bot wins. Please tell a GM so the guide can be fixed.
 
 **Contents**
@@ -814,7 +814,11 @@ say). A message you write there isn't posted as your character either.
      alerts);
    - `/gm config error-channel`.
 6. **Optional:**
-   - weather: `/gm weather seed-defaults`, then `/gm planet climate`;
+   - weather: `/gm weather seed-defaults` makes two biomes, temperate and
+     arctic. Then give places one: `/gm weather terraform-planet` for every
+     place on a planet, or `/gm weather terraform` for one place.
+     `/gm weather climate` sets it only for places added to that planet
+     later;
    - starports: `/gm starport add`;
    - a prison: `/gm prison`;
    - items, shops, resources, recipes and encounters (the `/gm item`,
@@ -841,7 +845,7 @@ whoever or wherever the ship was. You can't look into a player's hold.
 | `/gm config` | Spawn, respawn, channels, GM role, AI names, the bot's own name, narration, character posts, wanted rules |
 | `/gm species`, `/gm traits` | What players can pick at orientation and in `/profile` |
 | `/gm player` | Move, release, restore, back up, kill or grant to a player; set or clear wanted; clear a portrait; block from AI |
-| `/gm condition`, `/gm biome`, `/gm planet`, `/gm weather` | Weather (a condition's name and emoji: up to 100 characters each) |
+| `/gm condition`, `/gm biome`, `/gm weather` | Weather (a condition's name and emoji: up to 100 characters each) |
 | `/gm map` | Map detail threshold |
 | `/gm starport`, `/gm ship`, `/gm charter` | Shuttles (each starport gets a pinned Departures board; `interval:` sets how often shuttles leave), ships, their holds and fuel |
 | `/gm prison` | Prison planet and cells |
